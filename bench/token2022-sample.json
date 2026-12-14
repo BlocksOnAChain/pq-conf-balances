@@ -1,0 +1,63 @@
+{
+  "note": "Real Token-2022 account on localnet after a confidential transfer (decoded by the RPC's jsonParsed encoder)",
+  "mint": "46uiFc9ivrSMjL4i8RVhtpRaLCJPgw49GZxM2ZVkyMvf",
+  "account": "9YjAyn2NWFP6ivmQKCQErEXzd1QnpPdq1o9yWwmmNUd5",
+  "transfer_signatures": [],
+  "parsed": {
+    "info": {
+      "extensions": [
+        {
+          "extension": "immutableOwner"
+        },
+        {
+          "extension": "confidentialTransferAccount",
+          "state": {
+            "actualPendingBalanceCreditCounter": 0,
+            "allowConfidentialCredits": true,
+            "allowNonConfidentialCredits": true,
+            "approved": true,
+            "availableBalance": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+            "decryptableAvailableBalance": "7KXEyzpGUH/W6J5GMf91dQMm4BrTbc5ONdIdODvLMAdlH0JQ",
+            "elgamalPubkey": "PqO1W2mlbHCgZPBRa5oEDVLejIFYhyn8aD+r/ZCaxnI=",
+            "expectedPendingBalanceCreditCounter": 0,
+            "maximumPendingBalanceCreditCounter": 65536,
+            "pendingBalanceCreditCounter": 0,
+            "pendingBalanceHi": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+            "pendingBalanceLo": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+          }
+        }
+      ],
+      "isNative": false,
+      "mint": "46uiFc9ivrSMjL4i8RVhtpRaLCJPgw49GZxM2ZVkyMvf",
+      "owner": "GRmJQNjhdp52fc14m2tUVyiNyedJiSd1yLLeazyVjuop",
+      "state": "initialized",
+      "tokenAmount": {
+        "amount": "5000000",
+        "decimals": 6,
+        "uiAmount": 5,
+        "uiAmountString": "5"
+      }
+    },
+    "type": "account"
+  },
+  "steps": {
+    "configure": [
+      {
+        "signature": "ducoWLcdyxq5bAajSftxEfNTkggEudBZMLWwT2L9UyUguRWRVnrXPUERTFmgCbC6EuHKcH4NnQVH2dHLH8FReFd",
+        "bytes": 488,
+        "cu": 5099,
+        "err": null
+      },
+      {
+        "signature": "H8UhBqg5nT38sHty56Tbi36rT2fC3cdbLKYft9j4MFD3CYZffFRkhg8d66DSPw4Vjec8BxR29VMzUu8CsLBKne1",
+        "bytes": 280,
+        "cu": 4857,
+        "err": null
+      }
+    ],
+    "deposit": [],
+    "apply": [],
+    "transfer": [],
+    "withdraw": []
+  }
+}

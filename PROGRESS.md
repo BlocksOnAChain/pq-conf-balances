@@ -127,8 +127,44 @@ makes these vary).
 
 TODO: devnet run of `pqcb demo e2e` (localnet only tonight).
 
+Re-run after adding byte tracking (latest `e2e_localnet`): apply 75 txs / 88,813 B on the wire /
+41,533 CU; transfer 74 txs (incl. channel open) / 85,025 B / 40,083 CU; withdraw 63 txs /
+73,890 B / 46,126 CU. `instructions.*.total_tx_bytes` now filled from this run.
+
+## Phase 5 — Interactive demo `/demo`: DONE on localnet (2026-12-14)
+Code: `apps/web/src/app/demo/page.tsx`, `apps/web/src/components/demo/scenes.tsx`,
+`apps/web/src/lib/demo/session.ts`, `apps/web/src/lib/results.ts`, `apps/web/src/components/ui.tsx`,
+`bench/token2022-baseline.mjs`. Decisions: D-017.
+
+How to run:
+```
+pnpm validator      # terminal 1
+pnpm pqcb demo e2e  # once, writes .pqcb/localnet.json (attestor key + auditor shares)
+pnpm auditor        # terminal 2
+pnpm --filter @pqcb/web build && pnpm --filter @pqcb/web start   # http://127.0.0.1:3000/demo
+```
+
+Checks:
+- `pnpm --filter @pqcb/web test:demo` (headless Chrome, real localnet + service) — **PASSED**,
+  29/29 checks: connect + pool; configure (24-word backup shown); deposit; apply (18 s incl.
+  upload); transfer 250,000 (76 explorer links for chunk txs); three views: recipient 250000,
+  auditor 250000, supply check ✓; Bob apply 0 → 250,000; all 5 attacks rejected with a landed
+  failed transaction (ProofInvalid, StaleCommitment, WrongRecipient, CapExceeded, RateLimited);
+  bill shows "Projection"; Q-day labelled "Simulation"; no horizontal overflow at 375 px.
+- `pnpm --filter @pqcb/web build` — static export OK (`/demo`, `/lab`).
+
+Token-2022 baseline (`node bench/token2022-baseline.mjs <spl-token>`): configure measured
+(2 txs, 768 B, 9,956 CU); deposit/apply/transfer/withdraw **not measured** — see Blockers. The
+bill scene shows those cells as "not measured" with the error.
+
 ## Blockers
-(none yet)
+- **Token-2022 confidential-transfer baseline beyond configure.** `spl-token
+  deposit-confidential-tokens` fails on the local validator with `InstructionError(0,
+  InvalidInstructionData)`. Tried: spl-token-cli 5.5.0 (system), 5.3.0 and 5.1.0 (installed in
+  `.localenv/`); the validator's bundled Token-2022 is v7.0.0 (from the dumped program). Likely a
+  CLI/program instruction-layout mismatch; next try: load a matching Token-2022 .so with
+  `--upgradeable-program` / `--bpf-program` in `scripts/localnet.sh`, or a CLI release paired
+  with token-2022 v7.0.0. Not verified. Transfer/withdraw then fail for lack of balance.
 
 ## TODO (not blocking)
 - SBF Plonky3 verifier CU probe (D-013).

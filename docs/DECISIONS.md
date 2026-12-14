@@ -179,3 +179,20 @@ the proof.
   default build returns InvalidInstruction for it (checked by `pqcb demo forge`).
 - CI gains an `e2e-localnet` job (validator + `pqcb demo e2e|attacks|forge`). It has not been run
   on GitHub (no remote); the same commands pass locally.
+
+## D-017 — Interactive demo (Phase 5)
+- **Burner wallet, not Wallet Standard.** Wallet Standard wallets would sign v1 (4 KB)
+  transactions in the target design; the localnet has none (D-012), and every proof needs ~70
+  chunk signatures. The demo creates a burner keypair in the browser, airdrops 50 SOL on
+  localnet, and labels it "Fallback". Alice/Bob/Carol are local keypairs.
+- **Attacks land as failed transactions.** The SDK normally simulates and refuses to send a
+  failing transaction; attacks pass `landFailures: true` so the rejected transaction is sent
+  with skipPreflight and gets a signature the explorer can show.
+- **Scene 1 data** is a real Token-2022 CT account configured on the same localnet by
+  `bench/token2022-baseline.mjs`, stored in `bench/token2022-sample.json`.
+- **Scene 2 (Q-day)** is labelled "Simulation": the "today" amount is revealed from the demo's
+  own knowledge, not by breaking anything.
+- **Scene 8** reads only bench/results.json. The 4 KB / 8 KB tx counts are labelled
+  "Projection": 1 + ceil(proof_bytes / (size − 232)) + 1.
+- **Token-2022 baseline** is partly unmeasured (see PROGRESS Blockers); unmeasured cells are
+  shown as "not measured", never estimated.

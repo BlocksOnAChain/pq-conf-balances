@@ -31,6 +31,8 @@ export class PqcbTxError extends Error {
     public code: number | null,
     public logs: string[],
     public raw: unknown,
+    /** Set when the failing transaction was sent anyway (landFailures) and is on-chain. */
+    public signature?: Signature,
   ) {
     super(`${errorName}${code !== null ? ` (custom program error ${code})` : ""}`);
     this.name = "PqcbTxError";
@@ -41,6 +43,8 @@ export interface SentTx {
   signature: Signature;
   computeUnits: number;
   logs: string[];
+  /** Serialized (wire) transaction length in bytes. */
+  bytes: number;
 }
 
 /** Extract `{ InstructionError: [i, { Custom: n }] }` from an RPC error value. */
@@ -80,7 +84,11 @@ export class Sender {
   }
 
   /** Simulate (to decode errors), then send and confirm. Returns signature + CU consumed. */
-  async send(ixs: Instruction[], opts: { readCu?: boolean } = {}): Promise<SentTx> {
+  /**
+   * `landFailures`: if simulation fails, still send the transaction (skipPreflight) so the
+   * rejection is recorded on-chain with a signature (used by the attack lab), then throw.
+   */
+  async send(ixs: Instruction[], opts: { readCu?: boolean; landFailures?: boolean } = {}): Promise<SentTx> {
     const bh = await this.latestBlockhash();
     const msg = pipe(
       createTransactionMessage({ version: "legacy" }),
@@ -90,11 +98,23 @@ export class Sender {
     );
     const tx = await signTransactionMessageWithSigners(msg as never);
     const wire = getBase64EncodedWireTransaction(tx as never);
+    const bytes = Math.floor((wire.length * 3) / 4) - (wire.endsWith("==") ? 2 : wire.endsWith("=") ? 1 : 0);
     const sim = await this.rpc
       .simulateTransaction(wire, { encoding: "base64", commitment: "confirmed", replaceRecentBlockhash: false, sigVerify: false })
       .send();
     const logs = (sim.value.logs ?? []) as string[];
-    if (sim.value.err) throw describe(sim.value.err, this.programId, logs);
+    if (sim.value.err) {
+      const err = describe(sim.value.err, this.programId, logs);
+      if (opts.landFailures) {
+        try {
+          await this.sendAndConfirm(tx as never, { commitment: "confirmed", skipPreflight: true });
+        } catch {
+          /* a failed transaction is expected here */
+        }
+        err.signature = getSignatureFromTransaction(tx as never);
+      }
+      throw err;
+    }
     await this.sendAndConfirm(tx as never, { commitment: "confirmed", skipPreflight: true });
     const signature = getSignatureFromTransaction(tx as never);
     let computeUnits = Number(sim.value.unitsConsumed ?? 0);
@@ -105,7 +125,7 @@ export class Sender {
       computeUnits = Number(t?.meta?.computeUnitsConsumed ?? computeUnits);
       finalLogs = (t?.meta?.logMessages ?? logs) as string[];
     }
-    return { signature, computeUnits, logs: finalLogs };
+    return { signature, computeUnits, logs: finalLogs, bytes };
   }
 
   async getTx(signature: Signature) {
@@ -121,12 +141,13 @@ export class Sender {
    * Upload bytes into a new buffer account: 1 tx (create + init) + ceil(len / chunk) write txs,
    * sent `concurrency` at a time. Returns the buffer address and all signatures.
    */
-  async upload(kind: number, bytes: Uint8Array, chunk: number, concurrency = 8, onChunk?: (done: number, total: number, sig: Signature) => void): Promise<{ buffer: Address; signatures: Signature[] }> {
+  async upload(kind: number, bytes: Uint8Array, chunk: number, concurrency = 8, onChunk?: (done: number, total: number, sig: Signature) => void): Promise<{ buffer: Address; signatures: Signature[]; txBytes: number }> {
     const buf = await generateKeyPairSigner();
     const space = bufferSpace(bytes.length);
     const lamports = await this.rpc.getMinimumBalanceForRentExemption(BigInt(space)).send();
     const first = await this.send([createAccountIx(this.payer, buf, lamports, space, this.programId), initProofBufferIx(this.programId, this.payer, buf.address, kind, bytes.length)]);
     const sigs: Signature[] = [first.signature];
+    let txBytes = first.bytes;
     const offsets: number[] = [];
     for (let o = 0; o < bytes.length; o += chunk) offsets.push(o);
     let done = 0;
@@ -136,10 +157,11 @@ export class Sender {
         const o = offsets[next++]!;
         const r = await this.send([writeProofChunkIx(this.programId, this.payer, buf.address, o, bytes.subarray(o, Math.min(o + chunk, bytes.length)))]);
         sigs.push(r.signature);
+        txBytes += r.bytes;
         onChunk?.(++done, offsets.length, r.signature);
       }
     };
     await Promise.all(Array.from({ length: Math.min(concurrency, offsets.length) }, worker));
-    return { buffer: buf.address, signatures: sigs };
+    return { buffer: buf.address, signatures: sigs, txBytes };
   }
 }

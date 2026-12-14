@@ -19,6 +19,9 @@ importers:
       '@pqcb/sdk':
         specifier: workspace:*
         version: link:../../sdk
+      '@solana/kit':
+        specifier: 8.6.0
+        version: 8.6.0(typescript@5.9.3)
       next:
         specifier: 16.5.1
         version: 16.5.1(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

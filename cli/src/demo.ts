@@ -27,6 +27,7 @@ const log = (s = "") => console.log(s);
 
 interface Row {
   step: string;
+  txBytes?: number;
   txCount: number;
   computeUnits: number;
   proofBytes: number;
@@ -112,9 +113,9 @@ export async function e2e(): Promise<boolean> {
   const alice = await persona(s, "Alice", 5_000_000n);
   const bob = await persona(s, "Bob", 0n);
   const rows: Row[] = [];
-  const row = (step: string, r: { txCount: number; computeUnits: number; proofBytes: number; proveMs: number; signature: string }) => {
+  const row = (step: string, r: { txCount: number; computeUnits: number; proofBytes: number; proveMs: number; signature: string; txBytes?: number }) => {
     rows.push({ step, ...r, signature: r.signature });
-    log(`  ✓ ${step}: ${r.txCount} txs, ${fmt(r.computeUnits)} CU${r.proofBytes ? `, proof ${fmt(r.proofBytes)} B, proved in ${fmt(Math.round(r.proveMs))} ms` : ""}`);
+    log(`  ✓ ${step}: ${r.txCount} txs${r.txBytes ? ` (${fmt(r.txBytes)} B)` : ""}, ${fmt(r.computeUnits)} CU${r.proofBytes ? `, proof ${fmt(r.proofBytes)} B, proved in ${fmt(Math.round(r.proveMs))} ms` : ""}`);
     log(`    ${explorerTx(r.signature)}`);
   };
   row("configure", { txCount: alice.configure.txCount, computeUnits: alice.configure.computeUnits, proofBytes: 0, proveMs: 0, signature: alice.configure.signature });
@@ -124,7 +125,9 @@ export async function e2e(): Promise<boolean> {
   row("apply (deposit)", await s.client.applyPending({ account: alice.handle }));
 
   log("3. Confidential transfer 250,000 Alice → Bob");
-  row("transfer", await s.client.transfer({ from: alice.handle, owner: alice.owner, to: bob.handle.address, amount: 250_000n }));
+  const tr = await s.client.transfer({ from: alice.handle, owner: alice.owner, to: bob.handle.address, amount: 250_000n });
+  row("transfer", tr);
+  log(`    (includes ${tr.channelTxCount} txs to open the Alice→Bob channel, once per counterparty)`);
 
   log("4. Bob applies the pending note");
   const bApply = await s.client.applyPending({ account: bob.handle });
@@ -164,9 +167,20 @@ export async function e2e(): Promise<boolean> {
       generated_at: new Date().toISOString(),
       source: "pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave 3.1.14), legacy 1,232-byte txs, WASM prover in Node",
       verification: VERIFICATION_LABEL,
-      steps: rows.map((r) => ({ step: r.step, tx_count: r.txCount, compute_units: r.computeUnits, proof_bytes: r.proofBytes, prove_ms_wasm_node: Math.round(r.proveMs) })),
+      steps: rows.map((r) => ({ step: r.step, tx_count: r.txCount, total_tx_bytes: r.txBytes ?? null, compute_units: r.computeUnits, proof_bytes: r.proofBytes, prove_ms_wasm_node: Math.round(r.proveMs) })),
+      transfer_channel_open_tx_count: tr.channelTxCount,
       reconcile_ok: rec.ok,
     };
+    // SPEC schema fields per instruction (cu = the instruction's own transaction, which carries
+    // the attestation check — not a Plonky3 verifier, D-013).
+    const ins = (res.instructions ?? {}) as Record<string, Record<string, unknown>>;
+    const put = (k: string, r: Row, extraTx = 0, extraBytes = 0) => {
+      ins[k] = { ...(ins[k] ?? {}), tx_count: r.txCount - extraTx, total_tx_bytes: (r.txBytes ?? 0) - extraBytes, verify_cu: r.computeUnits, verify_cu_note: "attestation check (D-013)", cluster: "localnet" };
+    };
+    put("apply", rows.find((r) => r.step === "apply (note)")!);
+    put("withdraw", rows.find((r) => r.step === "withdraw")!);
+    put("transfer", rows.find((r) => r.step === "transfer")!, tr.channelTxCount, tr.channelTxBytes);
+    res.instructions = ins;
     writeFileSync(resultsPath, JSON.stringify(res, null, 2) + "\n");
   }
   return ok;
