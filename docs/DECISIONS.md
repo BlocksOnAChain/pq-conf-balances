@@ -196,3 +196,23 @@ the proof.
   "Projection": 1 + ceil(proof_bytes / (size − 232)) + 1.
 - **Token-2022 baseline** is partly unmeasured (see PROGRESS Blockers); unmeasured cells are
   shown as "not measured", never estimated.
+
+## D-018 — Landing page (Phase 6)
+- **CSS animations instead of Framer Motion**, and **plain Tailwind components instead of
+  shadcn/ui**. The page is a server component with no client JS of its own, which keeps
+  Lighthouse at 100; all motion is disabled under `prefers-reduced-motion` by one global rule.
+- **Fonts:** Geist/Inter and JetBrains Mono are named first in the font stacks but not bundled
+  (no network font fetch at build or runtime); system fonts are the fallback.
+- **Roadmap phases** (Containment, Design, Build, Audit, Launch) and gates are taken from the
+  research paper §8 text and the design doc's open items; the paper's Figure 2 diagram is not
+  in the markdown, so names may differ from it.
+- **"No hard-coded numbers"** is enforced by `test:landing`: the live-numbers band must equal
+  results.json values, and page.tsx may not contain unit-suffixed numeric literals. Protocol
+  transaction sizes (1,232 / 4,096 / 8,192 bytes) are named parameters in `lib/results.ts`.
+- **Comparison table**: Token-2022 transfer bytes/CU show "not measured on this localnet"
+  (see PROGRESS Blockers). The "today's design uses fewer bytes" sentence is from SPEC §8.7.
+- **Repository link**: there is no public remote, so the page points to the README quick start
+  instead of a URL.
+- Lighthouse runs through its Node API against the static export, with the official mobile
+  default and `desktop-config.js` presets; scores are written to results.json
+  `landing_lighthouse`.

@@ -2108,5 +2108,24 @@
     "withdraw": {
       "error": "Error: InsufficientFunds"
     }
+  },
+  "landing_lighthouse": {
+    "measured_at": "2026-12-14T20:38:27.112Z",
+    "browser": "Chrome/148.0.7778.168",
+    "scores": {
+      "mobile": {
+        "performance": 100,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "desktop": {
+        "performance": 100,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      }
+    },
+    "source": "apps/web/scripts/landing-test.mjs (static export, local server)"
   }
 }
