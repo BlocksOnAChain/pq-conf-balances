@@ -1,0 +1,89 @@
+//! Transfer: replace the sender's C, append cm to the recipient's pending chain, log payloads.
+//! data: c_old [32] | c_new [32] | cm [32] | ct_aud [48] | recipient [32] | payload_len u16 | payload
+//! accounts: 0 mint_config | 1 sender account (w) | 2 recipient account (w) | 3 proof buffer (w)
+//!           | 4 payer (w) | 5 instructions sysvar
+//!
+//! `c_old` and `recipient` are the values the proof was made for; they are checked against the
+//! accounts first so a replay reports StaleCommitment and a redirect reports WrongRecipient.
+
+use solana_program::{account_info::AccountInfo, entrypoint::ProgramResult, keccak, pubkey::Pubkey};
+
+use crate::error::PqcbError;
+use crate::state::*;
+use crate::util::*;
+use crate::verifier::*;
+
+pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> ProgramResult {
+    let mut r = Rd::new(data);
+    let c_old = r.b32()?;
+    let c_new = r.b32()?;
+    let cm = r.b32()?;
+    let ct: [u8; 48] = r.take(48)?.try_into().unwrap();
+    let claimed_recipient = Pubkey::new_from_array(r.b32()?);
+    let plen = r.u16()? as usize;
+    let payload = r.take(plen)?;
+
+    let it = &mut accounts.iter();
+    let mint_cfg = next(it)?;
+    let sender = next(it)?;
+    let recipient = next(it)?;
+    let buf = next(it)?;
+    let payer = next(it)?;
+    let ix_sysvar = next(it)?;
+    let m = load_mint(mint_cfg, program_id)?;
+    let mut s = load_acct(sender, program_id, mint_cfg.key)?;
+    let mut t = load_acct(recipient, program_id, mint_cfg.key)?;
+    if sender.key == recipient.key {
+        return Err(PqcbError::InvalidAccount.into());
+    }
+    if s.frozen() || t.frozen() {
+        return Err(PqcbError::AccountFrozen.into());
+    }
+    if !s.approved() || !t.approved() {
+        return Err(PqcbError::NotApproved.into());
+    }
+    if t.credits_disabled() {
+        return Err(PqcbError::ConfidentialCreditsDisabled.into());
+    }
+    if s.auditor_epoch != m.auditor_epoch {
+        return Err(PqcbError::EpochMismatch.into());
+    }
+    if c_old != s.c {
+        return Err(PqcbError::StaleCommitment.into());
+    }
+    if claimed_recipient != *recipient.key {
+        return Err(PqcbError::WrongRecipient.into());
+    }
+    if t.pending_count >= MAX_PENDING {
+        return Err(PqcbError::PendingFull.into());
+    }
+    if !canonical(&c_new) || !canonical(&cm) || !canonical(&ct) {
+        return Err(PqcbError::InvalidCommitment.into());
+    }
+    let (buf_payer, proof_hash) = buffer_digest(buf, program_id, buffer_kind::TRANSFER)?;
+
+    // Public values in circuit order: C_old, C_new, K, cm, A, ct_aud, ctx.
+    let ctx = ctx_digest(program_id, &m.underlying_mint, buffer_kind::TRANSFER, recipient.key, m.auditor_epoch);
+    let mut pubs = Vec::with_capacity(60 * 4);
+    pubs.extend_from_slice(&s.c);
+    pubs.extend_from_slice(&c_new);
+    pubs.extend_from_slice(&s.k);
+    pubs.extend_from_slice(&cm);
+    pubs.extend_from_slice(&s.a);
+    pubs.extend_from_slice(&ct);
+    pubs.extend_from_slice(&ctx);
+    let msg = attestation_message_from_hash(program_id, buffer_kind::TRANSFER, &proof_hash, &pubs);
+    check_attestation(ix_sysvar, &m.attestor, &msg)?;
+
+    let pending_index = t.applied_count + t.pending_count;
+    s.c = c_new;
+    t.p = keccak::hashv(&[&t.p, &cm]).to_bytes();
+    t.pending_count += 1;
+    save_acct(sender, &s)?;
+    save_acct(recipient, &t)?;
+    emit(
+        event::TRANSFERRED,
+        &[sender.key.as_ref(), recipient.key.as_ref(), &c_old, &c_new, &cm, &pending_index.to_le_bytes(), &ct, payload],
+    );
+    close_buffer(buf, payer, &buf_payer)
+}

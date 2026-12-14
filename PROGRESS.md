@@ -45,5 +45,33 @@ Prove time is dominated by the 20-bit grinding (random), so it varies run to run
 Sweep range: transfer 64.6 KB (best) to ~98 KB (blowup 16, arity 2). These are well above the
 design doc's 10–40 KB estimate (D-010).
 
+## Phase 2 — Program and verifier: DONE (2026-12-14), verification = SPEC §10 fallback
+Code: `programs/pqcb/src/{lib,error,state,util}.rs`, `instructions/*` (18 instructions),
+`verifier/mod.rs`. Test: `programs/pqcb/tests/flow.rs` (LiteSVM 0.18.4, real Plonky3 proofs,
+real SBF build). Decisions: D-012 (deviations), D-013 (attestation fallback).
+
+Checks:
+- `cargo build-sbf --manifest-path programs/pqcb/Cargo.toml` — ok (target/deploy/pqcb_program.so)
+- `cargo test -p pqcb-program --release` — 2/2 pass. Full flow: init mint → configure
+  Alice/Bob/Carol → auditor channels → deposit 1,000,000 → apply → transfer 250,000 → Bob
+  apply (b = 250,000) → withdraw 40,000 (vault 960,000) → second transfer → freeze.
+- Attack lab, each rejected with the right error:
+  1 tampered proof byte → ProofInvalid (attestor also refuses to sign it);
+  2 replayed transfer → StaleCommitment; 3 redirect to Carol → WrongRecipient (and rewriting
+  the claimed recipient → ProofInvalid); 4 drain 2,000,000 → CapExceeded (garbage proof);
+  5 withdraw 20,000 when 8,000 left in the hour → RateLimited. Plus frozen → AccountFrozen.
+- `cargo clippy --workspace --all-targets --release -- -D warnings` — clean (only cargo's
+  unused-workspace-dependency notices).
+
+Measured CU (LiteSVM, bench/results.json `onchain.cu`): InitializeMint 12,150;
+ConfigureAccount 9,033; OpenAuditorChannel 4,204; Deposit 5,344; ApplyPendingBalance ~40.7k;
+Transfer ~40.4k; Withdraw ~44.2k; WriteProofChunk 762; Freeze 2,132. These include the
+Ed25519-attestation check, NOT a Plonky3 verifier. Transactions per proof at 1,232 bytes:
+transfer 71, apply 74, withdraw 62 (vary with proof size).
+
 ## Blockers
 (none yet)
+
+## TODO (not blocking)
+- SBF Plonky3 verifier CU probe (D-013).
+- Devnet deploy (Phase 8): skipped tonight per instructions (localnet only).

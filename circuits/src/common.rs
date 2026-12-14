@@ -113,3 +113,18 @@ pub fn bytes_to_digest(b: &[u8; 32]) -> Option<Digest> {
 pub fn zero_balance_commitment() -> Digest {
     commit_balance(0, &[F::ZERO; 8])
 }
+
+/// Bytes of `zero_balance_commitment()`; hardcoded in the program as `ZERO_COMMITMENT`.
+pub const ZERO_COMMITMENT_BYTES: [u8; 32] = [
+    197, 162, 206, 12, 255, 30, 174, 73, 253, 13, 136, 96, 57, 111, 197, 79, 193, 43, 85, 64, 204,
+    183, 210, 102, 11, 40, 113, 104, 23, 153, 157, 43,
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn zero_commitment_constant() {
+        assert_eq!(elems_to_bytes(&zero_balance_commitment()), ZERO_COMMITMENT_BYTES);
+    }
+}

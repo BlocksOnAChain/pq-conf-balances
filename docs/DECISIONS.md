@@ -80,3 +80,43 @@ were not swept (time); BabyBear quartic extension gives a ~124-bit challenge fie
 `apps/web/next.config.mjs` sets `turbopack.root` and `outputFileTracingRoot` to the repo root,
 because pnpm symlinks `next` into the root `node_modules/.pnpm` store and Turbopack otherwise
 refuses to resolve it.
+
+## D-012 — Program deviations from SPEC (Phase 2)
+- **Proof buffers are client-created keypair accounts**, not PDAs: a PDA must be created by
+  CPI to the System Program, which caps allocation at 10 KiB per call, and proofs are ~60–73 KB.
+  The client creates the account (owner = pqcb program, space = 49 + len) and calls
+  `InitProofBuffer`; `close` refunds the payer recorded in the header.
+- **Viewing keys and channel payloads are uploaded through buffers** (kinds KEYS/CHANNEL):
+  ML-KEM-768 public key (1,184 B) + X25519 (32 B) does not fit a 1,232-byte legacy transaction.
+- **Extra MintConfig fields:** `authority`, `attestor`, `vault_bump`, `decimals`.
+- **Authorities are plain keypairs** (freeze/approve/update): SPEC fallback "Authority:
+  classical keypair (localnet)". No timelock.
+- **Legacy 1,232-byte transactions.** The local Agave 3.1.14 validator has no larger-transaction
+  feature, so proofs upload in 1,000-byte chunks: measured 62–74 transactions per proof
+  (bench/results.json `onchain.tx_count_legacy_1232`). Any 4 KB / 8 KB transaction figure shown
+  in UI/docs is a **projection** (bytes ÷ size), labelled as such.
+- **Cap and rate-limit checks run before the proof is read**, so they hold even against a
+  forged proof (attack lab #4 uses a 64-byte garbage proof and still gets CapExceeded).
+- **Deposits are public** (`pending_deposits` on the account; the amount is visible in the
+  token transfer anyway) and are folded into the next Apply proof as a public input.
+- **Proof bytes are hashed in place** (keccak over the buffer data): copying a 70 KB proof
+  onto the 32 KiB SBF heap fails with "memory allocation failed" (seen in the LiteSVM run).
+
+## D-013 — On-chain verification: SPEC §10 last fallback (off-chain attestation, demo only)
+The program does **not** run the Plonky3 verifier. An attestor key (set in `InitializeMint`)
+verifies the proof off-chain with the full Plonky3 verifier and signs
+`keccak("pqcb/attest/v1" ‖ program ‖ kind ‖ keccak(proof) ‖ public inputs)`. The program checks
+that signature via the Ed25519 precompile + instructions sysvar, recomputes keccak(proof) from
+the uploaded buffer, and builds the public inputs itself from on-chain state (C, K, A, epoch,
+recipient/destination binding). Every UI/doc surface must say
+"Verification: off-chain attestation (demo only)".
+Why: an SBF port of the p3 verifier (FRI over a quartic extension, 22 queries × several Merkle
+trees, Poseidon2 constraint evaluation at the out-of-domain point) was not attempted tonight;
+its CU cost is **unmeasured**. The SPEC's first fallback (split across 2 transactions) also
+needs that port.
+TODO: compile the p3-uni-stark verifier for the withdraw circuit to SBF, run it in LiteSVM
+with a 1.4 M CU limit and a 256 KiB heap frame, and record the CU. That number decides whether
+1-tx, 2-tx or multi-tx verification is feasible.
+Trust consequence: the attestor can forge state transitions; it cannot take more from the
+vault than the cap and rate limit allow, because those are enforced on-chain independently of
+the proof.
