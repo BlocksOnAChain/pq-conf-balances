@@ -24,6 +24,7 @@ import { decodeAmountAndRand, type PqcbCore, type ProofOut } from "./core.js";
 import { parseEvents, type PqcbEvent } from "./events.js";
 import {
   applyPendingBalanceIx,
+  closeAccountIx,
   configureAccountIx,
   depositIx,
   freezeIx,
@@ -157,6 +158,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
 
   const client = {
     core,
+    rpc,
     programId,
     store,
     sender: tx,
@@ -400,11 +402,12 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       return { ...res, signatures: [...chSigs, ...res.signatures], txCount: res.txCount + chSigs.length, txBytes: res.txBytes + ch.txBytes, channelTxCount: chSigs.length, channelTxBytes: ch.txBytes, proveMs: prep.proveMs, cm: prep.args.cm };
     },
 
-    async prepareWithdraw(a: { account: Address | AccountHandle; amount: bigint; destination: Address }) {
+    async prepareWithdraw(a: { account: Address | AccountHandle; amount: bigint; destination: Address; zeroRandomness?: boolean }) {
       const h = await handle(a.account);
       const m = await getMint(h.state.mintConfig);
       if (a.amount > h.balance) throw new Error("pqcb: amount above balance");
-      const rNew = core.randomElems();
+      // r' = 0 only when emptying the account for CloseAccount (C becomes the public H(0, 0)).
+      const rNew = a.zeroRandomness ? new Uint32Array(8) : core.randomElems();
       const ctx = core.ctxDigest(addrBytes(programId), addrBytes(m.underlyingMint), BUFFER_KIND.withdraw, addrBytes(a.destination), 0);
       const t0 = performance.now();
       const out = await prover.withdraw({ sk: core.spendKey(h.seed), b: h.balance, r: h.r, v: a.amount, rNew, ctx });
@@ -425,14 +428,30 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     },
 
     /** Withdraw to a token account. Cap (W + v ≤ D) and rate limit are checked on-chain first. */
-    async withdraw(a: { account: Address | AccountHandle; amount: bigint; destination: Address; onProgress?: Progress }): Promise<WriteResult> {
+    async withdraw(a: { account: Address | AccountHandle; amount: bigint; destination: Address; onProgress?: Progress; zeroRandomness?: boolean }): Promise<WriteResult> {
       const h = await handle(a.account);
       a.onProgress?.("prove", 0);
-      const prep = await client.prepareWithdraw({ account: h, amount: a.amount, destination: a.destination });
+      const prep = await client.prepareWithdraw({ account: h, amount: a.amount, destination: a.destination, zeroRandomness: a.zeroRandomness });
       const res = await attestAndSubmit("withdraw", prep.out, (buffer) => withdrawIx(programId, { ...prep.args, buffer, payer: cfg.payer.address }), a.onProgress);
       h.setOpening(h.balance - a.amount, prep.rNew);
       await saveAccount(store, h);
       return { ...res, proveMs: prep.proveMs };
+    },
+
+    /**
+     * Close an account: withdraws any remaining balance to `destination` with r' = 0 (so C is
+     * the public commitment H(0, 0)), then closes it and returns the rent to `rentDestination`.
+     * Apply pending notes and deposits first; the program rejects the close otherwise (NotEmpty).
+     */
+    async closeAccount(a: { account: Address | AccountHandle; owner: TransactionSigner; destination: Address; rentDestination?: Address }) {
+      const h = await handle(a.account);
+      let withdrawResult: WriteResult | null = null;
+      const zero = core.zeroCommitment();
+      if (h.balance > 0n || !eq(core.commitBalance(h.balance, h.r), zero)) {
+        withdrawResult = await client.withdraw({ account: h, amount: h.balance, destination: a.destination, zeroRandomness: true });
+      }
+      const r = await tx.send([closeAccountIx(programId, a.owner, h.address, a.rentDestination ?? a.owner.address)], { readCu: true });
+      return { signature: r.signature, computeUnits: r.computeUnits, bytes: r.bytes, withdraw: withdrawResult };
     },
 
     /** Balance decrypted locally, checked against the on-chain commitment. */

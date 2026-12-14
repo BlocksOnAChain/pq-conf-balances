@@ -2441,6 +2441,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pqcb-client"
+version = "0.1.0"
+dependencies = [
+ "p3-field",
+ "pqcb-circuits",
+ "pqcb-crypto",
+ "pqcb-program",
+ "solana-program",
+]
+
+[[package]]
 name = "pqcb-crypto"
 version = "0.1.0"
 dependencies = [

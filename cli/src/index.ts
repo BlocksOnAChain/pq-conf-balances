@@ -11,10 +11,13 @@ import { PQCB_BADGE, createAuditor } from "@pqcb/sdk";
 import { loadNodeCore } from "@pqcb/sdk/node";
 import { attacks, e2e, forge } from "./demo.js";
 import { auditorSeed, readState, rpcs } from "./env.js";
+import { ops } from "./ops.js";
 
 const [cmd, sub] = process.argv.slice(2);
 
 async function main(): Promise<number> {
+  const op = await ops(process.argv.slice(2));
+  if (op !== null) return op;
   if (cmd === "demo" && sub === "e2e") return (await e2e()) ? 0 : 1;
   if (cmd === "demo" && sub === "attacks") return (await attacks()) ? 0 : 1;
   if (cmd === "demo" && sub === "forge") return (await forge()) ? 0 : 1;
@@ -28,7 +31,7 @@ async function main(): Promise<number> {
     console.log(JSON.stringify(r, (_k, v) => (typeof v === "bigint" ? v.toString() : v instanceof Uint8Array ? undefined : v), 2));
     return r.ok ? 0 : 1;
   }
-  console.log(`pqcb CLI — ${PQCB_BADGE}\n\nusage:\n  pqcb demo e2e | demo attacks | demo forge\n  pqcb reconcile`);
+  console.log(`pqcb CLI — ${PQCB_BADGE}\n\nusage:\n  pqcb mint create [--rate-limit-bps 500]\n  pqcb account create <name> [--tokens N]\n  pqcb deposit <name> <amount>\n  pqcb apply <name>\n  pqcb transfer <from> <to> <amount>\n  pqcb withdraw <name> <amount>\n  pqcb balance <name>\n  pqcb audit\n  pqcb account close <name>\n  pqcb demo e2e | demo attacks | demo forge\n  pqcb reconcile`);
   return cmd ? 2 : 0;
 }
 

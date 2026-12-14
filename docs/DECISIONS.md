@@ -197,6 +197,35 @@ the proof.
 - **Token-2022 baseline** is partly unmeasured (see PROGRESS Blockers); unmeasured cells are
   shown as "not measured", never estimated.
 
+## D-019 — Docs site (Phase 7)
+- **One static site.** `apps/docs` is a Next.js static export with `basePath: "/docs"`;
+  `pnpm build:site` builds web + docs and copies the docs export into `apps/web/out/docs`
+  (`scripts/merge-site.mjs`), so `/`, `/demo` and `/docs` are served together.
+- **Content is markdown** (`apps/docs/content/**.md`) rendered at build time with `marked`, plus
+  directives: `{{tabs:x}}` (code tabs), `{{cost:x}}` / `{{costs}}` / `{{config}}` (tables bound
+  to bench/results.json) and `{{errors}}` (parsed from `programs/pqcb/src/error.rs`). Content
+  files contain no measured numbers. The design doc and research paper are rendered from
+  `docs/design/*.md`. Mermaid renders client-side (loaded only on pages that have a diagram).
+- **Code tabs come from tested files**, never from inline snippets:
+  TypeScript `apps/docs/examples/ts/guides.ts` (typechecked in the ts job, run end to end on
+  localnet in the e2e job via `run-all.ts`), Rust `clients/rust/examples/*.rs` (each proves,
+  verifies and builds instructions; run in the rust job), CLI `apps/docs/examples/cli/guides.sh`
+  (run on localnet in the e2e job). The renderer extracts `docs:<name>:start/end` regions.
+- **New: `clients/rust` (`pqcb-client`)**, a Rust client (instruction builders, PDAs, native
+  proving) so the Rust tabs show real, compiled code. Not in SPEC's repo layout.
+- **New CLI commands** (`pqcb mint create`, `account create|close`, `deposit`, `apply`,
+  `transfer`, `withdraw`, `balance`, `audit`) so each guide has a real CLI tab. State in
+  `.pqcb/cli.json`.
+- **New SDK method `closeAccount`**: withdraws the remaining balance with r' = 0 (so C becomes
+  the public H(0, 0) that CloseAccount requires), then closes. `withdraw` gained an internal
+  `zeroRandomness` flag for this. The docs example empties Bob's account by transferring back
+  first, because withdrawing 250,000 from a 960,000 pool at 500 bps/hour is (correctly)
+  `RateLimited`.
+- **TypeDoc** HTML for `@pqcb/sdk` is generated into `/docs/sdk-api/` on every docs build.
+- **CloseAccount cost** is not in bench/results.json yet; the guide says "not measured".
+- **Responsible disclosure** has no contact address yet (no public repository); the page says a
+  contact will be listed in the README before publication.
+
 ## D-018 — Landing page (Phase 6)
 - **CSS animations instead of Framer Motion**, and **plain Tailwind components instead of
   shadcn/ui**. The page is a server component with no client JS of its own, which keeps

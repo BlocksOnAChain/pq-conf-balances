@@ -1,0 +1,26 @@
+# Errors
+
+{{errors}}
+
+## Meaning
+
+| Name | Meaning |
+| --- | --- |
+| `StaleCommitment` | The instruction's c_old is not the account's current C: a replay, or another update landed first. Re-read and re-prove. |
+| `ProofInvalid` | The attestation does not cover this proof and these public inputs (localnet fallback). |
+| `BufferIncomplete` | The proof buffer has fewer bytes written than declared. |
+| `WrongMint` | An account belongs to a different pool or mint. |
+| `WrongRecipient` | The proof was made for a different recipient (or destination). |
+| `CapExceeded` | A withdrawal would make W exceed D. |
+| `RateLimited` | A withdrawal would exceed this window's share of the pool. |
+| `AccountFrozen` | The account is frozen. |
+| `NotApproved` | The pool requires approval and the account is not approved. |
+| `ConfidentialCreditsDisabled` | The recipient has disabled incoming confidential transfers. |
+| `EpochMismatch` | The sender's auditor channel is for an old epoch, or a channel is opened for the wrong epoch. |
+| `PendingFull` | The recipient already has 8 pending notes. |
+| `InvalidInstruction` | Malformed instruction data, or an unknown tag (including the test-only tag 200 on the default build). |
+| `InvalidAccount` | An account is not the expected PDA, owner or type. |
+| `Unauthorized` | The wrong signer. |
+| `NotEmpty` | CloseAccount on an account whose C is not H(0, 0) or that has pending items. |
+| `InvalidCommitment` | A commitment or ciphertext word is not a canonical field element, or the pending chain does not match. |
+| `Overflow` | An arithmetic overflow in a public counter. |

@@ -5,6 +5,7 @@ members = [
   "crypto",
   "prover",
   "programs/pqcb",
+  "clients/rust",
   "bench",
 ]
 
@@ -18,7 +19,6 @@ publish = false
 # Plonky3 — pinned to the latest stable release at build time (0.8.0, 2026-09-23). See docs/DECISIONS.md D-002.
 p3-air = { version = "=0.8.0", default-features = false }
 p3-baby-bear = { version = "=0.8.0", default-features = false }
-p3-koala-bear = { version = "=0.8.0", default-features = false }
 p3-challenger = { version = "=0.8.0", default-features = false }
 p3-commit = { version = "=0.8.0", default-features = false }
 p3-dft = { version = "=0.8.0", default-features = false }
@@ -40,8 +40,6 @@ aes-gcm = "0.10"
 hkdf = "0.12"
 sha2 = "0.10"
 sha3 = "0.10"
-rand = "0.8"
-rand_core = "0.6"
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

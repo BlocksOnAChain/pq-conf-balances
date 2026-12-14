@@ -1,0 +1,30 @@
+# Migrating from Token-2022 Confidential Transfers
+
+PQCB keeps the Token-2022 Confidential Transfer flow, so most integration code maps one to one. What changes is the cryptography, the transaction count, and who holds what.
+
+## Concept mapping
+
+| Token-2022 CT | PQCB |
+| --- | --- |
+| ElGamal keypair derived from a signature | Seed → spend key, ML-KEM-768 + X25519 viewing key, per-epoch auditor key |
+| `available_balance`, `decryptable_available_balance` | One commitment C = H(b, r); the wallet keeps (b, r) |
+| `pending_balance_lo/hi`, credit counter | Keccak chain of note commitments, at most 8 pending |
+| Proof context state accounts | Proof buffers (keypair accounts, uploaded in chunks) |
+| Zero-knowledge proof program (on-chain sigma/range proofs) | One STARK per instruction (on localnet: off-chain attestation) |
+| Auditor ElGamal key on the mint | Auditor key hash + epoch on the pool; per-account auditor channel |
+
+## Steps for a token issuer
+
+1. Create a PQCB pool for the existing mint ([Create a mint](/docs/guides/create-mint/)). The pool wraps the mint: it holds tokens in a vault, so the Token-2022 mint itself is not changed.
+2. Holders withdraw from Token-2022 confidential balances to their public balance (`withdraw-confidential-tokens`), then deposit into PQCB.
+3. Until everyone has moved, contain the old exposure: cap the value held in Token-2022 confidential balances, rotate auditor keys, move authorities to post-quantum accounts.
+
+## Steps for a wallet
+
+- Replace ElGamal key derivation with seed generation and backup ([Create an account](/docs/guides/create-account/)).
+- Replace local decryption of `decryptable_available_balance` with the stored opening and `getBalance` (which checks it against C).
+- Expect many more transactions per transfer (proof upload); show progress (`onProgress`).
+
+## What gets worse
+
+Proofs are tens of kilobytes, not hundreds of bytes, so a transfer takes many transactions today. See [Costs and limits](/docs/concepts/costs-and-limits/). This is the price of privacy and soundness that survive a quantum computer.

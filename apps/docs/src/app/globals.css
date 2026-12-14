@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #0a0a12;
+  --fg: #e8e8f0;
+  --muted: #b8b8c8;
+  --line: rgba(255, 255, 255, 0.12);
+  --accent: #5eead4;
+  --violet: #a78bfa;
+}
+html, body { background: var(--bg); color: var(--fg); }
+body { font-family: "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.6; }
+code, pre, .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+a { color: var(--accent); }
+
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 1rem; top: 1rem; background: #111; padding: 0.5rem; z-index: 50; }
+.banner { background: linear-gradient(90deg, rgba(124, 58, 237, 0.25), rgba(20, 184, 166, 0.2)); border-bottom: 1px solid var(--line); padding: 0.5rem 1rem; font-size: 0.85rem; }
+.top { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); }
+.top nav a { margin-left: 1rem; color: var(--fg); text-decoration: none; font-size: 0.9rem; }
+.brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; color: var(--fg); text-decoration: none; }
+.logo { width: 1.1rem; height: 1.1rem; border-radius: 0.3rem; background: linear-gradient(135deg, #8b5cf6, #2dd4bf); display: inline-block; }
+
+.shell { display: grid; grid-template-columns: 1fr; max-width: 84rem; margin: 0 auto; }
+@media (min-width: 900px) { .shell { grid-template-columns: 16rem 1fr; } }
+.side { padding: 1rem; border-right: 1px solid var(--line); font-size: 0.9rem; }
+@media (max-width: 899px) { .side { border-right: 0; border-bottom: 1px solid var(--line); } }
+.side ul { list-style: none; padding: 0; margin: 0 0 1rem; }
+.side li a { color: var(--muted); text-decoration: none; display: block; padding: 0.15rem 0; }
+.side li a:hover { color: var(--fg); }
+.side-h { text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.72rem; color: var(--accent); margin: 0.5rem 0 0.25rem; }
+main { padding: 1.5rem 1rem 4rem; min-width: 0; }
+
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+@media (min-width: 1200px) { .page { grid-template-columns: minmax(0, 1fr) 14rem; } }
+.toc { font-size: 0.82rem; position: sticky; top: 1rem; align-self: start; }
+@media (max-width: 1199px) { .toc { display: none; } }
+.toc p { color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.7rem; }
+.toc ul { list-style: none; padding: 0; }
+.toc a { color: var(--muted); text-decoration: none; }
+
+.prose { max-width: 50rem; min-width: 0; }
+.prose h1 { font-size: 2rem; font-weight: 600; margin: 0 0 1rem; line-height: 1.2; }
+.prose h2 { font-size: 1.35rem; font-weight: 600; margin: 2.2rem 0 0.7rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.prose h3 { font-size: 1.1rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
+.prose p, .prose ul, .prose ol { margin: 0.7rem 0; }
+.prose ul { list-style: disc; padding-left: 1.4rem; }
+.prose ol { list-style: decimal; padding-left: 1.4rem; }
+.prose blockquote { border-left: 3px solid var(--violet); padding-left: 1rem; color: var(--muted); }
+.prose :not(pre) > code { background: rgba(255, 255, 255, 0.07); padding: 0.1rem 0.3rem; border-radius: 0.25rem; font-size: 0.88em; overflow-wrap: anywhere; }
+.prose table { border-collapse: collapse; width: 100%; font-size: 0.88rem; margin: 0.8rem 0; }
+.prose th, .prose td { border: 1px solid var(--line); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+.prose th { background: rgba(255, 255, 255, 0.04); font-weight: 600; }
+.table-wrap, .prose div:has(> table) { overflow-x: auto; }
+pre.code { background: #0f0f1a; border: 1px solid var(--line); border-radius: 0.6rem; padding: 1rem; overflow-x: auto; font-size: 0.82rem; line-height: 1.5; }
+pre.mermaid { background: #0f0f1a; border: 1px solid var(--line); border-radius: 0.6rem; padding: 1rem; overflow-x: auto; text-align: center; }
+.tabs { margin: 1rem 0; }
+.tablist { display: flex; gap: 0.25rem; }
+.tablist button { padding: 0.35rem 0.8rem; border: 1px solid var(--line); border-bottom: 0; border-radius: 0.5rem 0.5rem 0 0; color: var(--muted); font-size: 0.85rem; cursor: pointer; }
+.tablist button.active { background: #0f0f1a; color: var(--fg); }
+.tabs pre.code { margin-top: 0; border-top-left-radius: 0; }
+.tabfile, .source { font-size: 0.78rem; color: var(--muted); }
+.label { display: inline-block; border: 1px solid rgba(251, 191, 36, 0.6); color: #fde68a; border-radius: 999px; padding: 0 0.45rem; font-size: 0.7rem; font-weight: 500; }
+.pager { display: flex; justify-content: space-between; margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 0.9rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; }
+.card { border: 1px solid var(--line); border-radius: 0.8rem; padding: 1rem; background: rgba(255, 255, 255, 0.02); }
+.card h2 { border: 0; margin: 0 0 0.5rem; padding: 0; font-size: 1.05rem; }
+.foot { border-top: 1px solid var(--line); padding: 1.5rem 1rem; display: flex; flex-wrap: wrap; gap: 1.5rem; font-size: 0.85rem; color: var(--muted); }

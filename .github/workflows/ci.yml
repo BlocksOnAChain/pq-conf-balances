@@ -17,6 +17,8 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       # The program's LiteSVM test needs the SBF build; it runs in the `sbf` job.
       - run: cargo test --workspace --release --exclude pqcb-program
+      # Docs Rust code tabs: each example proves, verifies and builds its instructions.
+      - run: node apps/docs/scripts/test-examples.mjs rust
 
   sbf:
     runs-on: ubuntu-latest
@@ -76,6 +78,27 @@ jobs:
       - run: pnpm pqcb demo attacks
       - run: pnpm pqcb demo forge
       - run: pnpm auditor reconcile
+      # Docs code tabs (TypeScript + CLI) run end to end on the same validator.
+      - run: pnpm --filter @pqcb/docs test:examples:localnet
+
+  # Landing page, demo shell and docs site: static build, Lighthouse, docs pages and links.
+  site:
+    runs-on: ubuntu-latest
+    needs: ts
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pqcb/sdk build
+      - run: pnpm build:site
+      - run: pnpm --filter @pqcb/web test:landing
+      - run: pnpm --filter @pqcb/docs test:site
 
   bench:
     runs-on: ubuntu-latest

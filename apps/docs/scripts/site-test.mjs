@@ -1,0 +1,84 @@
+// Phase 7 acceptance for the docs site (after `pnpm build:site`): every page in the nav renders
+// with the proposal banner and the footer links; guide pages follow the template and have
+// TS/Rust/CLI tabs and a cost table; Mermaid diagrams render; TypeDoc output exists; no
+// horizontal overflow at 375 px; no console errors; every internal link resolves.
+import puppeteer from "puppeteer-core";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, "../../..");
+const { serve } = await import(path.join(repo, "apps/web/scripts/serve.mjs"));
+const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const port = 3920;
+const server = await serve(port);
+const profile = path.join(repo, ".localenv/tmp/chrome-docs-profile");
+mkdirSync(profile, { recursive: true });
+const browser = await puppeteer.launch({ executablePath: chrome, headless: true, userDataDir: profile, args: ["--no-first-run"] });
+let failed = 0;
+const check = (name, ok, extra = "") => {
+  if (!ok) {
+    failed++;
+    console.log(`FAIL ${name}${extra ? ` (${extra})` : ""}`);
+  }
+  return ok;
+};
+
+const navSrc = readFileSync(path.join(repo, "apps/docs/src/lib/nav.ts"), "utf8");
+const slugs = [...navSrc.matchAll(/slug: "([^"]+)"/g)].map((m) => m[1]);
+const GUIDE_SECTIONS = ["Accounts", "Code", "On-chain vs private", "Cost", "Errors", "Next step"];
+const base = `http://127.0.0.1:${port}`;
+const links = new Set();
+try {
+  check("typedoc output", existsSync(path.join(repo, "apps/web/out/docs/sdk-api/index.html")));
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  for (const slug of ["", ...slugs]) {
+    const url = `${base}/docs/${slug ? `${slug}/` : ""}`;
+    errors.length = 0;
+    const res = await page.goto(url, { waitUntil: "networkidle0" });
+    const name = slug || "(docs home)";
+    if (!check(`${name} loads`, res?.status() === 200, String(res?.status()))) continue;
+    const text = await page.evaluate(() => document.body.innerText);
+    check(`${name} banner`, text.includes("Proposal · devnet demo · not audited"));
+    const foot = await page.$$eval("footer a", (a) => a.map((x) => x.getAttribute("href")));
+    check(`${name} footer links`, foot.includes("/docs/design/implementation-design/") && foot.includes("/docs/design/research-paper/"));
+    if (slug.startsWith("guides/")) {
+      const h2 = await page.$$eval("article h2", (h) => h.map((x) => x.textContent.trim()));
+      for (const s of GUIDE_SECTIONS) check(`${name} section "${s}"`, h2.includes(s), h2.join(" | "));
+      const tabs = await page.$$eval("[role=tab]", (t) => t.map((x) => x.textContent));
+      const want = ["TypeScript", "Rust", "CLI"];
+      check(`${name} code tabs`, want.every((w) => tabs.includes(w)), tabs.join(","));
+      check(`${name} cost from results.json`, text.includes("bench/results.json"));
+    }
+    if (slug === "overview/how-it-works") {
+      await page.waitForSelector("pre.mermaid svg", { timeout: 15000 }).catch(() => undefined);
+      const svgs = await page.$$eval("pre.mermaid svg", (s) => s.filter((x) => !x.querySelector(".error-icon") && !x.textContent.includes("Syntax error")).length);
+      check("how-it-works: two mermaid diagrams rendered without errors", svgs === 2, String(svgs));
+    }
+    for (const l of await page.$$eval("a[href^='/docs/']", (a) => a.map((x) => x.getAttribute("href")))) links.add(l.split("#")[0]);
+    check(`${name} no console errors`, errors.length === 0, errors.join(" / "));
+  }
+  for (const l of links) {
+    const r = await fetch(`${base}${l}`);
+    check(`link ${l}`, r.status === 200, String(r.status));
+  }
+  await page.setViewport({ width: 375, height: 800, isMobile: true });
+  for (const slug of ["guides/transfer", "reference/program-instructions", "concepts/costs-and-limits"]) {
+    await page.goto(`${base}/docs/${slug}/`, { waitUntil: "networkidle0" });
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(`375 px ${slug}`, over <= 1, `${over}px`);
+  }
+  console.log(`${slugs.length + 1} pages, ${links.size} internal links checked`);
+} catch (e) {
+  console.error(e);
+  failed++;
+} finally {
+  await browser.close();
+  server.close();
+}
+console.log(failed ? `DOCS SITE TEST FAILED (${failed})` : "DOCS SITE TEST PASSED");
+process.exit(failed ? 1 : 0);
