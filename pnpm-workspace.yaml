@@ -1,0 +1,6 @@
+packages:
+  - sdk
+  - cli
+  - services/auditor
+  - apps/web
+  - apps/docs

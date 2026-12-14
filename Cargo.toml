@@ -1,0 +1,55 @@
+[workspace]
+resolver = "2"
+members = [
+  "circuits",
+  "crypto",
+  "prover",
+  "programs/pqcb",
+  "bench",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+# Plonky3 — pinned to the latest stable release at build time (0.8.0, 2026-09-23). See docs/DECISIONS.md D-002.
+p3-air = { version = "=0.8.0", default-features = false }
+p3-baby-bear = { version = "=0.8.0", default-features = false }
+p3-koala-bear = { version = "=0.8.0", default-features = false }
+p3-challenger = { version = "=0.8.0", default-features = false }
+p3-commit = { version = "=0.8.0", default-features = false }
+p3-dft = { version = "=0.8.0", default-features = false }
+p3-field = { version = "=0.8.0", default-features = false }
+p3-fri = { version = "=0.8.0", default-features = false }
+p3-keccak = { version = "=0.8.0", default-features = false }
+p3-matrix = { version = "=0.8.0", default-features = false }
+p3-merkle-tree = { version = "=0.8.0", default-features = false }
+p3-poseidon2 = { version = "=0.8.0", default-features = false }
+p3-symmetric = { version = "=0.8.0", default-features = false }
+p3-uni-stark = { version = "=0.8.0", default-features = false }
+p3-util = { version = "=0.8.0", default-features = false }
+p3-sha256 = { version = "=0.8.0", default-features = false }
+
+# RustCrypto + dalek
+ml-kem = "0.2"
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+aes-gcm = "0.10"
+hkdf = "0.12"
+sha2 = "0.10"
+sha3 = "0.10"
+rand = "0.8"
+rand_core = "0.6"
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+postcard = { version = "1", features = ["alloc"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+
+[profile.bench]
+opt-level = 3

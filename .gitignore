@@ -1,0 +1,12 @@
+target/
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+.localenv/
+overnight.log
+test-ledger/
+.pnpm-store/
+prover/pkg/
+.DS_Store
