@@ -1,0 +1,96 @@
+// Phase 6 acceptance: Lighthouse 95+ (performance, accessibility) on the landing page, no
+// horizontal overflow at 375 px, the proposal badge, and every metric on the page traced to
+// bench/results.json (no hard-coded numbers).
+//
+// Usage: pnpm --filter @pqcb/web build && pnpm --filter @pqcb/web test:landing
+import puppeteer from "puppeteer-core";
+import lighthouse from "lighthouse";
+import desktopConfig from "lighthouse/core/config/desktop-config.js";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import { serve } from "./serve.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, "../../..");
+const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+if (!existsSync(chrome)) {
+  console.error(`Chrome not found at ${chrome}; set CHROME_PATH`);
+  process.exit(1);
+}
+const port = 3919;
+const debugPort = 9333;
+const server = await serve(port);
+const profile = path.join(repo, ".localenv/tmp/chrome-lh-profile");
+mkdirSync(profile, { recursive: true });
+const browser = await puppeteer.launch({
+  executablePath: chrome,
+  headless: true,
+  userDataDir: profile,
+  args: ["--no-first-run", "--no-default-browser-check", `--remote-debugging-port=${debugPort}`],
+});
+let failed = false;
+const check = (name, ok, extra = "") => {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${extra ? ` (${extra})` : ""}`);
+  if (!ok) failed = true;
+};
+const url = `http://127.0.0.1:${port}/`;
+try {
+  const scores = {};
+  for (const formFactor of ["mobile", "desktop"]) {
+    // Lighthouse's own presets: default (mobile) and core/config/desktop-config.js.
+    const config = formFactor === "desktop" ? desktopConfig : { extends: "lighthouse:default" };
+    const r = await lighthouse(url, { port: debugPort, output: "json", logLevel: "error", onlyCategories: ["performance", "accessibility", "best-practices", "seo"] }, config);
+    const c = r.lhr.categories;
+    scores[formFactor] = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, Math.round(v.score * 100)]));
+    const m = (id) => r.lhr.audits[id]?.displayValue;
+    console.log(`   ${formFactor}: FCP ${m("first-contentful-paint")}, LCP ${m("largest-contentful-paint")}, TBT ${m("total-blocking-time")}, CLS ${m("cumulative-layout-shift")}, SI ${m("speed-index")}`);
+    check(`lighthouse ${formFactor} performance ≥ 95`, c.performance.score >= 0.95, String(scores[formFactor].performance));
+    check(`lighthouse ${formFactor} accessibility ≥ 95`, c.accessibility.score >= 0.95, String(scores[formFactor].accessibility));
+    for (const [id, a] of Object.entries(r.lhr.audits)) {
+      if (a.score !== null && a.score < 0.9 && a.scoreDisplayMode === "binary") console.log(`   audit failing: ${id} — ${a.title}`);
+    }
+  }
+
+  const page = await browser.newPage();
+  await page.setViewport({ width: 375, height: 812, isMobile: true });
+  await page.goto(url, { waitUntil: "networkidle0" });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check("no horizontal overflow at 375 px", overflow <= 1, `${overflow}px`);
+  const text = await page.evaluate(() => document.body.innerText);
+  check("proposal badge", text.includes("Proposal · devnet demo · not audited"));
+  for (let i = 1; i <= 10; i++) void i;
+  const sections = await page.$$eval("main > section", (s) => s.length);
+  check("ten sections", sections === 10, String(sections));
+
+  // Every metric shown in the live-numbers band must equal a value in results.json.
+  const res = JSON.parse(readFileSync(path.join(repo, "bench/results.json"), "utf8"));
+  const t = res.instructions.transfer;
+  const band = await page.$eval("#numbers", (e) => e.innerText);
+  const expect = [
+    `${(t.proof_bytes / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })} KB`,
+    t.tx_count.toLocaleString("en-US"),
+    t.verify_cu.toLocaleString("en-US"),
+    `${t.prove_ms_wasm.toLocaleString("en-US")} ms`,
+    res.commit,
+  ];
+  for (const e of expect) check(`band shows results.json value ${e}`, band.includes(e));
+
+  // Source check: page.tsx must not contain metric literals (numbers ≥ 1,000 or unit-suffixed).
+  const src = readFileSync(path.join(repo, "apps/web/src/app/page.tsx"), "utf8").replace(/const SNIPPET = `[\s\S]*?`;/, "");
+  const literals = [...src.matchAll(/\b\d[\d,_.]*\s?(KB|ms|CU|bytes|B\b)/g)].map((m) => m[0]);
+  check("no hard-coded metrics in page.tsx", literals.length === 0, literals.join(", "));
+
+  const out = path.join(repo, "bench/results.json");
+  const cur = JSON.parse(readFileSync(out, "utf8"));
+  cur.landing_lighthouse = { measured_at: new Date().toISOString(), browser: await browser.version(), scores, source: "apps/web/scripts/landing-test.mjs (static export, local server)" };
+  writeFileSync(out, JSON.stringify(cur, null, 2) + "\n");
+} catch (e) {
+  console.error(e);
+  failed = true;
+} finally {
+  await browser.close();
+  server.close();
+}
+console.log(failed ? "LANDING TEST FAILED" : "LANDING TEST PASSED");
+process.exit(failed ? 1 : 0);

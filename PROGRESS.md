@@ -157,6 +157,19 @@ Token-2022 baseline (`node bench/token2022-baseline.mjs <spl-token>`): configure
 (2 txs, 768 B, 9,956 CU); deposit/apply/transfer/withdraw **not measured** — see Blockers. The
 bill scene shows those cells as "not measured" with the error.
 
+## Phase 6 — Landing page: DONE (2026-12-14)
+Code: `apps/web/src/app/page.tsx`, `apps/web/src/components/site.tsx`, `apps/web/src/app/globals.css`,
+`apps/web/scripts/landing-test.mjs`. Decisions: D-018.
+
+Checks (`pnpm --filter @pqcb/web build && pnpm --filter @pqcb/web test:landing`) — **PASSED**:
+- Lighthouse mobile: performance 100, accessibility 100 (FCP/LCP 1.2 s, TBT 0, CLS 0).
+- Lighthouse desktop: performance 100, accessibility 100 (FCP/LCP 0.3 s).
+- 375 px: no horizontal overflow. Proposal badge present. 10 sections.
+- Live-numbers band equals results.json (transfer proof 70.1 KB, 70 txs, 40,083 CU, 473 ms in
+  browser, commit shown); no unit-suffixed numeric literals in page.tsx.
+- Motion: CSS only, off under prefers-reduced-motion.
+Note: results.json `commit` still names the Phase 0 bench commit; Phase 8 refreshes it.
+
 ## Blockers
 - **Token-2022 confidential-transfer baseline beyond configure.** `spl-token
   deposit-confidential-tokens` fails on the local validator with `InstructionError(0,

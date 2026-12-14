@@ -29,6 +29,9 @@ export const ONCHAIN = (R as Record<string, unknown>).onchain as { cu: Record<st
 
 export const META = { generatedAt: R.generated_at as string, commit: R.commit as string, cluster: R.cluster as string, config: R.config as Record<string, unknown> };
 
+/** Protocol transaction sizes (parameters, not measurements): legacy, v1, SIMD-0742 draft. */
+export const TX_SIZE = { legacy: 1232, v1: 4096, simd0742: 8192 } as const;
+
 /** Projection only (SPEC §10: "8 KB transactions — Projection"): proof bytes / per-tx payload. */
 export function projectTxCount(proofBytes: number, txSize: number, overhead = 232): number {
   const per = txSize - overhead;
