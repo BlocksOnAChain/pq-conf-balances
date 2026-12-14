@@ -1,1 +1,357 @@
-//! pqcb prover: native library + WASM bindings for the browser.
+//! WASM bindings for the pqcb client: key derivation, hybrid channels, note sealing, Poseidon2
+//! commitments, and the Plonky3 provers. Runs in a browser Web Worker or in Node; proving never
+//! leaves the client (SPEC "Proving runs on the client only").
+//!
+//! Field elements cross the boundary as `u32` arrays (canonical BabyBear values) and digests as
+//! 32-byte arrays (8 × u32 LE). Amounts are `u64` (JS BigInt).
+
+use p3_field::{PrimeCharacteristicRing, PrimeField64};
+use pqcb_circuits::apply::{ApplyWitness, Note};
+use pqcb_circuits::common::{self as cc, Digest, Rand};
+use pqcb_circuits::params::DEFAULT_PARAMS;
+use pqcb_circuits::transfer::TransferWitness;
+use pqcb_circuits::withdraw::WithdrawWitness;
+use pqcb_circuits::{apply, config, prove_kind, transfer, verify_kind, withdraw, Kind, F};
+use pqcb_crypto as pc;
+use sha3::{Digest as _, Keccak256};
+use wasm_bindgen::prelude::*;
+
+const P: u32 = pc::P;
+
+fn err<E: core::fmt::Debug>(e: E) -> JsError {
+    JsError::new(&format!("{e:?}"))
+}
+
+fn rand_of(x: &[u32]) -> Result<Rand, JsError> {
+    if x.len() != 8 || x.iter().any(|&v| v >= P) {
+        return Err(JsError::new("expected 8 canonical field elements"));
+    }
+    Ok(core::array::from_fn(|i| F::from_u32(x[i])))
+}
+fn digest_of(b: &[u8]) -> Result<Digest, JsError> {
+    let a: [u8; 32] = b.try_into().map_err(|_| JsError::new("expected 32 bytes"))?;
+    cc::bytes_to_digest(&a).ok_or_else(|| JsError::new("non-canonical digest"))
+}
+fn u32s(x: &[F]) -> Vec<u32> {
+    x.iter().map(|e| e.as_canonical_u64() as u32).collect()
+}
+fn pubs_bytes(p: &[F]) -> Vec<u8> {
+    p.iter().flat_map(|x| (x.as_canonical_u64() as u32).to_le_bytes()).collect()
+}
+fn pubs_of(b: &[u8]) -> Result<Vec<F>, JsError> {
+    if !b.len().is_multiple_of(4) {
+        return Err(JsError::new("public inputs must be u32 words"));
+    }
+    b.chunks(4)
+        .map(|w| {
+            let v = u32::from_le_bytes(w.try_into().unwrap());
+            if v >= P {
+                Err(JsError::new("non-canonical public input"))
+            } else {
+                Ok(F::from_u32(v))
+            }
+        })
+        .collect()
+}
+fn arr32(b: &[u8]) -> Result<[u8; 32], JsError> {
+    b.try_into().map_err(|_| JsError::new("expected 32 bytes"))
+}
+fn kind_of(k: &str) -> Result<Kind, JsError> {
+    match k {
+        "transfer" => Ok(Kind::Transfer),
+        "apply" => Ok(Kind::Apply),
+        "withdraw" => Ok(Kind::Withdraw),
+        _ => Err(JsError::new("kind must be transfer | apply | withdraw")),
+    }
+}
+
+// ------------------------------------------------------------------ keys and backup
+
+#[wasm_bindgen(js_name = newSeed)]
+pub fn new_seed() -> Vec<u8> {
+    pc::new_seed().to_vec()
+}
+
+#[wasm_bindgen(js_name = seedToWords)]
+pub fn seed_to_words(seed: &[u8]) -> Result<String, JsError> {
+    Ok(pc::seed_to_words(&arr32(seed)?))
+}
+
+#[wasm_bindgen(js_name = wordsToSeed)]
+pub fn words_to_seed(words: &str) -> Result<Vec<u8>, JsError> {
+    Ok(pc::words_to_seed(words).map_err(err)?.to_vec())
+}
+
+#[wasm_bindgen(js_name = spendKey)]
+pub fn spend_key(seed: &[u8]) -> Result<Vec<u32>, JsError> {
+    Ok(pc::spend_key(&arr32(seed)?).to_vec())
+}
+
+/// K = H(sk), 32 bytes.
+#[wasm_bindgen(js_name = spendKeyCommitment)]
+pub fn spend_key_commitment(sk: &[u32]) -> Result<Vec<u8>, JsError> {
+    Ok(cc::elems_to_bytes(&cc::spend_key_commitment(&rand_of(sk)?)).to_vec())
+}
+
+#[wasm_bindgen(js_name = auditorKey)]
+pub fn auditor_key(seed: &[u8], mint: &[u8], epoch: u32) -> Result<Vec<u32>, JsError> {
+    Ok(pc::auditor_key(&arr32(seed)?, &arr32(mint)?, epoch).to_vec())
+}
+
+/// A = H(k_a), 32 bytes.
+#[wasm_bindgen(js_name = auditorKeyCommitment)]
+pub fn auditor_key_commitment(ka: &[u32]) -> Result<Vec<u8>, JsError> {
+    Ok(cc::elems_to_bytes(&cc::auditor_key_commitment(&rand_of(ka)?)).to_vec())
+}
+
+/// Viewing public key (ML-KEM-768 ek ‖ X25519 pk), 1,216 bytes.
+#[wasm_bindgen(js_name = viewPublicKey)]
+pub fn view_public_key(seed: &[u8]) -> Vec<u8> {
+    pc::ViewKeys::derive(seed).public()
+}
+
+#[wasm_bindgen(js_name = randomElems)]
+pub fn random_elems() -> Vec<u32> {
+    pc::random_elems().to_vec()
+}
+
+// ------------------------------------------------------------------ channels
+
+/// Returns hybrid ciphertext (1,120 bytes) ‖ chain_0 (32 bytes).
+#[wasm_bindgen]
+pub fn encapsulate(recipient_pk: &[u8]) -> Result<Vec<u8>, JsError> {
+    let (mut ct, c0) = pc::encapsulate(recipient_pk, &pc::random_bytes()).map_err(err)?;
+    ct.extend_from_slice(&c0);
+    Ok(ct)
+}
+
+/// chain_0 for a channel addressed to the holder of `seed`.
+#[wasm_bindgen]
+pub fn decapsulate(seed: &[u8], ct: &[u8]) -> Result<Vec<u8>, JsError> {
+    Ok(pc::ViewKeys::derive(seed).decapsulate(ct).map_err(err)?.to_vec())
+}
+
+#[wasm_bindgen(js_name = chainAt)]
+pub fn chain_at(chain0: &[u8], n: u32) -> Result<Vec<u8>, JsError> {
+    Ok(pc::chain_at(&arr32(chain0)?, n).to_vec())
+}
+
+#[wasm_bindgen(js_name = sealNote)]
+pub fn seal_note(chain0: &[u8], n: u32, v: u64, r_o: &[u32], cm: &[u8]) -> Result<Vec<u8>, JsError> {
+    let r: [u32; 8] = r_o.try_into().map_err(|_| JsError::new("r_o: 8 elements"))?;
+    Ok(pc::seal_note(&pc::chain_at(&arr32(chain0)?, n), n, v, &r, cm))
+}
+
+#[wasm_bindgen(js_name = sealedIndex)]
+pub fn sealed_index(sealed: &[u8]) -> Result<u32, JsError> {
+    pc::sealed_index(sealed).map_err(err)
+}
+
+/// Returns [v_lo, v_hi, r_o × 8] as u32s (v = v_lo + 2^32 v_hi).
+#[wasm_bindgen(js_name = openNote)]
+pub fn open_note(chain0: &[u8], sealed: &[u8], cm: &[u8]) -> Result<Vec<u32>, JsError> {
+    let n = pc::sealed_index(sealed).map_err(err)?;
+    let (v, r) = pc::open_note(&pc::chain_at(&arr32(chain0)?, n), sealed, cm).map_err(err)?;
+    let mut out = vec![v as u32, (v >> 32) as u32];
+    out.extend_from_slice(&r);
+    Ok(out)
+}
+
+#[wasm_bindgen(js_name = sealAuditorChannel)]
+pub fn seal_auditor_channel(auditor_pk: &[u8], ka: &[u32], aad: &[u8]) -> Result<Vec<u8>, JsError> {
+    let k: [u32; 8] = ka.try_into().map_err(|_| JsError::new("ka: 8 elements"))?;
+    pc::seal_auditor_channel(auditor_pk, &k, aad, &pc::random_bytes()).map_err(err)
+}
+
+#[wasm_bindgen(js_name = openAuditorChannel)]
+pub fn open_auditor_channel(auditor_seed: &[u8], payload: &[u8], aad: &[u8]) -> Result<Vec<u32>, JsError> {
+    Ok(pc::open_auditor_channel(&pc::ViewKeys::derive(auditor_seed), payload, aad).map_err(err)?.to_vec())
+}
+
+/// Decrypt a transfer's auditor ciphertext (12 u32) with k_a and the sender's C_old.
+/// Returns [v_lo, v_hi, r_o × 8] or throws.
+#[wasm_bindgen(js_name = auditorDecrypt)]
+pub fn auditor_decrypt(ka: &[u32], c_old: &[u8], ct: &[u32]) -> Result<Vec<u32>, JsError> {
+    if ct.len() != 12 || ct.iter().any(|&x| x >= P) {
+        return Err(JsError::new("ct: 12 field elements"));
+    }
+    let ctf: [F; 12] = core::array::from_fn(|i| F::from_u32(ct[i]));
+    let (v, r) = cc::auditor_decrypt(&rand_of(ka)?, &digest_of(c_old)?, &ctf).ok_or_else(|| JsError::new("auditor ciphertext does not decode"))?;
+    let mut out = vec![v as u32, (v >> 32) as u32];
+    out.extend(u32s(&r));
+    Ok(out)
+}
+
+#[wasm_bindgen(js_name = splitShares)]
+pub fn split_shares(secret: &[u8]) -> Result<Vec<u8>, JsError> {
+    Ok(pc::split_2_of_3(&arr32(secret)?, &pc::random_bytes()).concat())
+}
+
+#[wasm_bindgen(js_name = combineShares)]
+pub fn combine_shares(a: &[u8], b: &[u8]) -> Result<Vec<u8>, JsError> {
+    Ok(pc::combine_2_of_3(a, b).map_err(err)?.to_vec())
+}
+
+// ------------------------------------------------------------------ commitments and hashes
+
+#[wasm_bindgen(js_name = commitBalance)]
+pub fn commit_balance(b: u64, r: &[u32]) -> Result<Vec<u8>, JsError> {
+    Ok(cc::elems_to_bytes(&cc::commit_balance(b, &rand_of(r)?)).to_vec())
+}
+
+#[wasm_bindgen(js_name = commitNote)]
+pub fn commit_note(v: u64, r: &[u32]) -> Result<Vec<u8>, JsError> {
+    Ok(cc::elems_to_bytes(&cc::commit_note(v, &rand_of(r)?)).to_vec())
+}
+
+#[wasm_bindgen(js_name = zeroCommitment)]
+pub fn zero_commitment() -> Vec<u8> {
+    cc::ZERO_COMMITMENT_BYTES.to_vec()
+}
+
+#[wasm_bindgen]
+pub fn keccak(data: &[u8]) -> Vec<u8> {
+    Keccak256::digest(data).to_vec()
+}
+
+/// Same as the program's `verifier::ctx_digest`.
+#[wasm_bindgen(js_name = ctxDigest)]
+pub fn ctx_digest(program: &[u8], underlying_mint: &[u8], kind: u8, bound: &[u8], epoch: u32) -> Vec<u8> {
+    let h = Keccak256::new()
+        .chain_update(b"pqcb/ctx/v1")
+        .chain_update(program)
+        .chain_update(underlying_mint)
+        .chain_update([kind])
+        .chain_update(bound)
+        .chain_update(epoch.to_le_bytes())
+        .finalize();
+    let mut out = [0u8; 32];
+    for i in 0..8 {
+        let w = u32::from_le_bytes(h[4 * i..4 * i + 4].try_into().unwrap()) % P;
+        out[4 * i..4 * i + 4].copy_from_slice(&w.to_le_bytes());
+    }
+    out.to_vec()
+}
+
+/// Same as the program's `verifier::attestation_message`.
+#[wasm_bindgen(js_name = attestationMessage)]
+pub fn attestation_message(program: &[u8], kind: u8, proof: &[u8], pubs: &[u8]) -> Vec<u8> {
+    let ph = Keccak256::digest(proof);
+    Keccak256::new()
+        .chain_update(b"pqcb/attest/v1")
+        .chain_update(program)
+        .chain_update([kind])
+        .chain_update(ph)
+        .chain_update(pubs)
+        .finalize()
+        .to_vec()
+}
+
+// ------------------------------------------------------------------ proving
+
+/// A proof plus its public inputs (u32 LE words; layout per circuit, see circuits/src/*.rs).
+#[wasm_bindgen]
+pub struct ProofOut {
+    proof: Vec<u8>,
+    pubs: Vec<u8>,
+}
+
+#[wasm_bindgen]
+impl ProofOut {
+    #[wasm_bindgen(getter)]
+    pub fn proof(&self) -> Vec<u8> {
+        self.proof.clone()
+    }
+    #[wasm_bindgen(getter)]
+    pub fn pubs(&self) -> Vec<u8> {
+        self.pubs.clone()
+    }
+}
+
+fn check_witness(ok: bool, what: &str) -> Result<(), JsError> {
+    if ok {
+        Ok(())
+    } else {
+        Err(JsError::new(what))
+    }
+}
+
+/// Transfer v from a balance (b, r) to a note (v, r_o); new balance randomness r_new.
+#[wasm_bindgen(js_name = proveTransfer)]
+#[allow(clippy::too_many_arguments)]
+pub fn prove_transfer(sk: &[u32], b: u64, r: &[u32], v: u64, r_new: &[u32], r_o: &[u32], ka: &[u32], ctx: &[u8]) -> Result<ProofOut, JsError> {
+    check_witness(v <= b, "amount above balance")?;
+    let w = TransferWitness { sk: rand_of(sk)?, b, r: rand_of(r)?, v, r_new: rand_of(r_new)?, r_o: rand_of(r_o)?, k_a: rand_of(ka)? };
+    let (t, p) = transfer::honest_trace(&transfer::machine(), &w, digest_of(ctx)?);
+    let proof = prove_kind(Kind::Transfer, &DEFAULT_PARAMS, t, &p, config::os_seed());
+    Ok(ProofOut { proof, pubs: pubs_bytes(&p) })
+}
+
+/// Apply up to 8 notes plus a public deposit. `cms` = n × 32 bytes; `vs` = n amounts;
+/// `rs` = n × 8 elements; `known[i]` = 0 to skip note i (opening unknown / bad).
+#[wasm_bindgen(js_name = proveApply)]
+#[allow(clippy::too_many_arguments)]
+pub fn prove_apply(sk: &[u32], b: u64, r: &[u32], r_new: &[u32], cms: &[u8], vs: &[u64], rs: &[u32], known: &[u8], deposit: u64, ctx: &[u8]) -> Result<ProofOut, JsError> {
+    let n = vs.len();
+    check_witness(n <= 8 && cms.len() == 32 * n && rs.len() == 8 * n && known.len() == n, "apply: inconsistent note arrays (max 8)")?;
+    let mut notes = Vec::with_capacity(n);
+    for i in 0..n {
+        let cm = digest_of(&cms[32 * i..32 * i + 32])?;
+        let opening = if known[i] != 0 { Some(Note { v: vs[i], r: rand_of(&rs[8 * i..8 * i + 8])? }) } else { None };
+        if let Some(o) = &opening {
+            check_witness(cc::commit_note(o.v, &o.r) == cm, "apply: note opening does not match its commitment")?;
+        }
+        notes.push((cm, opening));
+    }
+    let w = ApplyWitness { sk: rand_of(sk)?, b, r: rand_of(r)?, r_new: rand_of(r_new)?, notes, deposit };
+    check_witness(w.b.checked_add(w.credited()).is_some(), "apply: balance overflow")?;
+    let (t, p) = apply::honest_trace(&apply::machine(), &w, digest_of(ctx)?);
+    let proof = prove_kind(Kind::Apply, &DEFAULT_PARAMS, t, &p, config::os_seed());
+    Ok(ProofOut { proof, pubs: pubs_bytes(&p) })
+}
+
+#[wasm_bindgen(js_name = proveWithdraw)]
+pub fn prove_withdraw(sk: &[u32], b: u64, r: &[u32], v: u64, r_new: &[u32], ctx: &[u8]) -> Result<ProofOut, JsError> {
+    check_witness(v <= b, "amount above balance")?;
+    let w = WithdrawWitness { sk: rand_of(sk)?, b, r: rand_of(r)?, v, r_new: rand_of(r_new)? };
+    let (t, p) = withdraw::honest_trace(&withdraw::machine(), &w, digest_of(ctx)?);
+    let proof = prove_kind(Kind::Withdraw, &DEFAULT_PARAMS, t, &p, config::os_seed());
+    Ok(ProofOut { proof, pubs: pubs_bytes(&p) })
+}
+
+/// Full Plonky3 verification (used by the attestor service).
+#[wasm_bindgen]
+pub fn verify(kind: &str, proof: &[u8], pubs: &[u8]) -> Result<bool, JsError> {
+    Ok(verify_kind(kind_of(kind)?, &DEFAULT_PARAMS, proof, &pubs_of(pubs)?).is_ok())
+}
+
+/// Proof configuration label (e.g. "keccak256-b32-g20-a8-c0-f3").
+#[wasm_bindgen(js_name = proofConfig)]
+pub fn proof_config() -> String {
+    DEFAULT_PARAMS.label()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn transfer_roundtrip_native() {
+        let seed = [5u8; 32];
+        let sk = spend_key(&seed).unwrap();
+        let ka = auditor_key(&seed, &[1u8; 32], 1).unwrap();
+        let r = random_elems();
+        let (rn, ro) = (random_elems(), random_elems());
+        let ctx = ctx_digest(&[1; 32], &[2; 32], 0, &[3; 32], 1);
+        let out = prove_transfer(&sk, 1000, &r, 300, &rn, &ro, &ka, &ctx).ok().unwrap();
+        assert!(verify("transfer", &out.proof, &out.pubs).ok().unwrap());
+        // Auditor decrypts the amount from the public ciphertext.
+        let pubs: Vec<u32> = out.pubs.chunks(4).map(|w| u32::from_le_bytes(w.try_into().unwrap())).collect();
+        let c_old = &out.pubs[0..32];
+        let ct = &pubs[transfer::P_CT..transfer::P_CT + 12];
+        let d = auditor_decrypt(&ka, c_old, ct).ok().unwrap();
+        assert_eq!(d[0] as u64 | ((d[1] as u64) << 32), 300);
+        assert_eq!(&d[2..], &ro[..]);
+        let _ = F::ZERO;
+    }
+}

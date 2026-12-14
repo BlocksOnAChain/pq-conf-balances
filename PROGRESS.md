@@ -69,6 +69,28 @@ Transfer ~40.4k; Withdraw ~44.2k; WriteProofChunk 762; Freeze 2,132. These inclu
 Ed25519-attestation check, NOT a Plonky3 verifier. Transactions per proof at 1,232 bytes:
 transfer 71, apply 74, withdraw 62 (vary with proof size).
 
+## Phase 3 — Crypto, SDK, WASM prover: DONE (2026-12-14)
+Code: `crypto/` (hybrid KEM, ratchet, notes, auditor channel, 24-word backup, 2-of-3 shares),
+`prover/` (wasm-bindgen API), `sdk/` (@pqcb/sdk on @solana/kit 8.6.0: accounts, instructions,
+events, wallet, attestor, client, auditor), `apps/web/public/prover-worker.js` + `/lab` page.
+Decisions: D-014 (crypto), D-015 (packaging, legacy txs).
+
+Checks:
+- `cargo test -p pqcb-crypto --release` — 7/7 pass (sizes, deterministic keys, channel +
+  ratchet round trip, wrong-key/wrong-aad rejection, tampered X25519 half, auditor channel,
+  24 words, Shamir any-two).
+- `cargo test -p pqcb-prover --release` — 1/1 (prove transfer, verify, auditor decrypts).
+- `pnpm build:wasm` — wasm32 build + wasm-bindgen (web + node), 2,723,227-byte .wasm.
+- `pnpm --filter @pqcb/sdk test` — 5/5 pass in Node (WASM core): transfer proof 322 ms in Node.
+- `pnpm --filter @pqcb/web build && pnpm --filter @pqcb/web test:browser` — **PASS** in headless
+  Chrome (system Chrome via puppeteer-core): the Web Worker proved a 123,457 transfer
+  (66,374-byte proof), proof verifies, recipient decrypts 123,457, auditor decrypts 123,457,
+  H(k_a) == A, note opens cm.
+- `cargo clippy --workspace --all-targets --release -- -D warnings` — clean; `pnpm -r typecheck` — clean.
+
+Measured browser prove times (bench/results.json `instructions.*.prove_ms_wasm`, one run,
+single-threaded WASM, headless Chrome on this Mac): transfer 473 ms, apply 626 ms, withdraw 399 ms.
+
 ## Blockers
 (none yet)
 

@@ -1,0 +1,77 @@
+// WASM core in Node: keys, channel, note sealing, transfer proof, auditor decryption.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadNodeCore } from "../dist/node.js";
+import { decodeAmountAndRand, words, parseEvents, ERRORS } from "../dist/index.js";
+
+const core = loadNodeCore();
+
+test("seed backup is 24 words and round-trips", () => {
+  const seed = core.newSeed();
+  const w = core.seedToWords(seed);
+  assert.equal(w.split(" ").length, 24);
+  assert.deepEqual(core.wordsToSeed(w), seed);
+});
+
+test("shares: any two of three rebuild the auditor seed", () => {
+  const s = core.newSeed();
+  const sh = core.splitShares(s);
+  const part = (i) => sh.slice(33 * i, 33 * i + 33);
+  assert.deepEqual(core.combineShares(part(0), part(2)), s);
+  assert.deepEqual(core.combineShares(part(2), part(1)), s);
+});
+
+test("hybrid channel + ratchet + note", () => {
+  const bob = core.newSeed();
+  const pk = core.viewPublicKey(bob);
+  assert.equal(pk.length, 1216);
+  const enc = core.encapsulate(pk);
+  const ct = enc.slice(0, 1120);
+  const chain0 = enc.slice(1120);
+  assert.deepEqual(core.decapsulate(bob, ct), chain0);
+  const r = core.randomElems();
+  const cm = core.commitNote(250000n, r);
+  const sealed = core.sealNote(chain0, 5, 250000n, r, cm);
+  assert.equal(core.sealedIndex(sealed), 5);
+  const o = decodeAmountAndRand(core.openNote(chain0, sealed, cm));
+  assert.equal(o.v, 250000n);
+  assert.deepEqual(o.r, r);
+  const eve = core.newSeed();
+  assert.notDeepEqual(core.decapsulate(eve, ct), chain0);
+});
+
+test("transfer proof in WASM: verifies; recipient and auditor decrypt the amount", () => {
+  const alice = core.newSeed();
+  const mint = new Uint8Array(32).fill(1);
+  const sk = core.spendKey(alice);
+  const ka = core.auditorKey(alice, mint, 1);
+  const r = core.randomElems();
+  const rNew = core.randomElems();
+  const rO = core.randomElems();
+  const ctx = core.ctxDigest(new Uint8Array(32), mint, 0, new Uint8Array(32).fill(2), 1);
+  const t0 = performance.now();
+  const out = core.proveTransfer(sk, 1_000_000n, r, 250_000n, rNew, rO, ka, ctx);
+  const ms = performance.now() - t0;
+  console.log(`wasm(node) transfer prove: ${ms.toFixed(0)} ms, ${out.proof.length} bytes`);
+  assert.ok(core.verify("transfer", out.proof, out.pubs));
+  const bad = out.proof.slice();
+  bad[bad.length >> 1] ^= 1;
+  assert.equal(core.verify("transfer", bad, out.pubs), false);
+  const p = out.pubs;
+  const d = decodeAmountAndRand(core.auditorDecrypt(ka, p.slice(0, 32), Uint32Array.from(words(p.slice(160, 208)))));
+  assert.equal(d.v, 250_000n);
+  assert.deepEqual(core.commitNote(d.v, d.r), p.slice(96, 128));
+  assert.throws(() => core.proveTransfer(sk, 10n, r, 11n, rNew, rO, ka, ctx));
+});
+
+test("event parsing and error table", () => {
+  const b64 = (u8) => Buffer.from(u8).toString("base64");
+  const acct = new Uint8Array(32).fill(3);
+  const amt = new Uint8Array(8);
+  new DataView(amt.buffer).setBigUint64(0, 42n, true);
+  const ev = parseEvents([`Program data: ${b64(Buffer.from("pqcb"))} ${b64([4])} ${b64(acct)} ${b64(amt)} ${b64(amt)}`]);
+  assert.equal(ev[0].type, "Deposited");
+  assert.equal(ev[0].amount, 42n);
+  assert.equal(ERRORS[0], "StaleCommitment");
+  assert.equal(ERRORS[6], "RateLimited");
+});

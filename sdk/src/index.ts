@@ -1,2 +1,16 @@
-/** @pqcb/sdk — PQ Confidential Balances TypeScript SDK. Proposal · devnet demo · not audited. */
-export const PQCB_BADGE = "Proposal · devnet demo · not audited";
+/**
+ * @pqcb/sdk — TypeScript SDK for PQ Confidential Balances on @solana/kit.
+ *
+ * Proposal · devnet demo · not audited. Verification: off-chain attestation (demo only).
+ */
+export * from "./constants.js";
+export * from "./bytes.js";
+export * from "./core.js";
+export * from "./accounts.js";
+export * from "./instructions.js";
+export * from "./events.js";
+export * from "./wallet.js";
+export * from "./attestor.js";
+export * from "./tx.js";
+export * from "./client.js";
+export * from "./auditor.js";
