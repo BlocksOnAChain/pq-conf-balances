@@ -86,6 +86,8 @@ export interface WriteResult {
   computeUnits: number;
   proveMs: number;
   uploadMs: number;
+  /** Sum of serialized transaction lengths (legacy transactions, D-015). */
+  txBytes: number;
 }
 
 export type Progress = (stage: Stage, pct: number, info?: { signature?: Signature; done?: number; total?: number }) => void;
@@ -150,7 +152,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     onProgress?.("submit", 0);
     const main = await tx.send([att, mainIx(up.buffer)], { readCu: true });
     onProgress?.("done", 1, { signature: main.signature });
-    return { signatures: [...up.signatures, main.signature], signature: main.signature, proofBytes: proof.length, txCount: up.signatures.length + 1, computeUnits: main.computeUnits, uploadMs };
+    return { signatures: [...up.signatures, main.signature], signature: main.signature, proofBytes: proof.length, txCount: up.signatures.length + 1, computeUnits: main.computeUnits, uploadMs, txBytes: up.txBytes + main.bytes };
   }
 
   const client = {
@@ -262,7 +264,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const m = await getMint(h.state.mintConfig);
       const source = a.source ?? (await associatedTokenAddress(a.owner.address, h.state.underlyingMint));
       const r = await tx.send([depositIx(programId, a.owner, h.state.mintConfig, h.address, source, h.state.underlyingMint, m.vault, a.amount)], { readCu: true });
-      return { signatures: [r.signature], signature: r.signature, txCount: 1, computeUnits: r.computeUnits, proofBytes: 0, proveMs: 0, uploadMs: 0 } satisfies WriteResult;
+      return { signatures: [r.signature], signature: r.signature, txCount: 1, computeUnits: r.computeUnits, proofBytes: 0, proveMs: 0, uploadMs: 0, txBytes: r.bytes } satisfies WriteResult;
     },
 
     /** Pending notes addressed to this account that the next Apply must consume, with openings. */
@@ -342,7 +344,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
 
     /** Open a channel to `to` if none exists (one hybrid-KEM ciphertext per counterparty). */
     async ensureChannel(h: AccountHandle, owner: TransactionSigner, to: Address) {
-      if (h.state.out[to]) return { signatures: [] as Signature[] };
+      if (h.state.out[to]) return { signatures: [] as Signature[], txBytes: 0 };
       const pk = await client.recipientViewKey(to);
       const enc = core.encapsulate(pk);
       const ct = enc.slice(0, enc.length - 32);
@@ -351,7 +353,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const r = await tx.send([openChannelIx(programId, owner, h.address, to, up.buffer, cfg.payer.address)]);
       h.state.out[to] = { chain0: toHex(chain0), next: 0 };
       await saveAccount(store, h);
-      return { signatures: [...up.signatures, r.signature] };
+      return { signatures: [...up.signatures, r.signature], txBytes: up.txBytes + r.bytes };
     },
 
     /** Build a transfer proof and instruction inputs without sending (used by the attack lab). */
@@ -384,17 +386,18 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     },
 
     /** Confidential transfer: proves v ≤ b in-circuit, appends a note to the recipient's pending chain. */
-    async transfer(a: { from: Address | AccountHandle; owner: TransactionSigner; to: Address; amount: bigint; onProgress?: Progress }): Promise<WriteResult & { cm: Uint8Array }> {
+    async transfer(a: { from: Address | AccountHandle; owner: TransactionSigner; to: Address; amount: bigint; onProgress?: Progress }): Promise<WriteResult & { cm: Uint8Array; channelTxCount: number; channelTxBytes: number }> {
       const h = await handle(a.from);
       a.onProgress?.("prepare", 0);
       const acct = await getAccount(h.address);
       if (!eq(core.commitBalance(h.balance, h.r), acct.c)) throw new Error("pqcb: local balance opening does not match on-chain C (stale wallet state)");
-      const chSigs = (await client.ensureChannel(h, a.owner, a.to)).signatures;
+      const ch = await client.ensureChannel(h, a.owner, a.to);
+      const chSigs = ch.signatures;
       a.onProgress?.("prove", 0);
       const prep = await client.prepareTransfer({ from: h, to: a.to, amount: a.amount });
       const res = await attestAndSubmit("transfer", prep.out, (buffer) => transferIx(programId, { ...prep.args, buffer, payer: cfg.payer.address }), a.onProgress);
       await client.commitTransfer(h, a.to, prep);
-      return { ...res, signatures: [...chSigs, ...res.signatures], txCount: res.txCount + chSigs.length, proveMs: prep.proveMs, cm: prep.args.cm };
+      return { ...res, signatures: [...chSigs, ...res.signatures], txCount: res.txCount + chSigs.length, txBytes: res.txBytes + ch.txBytes, channelTxCount: chSigs.length, channelTxBytes: ch.txBytes, proveMs: prep.proveMs, cm: prep.args.cm };
     },
 
     async prepareWithdraw(a: { account: Address | AccountHandle; amount: bigint; destination: Address }) {

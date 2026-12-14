@@ -31,6 +31,8 @@ export interface AttackResult {
   rejected: boolean;
   /** Signatures of the setup transactions (proof upload etc.) that did land. */
   signatures: Signature[];
+  /** The rejected transaction, landed on-chain as a failed transaction. */
+  rejectedSignature?: Signature;
   logs: string[];
   detail: string;
 }
@@ -41,7 +43,7 @@ async function expectReject(attack: AttackName, run: () => Promise<{ signatures:
     const r = await run();
     return { attack, expected, got: "accepted", rejected: false, signatures: r.signatures, logs: [], detail: r.detail };
   } catch (e) {
-    if (e instanceof PqcbTxError) return { attack, expected, got: e.errorName, rejected: e.errorName === expected, signatures: [], logs: e.logs, detail: e.message };
+    if (e instanceof PqcbTxError) return { attack, expected, got: e.errorName, rejected: e.errorName === expected, signatures: [], rejectedSignature: e.signature, logs: e.logs, detail: e.message };
     throw e;
   }
 }
@@ -69,7 +71,7 @@ export async function runAttack(ctx: AttackContext, attack: AttackName): Promise
         const bad = prep.out.proof.slice();
         bad[bad.length >> 1]! ^= 1;
         const up = await client.sender.upload(BUFFER_KIND.transfer, bad, client.chunkBytes);
-        await client.sender.send([att, transferIx(pid, { ...prep.args, buffer: up.buffer, payer })]);
+        await client.sender.send([att, transferIx(pid, { ...prep.args, buffer: up.buffer, payer })], { landFailures: true });
         return { signatures: up.signatures, detail: "tampered proof accepted" };
       });
     case "replay":
@@ -81,7 +83,7 @@ export async function runAttack(ctx: AttackContext, attack: AttackName): Promise
         await client.sender.send([att, transferIx(pid, { ...prep.args, buffer: up.buffer, payer })]);
         await client.commitTransfer(alice, ctx.bob, prep);
         const up2 = await client.sender.upload(BUFFER_KIND.transfer, prep.out.proof, client.chunkBytes);
-        await client.sender.send([att, transferIx(pid, { ...prep.args, buffer: up2.buffer, payer })]);
+        await client.sender.send([att, transferIx(pid, { ...prep.args, buffer: up2.buffer, payer })], { landFailures: true });
         return { signatures: [...up.signatures, ...up2.signatures], detail: "replay accepted" };
       });
     case "redirect":
@@ -90,7 +92,7 @@ export async function runAttack(ctx: AttackContext, attack: AttackName): Promise
         const att = await client.attest("transfer", prep.out.proof, prep.out.pubs);
         const up = await client.sender.upload(BUFFER_KIND.transfer, prep.out.proof, client.chunkBytes);
         // Same proof and claimed recipient (Bob), but Carol's account is passed in.
-        await client.sender.send([att, transferIx(pid, { ...prep.args, recipient: ctx.carol, claimedRecipient: ctx.bob, buffer: up.buffer, payer })]);
+        await client.sender.send([att, transferIx(pid, { ...prep.args, recipient: ctx.carol, claimedRecipient: ctx.bob, buffer: up.buffer, payer })], { landFailures: true });
         return { signatures: up.signatures, detail: "redirect accepted" };
       });
     case "drain":
@@ -100,7 +102,7 @@ export async function runAttack(ctx: AttackContext, attack: AttackName): Promise
         const prep = await client.prepareWithdraw({ account: alice, amount: 1n, destination: ctx.destination });
         const att = await client.attest("withdraw", prep.out.proof, prep.out.pubs);
         const up = await client.sender.upload(BUFFER_KIND.withdraw, prep.out.proof, client.chunkBytes);
-        await client.sender.send([att, withdrawIx(pid, { ...prep.args, amount: tooMuch, buffer: up.buffer, payer })]);
+        await client.sender.send([att, withdrawIx(pid, { ...prep.args, amount: tooMuch, buffer: up.buffer, payer })], { landFailures: true });
         return { signatures: up.signatures, detail: "drain accepted" };
       });
     case "tooFast": {
@@ -116,7 +118,7 @@ export async function runAttack(ctx: AttackContext, attack: AttackName): Promise
         const prep = await client.prepareWithdraw({ account: alice, amount, destination: ctx.destination });
         const att = await client.attest("withdraw", prep.out.proof, prep.out.pubs);
         const up = await client.sender.upload(BUFFER_KIND.withdraw, prep.out.proof, client.chunkBytes);
-        await client.sender.send([att, withdrawIx(pid, { ...prep.args, buffer: up.buffer, payer })]);
+        await client.sender.send([att, withdrawIx(pid, { ...prep.args, buffer: up.buffer, payer })], { landFailures: true });
         return { signatures: up.signatures, detail: `withdrew ${amount} past the limit` };
       });
     }

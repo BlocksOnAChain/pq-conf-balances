@@ -1,0 +1,38 @@
+/**
+ * The only source of metrics for the UI: bench/results.json (and the Token-2022 sample written
+ * by bench/token2022-baseline.mjs). Never hard-code a number in a component.
+ */
+import results from "../../../../bench/results.json";
+import t22sample from "../../../../bench/token2022-sample.json";
+
+export type Results = typeof results;
+export const R = results as Results & Record<string, unknown>;
+export const T22 = t22sample as unknown as {
+  note: string;
+  mint: string;
+  account: string;
+  parsed: { info: { extensions: { extension: string; state?: Record<string, unknown> }[]; owner: string; mint: string } } | null;
+  steps: Record<string, { signature: string; bytes: number; cu: number }[]>;
+};
+
+type Ins = { proof_bytes?: number; proof_bytes_min?: number; prove_ms_native?: number; prove_ms_wasm?: number; verify_ms_native?: number; tx_count?: number; total_tx_bytes?: number; verify_cu?: number; trace_rows?: number; trace_width?: number };
+export const INS = R.instructions as unknown as Record<"transfer" | "apply" | "withdraw", Ins>;
+
+export type Baseline = Record<string, { tx_count?: number; total_tx_bytes?: number; cu?: number; error?: string }> & { measured_at?: string; source?: string };
+export const BASELINE = (R as Record<string, unknown>).baseline_token2022_ct as Baseline | undefined;
+
+export const E2E = (R as Record<string, unknown>).e2e_localnet as
+  | { generated_at: string; steps: { step: string; tx_count: number; total_tx_bytes: number | null; compute_units: number; proof_bytes: number; prove_ms_wasm_node: number }[]; transfer_channel_open_tx_count?: number }
+  | undefined;
+
+export const ONCHAIN = (R as Record<string, unknown>).onchain as { cu: Record<string, number>; tx_count_legacy_1232: Record<string, number>; chunk_bytes: number } | undefined;
+
+export const META = { generatedAt: R.generated_at as string, commit: R.commit as string, cluster: R.cluster as string, config: R.config as Record<string, unknown> };
+
+/** Projection only (SPEC §10: "8 KB transactions — Projection"): proof bytes / per-tx payload. */
+export function projectTxCount(proofBytes: number, txSize: number, overhead = 232): number {
+  const per = txSize - overhead;
+  return 1 + Math.ceil(proofBytes / per) + 1; // create+init, chunks, final instruction
+}
+
+export const fmt = (n: number | undefined | null, d = 0) => (n === undefined || n === null || Number.isNaN(n) ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d }));
