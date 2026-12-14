@@ -14,7 +14,8 @@
     "test": "node -e \"process.exit(0)\"",
     "test:browser": "node scripts/browser-test.mjs",
     "test:demo": "node scripts/demo-test.mjs",
-    "test:landing": "node scripts/landing-test.mjs"
+    "test:landing": "node scripts/landing-test.mjs",
+    "record:walkthrough": "node scripts/record-walkthrough.mjs"
   },
   "dependencies": {
     "@pqcb/sdk": "workspace:*",

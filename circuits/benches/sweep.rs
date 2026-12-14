@@ -117,9 +117,12 @@ fn commit() -> String {
 }
 
 fn main() {
-    // `cargo bench` passes `--bench`; ignore args.
-    let reps: usize = std::env::var("PQCB_REPS").ok().and_then(|s| s.parse().ok()).unwrap_or(3);
-    let only_default = std::env::var("PQCB_SWEEP").map(|s| s == "default").unwrap_or(false);
+    // `cargo bench` passes `--bench`. Also accepts `cargo bench -p pqcb-circuits -- default reps=3`
+    // as an alternative to the PQCB_SWEEP / PQCB_REPS env vars.
+    let args: Vec<String> = std::env::args().collect();
+    let arg_reps = args.iter().find_map(|a| a.strip_prefix("reps=").and_then(|n| n.parse().ok()));
+    let reps: usize = arg_reps.or_else(|| std::env::var("PQCB_REPS").ok().and_then(|s| s.parse().ok())).unwrap_or(3);
+    let only_default = args.iter().any(|a| a == "default") || std::env::var("PQCB_SWEEP").map(|s| s == "default").unwrap_or(false);
     let configs = if only_default { vec![DEFAULT_PARAMS] } else { params::sweep() };
     let mut rows = Vec::new();
     for p in &configs {

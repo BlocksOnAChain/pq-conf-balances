@@ -226,6 +226,24 @@ the proof.
 - **Responsible disclosure** has no contact address yet (no public repository); the page says a
   contact will be listed in the README before publication.
 
+## D-020 — Release prep (Phase 8)
+- **Devnet deploy skipped** per the overnight instructions (localnet only). The README, site
+  and docs say "devnet demo" in the badge as the SPEC requires, but nothing is deployed;
+  PROGRESS TODO tracks the deploy.
+- **Bench refresh:** `circuits/benches/sweep.rs` accepts `default` (only the default config)
+  and `reps=N`, so results.json can be re-stamped with the current commit in about a minute
+  instead of running the full sweep.
+- **Walkthrough GIF** is recorded by `apps/web/scripts/record-walkthrough.mjs`: puppeteer
+  drives the static site against the running localnet + auditor, takes one screenshot per
+  step, and ffmpeg (palettegen/paletteuse) turns them into `docs/walkthrough.gif` at
+  1 frame/s. It needs ffmpeg on PATH; it is not run in CI.
+- **"Under 10 minutes for a newcomer"** was checked by `scripts/fresh-clone-check.mjs`, which
+  clones HEAD and times the README build steps (with warm pnpm/cargo caches). Starting the
+  validator, `demo e2e` and the site from the clone was not repeated, because a validator was
+  already running on the default ports; the same commands were run in the working tree.
+- **License:** Apache-2.0, as already declared in the root Cargo.toml; no LICENSE file is
+  added (left for the publisher).
+
 ## D-018 — Landing page (Phase 6)
 - **CSS animations instead of Framer Motion**, and **plain Tailwind components instead of
   shadcn/ui**. The page is a server component with no client JS of its own, which keeps
