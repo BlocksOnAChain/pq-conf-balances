@@ -23,7 +23,8 @@
       "prove_ms_native": 232.5,
       "trace_rows": 1024,
       "trace_width": 79,
-      "verify_ms_native": 2.24
+      "verify_ms_native": 2.24,
+      "prove_ms_wasm": 626
     },
     "transfer": {
       "proof_bytes": 70086,
@@ -31,7 +32,8 @@
       "prove_ms_native": 133.4,
       "trace_rows": 512,
       "trace_width": 79,
-      "verify_ms_native": 1.3
+      "verify_ms_native": 1.3,
+      "prove_ms_wasm": 473
     },
     "withdraw": {
       "proof_bytes": 59099,
@@ -39,7 +41,8 @@
       "prove_ms_native": 151.7,
       "trace_rows": 256,
       "trace_width": 55,
-      "verify_ms_native": 0.96
+      "verify_ms_native": 0.96,
+      "prove_ms_wasm": 399
     }
   },
   "onchain": {
@@ -213,7 +216,7 @@
       "num_queries": 27,
       "proof_bytes": 85576,
       "proof_bytes_min": 83432,
-      "prove_ms_native": 71.0,
+      "prove_ms_native": 71,
       "reps": 3,
       "trace_rows": 256,
       "trace_width": 55,
@@ -451,7 +454,7 @@
       "num_queries": 23,
       "proof_bytes": 78626,
       "proof_bytes_min": 78370,
-      "prove_ms_native": 168.0,
+      "prove_ms_native": 168,
       "reps": 3,
       "trace_rows": 1024,
       "trace_width": 79,
@@ -1012,7 +1015,7 @@
       "num_queries": 23,
       "proof_bytes": 105697,
       "proof_bytes_min": 103745,
-      "prove_ms_native": 140.0,
+      "prove_ms_native": 140,
       "reps": 3,
       "trace_rows": 1024,
       "trace_width": 79,
@@ -1114,7 +1117,7 @@
       "num_queries": 22,
       "proof_bytes": 101385,
       "proof_bytes_min": 96713,
-      "prove_ms_native": 153.0,
+      "prove_ms_native": 153,
       "reps": 3,
       "trace_rows": 1024,
       "trace_width": 79,
@@ -1233,7 +1236,7 @@
       "num_queries": 21,
       "proof_bytes": 75010,
       "proof_bytes_min": 74082,
-      "prove_ms_native": 296.0,
+      "prove_ms_native": 296,
       "reps": 3,
       "trace_rows": 256,
       "trace_width": 55,
@@ -1352,7 +1355,7 @@
       "num_queries": 27,
       "proof_bytes": 80810,
       "proof_bytes_min": 79402,
-      "prove_ms_native": 100.0,
+      "prove_ms_native": 100,
       "reps": 3,
       "trace_rows": 512,
       "trace_width": 79,
@@ -1539,7 +1542,7 @@
       "num_queries": 27,
       "proof_bytes": 68775,
       "proof_bytes_min": 65959,
-      "prove_ms_native": 138.0,
+      "prove_ms_native": 138,
       "reps": 3,
       "trace_rows": 256,
       "trace_width": 55,
@@ -1747,7 +1750,7 @@
       "reps": 3,
       "trace_rows": 256,
       "trace_width": 55,
-      "verify_ms_native": 1.0
+      "verify_ms_native": 1
     },
     {
       "blowup": 32,
@@ -1862,7 +1865,7 @@
       "num_queries": 22,
       "proof_bytes": 69638,
       "proof_bytes_min": 69030,
-      "prove_ms_native": 152.0,
+      "prove_ms_native": 152,
       "reps": 3,
       "trace_rows": 512,
       "trace_width": 79,
@@ -2005,5 +2008,11 @@
       "verify_ms_native": 0.95
     }
   ],
-  "sweep_generated_at": "2026-12-14T19:41:21Z"
+  "sweep_generated_at": "2026-12-14T19:41:21Z",
+  "wasm_prover": {
+    "browser": "Chrome/148.0.7778.168",
+    "measured_at": "2026-12-14T20:08:32.010Z",
+    "source": "apps/web/scripts/browser-test.mjs (/lab page, Web Worker, single thread)",
+    "transfer_proof_bytes": 66374
+  }
 }

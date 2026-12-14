@@ -9,4 +9,6 @@ overnight.log
 test-ledger/
 .pnpm-store/
 prover/pkg/
+# copied from sdk/wasm/web by apps/web/scripts/copy-wasm.mjs
+apps/web/public/wasm/
 .DS_Store

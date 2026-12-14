@@ -6,3 +6,17 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+ml-kem = { workspace = true, features = ["deterministic"] }
+x25519-dalek = { workspace = true }
+aes-gcm = { workspace = true }
+hkdf = { workspace = true }
+sha2 = { workspace = true }
+sha3 = { workspace = true }
+bip39 = { version = "2", default-features = false, features = ["std"] }
+getrandom = "0.4"
+zeroize = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.4", features = ["wasm_js"] }
+# rand_core 0.6 (via aes-gcm/crypto-common) pulls getrandom 0.2; it needs the "js" backend on wasm.
+getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }

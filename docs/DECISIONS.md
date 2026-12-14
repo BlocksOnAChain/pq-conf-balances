@@ -120,3 +120,42 @@ with a 1.4 M CU limit and a 256 KiB heap frame, and record the CU. That number d
 Trust consequence: the attestor can forge state transitions; it cannot take more from the
 vault than the cap and rate limit allow, because those are enforced on-chain independently of
 the proof.
+
+## D-014 — Client crypto details (Phase 3, `crypto/`)
+- **HKDF-SHA256** with salt "pqcb/v1"; labels "pqcb/spend", "pqcb/view",
+  "pqcb/auditor"‖mint config‖epoch (per-epoch k_a), "pqcb/channel", "pqcb/msg". Field-element
+  keys take 8 bytes per element mod p (bias < 2^-32).
+- **Viewing keys:** ML-KEM-768 via RustCrypto `ml-kem` 0.2.3 `generate_deterministic(d, z)` from
+  HKDF output, plus X25519 (`x25519-dalek` 2). Public key 1,216 B; hybrid ciphertext 1,120 B.
+- **Combiner:** chain_0 = HKDF(ss_mlkem ‖ ss_x25519, info = "pqcb/channel" ‖ SHA3-256(ct ‖ pk)).
+  Binding ciphertext and recipient key follows the X-Wing idea; not a standardised combiner.
+- **Ratchet:** chain_{n+1} = SHA3-256("pqcb/ratchet" ‖ chain_n), k_n = HKDF(chain_n, "pqcb/msg").
+  The sealed note carries n in clear (4 bytes) so the recipient knows how far to ratchet. The
+  sender stores chain_0 and the next index (it can re-derive old keys; recipients that only keep
+  the newest chain key get forward secrecy).
+- **Note payload:** n ‖ AES-256-GCM(k_n, v ‖ r_o, aad = cm) with a fixed zero nonce — safe
+  because every k_n encrypts exactly one message. 60 bytes (design doc estimated ~70).
+- **Auditor channel payload:** hybrid ciphertext ‖ AES-256-GCM(k_0, k_a, aad = account ‖ epoch),
+  1,168 bytes. The auditor checks H(k_a) == A.
+- **Seed backup:** the 32-byte seed encoded as 24 BIP-39 English words (encoding only; it is not
+  run through the BIP-39 PBKDF and is not a wallet recovery phrase). Browser storage: seed under
+  PBKDF2-SHA256 (600,000 iterations) + AES-256-GCM with a passphrase (`sdk/src/wallet.ts`).
+- **Threshold auditor:** SPEC §10 fallback "Demo key shares": the auditor seed is split 2-of-3
+  with Shamir over GF(2^8); one process holds all shares in the demo.
+- The seed is random (`getrandom`), never derived from an Ed25519 signature.
+
+## D-015 — SDK and WASM packaging (Phase 3)
+- The WASM build (`prover/` → wasm-bindgen 0.2.130) is **committed** under `sdk/wasm/{web,node}`
+  so the TS packages build without a Rust toolchain; `pnpm build:wasm` regenerates it.
+  Single-threaded (no rayon/SharedArrayBuffer).
+- The SDK sends **legacy** transactions (`createTransactionMessage({ version: "legacy" })`):
+  SPEC asks for v1 (4,096-byte) transactions, but the local Agave 3.1.14 validator does not
+  accept them (D-012). `chunkBytes` is configurable for when v1 is available.
+- The SDK simulates every transaction before sending it, to decode program errors into names
+  (`PqcbTxError.errorName`) and read logs; compute units come from the confirmed transaction's
+  metadata.
+- `initializeMint` stores `vk_hash[k] = keccak("pqcb/vk/v1/<kind>/<proof config label>")`, an
+  identifier of circuit + parameters, not a hash of a real verifying key (Plonky3 uni-stark has no
+  separate verifying key object).
+- Browser acceptance test runs the system Chrome headless via `puppeteer-core` (no browser
+  download), with a profile directory inside `.localenv/`.

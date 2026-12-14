@@ -1,0 +1,169 @@
+/**
+ * Instruction builders for the pqcb program. Data = 1-byte tag + little-endian fields; account
+ * order matches the doc comment at the top of each programs/pqcb/src/instructions/*.rs file.
+ */
+import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
+import { BUF_HDR, ED25519_PROGRAM, INSTRUCTIONS_SYSVAR, SYSTEM_PROGRAM, TAG, TOKEN_PROGRAM } from "./constants.js";
+import { addrBytes, concat, u16, u32, u64, u8 } from "./bytes.js";
+
+type Meta = Instruction["accounts"] extends readonly (infer M)[] | undefined ? M : never;
+
+const ro = (address: Address): Meta => ({ address, role: AccountRole.READONLY });
+const w = (address: Address): Meta => ({ address, role: AccountRole.WRITABLE });
+const s = (signer: TransactionSigner): Meta => ({ address: signer.address, role: AccountRole.READONLY_SIGNER, signer }) as Meta;
+const ws = (signer: TransactionSigner): Meta => ({ address: signer.address, role: AccountRole.WRITABLE_SIGNER, signer }) as Meta;
+
+function ix(programId: Address, data: Uint8Array, accounts: Meta[]): Instruction {
+  return { programAddress: programId, accounts, data };
+}
+
+// ------------------------------------------------------------------ system / token helpers
+
+/** SystemProgram::CreateAccount (instruction index 0). */
+export function createAccountIx(payer: TransactionSigner, newAccount: TransactionSigner, lamports: bigint, space: number, owner: Address): Instruction {
+  return ix(SYSTEM_PROGRAM, concat(u32(0), u64(lamports), u64(BigInt(space)), addrBytes(owner)), [ws(payer), ws(newAccount)]);
+}
+
+/** Ed25519 precompile instruction with one signature; all offsets refer to this instruction. */
+export function ed25519Ix(publicKey: Uint8Array, signature: Uint8Array, message: Uint8Array): Instruction {
+  const pkOff = 16;
+  const sigOff = pkOff + 32;
+  const msgOff = sigOff + 64;
+  const hdr = concat(u8(1), u8(0), u16(sigOff), u16(0xffff), u16(pkOff), u16(0xffff), u16(msgOff), u16(message.length), u16(0xffff));
+  return { programAddress: ED25519_PROGRAM, accounts: [], data: concat(hdr, publicKey, signature, message) };
+}
+
+// ------------------------------------------------------------------ pqcb instructions
+
+export interface InitializeMintArgs {
+  payer: TransactionSigner;
+  authority: TransactionSigner;
+  mintConfig: Address;
+  underlyingMint: Address;
+  vault: Address;
+  rateLimitBps: number;
+  auditorEpoch: number;
+  auditorKeyHash: Uint8Array;
+  freezeAuthority: Address;
+  attestor: Address;
+  vkHash: Uint8Array; // 96 bytes
+  requiresApproval: boolean;
+}
+
+export function initializeMintIx(programId: Address, a: InitializeMintArgs): Instruction {
+  const data = concat(
+    u8(TAG.InitializeMint),
+    u16(a.rateLimitBps),
+    u32(a.auditorEpoch),
+    a.auditorKeyHash,
+    addrBytes(a.freezeAuthority),
+    addrBytes(a.attestor),
+    a.vkHash,
+    u8(a.requiresApproval ? 1 : 0),
+  );
+  return ix(programId, data, [ws(a.payer), s(a.authority), w(a.mintConfig), ro(a.underlyingMint), ro(a.vault), ro(SYSTEM_PROGRAM)]);
+}
+
+export function updateMintIx(programId: Address, authority: TransactionSigner, mintConfig: Address, auditorEpoch: number, auditorKeyHash: Uint8Array, rateLimitBps: number): Instruction {
+  return ix(programId, concat(u8(TAG.UpdateMint), u32(auditorEpoch), auditorKeyHash, u16(rateLimitBps)), [s(authority), w(mintConfig)]);
+}
+
+export function configureAccountIx(programId: Address, payer: TransactionSigner, owner: TransactionSigner, mintConfig: Address, account: Address, keyBuffer: Address, k: Uint8Array): Instruction {
+  return ix(programId, concat(u8(TAG.ConfigureAccount), k), [ws(payer), s(owner), ro(mintConfig), w(account), w(keyBuffer), ro(SYSTEM_PROGRAM)]);
+}
+
+export function openChannelIx(programId: Address, owner: TransactionSigner, from: Address, to: Address, buffer: Address, payer: Address): Instruction {
+  return ix(programId, u8(TAG.OpenChannel), [s(owner), ro(from), ro(to), w(buffer), w(payer)]);
+}
+
+export function openAuditorChannelIx(programId: Address, owner: TransactionSigner, mintConfig: Address, account: Address, buffer: Address, payer: Address, a: Uint8Array, epoch: number): Instruction {
+  return ix(programId, concat(u8(TAG.OpenAuditorChannel), a, u32(epoch)), [s(owner), ro(mintConfig), w(account), w(buffer), w(payer)]);
+}
+
+export function approveAccountIx(programId: Address, authority: TransactionSigner, mintConfig: Address, account: Address): Instruction {
+  return ix(programId, u8(TAG.ApproveAccount), [s(authority), ro(mintConfig), w(account)]);
+}
+
+export function closeAccountIx(programId: Address, owner: TransactionSigner, account: Address, destination: Address): Instruction {
+  return ix(programId, u8(TAG.CloseAccount), [s(owner), w(account), w(destination)]);
+}
+
+export function depositIx(programId: Address, owner: TransactionSigner, mintConfig: Address, account: Address, source: Address, underlyingMint: Address, vault: Address, amount: bigint, tokenProgram: Address = TOKEN_PROGRAM): Instruction {
+  return ix(programId, concat(u8(TAG.Deposit), u64(amount)), [s(owner), w(mintConfig), w(account), w(source), ro(underlyingMint), w(vault), ro(tokenProgram)]);
+}
+
+export function applyPendingBalanceIx(programId: Address, mintConfig: Address, account: Address, buffer: Address, payer: Address, cOld: Uint8Array, cNew: Uint8Array, cms: Uint8Array[]): Instruction {
+  return ix(programId, concat(u8(TAG.ApplyPendingBalance), cOld, cNew, u8(cms.length), ...cms), [ro(mintConfig), w(account), w(buffer), w(payer), ro(INSTRUCTIONS_SYSVAR)]);
+}
+
+export interface TransferIxArgs {
+  mintConfig: Address;
+  sender: Address;
+  recipient: Address;
+  /** The recipient the proof was made for (normally == recipient). */
+  claimedRecipient?: Address;
+  buffer: Address;
+  payer: Address;
+  cOld: Uint8Array;
+  cNew: Uint8Array;
+  cm: Uint8Array;
+  ctAud: Uint8Array; // 48 bytes
+  payload: Uint8Array;
+}
+
+export function transferIx(programId: Address, a: TransferIxArgs): Instruction {
+  const data = concat(u8(TAG.Transfer), a.cOld, a.cNew, a.cm, a.ctAud, addrBytes(a.claimedRecipient ?? a.recipient), u16(a.payload.length), a.payload);
+  return ix(programId, data, [ro(a.mintConfig), w(a.sender), w(a.recipient), w(a.buffer), w(a.payer), ro(INSTRUCTIONS_SYSVAR)]);
+}
+
+export interface WithdrawIxArgs {
+  mintConfig: Address;
+  account: Address;
+  buffer: Address;
+  payer: Address;
+  vault: Address;
+  vaultAuthority: Address;
+  destination: Address;
+  underlyingMint: Address;
+  tokenProgram?: Address;
+  cOld: Uint8Array;
+  cNew: Uint8Array;
+  amount: bigint;
+}
+
+export function withdrawIx(programId: Address, a: WithdrawIxArgs): Instruction {
+  return ix(programId, concat(u8(TAG.Withdraw), a.cOld, a.cNew, u64(a.amount)), [
+    w(a.mintConfig),
+    w(a.account),
+    w(a.buffer),
+    w(a.payer),
+    ro(INSTRUCTIONS_SYSVAR),
+    w(a.vault),
+    ro(a.vaultAuthority),
+    w(a.destination),
+    ro(a.underlyingMint),
+    ro(a.tokenProgram ?? TOKEN_PROGRAM),
+  ]);
+}
+
+export function setCreditsIx(programId: Address, owner: TransactionSigner, account: Address, enable: boolean): Instruction {
+  return ix(programId, u8(enable ? TAG.EnableConfidentialCredits : TAG.DisableConfidentialCredits), [s(owner), w(account)]);
+}
+
+export function freezeIx(programId: Address, freezeAuthority: TransactionSigner, mintConfig: Address, account: Address, freeze: boolean): Instruction {
+  return ix(programId, u8(freeze ? TAG.Freeze : TAG.Thaw), [s(freezeAuthority), ro(mintConfig), w(account)]);
+}
+
+export function initProofBufferIx(programId: Address, payer: TransactionSigner, buffer: Address, kind: number, len: number): Instruction {
+  return ix(programId, concat(u8(TAG.InitProofBuffer), u8(kind), u32(len)), [s(payer), w(buffer)]);
+}
+
+export function writeProofChunkIx(programId: Address, payer: TransactionSigner, buffer: Address, offset: number, bytes: Uint8Array): Instruction {
+  return ix(programId, concat(u8(TAG.WriteProofChunk), u32(offset), bytes), [s(payer), w(buffer)]);
+}
+
+export function closeProofBufferIx(programId: Address, payer: TransactionSigner, buffer: Address): Instruction {
+  return ix(programId, u8(TAG.CloseProofBuffer), [ws(payer), w(buffer)]);
+}
+
+export const bufferSpace = (len: number) => BUF_HDR + len;

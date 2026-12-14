@@ -10,7 +10,9 @@
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
-    "validator": "bash scripts/localnet.sh"
+    "validator": "bash scripts/localnet.sh",
+    "build:wasm": "bash scripts/build-wasm.sh",
+    "build:program": "cargo build-sbf --manifest-path programs/pqcb/Cargo.toml"
   },
   "devDependencies": {
     "typescript": "5.9.3"
