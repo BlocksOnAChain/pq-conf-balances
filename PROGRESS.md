@@ -1,3 +1,48 @@
+ALL PHASES DONE
+
+## Morning summary (2026-12-14, localnet only)
+
+**What works**
+- Plonky3 circuits for transfer, apply and withdraw. Measured: transfer proof 69,222 B,
+  181 ms native and 421 ms WASM. All numbers are in `bench/results.json`.
+- Native Solana program, 18 instructions, on `solana-test-validator`. The scripted flow passes:
+  configure → deposit → apply → transfer → apply note → withdraw. The supply check passes.
+  All 5 attacks are rejected on-chain (ProofInvalid, StaleCommitment, WrongRecipient,
+  CapExceeded, RateLimited).
+- Crypto: hybrid ML-KEM-768 + X25519 channels, ratchet, AES-GCM notes, 24-word seed backup.
+  The TS SDK runs on @solana/kit. The WASM prover runs in a Web Worker. There is also a Rust
+  client, the `pqcb` CLI, and the auditor + attestor service.
+- Site:
+  - landing page (Lighthouse 100/100);
+  - `/demo`, 9 scenes (0–8), browser-tested against localnet;
+  - `/docs`, 28 content pages (31 routes). Its TS, Rust and CLI tabs are run in tests.
+- README with a quick start, known limitations and `docs/walkthrough.gif`.
+
+**Fallbacks (labelled on screen, logged in DECISIONS)**
+- Verification: off-chain attestation (Ed25519 precompile), not an on-chain STARK verifier
+  (D-013).
+- Demo key shares: a 2-of-3 Shamir auditor in one process.
+- Classical authority keypairs.
+- Q-day is a simulation.
+- The 4 KB / 8 KB transaction figures are projections.
+- The demo uses burner wallets.
+
+**Blockers / TODO**
+- Token-2022 CT baseline: only configure is measured; deposit fails with
+  InvalidInstructionData (see Blockers).
+- Devnet deploy not done (TODO).
+- No measurement yet of the SBF verifier's compute-unit cost.
+
+**How to run the demo** (details in README.md)
+```
+pnpm install && pnpm build:program && pnpm -r build && pnpm build:site
+pnpm validator                 # terminal 1
+pnpm pqcb demo e2e && pnpm auditor   # terminal 2
+pnpm start                     # terminal 3 → http://127.0.0.1:3000/demo
+```
+
+---
+
 # PROGRESS
 
 Resume rule: continue from the first phase below that is not marked DONE.
@@ -197,6 +242,26 @@ Checks:
 - CI: rust job runs the Rust examples; e2e-localnet job runs the TS + CLI examples; new `site`
   job builds the merged site and runs the landing (Lighthouse) and docs tests.
 
+## Phase 8 — Release: DONE on localnet (2026-12-14); devnet deploy = TODO
+- **README.md**: what is real vs. fallback, prerequisites, 3-minute quick start, CLI extras,
+  layout, test matrix, known limitations, security/devnet TODOs, walkthrough GIF.
+- **Bench refreshed** at commit dd3caf2: `cargo bench -p pqcb-circuits -- default reps=3` →
+  transfer 69,222 B / 181.3 ms, apply 73,606 B / 245.3 ms, withdraw 59,836 B / 71.3 ms
+  (native); `test:browser` PASSED and re-measured WASM: 421 / 878 / 514 ms.
+- `pnpm pqcb demo e2e` PASSED (104.1 s): configure 8 txs / 17,785 CU; deposit 1 tx / 473 B /
+  11,413 CU; apply 74 txs; transfer 76 txs / 41,027 CU; apply(note) 76 txs / 89,566 B /
+  42,074 CU; withdraw 61 txs / 72,032 B / 48,405 CU; supply check OK.
+  `demo attacks`: 5/5 rejected. `demo forge`: flagged by reconciliation; production build
+  rejects tag 200.
+- `node scripts/fresh-clone-check.mjs` (clone of HEAD, warm caches): install 2.8 s,
+  build:program 6.7 s, `-r build` 10.4 s, build:site 5.9 s, total 25.9 s — all ok.
+- After the final edits: `test:demo` PASSED (all scenes + 5 attacks on localnet),
+  `test:landing` PASSED, docs `test:site` PASSED (31 pages, 32 links).
+- `docs/walkthrough.gif` recorded with `pnpm --filter @pqcb/web record:walkthrough`
+  (49 frames, 2.09 MB).
+- Fix: the /demo transfer scene no longer hard-codes "~68 KB / ~70 chunks"; it reads
+  results.json.
+
 ## Blockers
 - **Token-2022 confidential-transfer baseline beyond configure.** `spl-token
   deposit-confidential-tokens` fails on the local validator with `InstructionError(0,
@@ -208,4 +273,8 @@ Checks:
 
 ## TODO (not blocking)
 - SBF Plonky3 verifier CU probe (D-013).
-- Devnet deploy (Phase 8): skipped tonight per instructions (localnet only).
+- **TODO: Devnet deploy (Phase 8)** — skipped tonight per instructions (localnet only). Steps:
+  `solana program deploy target/deploy/pqcb_program.so -u devnet` with a funded devnet
+  keypair, point the SDK/site cluster config at devnet, and re-run `demo e2e` to record
+  devnet numbers in results.json (cluster = devnet).
+- Security contact in README/docs disclosure page; LICENSE file.

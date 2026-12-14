@@ -1,0 +1,119 @@
+# PQ Confidential Balances (pqcb)
+
+**Proposal · devnet demo · not audited.** A research prototype of post-quantum confidential token balances on Solana. This is not official Solana documentation or software, and it is not affiliated with or endorsed by the Solana Foundation. Do not use it with real funds.
+
+![Walkthrough: landing page, the interactive demo on localnet, the attack lab, the bill and the docs](docs/walkthrough.gif)
+
+Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every change is proved by a Plonky3 STARK built on the client; amounts reach the recipient and the auditor through ML-KEM-768 + X25519 channels. The flow is the same as Token-2022 Confidential Transfers: configure, deposit, apply, transfer, withdraw.
+
+- Design: [docs/design/implementation-design.md](docs/design/implementation-design.md) · Background: [docs/design/research-paper.md](docs/design/research-paper.md)
+- Build spec: [SPEC.md](SPEC.md) · Decisions and deviations: [docs/DECISIONS.md](docs/DECISIONS.md) · Build log: [PROGRESS.md](PROGRESS.md)
+
+## What is real and what is a fallback
+
+| Part | Status |
+| --- | --- |
+| Circuits (transfer, apply, withdraw), zero-knowledge proofs | Real |
+| On-chain program: accounts, all instructions, pool cap, rate limit, attack checks | Real (localnet) |
+| Hybrid ML-KEM + X25519 channels, ratchet, auditor channel, 24-word seed backup | Real |
+| Proving in the browser (WASM in a Web Worker) and in the CLI | Real |
+| Auditor decryption and supply check | Real |
+| On-chain proof verification | **Verification: off-chain attestation (demo only)** — see D-013 |
+| Threshold auditor | **Demo key shares** (2-of-3, one process) |
+| Post-quantum authorities | **Authority: classical keypair (localnet)** |
+| Q-day replay | **Simulation** |
+| 4 KB / 8 KB transactions | **Projection** |
+| Devnet deployment | Not done (TODO) — everything runs on `solana-test-validator` |
+
+Every number shown by the site and the docs is read from [`bench/results.json`](bench/results.json), which the benchmarks and localnet runs write.
+
+## Prerequisites
+
+Tested with: Node 22 (≥ 20), pnpm 11, Rust stable with `cargo build-sbf`, Agave / Solana CLI 3.1.14 (`solana-test-validator`), and Google Chrome (only for the browser tests and the GIF). The WASM prover is prebuilt in `sdk/wasm/`, so the TypeScript packages build without `wasm-bindgen`.
+
+## Quick start (about 3 minutes once built)
+
+```bash
+pnpm install
+pnpm build:program        # the program (+ a test-only build for the forged-balance demo)
+pnpm -r build             # SDK, CLI, auditor service
+pnpm build:site           # landing page + interactive demo + docs → apps/web/out
+
+# terminal 1: local validator with the program preloaded
+pnpm validator
+
+# terminal 2: scripted end-to-end flow; also creates the demo attestor and auditor keys
+pnpm pqcb demo e2e
+pnpm auditor              # auditor + attestor service on 127.0.0.1:8787 (keep it running)
+
+# terminal 3: the site
+pnpm start                # http://127.0.0.1:3000  →  /demo  and  /docs
+```
+
+Open <http://127.0.0.1:3000/demo> and step through the scenes: create a burner wallet, configure accounts and back up the seed, deposit, prove and send a private transfer (each chunk transaction links to an explorer), see what the chain, the recipient and the auditor each see, and run the five attacks the program must reject.
+
+Measured on a fresh `git clone` (`node scripts/fresh-clone-check.mjs`, Apple Silicon, pnpm store and cargo registry already downloaded): install 2.8 s, `build:program` 6.7 s, `-r build` 10.4 s, `build:site` 5.9 s. A machine with empty caches also has to download the Rust crates and npm packages first, so the first build takes longer.
+
+## More to try
+
+```bash
+pnpm pqcb demo attacks    # tampered proof, replay, redirect, drain, too fast: all rejected
+pnpm pqcb demo forge      # test-only build: a forged balance is flagged by the supply check
+pnpm pqcb mint create && pnpm pqcb account create alice --tokens 5000000 && pnpm pqcb deposit alice 1000000
+pnpm pqcb apply alice && pnpm pqcb balance alice
+```
+
+The CLI reference is at `/docs/reference/cli/`.
+
+## Repository layout
+
+| Path | What |
+| --- | --- |
+| `circuits/` | Plonky3 AIRs (transfer, apply, withdraw), parameters, settings sweep (`cargo bench -p pqcb-circuits`) |
+| `crypto/` | Seed, HKDF key derivation, ML-KEM-768 + X25519 channels, ratchet, AES-GCM notes, Shamir shares |
+| `prover/` | WASM bindings (`pnpm build:wasm`) |
+| `programs/pqcb/` | Native Solana program; `tests/flow.rs` runs the full flow and attack lab in LiteSVM |
+| `clients/rust/` | Rust client: instruction builders and native proving; `examples/` are the docs' Rust tabs |
+| `sdk/` | `@pqcb/sdk` TypeScript client on `@solana/kit` |
+| `cli/` | `pqcb` CLI (localnet only) |
+| `services/auditor/` | Auditor + attestor HTTP service (`/reconcile`, `/transfers`, `/attest`) |
+| `apps/web/` | Landing page, `/demo`, `/lab` (Next.js static export) |
+| `apps/docs/` | Docs site at `/docs`; `examples/` hold the tested TypeScript and CLI tabs |
+| `bench/` | `results.json` (the only source of displayed numbers) and the Token-2022 baseline script |
+
+## Tests
+
+| Command | Checks |
+| --- | --- |
+| `cargo test --workspace --release --exclude pqcb-program` | Circuits (positive and negative), crypto, prover |
+| `cargo build-sbf … && cargo test -p pqcb-program --release` | Full flow + attack lab in LiteSVM, compute units |
+| `pnpm -r test` | SDK, docs TypeScript examples |
+| `node apps/docs/scripts/test-examples.mjs rust` | Docs Rust examples prove, verify and build instructions |
+| `pnpm pqcb demo e2e \| attacks \| forge` | End to end on localnet |
+| `pnpm --filter @pqcb/docs test:examples:localnet` | Docs TypeScript and CLI examples on localnet |
+| `pnpm --filter @pqcb/web test:browser` | Browser proving (`/lab`), recipient and auditor decrypt |
+| `pnpm --filter @pqcb/web test:demo` | Every `/demo` scene against localnet |
+| `pnpm --filter @pqcb/web test:landing` | Lighthouse, 375 px, numbers bound to results.json |
+| `pnpm --filter @pqcb/docs test:site` | Every docs page, tabs, diagrams, links |
+
+CI (`.github/workflows/ci.yml`) runs these jobs on a local validator only.
+
+## Known limitations
+
+The full list is at `/docs/security/known-limitations/`. The main ones:
+
+1. No on-chain STARK verifier yet: proofs are checked by a trusted off-chain attestor. The pool cap and rate limit still bound what can leave the vault. The verifier's compute cost on Solana is unmeasured.
+2. Proofs are tens of kilobytes, so each proof-bearing operation needs dozens of 1,232-byte transactions on this validator.
+3. Security is 128-bit under the ethSTARK conjecture; proven security is lower.
+4. The in-circuit auditor cipher and the hybrid KEM combiner have not had external review.
+5. Authorities are classical keypairs; fee payers are Ed25519.
+6. Senders, recipients, deposit and withdrawal amounts are public.
+7. The Token-2022 comparison is only partly measured on this validator (see PROGRESS.md, Blockers).
+
+## Security
+
+Not audited. A private security contact will be listed here before the repository is published; until then, do not deploy this anywhere that holds value.
+
+## License
+
+Apache-2.0.

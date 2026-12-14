@@ -1,6 +1,28 @@
 {
+  "baseline_token2022_ct": {
+    "apply": {
+      "error": "Error: Client(Error { request: Some(SendTransaction), kind: RpcError(RpcResponseError { code: -32002, message: \"Transaction simulation failed: Error processing Instruction 0: invalid instruction data\", data: SendTransactionPreflightFailure(RpcSimulateTransactionResult { err: Some(InstructionError(0, InvalidInstructionData)), logs: Some([\"Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]\", \"Program log: ConfidentialTransferInstruction::ApplyPendingBalance\", \"Program log: Error: Inval"
+    },
+    "cluster": "localnet",
+    "configure": {
+      "cu": 9956,
+      "total_tx_bytes": 768,
+      "tx_count": 2
+    },
+    "deposit": {
+      "error": "Error: Client(Error { request: Some(SendTransaction), kind: RpcError(RpcResponseError { code: -32002, message: \"Transaction simulation failed: Error processing Instruction 0: invalid instruction data\", data: SendTransactionPreflightFailure(RpcSimulateTransactionResult { err: Some(InstructionError(0, InvalidInstructionData)), logs: Some([\"Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]\", \"Program log: ConfidentialTransferInstruction::Deposit\", \"Program log: Error: InvalidInstructio"
+    },
+    "measured_at": "2026-12-14T20:28:40.143Z",
+    "source": "bench/token2022-baseline.mjs — spl-token-cli 5.1.0 confidential-transfer commands; counts every tx the fee payer signed per step",
+    "transfer": {
+      "error": "Error: Command failed: .localenv/spl-5.1.0/bin/spl-token --url http://127.0.0.1:8899 --fee-payer /Users/gagizurzin/local_folder/pqcb-kit/.pqcb/t22/payer.json --program-2022 transfer 46uiFc9ivrSMjL4i8RVhtpRaLCJPgw49GZxM2ZVkyMvf 0.25 9YjAyn2NWFP6ivmQKCQErEXzd1QnpPdq1o9yWwmmNUd5 --confidential --from EQXaPHa2PZ6Ge1PeF12jxqQcoukhD4nQJ6we6nM78zFP --owner /Users/gagizurzin/local_folder/pqcb-kit/.pqcb/t22/payer.json\n\nthread 'main' (10618665) panicked at /Users/gagizurzin/local_folder/pqcb-kit/.localenv"
+    },
+    "withdraw": {
+      "error": "Error: InsufficientFunds"
+    }
+  },
   "cluster": "localnet",
-  "commit": "4c5c554",
+  "commit": "dd3caf2",
   "config": {
     "blowup": 32,
     "extension_degree": 4,
@@ -16,7 +38,7 @@
     "zero_knowledge": true
   },
   "e2e_localnet": {
-    "generated_at": "2026-12-14T20:34:19.278Z",
+    "generated_at": "2026-12-14T21:04:30.490Z",
     "source": "pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave 3.1.14), legacy 1,232-byte txs, WASM prover in Node",
     "verification": "Verification: off-chain attestation (demo only)",
     "steps": [
@@ -24,7 +46,7 @@
         "step": "configure",
         "tx_count": 8,
         "total_tx_bytes": null,
-        "compute_units": 16285,
+        "compute_units": 17785,
         "proof_bytes": 0,
         "prove_ms_wasm_node": 0
       },
@@ -38,84 +60,103 @@
       },
       {
         "step": "apply (deposit)",
-        "tx_count": 75,
-        "total_tx_bytes": 88813,
-        "compute_units": 41533,
-        "proof_bytes": 72646,
-        "prove_ms_wasm_node": 940
+        "tx_count": 74,
+        "total_tx_bytes": 87644,
+        "compute_units": 41053,
+        "proof_bytes": 71686,
+        "prove_ms_wasm_node": 946
       },
       {
         "step": "transfer",
-        "tx_count": 74,
-        "total_tx_bytes": 85025,
-        "compute_units": 40083,
-        "proof_bytes": 67430,
-        "prove_ms_wasm_node": 377
+        "tx_count": 76,
+        "total_tx_bytes": 87331,
+        "compute_units": 41027,
+        "proof_bytes": 69318,
+        "prove_ms_wasm_node": 457
       },
       {
         "step": "apply (note)",
-        "tx_count": 75,
-        "total_tx_bytes": 89165,
-        "compute_units": 41978,
-        "proof_bytes": 72966,
-        "prove_ms_wasm_node": 897
+        "tx_count": 76,
+        "total_tx_bytes": 89566,
+        "compute_units": 42074,
+        "proof_bytes": 73158,
+        "prove_ms_wasm_node": 725
       },
       {
         "step": "withdraw",
-        "tx_count": 63,
-        "total_tx_bytes": 73890,
-        "compute_units": 46126,
-        "proof_bytes": 60060,
-        "prove_ms_wasm_node": 194
+        "tx_count": 61,
+        "total_tx_bytes": 72032,
+        "compute_units": 48405,
+        "proof_bytes": 58619,
+        "prove_ms_wasm_node": 402
       }
     ],
     "transfer_channel_open_tx_count": 4,
     "reconcile_ok": true
   },
-  "generated_at": "2026-12-14T19:41:21Z",
+  "generated_at": "2026-12-14T21:02:37Z",
   "instructions": {
     "apply": {
-      "proof_bytes": 73222,
-      "proof_bytes_min": 71526,
-      "prove_ms_native": 232.5,
-      "prove_ms_wasm": 626,
+      "cluster": "localnet",
+      "proof_bytes": 73606,
+      "proof_bytes_min": 73350,
+      "prove_ms_native": 245.3,
+      "prove_ms_wasm": 878,
+      "total_tx_bytes": 89566,
       "trace_rows": 1024,
       "trace_width": 79,
-      "verify_ms_native": 2.24,
-      "tx_count": 75,
-      "total_tx_bytes": 89165,
-      "verify_cu": 41978,
+      "tx_count": 76,
+      "verify_cu": 42074,
       "verify_cu_note": "attestation check (D-013)",
-      "cluster": "localnet"
+      "verify_ms_native": 2.31
     },
     "transfer": {
-      "proof_bytes": 70086,
-      "proof_bytes_min": 67462,
-      "prove_ms_native": 133.4,
-      "prove_ms_wasm": 473,
+      "cluster": "localnet",
+      "proof_bytes": 69222,
+      "proof_bytes_min": 66086,
+      "prove_ms_native": 181.3,
+      "prove_ms_wasm": 421,
+      "total_tx_bytes": 85065,
       "trace_rows": 512,
       "trace_width": 79,
-      "verify_ms_native": 1.3,
-      "tx_count": 70,
-      "total_tx_bytes": 82759,
-      "verify_cu": 40083,
+      "tx_count": 72,
+      "verify_cu": 41027,
       "verify_cu_note": "attestation check (D-013)",
-      "cluster": "localnet"
+      "verify_ms_native": 1.44
     },
     "withdraw": {
-      "proof_bytes": 59099,
-      "proof_bytes_min": 58779,
-      "prove_ms_native": 151.7,
-      "prove_ms_wasm": 399,
+      "cluster": "localnet",
+      "proof_bytes": 59836,
+      "proof_bytes_min": 59420,
+      "prove_ms_native": 71.3,
+      "prove_ms_wasm": 514,
+      "total_tx_bytes": 72032,
       "trace_rows": 256,
       "trace_width": 55,
-      "verify_ms_native": 0.96,
-      "tx_count": 63,
-      "total_tx_bytes": 73890,
-      "verify_cu": 46126,
+      "tx_count": 61,
+      "verify_cu": 48405,
       "verify_cu_note": "attestation check (D-013)",
-      "cluster": "localnet"
+      "verify_ms_native": 0.95
     }
+  },
+  "landing_lighthouse": {
+    "measured_at": "2026-12-14T21:18:08.339Z",
+    "browser": "Chrome/148.0.7778.168",
+    "scores": {
+      "mobile": {
+        "performance": 100,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "desktop": {
+        "performance": 100,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      }
+    },
+    "source": "apps/web/scripts/landing-test.mjs (static export, local server)"
   },
   "onchain": {
     "chunk_bytes": 1000,
@@ -2083,49 +2124,8 @@
   "sweep_generated_at": "2026-12-14T19:41:21Z",
   "wasm_prover": {
     "browser": "Chrome/148.0.7778.168",
-    "measured_at": "2026-12-14T20:08:32.010Z",
+    "measured_at": "2026-12-14T21:02:45.911Z",
     "source": "apps/web/scripts/browser-test.mjs (/lab page, Web Worker, single thread)",
-    "transfer_proof_bytes": 66374
-  },
-  "baseline_token2022_ct": {
-    "measured_at": "2026-12-14T20:28:40.143Z",
-    "cluster": "localnet",
-    "source": "bench/token2022-baseline.mjs — spl-token-cli 5.1.0 confidential-transfer commands; counts every tx the fee payer signed per step",
-    "configure": {
-      "tx_count": 2,
-      "total_tx_bytes": 768,
-      "cu": 9956
-    },
-    "deposit": {
-      "error": "Error: Client(Error { request: Some(SendTransaction), kind: RpcError(RpcResponseError { code: -32002, message: \"Transaction simulation failed: Error processing Instruction 0: invalid instruction data\", data: SendTransactionPreflightFailure(RpcSimulateTransactionResult { err: Some(InstructionError(0, InvalidInstructionData)), logs: Some([\"Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]\", \"Program log: ConfidentialTransferInstruction::Deposit\", \"Program log: Error: InvalidInstructio"
-    },
-    "apply": {
-      "error": "Error: Client(Error { request: Some(SendTransaction), kind: RpcError(RpcResponseError { code: -32002, message: \"Transaction simulation failed: Error processing Instruction 0: invalid instruction data\", data: SendTransactionPreflightFailure(RpcSimulateTransactionResult { err: Some(InstructionError(0, InvalidInstructionData)), logs: Some([\"Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]\", \"Program log: ConfidentialTransferInstruction::ApplyPendingBalance\", \"Program log: Error: Inval"
-    },
-    "transfer": {
-      "error": "Error: Command failed: .localenv/spl-5.1.0/bin/spl-token --url http://127.0.0.1:8899 --fee-payer /Users/gagizurzin/local_folder/pqcb-kit/.pqcb/t22/payer.json --program-2022 transfer 46uiFc9ivrSMjL4i8RVhtpRaLCJPgw49GZxM2ZVkyMvf 0.25 9YjAyn2NWFP6ivmQKCQErEXzd1QnpPdq1o9yWwmmNUd5 --confidential --from EQXaPHa2PZ6Ge1PeF12jxqQcoukhD4nQJ6we6nM78zFP --owner /Users/gagizurzin/local_folder/pqcb-kit/.pqcb/t22/payer.json\n\nthread 'main' (10618665) panicked at /Users/gagizurzin/local_folder/pqcb-kit/.localenv"
-    },
-    "withdraw": {
-      "error": "Error: InsufficientFunds"
-    }
-  },
-  "landing_lighthouse": {
-    "measured_at": "2026-12-14T20:38:27.112Z",
-    "browser": "Chrome/148.0.7778.168",
-    "scores": {
-      "mobile": {
-        "performance": 100,
-        "accessibility": 100,
-        "best-practices": 100,
-        "seo": 100
-      },
-      "desktop": {
-        "performance": 100,
-        "accessibility": 100,
-        "best-practices": 100,
-        "seo": 100
-      }
-    },
-    "source": "apps/web/scripts/landing-test.mjs (static export, local server)"
+    "transfer_proof_bytes": 67046
   }
 }

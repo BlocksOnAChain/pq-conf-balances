@@ -6,7 +6,7 @@ import type { Signature } from "@solana/kit";
 import { ATTACKS, ATTACK_EXPECTED, toHex, encryptSeed, type AttackName, type AttackResult, type PqcbEvent } from "@pqcb/sdk";
 import { Button, Card, Label, Mono, Scramble, Stat, short } from "@/components/ui";
 import { explorerAddress, explorerTx, type DemoSession } from "@/lib/demo/session";
-import { BASELINE, E2E, INS, META, T22, fmt, projectTxCount } from "@/lib/results";
+import { BASELINE, E2E, INS, META, T22, TX_SIZE, fmt, projectTxCount } from "@/lib/results";
 
 export interface SceneProps {
   s: DemoSession;
@@ -359,7 +359,10 @@ export function Transfer({ s, run, busy }: SceneProps) {
         </div>
       )}
       {res && <Result r={res} s={s} />}
-      <p className="mt-3 text-xs text-white/70">Legacy 1,232-byte transactions on this localnet, so the ~68 KB proof takes ~70 chunk transactions. Scene 8 projects larger transaction sizes.</p>
+      <p className="mt-3 text-xs text-white/70">
+        Legacy {fmt(TX_SIZE.legacy)}-byte transactions on this localnet, so a transfer proof (benchmark: {fmt(INS.transfer.proof_bytes)} bytes) takes about{" "}
+        {fmt(INS.transfer.tx_count)} transactions (bench/results.json). Scene 8 projects larger transaction sizes.
+      </p>
     </Card>
   );
 }
