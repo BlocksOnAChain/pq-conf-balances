@@ -12,6 +12,8 @@ pub mod initialize_mint;
 pub mod open_auditor_channel;
 pub mod open_channel;
 pub mod proof_buffer;
+#[cfg(feature = "test-forge")]
+pub mod test_forge;
 pub mod transfer;
 pub mod update_mint;
 pub mod withdraw;
@@ -35,4 +37,6 @@ pub mod tag {
     pub const CLOSE_PROOF_BUFFER: u8 = 15;
     pub const FREEZE: u8 = 16;
     pub const THAW: u8 = 17;
+    /// Test-only build (feature "test-forge").
+    pub const TEST_FORGE_COMMITMENT: u8 = 200;
 }

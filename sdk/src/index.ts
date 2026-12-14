@@ -14,3 +14,5 @@ export * from "./attestor.js";
 export * from "./tx.js";
 export * from "./client.js";
 export * from "./auditor.js";
+export * from "./spl.js";
+export * from "./attacks.js";

@@ -159,3 +159,23 @@ the proof.
   separate verifying key object).
 - Browser acceptance test runs the system Chrome headless via `puppeteer-core` (no browser
   download), with a profile directory inside `.localenv/`.
+
+## D-016 — CLI, auditor service, forged-balance test (Phase 4)
+- **The CLI proves with the WASM core in Node**, not a native binary (SPEC: "natively in the
+  CLI"). Same Rust code; one less build artefact. Native prove times are still measured by
+  `cargo bench` (bench/results.json `prove_ms_native`); the CLI's own times are recorded as
+  `prove_ms_wasm_node` in `e2e_localnet`.
+- **Auditor + attestor run in one local service** (`services/auditor`, 127.0.0.1:8787). The
+  attestor key and the 3 auditor key shares live in `.pqcb/localnet.json` (gitignored, localnet
+  throwaway keys). Attestor and auditor are logically separate roles that happen to share a
+  process in the demo.
+- **Reconciliation** rebuilds each account's balance as deposits + received − sent − withdrawn
+  (amounts from the auditor's decryption) and flags any account that goes negative, any
+  transfer whose ciphertext does not decrypt to an opening of cm, and any missing/mismatched
+  auditor channel; `ok` also requires rebuilt total == vault == D − W. Note: transfers cancel
+  in the total, so a forged balance shows up as a negative account, not as a vault mismatch.
+- **Forged balance test** uses a TEST-ONLY build (`--features test-forge`, separate program id in
+  `target/deploy-forge/`) with an extra instruction 200 that overwrites C without a proof. The
+  default build returns InvalidInstruction for it (checked by `pqcb demo forge`).
+- CI gains an `e2e-localnet` job (validator + `pqcb demo e2e|attacks|forge`). It has not been run
+  on GitHub (no remote); the same commands pass locally.

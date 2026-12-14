@@ -91,6 +91,42 @@ Checks:
 Measured browser prove times (bench/results.json `instructions.*.prove_ms_wasm`, one run,
 single-threaded WASM, headless Chrome on this Mac): transfer 473 ms, apply 626 ms, withdraw 399 ms.
 
+## Phase 4 — CLI and auditor service: DONE on localnet (2026-12-14); devnet = TODO
+Code: `cli/src/{index,env,demo}.ts`, `services/auditor/src/index.ts`, `sdk/src/{spl,attacks}.ts`,
+`programs/pqcb/src/instructions/test_forge.rs` (feature-gated). Decisions: D-016.
+
+How to run (localnet):
+```
+pnpm build:program && pnpm -r build     # program (+ test-only build), SDK, CLI, services
+pnpm validator                          # terminal 1: solana-test-validator with both programs
+pnpm pqcb demo e2e                      # terminal 2
+pnpm pqcb demo attacks
+pnpm pqcb demo forge
+pnpm auditor                            # HTTP service on 127.0.0.1:8787 (/reconcile, /attest)
+```
+
+Checks (all on solana-test-validator, Agave 3.1.14):
+- `pnpm pqcb demo e2e` — **PASSED** (99 s): configure Alice/Bob, deposit 1,000,000, apply,
+  transfer 250,000, Bob applies (decrypts 250,000), withdraw 40,000; balances Alice 710,000 /
+  Bob 250,000, both match on-chain commitments; auditor decrypts the transfer (250,000) and
+  reconciles: vault 960,000 = rebuilt total 960,000 → OK.
+- `pnpm pqcb demo attacks` — **ALL REJECTED**: tamperedProof→ProofInvalid, replay→StaleCommitment,
+  redirect→WrongRecipient, drain→CapExceeded, tooFast→RateLimited.
+- `pnpm pqcb demo forge` — **FLAGGED**: on the test-only build Mallory deposits 1,000, forges C to
+  1,000,000, sends a valid 500,000 transfer; reconciliation flags her (balance −499,000) and
+  fails the supply check. The production build rejects instruction 200 (InvalidInstruction).
+- `pnpm auditor reconcile` — ok; service `GET /reconcile` returns ok; `POST /attest` with a bad
+  proof returns 422 "ProofInvalid".
+
+Measured on localnet (bench/results.json `e2e_localnet`, one run; tx counts include buffer
+create + chunk writes): configure 8 txs / 14,785 CU (configure + auditor channel ixs);
+deposit 1 tx / 11,413 CU; apply 73 txs / 40,573 CU / 70,726 B proof; transfer 75 txs (incl. 3
+for the first channel open) / 40,547 CU / 68,358 B; withdraw 62 txs / 45,597 CU / 59,003 B.
+WASM-in-Node prove: apply 900 ms, transfer 870 ms, withdraw 197 ms (single runs; grinding
+makes these vary).
+
+TODO: devnet run of `pqcb demo e2e` (localnet only tonight).
+
 ## Blockers
 (none yet)
 

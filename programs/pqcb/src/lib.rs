@@ -37,6 +37,8 @@ pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], data: 
         tag::CLOSE_PROOF_BUFFER => proof_buffer::close(program_id, accounts, rest),
         tag::FREEZE => freeze::process(program_id, accounts, true),
         tag::THAW => freeze::process(program_id, accounts, false),
+        #[cfg(feature = "test-forge")]
+        tag::TEST_FORGE_COMMITMENT => test_forge::process(program_id, accounts, rest),
         _ => Err(error::PqcbError::InvalidInstruction.into()),
     }
 }
