@@ -4,9 +4,34 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node -e \"console.log('docs: populated in Phase 7')\"",
-    "typecheck": "node -e \"process.exit(0)\"",
-    "lint": "node -e \"process.exit(0)\"",
-    "test": "node -e \"process.exit(0)\""
+    "typedoc": "typedoc --entryPoints ../../sdk/src/index.ts --entryPoints ../../sdk/src/node.ts --tsconfig ../../sdk/tsconfig.json --out public/sdk-api --name \"@pqcb/sdk (proposal · not audited)\" --readme none --skipErrorChecking --disableSources",
+    "prebuild": "pnpm typedoc",
+    "build": "next build",
+    "dev": "next dev -p 3001",
+    "typecheck": "tsc --noEmit && tsc -p examples/tsconfig.json --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "node scripts/test-examples.mjs ts",
+    "test:examples": "node scripts/test-examples.mjs offline",
+    "test:examples:localnet": "node scripts/test-examples.mjs localnet",
+    "test:site": "node scripts/site-test.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "puppeteer-core": "^26.1.0",
+    "tailwindcss": "4.3.5",
+    "typedoc": "^0.28.20",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@pqcb/sdk": "workspace:*",
+    "@solana/kit": "8.6.0",
+    "marked": "^18.4.1",
+    "mermaid": "^12.4.1",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

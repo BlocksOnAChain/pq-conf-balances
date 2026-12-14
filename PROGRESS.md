@@ -170,6 +170,33 @@ Checks (`pnpm --filter @pqcb/web build && pnpm --filter @pqcb/web test:landing`)
 - Motion: CSS only, off under prefers-reduced-motion.
 Note: results.json `commit` still names the Phase 0 bench commit; Phase 8 refreshes it.
 
+## Phase 7 — Docs site: DONE (2026-12-14)
+Code: `apps/docs/` (Next.js static export at /docs; content in `apps/docs/content/`), code-tab
+sources `apps/docs/examples/{ts,cli}/`, `clients/rust/` (new `pqcb-client` crate + examples),
+`cli/src/ops.ts` (per-operation CLI), SDK `closeAccount`, `scripts/merge-site.mjs`. Decisions: D-019.
+
+Pages: all of SPEC §9 — Overview (4, with two Mermaid diagrams), Guides (7, each with the
+template: what it does · accounts · TS/Rust/CLI tabs · on-chain vs private · cost from
+results.json · errors · next step), Integrate (3), Concepts (5), Reference (6, incl. TypeDoc at
+/docs/sdk-api/), Security (3), plus the design doc and research paper. Proposal banner on every
+page; footer links to the design doc and research paper.
+
+Checks:
+- `node apps/docs/scripts/test-examples.mjs offline` — **PASSED**: TS examples typecheck; all 7
+  Rust examples build, prove, verify (e.g. transfer proof → 7x chunks, withdraw-all leaves
+  C = H(0, 0)).
+- `pnpm --filter @pqcb/docs test:examples:localnet` — **PASSED** on localnet: TS `run-all`
+  (create mint → 2 accounts → deposit → apply → transfer 250,000 → Bob applies 250,000 →
+  withdraw 40,000 → audit OK → Bob transfers back → close Bob → audit OK) and the CLI script
+  (same flow via `pnpm pqcb …`; audit "supply check OK"; close 839 CU).
+- `pnpm build:site && pnpm --filter @pqcb/docs test:site` — **PASSED**: 31 pages load with
+  banner + footer links, guide template sections and three tabs present, both Mermaid diagrams
+  render without errors, 32 internal links resolve, TypeDoc output present, no console errors,
+  no overflow at 375 px.
+- `cargo clippy --workspace --all-targets -D warnings` clean; `pnpm -r typecheck` clean.
+- CI: rust job runs the Rust examples; e2e-localnet job runs the TS + CLI examples; new `site`
+  job builds the merged site and runs the landing (Lighthouse) and docs tests.
+
 ## Blockers
 - **Token-2022 confidential-transfer baseline beyond configure.** `spl-token
   deposit-confidential-tokens` fails on the local validator with `InstructionError(0,

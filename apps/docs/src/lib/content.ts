@@ -1,0 +1,139 @@
+/**
+ * Build-time content loader. Pages are markdown in content/<slug>.md with a few directives on
+ * their own line:
+ *   {{tabs:<region>}}  code tabs; TS / Rust / CLI sources are the tested example files
+ *   {{cost:<step>}}    measured cost of one instruction, from bench/results.json
+ *   {{costs}}          the full measured cost table
+ *   {{config}}         proof-system configuration from results.json
+ *   {{errors}}         error table parsed from programs/pqcb/src/error.rs
+ * Numbers never appear in content files themselves; they come from results.json (SPEC).
+ */
+import { readFileSync, existsSync } from "node:fs";
+import path from "node:path";
+import { Marked, type Tokens } from "marked";
+
+export const REPO = path.resolve(process.cwd(), "../..");
+const DOCS = path.join(REPO, "apps/docs");
+
+export type Segment =
+  | { kind: "html"; html: string }
+  | { kind: "tabs"; region: string; tabs: { lang: string; label: string; file: string; code: string }[] }
+  | { kind: "cost"; step: string }
+  | { kind: "costs" }
+  | { kind: "config" }
+  | { kind: "errors" };
+
+const slugify = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/<[^>]+>/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+
+function md(): Marked {
+  const m = new Marked({ gfm: true });
+  m.use({
+    renderer: {
+      heading(this: { parser: { parseInline: (t: Tokens.Generic[]) => string } }, t: Tokens.Heading) {
+        const text = this.parser.parseInline(t.tokens);
+        return `<h${t.depth} id="${slugify(t.text)}">${text}</h${t.depth}>\n`;
+      },
+      code(t: Tokens.Code) {
+        const esc = t.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        if (t.lang === "mermaid") return `<pre class="mermaid">${esc}</pre>\n`;
+        return `<pre class="code"><code data-lang="${t.lang ?? ""}">${esc}</code></pre>\n`;
+      },
+      link(this: { parser: { parseInline: (t: Tokens.Generic[]) => string } }, t: Tokens.Link) {
+        const text = this.parser.parseInline(t.tokens);
+        // Internal links are written as /docs/... in content; leave external ones as-is.
+        const ext = /^https?:/.test(t.href);
+        return `<a href="${t.href}"${ext ? ' target="_blank" rel="noreferrer"' : ""}>${text}</a>`;
+      },
+    },
+  });
+  return m;
+}
+
+/** Lines between `docs:<region>:start` and `docs:<region>:end` (or docs:start/docs:end), dedented. */
+export function region(src: string, name: string | null): string {
+  const start = name ? `docs:${name}:start` : "docs:start";
+  const end = name ? `docs:${name}:end` : "docs:end";
+  const lines = src.split("\n");
+  const i = lines.findIndex((l) => l.includes(start));
+  const j = lines.findIndex((l, k) => k > i && l.includes(end));
+  if (i < 0 || j < 0) throw new Error(`region ${start} not found`);
+  const body = lines.slice(i + 1, j);
+  const indent = Math.min(...body.filter((l) => l.trim()).map((l) => l.match(/^ */)![0].length));
+  return body.map((l) => l.slice(indent)).join("\n");
+}
+
+const RUST: Record<string, string> = {
+  "create-mint": "create_mint.rs",
+  "create-account": "create_account.rs",
+  deposit: "deposit.rs",
+  apply: "apply_pending.rs",
+  transfer: "transfer.rs",
+  withdraw: "withdraw.rs",
+  "close-account": "close_account.rs",
+};
+
+function tabs(name: string): Segment {
+  const ts = readFileSync(path.join(DOCS, "examples/ts/guides.ts"), "utf8");
+  const cli = readFileSync(path.join(DOCS, "examples/cli/guides.sh"), "utf8");
+  const out: { lang: string; label: string; file: string; code: string }[] = [
+    { lang: "ts", label: "TypeScript", file: "apps/docs/examples/ts/guides.ts", code: region(ts, name) },
+  ];
+  if (RUST[name]) {
+    const f = `clients/rust/examples/${RUST[name]}`;
+    out.push({ lang: "rust", label: "Rust", file: f, code: region(readFileSync(path.join(REPO, f), "utf8"), null) });
+  }
+  out.push({ lang: "sh", label: "CLI", file: "apps/docs/examples/cli/guides.sh", code: region(cli, name) });
+  return { kind: "tabs", region: name, tabs: out };
+}
+
+export function contentPath(slug: string): string {
+  if (slug.startsWith("design/")) return path.join(REPO, "docs", `${slug}.md`);
+  return path.join(DOCS, "content", `${slug}.md`);
+}
+
+export function loadPage(slug: string): { title: string; segments: Segment[]; headings: { id: string; text: string }[] } {
+  const file = contentPath(slug);
+  if (!existsSync(file)) throw new Error(`missing content ${file}`);
+  let src = readFileSync(file, "utf8");
+  const titleMatch = src.match(/^# (.+)$/m);
+  const title = titleMatch ? titleMatch[1]!.trim() : slug;
+  if (slug.startsWith("design/")) {
+    // Rewrite sibling links (research-paper.md) to docs routes.
+    src = src.replace(/\]\((?:\.\/)?(implementation-design|research-paper)\.md\)/g, "](/docs/design/$1/)");
+  }
+  const segments: Segment[] = [];
+  const marked = md();
+  let buf: string[] = [];
+  const flush = () => {
+    if (buf.length) segments.push({ kind: "html", html: marked.parse(buf.join("\n")) as string });
+    buf = [];
+  };
+  for (const line of src.split("\n")) {
+    const d = line.trim().match(/^\{\{(\w+)(?::([\w-]+))?\}\}$/);
+    if (!d) {
+      buf.push(line);
+      continue;
+    }
+    flush();
+    const [, k, arg] = d;
+    if (k === "tabs") segments.push(tabs(arg!));
+    else if (k === "cost") segments.push({ kind: "cost", step: arg! });
+    else if (k === "costs") segments.push({ kind: "costs" });
+    else if (k === "config") segments.push({ kind: "config" });
+    else if (k === "errors") segments.push({ kind: "errors" });
+    else throw new Error(`unknown directive ${line}`);
+  }
+  flush();
+  const headings = [...src.matchAll(/^## (.+)$/gm)].map((m) => ({ id: slugify(m[1]!), text: m[1]!.replace(/[*`]/g, "") }));
+  return { title, segments, headings };
+}
+
+export function programErrors(): { code: number; name: string }[] {
+  const src = readFileSync(path.join(REPO, "programs/pqcb/src/error.rs"), "utf8");
+  return [...src.matchAll(/^\s+(\w+) = (\d+),$/gm)].map((m) => ({ name: m[1]!, code: Number(m[2]) }));
+}
