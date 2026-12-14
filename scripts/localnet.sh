@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
 # Start a local solana-test-validator with the pqcb program preloaded.
 # Localnet only: this script never talks to devnet or mainnet.
+#   target/deploy/pqcb_program.so         -> the real program
+#   target/deploy-forge/pqcb_program.so   -> TEST-ONLY build (feature "test-forge"), separate id
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LEDGER="${LEDGER:-$ROOT/test-ledger}"
-SO="$ROOT/target/deploy/pqcb_program.so"
-KP="$ROOT/target/deploy/pqcb_program-keypair.json"
 
 ARGS=(--ledger "$LEDGER" --reset --quiet --rpc-port 8899 --bind-address 127.0.0.1)
-if [ -f "$SO" ] && [ -f "$KP" ]; then
-  PID=$(solana-keygen pubkey "$KP")
-  ARGS+=(--upgradeable-program "$PID" "$SO" none)
-  echo "Preloading pqcb program $PID"
-else
-  echo "No program build found ($SO); run: cargo build-sbf --manifest-path programs/pqcb/Cargo.toml"
-fi
-# Raise compute limit per tx is fixed at 1.4M by the runtime; we do not change it.
+for DIR in deploy deploy-forge; do
+  SO="$ROOT/target/$DIR/pqcb_program.so"
+  KP="$ROOT/target/$DIR/pqcb_program-keypair.json"
+  if [ -f "$SO" ] && [ -f "$KP" ]; then
+    PID=$(solana-keygen pubkey "$KP")
+    ARGS+=(--upgradeable-program "$PID" "$SO" none)
+    echo "Preloading $DIR program $PID"
+  elif [ "$DIR" = deploy ]; then
+    echo "No program build found ($SO); run: pnpm build:program"
+  fi
+done
 exec solana-test-validator "${ARGS[@]}"

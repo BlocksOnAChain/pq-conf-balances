@@ -1,3 +1,42 @@
 #!/usr/bin/env node
-import { PQCB_BADGE } from "@pqcb/sdk";
-console.log(`pqcb CLI — ${PQCB_BADGE}`);
+/**
+ * pqcb CLI — localnet only. Proposal · devnet demo · not audited.
+ *
+ *   pqcb demo e2e        configure → deposit → apply → transfer → apply → withdraw → reconcile
+ *   pqcb demo attacks    the five attack-lab cases, each must be rejected
+ *   pqcb demo forge      TEST-ONLY build: a forged balance must be flagged by the auditor
+ *   pqcb reconcile       reconcile the mint from .pqcb/localnet.json
+ */
+import { PQCB_BADGE, createAuditor } from "@pqcb/sdk";
+import { loadNodeCore } from "@pqcb/sdk/node";
+import { attacks, e2e, forge } from "./demo.js";
+import { auditorSeed, readState, rpcs } from "./env.js";
+
+const [cmd, sub] = process.argv.slice(2);
+
+async function main(): Promise<number> {
+  if (cmd === "demo" && sub === "e2e") return (await e2e()) ? 0 : 1;
+  if (cmd === "demo" && sub === "attacks") return (await attacks()) ? 0 : 1;
+  if (cmd === "demo" && sub === "forge") return (await forge()) ? 0 : 1;
+  if (cmd === "reconcile") {
+    const st = readState();
+    if (!st?.mintConfig) throw new Error("no .pqcb/localnet.json; run `pqcb demo e2e` first");
+    const core = loadNodeCore();
+    const { rpc } = rpcs();
+    const aud = createAuditor({ rpc, programId: st.programId as never, core, seed: auditorSeed(core, st.auditorShares) });
+    const r = await aud.reconcileSupply({ mint: st.mintConfig as never });
+    console.log(JSON.stringify(r, (_k, v) => (typeof v === "bigint" ? v.toString() : v instanceof Uint8Array ? undefined : v), 2));
+    return r.ok ? 0 : 1;
+  }
+  console.log(`pqcb CLI — ${PQCB_BADGE}\n\nusage:\n  pqcb demo e2e | demo attacks | demo forge\n  pqcb reconcile`);
+  return cmd ? 2 : 0;
+}
+
+main().then(
+  (code) => process.exit(code),
+  (e) => {
+    console.error(e instanceof Error ? (e.stack ?? e.message) : e);
+    if (e && typeof e === "object" && "logs" in e) console.error((e as { logs: string[] }).logs.join("\n"));
+    process.exit(1);
+  },
+);

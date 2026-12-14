@@ -1,0 +1,258 @@
+/** `pqcb demo …` — scripted end-to-end flows on localnet. */
+import path from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { generateKeyPairSigner, type Address, type KeyPairSigner } from "@solana/kit";
+import {
+  ATTACKS,
+  createAuditor,
+  createLocalAttestor,
+  createPqcbClient,
+  createTestMint,
+  fundTokens,
+  runAttack,
+  toHex,
+  PQCB_BADGE,
+  VERIFICATION_LABEL,
+  AUTHORITY_LABEL,
+  type AccountHandle,
+  type PqcbClient,
+  type PqcbCore,
+  type Reconciliation,
+} from "@pqcb/sdk";
+import { fileStore, loadNodeCore } from "@pqcb/sdk/node";
+import { airdrop, auditorSeed, explorerTx, FORGE_PROGRAM_ID, newSecretHex, PROGRAM_ID, readState, REPO, rpcs, signerFromHex, writeState, type DemoState } from "./env.js";
+
+const fmt = (n: bigint | number) => n.toLocaleString("en-US");
+const log = (s = "") => console.log(s);
+
+interface Row {
+  step: string;
+  txCount: number;
+  computeUnits: number;
+  proofBytes: number;
+  proveMs: number;
+  signature: string;
+}
+
+export interface Setup {
+  core: PqcbCore;
+  client: PqcbClient;
+  payer: KeyPairSigner;
+  state: DemoState;
+  auditorSeed: Uint8Array;
+  mint: Address;
+  mintConfig: Address;
+}
+
+/** Fresh mint + MintConfig + funded payer. Writes .pqcb/localnet.json for the services. */
+export async function setup(opts: { programId?: Address; rateLimitBps?: number; label?: string } = {}): Promise<Setup> {
+  const core = loadNodeCore();
+  const { rpc, rpcSubscriptions } = rpcs();
+  const programId = opts.programId ?? PROGRAM_ID();
+  const prev = readState();
+  // Keep the attestor and auditor keys across runs so a running auditor service stays valid.
+  const state: DemoState = {
+    programId,
+    payer: newSecretHex(),
+    attestor: prev?.attestor ?? newSecretHex(),
+    auditorShares: prev?.auditorShares ?? (() => {
+      const s = core.splitShares(core.newSeed());
+      return [0, 1, 2].map((i) => toHex(s.slice(33 * i, 33 * i + 33)));
+    })(),
+  };
+  const payer = await signerFromHex(state.payer);
+  await airdrop(rpc, rpcSubscriptions, payer.address, 100);
+  const audSeed = auditorSeed(core, state.auditorShares);
+  const attestor = await createLocalAttestor(core, programId, Uint8Array.from(Buffer.from(state.attestor, "hex")));
+  const client = createPqcbClient({
+    rpc,
+    rpcSubscriptions,
+    programId,
+    core,
+    payer,
+    attestor,
+    store: fileStore(path.join(REPO, `.pqcb/wallets-${opts.label ?? "demo"}.json`)),
+    auditorPublicKey: core.viewPublicKey(audSeed),
+  });
+  const { mint } = await createTestMint(client.sender, 6);
+  const init = await client.initializeMint({ underlyingMint: mint.address, authority: payer, auditorPublicKey: core.viewPublicKey(audSeed), rateLimitBps: opts.rateLimitBps ?? 500 });
+  state.underlyingMint = mint.address;
+  state.mintConfig = init.mintConfig;
+  state.initializeMint = { signature: init.signature, computeUnits: init.computeUnits };
+  return { core, client, payer, state, auditorSeed: audSeed, mint: mint.address, mintConfig: init.mintConfig };
+}
+
+async function persona(s: Setup, name: string, tokens: bigint) {
+  const owner = await generateKeyPairSigner();
+  const token = await fundTokens(s.client.sender, s.mint, owner.address, tokens);
+  const cfg = await s.client.configureAccount({ owner, mint: s.mint });
+  log(`  ${name.padEnd(6)} account ${cfg.account.address}  (${cfg.txCount} txs, ${fmt(cfg.computeUnits)} CU)`);
+  return { owner, token, handle: cfg.account, configure: cfg };
+}
+
+function printReconcile(r: Reconciliation) {
+  log(`  vault            ${fmt(r.vault)}`);
+  log(`  rebuilt total    ${fmt(r.rebuiltTotal)}   (deposits ${fmt(r.depositsTotal)} − withdrawals ${fmt(r.withdrawalsTotal)})`);
+  for (const a of r.accounts) log(`    ${a.account}  balance ${fmt(a.balance)}  (dep ${fmt(a.deposits)}, in ${fmt(a.received)}, out ${fmt(a.sent)}, wd ${fmt(a.withdrawn)})${a.channelOk ? "" : "  [no channel]"}`);
+  for (const f of r.flagged) log(`  FLAG ${f.account}: ${f.reason}`);
+  log(`  supply check     ${r.ok ? "OK" : "FAILED"}`);
+}
+
+export async function e2e(): Promise<boolean> {
+  log(`pqcb demo e2e — ${PQCB_BADGE}`);
+  log(`${VERIFICATION_LABEL} · ${AUTHORITY_LABEL} · localnet`);
+  log();
+  const t0 = Date.now();
+  const s = await setup({ label: "e2e" });
+  log(`program      ${s.client.programId}`);
+  log(`mint         ${s.mint}  (test SPL mint, 6 decimals)`);
+  log(`mint config  ${s.mintConfig}  rate limit 5% / hour`);
+  log();
+  log("1. Configure accounts (seed → spend key, ML-KEM-768 + X25519 viewing keys, auditor channel)");
+  const alice = await persona(s, "Alice", 5_000_000n);
+  const bob = await persona(s, "Bob", 0n);
+  const rows: Row[] = [];
+  const row = (step: string, r: { txCount: number; computeUnits: number; proofBytes: number; proveMs: number; signature: string }) => {
+    rows.push({ step, ...r, signature: r.signature });
+    log(`  ✓ ${step}: ${r.txCount} txs, ${fmt(r.computeUnits)} CU${r.proofBytes ? `, proof ${fmt(r.proofBytes)} B, proved in ${fmt(Math.round(r.proveMs))} ms` : ""}`);
+    log(`    ${explorerTx(r.signature)}`);
+  };
+  row("configure", { txCount: alice.configure.txCount, computeUnits: alice.configure.computeUnits, proofBytes: 0, proveMs: 0, signature: alice.configure.signature });
+
+  log("2. Deposit 1,000,000 (public) and apply it");
+  row("deposit", await s.client.deposit({ account: alice.handle, owner: alice.owner, amount: 1_000_000n, source: alice.token }));
+  row("apply (deposit)", await s.client.applyPending({ account: alice.handle }));
+
+  log("3. Confidential transfer 250,000 Alice → Bob");
+  row("transfer", await s.client.transfer({ from: alice.handle, owner: alice.owner, to: bob.handle.address, amount: 250_000n }));
+
+  log("4. Bob applies the pending note");
+  const bApply = await s.client.applyPending({ account: bob.handle });
+  row("apply (note)", bApply);
+  log(`    Bob decrypted ${fmt(bApply.credited)} from the note`);
+
+  log("5. Withdraw 40,000 to Alice's token account");
+  row("withdraw", await s.client.withdraw({ account: alice.handle, amount: 40_000n, destination: alice.token }));
+
+  const ab = await s.client.getBalance({ account: alice.handle });
+  const bb = await s.client.getBalance({ account: bob.handle });
+  log();
+  log(`Balances (decrypted locally, checked against on-chain commitments):`);
+  log(`  Alice ${fmt(ab.balance)} ${ab.inSync ? "✓" : "✗ out of sync"}   Bob ${fmt(bb.balance)} ${bb.inSync ? "✓" : "✗ out of sync"}`);
+
+  log();
+  log("6. Auditor (2-of-3 demo key shares) decrypts transfers and reconciles supply");
+  const auditor = createAuditor({ rpc: s.client.sender.rpc, programId: s.client.programId, core: s.core, seed: s.auditorSeed });
+  const dec = await auditor.decryptTransfers({ mint: s.mintConfig });
+  for (const t of dec.transfers) log(`  transfer ${t.sender.slice(0, 6)}… → ${t.recipient.slice(0, 6)}…: ${t.amount === null ? `UNREADABLE (${t.error})` : fmt(t.amount)}`);
+  const rec = await auditor.reconcileSupply({ mint: s.mintConfig });
+  printReconcile(rec);
+
+  const ok = ab.balance === 710_000n && bb.balance === 250_000n && ab.inSync && bb.inSync && rec.ok && dec.transfers[0]?.amount === 250_000n;
+  log();
+  log(`e2e ${ok ? "PASSED" : "FAILED"} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+
+  s.state.accounts = {
+    alice: { address: alice.handle.address, owner: alice.owner.address, ownerKey: "", token: alice.token },
+    bob: { address: bob.handle.address, owner: bob.owner.address, ownerKey: "", token: bob.token },
+  };
+  writeState(s.state);
+  if (ok) {
+    const resultsPath = path.join(REPO, "bench/results.json");
+    const res = JSON.parse(readFileSync(resultsPath, "utf8")) as Record<string, unknown>;
+    res.e2e_localnet = {
+      generated_at: new Date().toISOString(),
+      source: "pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave 3.1.14), legacy 1,232-byte txs, WASM prover in Node",
+      verification: VERIFICATION_LABEL,
+      steps: rows.map((r) => ({ step: r.step, tx_count: r.txCount, compute_units: r.computeUnits, proof_bytes: r.proofBytes, prove_ms_wasm_node: Math.round(r.proveMs) })),
+      reconcile_ok: rec.ok,
+    };
+    writeFileSync(resultsPath, JSON.stringify(res, null, 2) + "\n");
+  }
+  return ok;
+}
+
+/** Run the five attacks against a fresh pool. */
+export async function attacks(): Promise<boolean> {
+  log(`pqcb demo attacks — ${PQCB_BADGE}`);
+  const s = await setup({ label: "attacks" });
+  const alice = await persona(s, "Alice", 5_000_000n);
+  const bob = await persona(s, "Bob", 0n);
+  const carol = await persona(s, "Carol", 0n);
+  await s.client.deposit({ account: alice.handle, owner: alice.owner, amount: 1_000_000n, source: alice.token });
+  await s.client.applyPending({ account: alice.handle });
+  await s.client.ensureChannel(alice.handle, alice.owner, bob.handle.address);
+  await s.client.withdraw({ account: alice.handle, amount: 40_000n, destination: alice.token });
+  log();
+  let all = true;
+  for (const a of ATTACKS) {
+    const r = await runAttack({ client: s.client, alice: alice.handle, bob: bob.handle.address, carol: carol.handle.address, destination: alice.token }, a);
+    all &&= r.rejected;
+    log(`  ${r.rejected ? "✓ rejected" : "✗ NOT rejected"}  ${a.padEnd(14)} expected ${r.expected.padEnd(16)} got ${r.got}`);
+  }
+  log();
+  log(`attacks ${all ? "ALL REJECTED" : "FAILED"}`);
+  return all;
+}
+
+/**
+ * Forged balance: on the TEST-ONLY build (feature "test-forge", separate program id), Mallory
+ * overwrites her commitment to claim 1,000,000 after depositing 1,000, then makes a valid
+ * transfer of 500,000. The auditor's reconciliation must flag it.
+ */
+export async function forge(): Promise<boolean> {
+  log(`pqcb demo forge — TEST-ONLY build — ${PQCB_BADGE}`);
+  const s = await setup({ programId: FORGE_PROGRAM_ID(), label: "forge" });
+  log(`test-only program ${s.client.programId}`);
+  const mallory = await persona(s, "Mallory", 1_000n);
+  const bob = await persona(s, "Bob", 0n);
+  await s.client.deposit({ account: mallory.handle, owner: mallory.owner, amount: 1_000n, source: mallory.token });
+  await s.client.applyPending({ account: mallory.handle });
+  // Forge: C := H(1,000,000, r') with no proof (test-only instruction 200).
+  const h: AccountHandle = mallory.handle;
+  const r2 = s.core.randomElems();
+  const forged = 1_000_000n;
+  const { AccountRole } = await import("@solana/kit");
+  await s.client.sender.send([
+    {
+      programAddress: s.client.programId,
+      accounts: [
+        { address: mallory.owner.address, role: AccountRole.READONLY_SIGNER, signer: mallory.owner } as never,
+        { address: h.address, role: AccountRole.WRITABLE },
+      ],
+      data: Uint8Array.from([200, ...s.core.commitBalance(forged, r2)]),
+    },
+  ]);
+  h.setOpening(forged, r2);
+  log(`  Mallory deposited 1,000 and forged her commitment to ${fmt(forged)}`);
+  const t = await s.client.transfer({ from: h, owner: mallory.owner, to: bob.handle.address, amount: 500_000n });
+  log(`  Mallory → Bob 500,000 with a VALID proof: ${explorerTx(t.signature)}`);
+  await s.client.applyPending({ account: bob.handle });
+  const auditor = createAuditor({ rpc: s.client.sender.rpc, programId: s.client.programId, core: s.core, seed: s.auditorSeed });
+  const rec = await auditor.reconcileSupply({ mint: s.mintConfig });
+  printReconcile(rec);
+  const flagged = !rec.ok && rec.flagged.some((f) => f.account === h.address);
+  log();
+  log(`forged balance ${flagged ? "FLAGGED by the auditor" : "NOT flagged"}`);
+
+  // The production build has no such instruction.
+  const prod = await setup({ label: "forge-prod" });
+  const p = await persona(prod, "Mallory", 0n);
+  let prodRejects = false;
+  try {
+    await prod.client.sender.send([
+      {
+        programAddress: prod.client.programId,
+        accounts: [
+          { address: p.owner.address, role: AccountRole.READONLY_SIGNER, signer: p.owner } as never,
+          { address: p.handle.address, role: AccountRole.WRITABLE },
+        ],
+        data: Uint8Array.from([200, ...prod.core.commitBalance(forged, r2)]),
+      },
+    ]);
+  } catch (e) {
+    prodRejects = String(e).includes("InvalidInstruction");
+    log(`  production build rejects instruction 200: ${String(e).split("\n")[0]}`);
+  }
+  return flagged && prodRejects;
+}

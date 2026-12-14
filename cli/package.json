@@ -3,13 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "bin": { "pqcb": "dist/index.js" },
+  "bin": {
+    "pqcb": "dist/index.js"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",
     "test": "node -e \"process.exit(0)\""
   },
-  "dependencies": { "@pqcb/sdk": "workspace:*" },
-  "devDependencies": { "typescript": "5.9.3", "@types/node": "22.20.8" }
+  "dependencies": {
+    "@pqcb/sdk": "workspace:*",
+    "@solana/kit": "8.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  }
 }

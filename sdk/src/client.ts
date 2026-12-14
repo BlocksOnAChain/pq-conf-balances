@@ -378,6 +378,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         proveMs,
         n,
         rNew,
+        amount: a.amount,
         args: { mintConfig: h.state.mintConfig, sender: h.address, recipient: a.to, cOld: p.slice(0, 32), cNew: p.slice(32, 64), cm, ctAud: p.slice(160, 208), payload },
       };
     },
@@ -392,9 +393,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       a.onProgress?.("prove", 0);
       const prep = await client.prepareTransfer({ from: h, to: a.to, amount: a.amount });
       const res = await attestAndSubmit("transfer", prep.out, (buffer) => transferIx(programId, { ...prep.args, buffer, payer: cfg.payer.address }), a.onProgress);
-      h.state.out[a.to]!.next = prep.n + 1;
-      h.setOpening(h.balance - a.amount, prep.rNew);
-      await saveAccount(store, h);
+      await client.commitTransfer(h, a.to, prep);
       return { ...res, signatures: [...chSigs, ...res.signatures], txCount: res.txCount + chSigs.length, proveMs: prep.proveMs, cm: prep.args.cm };
     },
 
@@ -457,6 +456,16 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       return d ? tokenAmount(d) : 0n;
     },
 
+    /** Record a transfer that landed (advances the ratchet index and the balance opening). */
+    async commitTransfer(h: AccountHandle, to: Address, prep: { n: number; rNew: Uint32Array; amount: bigint }) {
+      h.state.out[to]!.next = prep.n + 1;
+      h.setOpening(h.balance - prep.amount, prep.rNew);
+      await saveAccount(store, h);
+    },
+
+    /** Ask the attestor to verify + sign (returns the Ed25519 precompile instruction). */
+    attest: (kind: ProofKind, proof: Uint8Array, pubs: Uint8Array) => cfg.attestor.attest(kind, proof, pubs),
+    chunkBytes: chunk,
     words,
   };
   return client;

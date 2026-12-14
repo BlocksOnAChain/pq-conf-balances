@@ -12,3 +12,5 @@ prover/pkg/
 # copied from sdk/wasm/web by apps/web/scripts/copy-wasm.mjs
 apps/web/public/wasm/
 .DS_Store
+# localnet demo state (keys for throwaway localnet personas)
+.pqcb/

@@ -12,7 +12,9 @@
     "typecheck": "pnpm -r typecheck",
     "validator": "bash scripts/localnet.sh",
     "build:wasm": "bash scripts/build-wasm.sh",
-    "build:program": "cargo build-sbf --manifest-path programs/pqcb/Cargo.toml"
+    "build:program": "cargo build-sbf --manifest-path programs/pqcb/Cargo.toml && cargo build-sbf --manifest-path programs/pqcb/Cargo.toml --features test-forge --sbf-out-dir target/deploy-forge",
+    "pqcb": "node cli/dist/index.js",
+    "auditor": "node services/auditor/dist/index.js"
   },
   "devDependencies": {
     "typescript": "5.9.3"

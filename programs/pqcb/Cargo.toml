@@ -12,6 +12,9 @@ crate-type = ["cdylib", "lib"]
 no-entrypoint = []
 custom-heap = []
 custom-panic = []
+# TEST-ONLY: adds an instruction that overwrites a balance commitment without a proof.
+# Built separately into target/deploy-forge/ to demo the auditor flagging a forged balance.
+test-forge = []
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

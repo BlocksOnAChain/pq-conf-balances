@@ -15,55 +15,105 @@
     "security_model": "ethSTARK conjecture (log_blowup * queries + grinding); proven bounds are lower",
     "zero_knowledge": true
   },
+  "e2e_localnet": {
+    "generated_at": "2026-12-14T20:13:53.426Z",
+    "reconcile_ok": true,
+    "source": "pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave 3.1.14), legacy 1,232-byte txs, WASM prover in Node",
+    "steps": [
+      {
+        "compute_units": 14785,
+        "proof_bytes": 0,
+        "prove_ms_wasm_node": 0,
+        "step": "configure",
+        "tx_count": 8
+      },
+      {
+        "compute_units": 11413,
+        "proof_bytes": 0,
+        "prove_ms_wasm_node": 0,
+        "step": "deposit",
+        "tx_count": 1
+      },
+      {
+        "compute_units": 40573,
+        "proof_bytes": 70726,
+        "prove_ms_wasm_node": 900,
+        "step": "apply (deposit)",
+        "tx_count": 73
+      },
+      {
+        "compute_units": 40547,
+        "proof_bytes": 68358,
+        "prove_ms_wasm_node": 870,
+        "step": "transfer",
+        "tx_count": 75
+      },
+      {
+        "compute_units": 40554,
+        "proof_bytes": 70118,
+        "prove_ms_wasm_node": 757,
+        "step": "apply (note)",
+        "tx_count": 73
+      },
+      {
+        "compute_units": 45597,
+        "proof_bytes": 59003,
+        "prove_ms_wasm_node": 197,
+        "step": "withdraw",
+        "tx_count": 62
+      }
+    ],
+    "verification": "Verification: off-chain attestation (demo only)"
+  },
   "generated_at": "2026-12-14T19:41:21Z",
   "instructions": {
     "apply": {
       "proof_bytes": 73222,
       "proof_bytes_min": 71526,
       "prove_ms_native": 232.5,
+      "prove_ms_wasm": 626,
       "trace_rows": 1024,
       "trace_width": 79,
-      "verify_ms_native": 2.24,
-      "prove_ms_wasm": 626
+      "verify_ms_native": 2.24
     },
     "transfer": {
       "proof_bytes": 70086,
       "proof_bytes_min": 67462,
       "prove_ms_native": 133.4,
+      "prove_ms_wasm": 473,
       "trace_rows": 512,
       "trace_width": 79,
-      "verify_ms_native": 1.3,
-      "prove_ms_wasm": 473
+      "verify_ms_native": 1.3
     },
     "withdraw": {
       "proof_bytes": 59099,
       "proof_bytes_min": 58779,
       "prove_ms_native": 151.7,
+      "prove_ms_wasm": 399,
       "trace_rows": 256,
       "trace_width": 55,
-      "verify_ms_native": 0.96,
-      "prove_ms_wasm": 399
+      "verify_ms_native": 0.96
     }
   },
   "onchain": {
     "chunk_bytes": 1000,
     "cu": {
-      "ApplyPendingBalance": 40717,
+      "ApplyPendingBalance": 41309,
       "ConfigureAccount": 9033,
       "Deposit": 5344,
       "Freeze": 2132,
       "InitializeMint": 12150,
       "OpenAuditorChannel": 4204,
-      "Transfer": 40413,
-      "Transfer#2": 40269,
-      "Withdraw": 44236,
+      "Transfer": 41421,
+      "Transfer#2": 41325,
+      "Withdraw": 43563,
       "WriteProofChunk": 762
     },
     "source": "programs/pqcb/tests/flow.rs (LiteSVM 0.18.4, program built with cargo build-sbf)",
     "tx_count_legacy_1232": {
-      "apply": 74,
-      "transfer": 71,
-      "withdraw": 62
+      "apply": 75,
+      "transfer": 73,
+      "withdraw": 61
     },
     "verification": "off-chain attestation (demo only): Ed25519 precompile + instructions sysvar"
   },
