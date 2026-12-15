@@ -2445,5 +2445,17 @@
       "probe_wire_bytes": 3182,
       "note": "one v1 memo transaction (3,182 bytes) finalized on devnet; then the full e2e ran with v1 transactions (e2e_devnet_v1)"
     }
+  },
+  "demo_browser_devnet": {
+    "measured_at": "2026-12-15T12:59:40Z",
+    "cluster": "devnet",
+    "site": "https://pqcb-demo.vercel.app",
+    "deployment": "dpl_8cQ4CQXS6Hxy4AGeRQUq3hYJQdh6",
+    "source": "apps/web/scripts/demo-test.mjs with PQCB_SITE_URL (headless Chrome, all scenes + 5 attacks, v1 txs)",
+    "faucet_lamports": 250000000,
+    "returned_lamports": 240976075,
+    "sol_cost_lamports": 9023925,
+    "chunk_tx_explorer_links": 27,
+    "passed": true
   }
 }
