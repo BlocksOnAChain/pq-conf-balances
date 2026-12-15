@@ -21,7 +21,7 @@
       "error": "Error: InsufficientFunds"
     }
   },
-  "cluster": "localnet",
+  "cluster": "localnet + devnet (each section names its cluster)",
   "commit": "dd3caf2",
   "config": {
     "blowup": 32,
