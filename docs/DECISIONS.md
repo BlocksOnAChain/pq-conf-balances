@@ -338,7 +338,8 @@ Devnet was authorised for this step; mainnet stays refused everywhere.
   6,630,200 (v1); attacks 10,828,925 (legacy) and 8,873,925 (v1). The burner must also hold one
   proof buffer's rent while it is open (about 0.19 SOL for a 74 KB buffer at devnet's rent), so the
   payout is 0.25 SOL. The demo's last scene has a "Return leftover SOL" button that sends the rest
-  back to the faucet; the browser test uses it and prints the run's real cost (PROGRESS).
+  back to the faucet; the browser test uses it and prints the run's real cost: 9,023,925 lamports
+  against production (`demo_browser_devnet`), so 0.25 SOL is kept.
 - **Attack buffers are now closed.** A rejected attack transaction used to leave its proof buffer
   open; on devnet the first CLI attack run therefore spent 852,966,775 lamports, mostly buffer rent
   that could not be recovered (the burner's key was not kept). `runAttack` now closes leftover
@@ -354,3 +355,9 @@ step fails for lack of a configured account (custom error 0x30). Tried spl-token
 and 5.1.0, all the same. Recorded as `baseline_token2022_ct_devnet` with the program logs; nothing is
 estimated. A likely cause is a proof-format change between these CLIs and devnet's ZK ElGamal proof
 program, but that is **unverified**. Scene 1 keeps the localnet sample (labelled localnet).
+
+## D-025 — Commit author for Vercel deployments
+Vercel blocked the first production deployment because the commit author
+(`…@Dragans-Mac-mini.local`) matched no Git account. On the user's decision, this repository's
+local git config now authors commits as `ozujka <128741090+ozujka@users.noreply.github.com>`;
+pushed history was not rewritten. The next commit deployed normally.

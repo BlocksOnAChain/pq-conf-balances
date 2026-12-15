@@ -30,8 +30,8 @@ ALL PHASES DONE
 **Blockers / TODO**
 - Token-2022 CT baseline: only configure is measured; deposit fails with
   InvalidInstructionData (see Blockers).
-- Devnet: program deployed and CLI runs recorded (see "Devnet" below). The hosted Vercel deployment
-  is BLOCKED by Vercel (commit author has no linked Git account), not by a build error.
+- Devnet: done — program deployed, CLI runs recorded, site + service live at
+  https://pqcb-demo.vercel.app (see "Devnet" below).
 - No measurement yet of the SBF verifier's compute-unit cost.
 
 **How to run the demo** (details in README.md)
@@ -137,7 +137,7 @@ Checks:
 Measured browser prove times (bench/results.json `instructions.*.prove_ms_wasm`, one run,
 single-threaded WASM, headless Chrome on this Mac): transfer 473 ms, apply 626 ms, withdraw 399 ms.
 
-## Phase 4 — CLI and auditor service: DONE on localnet (2026-12-14); devnet = TODO
+## Phase 4 — CLI and auditor service: DONE on localnet (2026-12-14); devnet DONE (2026-12-15)
 Code: `cli/src/{index,env,demo}.ts`, `services/auditor/src/index.ts`, `sdk/src/{spl,attacks}.ts`,
 `programs/pqcb/src/instructions/test_forge.rs` (feature-gated). Decisions: D-016.
 
@@ -243,7 +243,7 @@ Checks:
 - CI: rust job runs the Rust examples; e2e-localnet job runs the TS + CLI examples; new `site`
   job builds the merged site and runs the landing (Lighthouse) and docs tests.
 
-## Phase 8 — Release: DONE on localnet (2026-12-14); devnet deploy = TODO
+## Phase 8 — Release: DONE on localnet (2026-12-14); devnet deploy DONE (2026-12-15)
 - **README.md**: what is real vs. fallback, prerequisites, 3-minute quick start, CLI extras,
   layout, test matrix, known limitations, security/devnet TODOs, walkthrough GIF.
 - **Bench refreshed** at commit dd3caf2: `cargo bench -p pqcb-circuits -- default reps=3` →
@@ -274,8 +274,7 @@ Checks:
 
 ## TODO (not blocking)
 - SBF Plonky3 verifier CU probe (D-013).
-- Devnet deploy (Phase 8): program and CLI runs done; hosted site waiting on the Vercel
-  Git-author block (see "Devnet").
+- Devnet deploy (Phase 8): done 2026-12-15 (see "Devnet").
 - Security contact in README/docs disclosure page; LICENSE file.
 
 ## Devnet (2026-12-15)
@@ -323,8 +322,16 @@ bundle, server RPC key absent, all 174 HTML pages carry the label.
 **Localnet regression (same commit):** `pqcb demo e2e` PASSED (113.6 s), `attacks` ALL REJECTED,
 `forge` FLAGGED, and `test:demo` (every scene + 5 attacks in Chrome) PASSED.
 
-**Not done yet:** the hosted deployment. The first push (`46506c4`) created production
-deployment `dpl_49yUdrYaE43EJV2qoLAU9K47zfBT` with state BLOCKED: "The deployment was blocked
-because Vercel couldn't find a Git account for the commit author." Still to do once it
-deploys: run `test:demo` against https://pqcb-demo.vercel.app, check `/` and `/docs`, record
-the browser run's cost and re-check the faucet amount.
+**Hosted deployment: done.** The first push (`46506c4`, deployment
+`dpl_49yUdrYaE43EJV2qoLAU9K47zfBT`) was BLOCKED by Vercel ("couldn't find a Git account for the
+commit author"); commits are now authored as the GitHub user `ozujka` (repo-local git config, per
+the user's decision) and `2833736` deployed: `dpl_8cQ4CQXS6Hxy4AGeRQUq3hYJQdh6` READY.
+Checks against https://pqcb-demo.vercel.app:
+- `/`, `/demo`, `/docs/`, `/api/health` return 200; `/api/config` reports cluster devnet and the
+  program id; the landing hero says the demo runs on Solana devnet; badge present.
+- Live JS bundle: browser RPC key present, server RPC key absent.
+- `PQCB_SITE_URL=https://pqcb-demo.vercel.app pnpm --filter @pqcb/web test:demo`: DEMO TEST
+  PASSED — every scene, 27 devnet explorer links, recipient and auditor views, all five attacks
+  rejected on-chain, leftover SOL returned. Measured browser-run cost 9,023,925 lamports
+  (funded 250,000,000, returned 240,976,075; `demo_browser_devnet` in results.json). The
+  0.25 SOL payout stays: it is about 28 times the net cost and covers the open proof buffer's rent.
