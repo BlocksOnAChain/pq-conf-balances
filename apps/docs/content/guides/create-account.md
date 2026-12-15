@@ -31,7 +31,11 @@ The SDK's `configureAccount` performs four steps: upload the viewing public key 
 
 ## Back up the seed
 
-The seed is the only secret needed to recover the account: the spend key, the viewing keys and the auditor key all derive from it. The demo shows it as 24 BIP-39 English words (an encoding of the 32 bytes, not a BIP-39 wallet phrase), and can store it in the browser encrypted with a passphrase (PBKDF2-SHA256, 600,000 iterations, AES-256-GCM). The balance opening (b, r) can be recovered from the seed and the account's history.
+The seed is the only secret needed to recover the account: the spend key, the viewing keys and the auditor key all derive from it.
+
+- **Backup.** The demo shows the seed as 24 BIP-39 English words (an encoding of the 32 bytes, not a BIP-39 wallet phrase).
+- **Browser storage.** The demo can store it in the browser, encrypted with a passphrase (PBKDF2-SHA256, 600,000 iterations, AES-256-GCM).
+- **Recovery.** The balance opening (b, r) can be recovered from the seed and the account's history.
 
 ## On-chain vs private
 

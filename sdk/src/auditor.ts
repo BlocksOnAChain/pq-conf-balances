@@ -2,7 +2,7 @@
  * Auditor side: open each account's auditor channel (k_a, checked against A = H(k_a)), decrypt
  * every transfer's auditor ciphertext, and rebuild the supply to reconcile against the vault.
  *
- * Threshold auditor: SPEC §10 fallback "Demo key shares" — the auditor seed is split 2-of-3
+ * Threshold auditor: SPEC §10 fallback "Demo key shares" - the auditor seed is split 2-of-3
  * (Shamir over GF(2^8)); any two shares rebuild it. One process holds all shares in the demo.
  */
 import type { Address } from "@solana/kit";

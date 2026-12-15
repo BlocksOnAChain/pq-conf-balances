@@ -1,5 +1,5 @@
 /**
- * `createPqcbClient` — the five-step Confidential Balances flow (configure, deposit, apply,
+ * `createPqcbClient` - the five-step Confidential Balances flow (configure, deposit, apply,
  * transfer, withdraw) on the pqcb program. Every write returns real measurements: signatures,
  * proof bytes, transaction count, compute units and prove time.
  *

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { decodeAmountAndRand, words } from "@pqcb/sdk";
 import { getWorkerProver } from "@/lib/prover";
 import { Badge } from "@/components/Badge";
+import { SiteHeader } from "@/components/site";
 
 interface LabResult {
   amount: string;
@@ -128,28 +129,30 @@ export default function Lab() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl p-6 space-y-6">
+    <>
+    <SiteHeader current="demo" />
+    <main className="mx-auto max-w-3xl space-y-6 px-5 py-10">
       <Badge />
-      <h1 className="text-2xl font-semibold">Prover lab</h1>
-      <p className="text-sm opacity-80">
+      <h1 className="text-3xl font-semibold tracking-tight">Prover lab</h1>
+      <p className="text-sm leading-relaxed text-muted">
         Proves a confidential transfer in your browser (Plonky3 compiled to WASM, running in a Web Worker). Then the recipient opens the note with its ML-KEM-768 + X25519 channel key, and
         the auditor decrypts the amount from the ciphertext the proof binds. Nothing is sent to a server.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-sm">
           Amount{" "}
-          <input data-testid="amount" className="ml-2 w-32 rounded bg-white/10 px-2 py-1" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
+          <input data-testid="amount" className="ml-2 w-32 rounded-md border border-white/10 bg-ink px-3 py-2 font-mono" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
         </label>
-        <button data-testid="run" disabled={busy} onClick={() => go(false)} className="rounded bg-violet-600 px-4 py-2 text-sm disabled:opacity-50">
+        <button data-testid="run" disabled={busy} onClick={() => go(false)} className="rounded-lg bg-accent-strong px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
           {busy ? "Proving…" : "Prove a transfer"}
         </button>
-        <button data-testid="run-all" disabled={busy} onClick={() => go(true)} className="rounded border border-violet-400/50 px-4 py-2 text-sm disabled:opacity-50">
+        <button data-testid="run-all" disabled={busy} onClick={() => go(true)} className="rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold disabled:opacity-50">
           Measure all three circuits
         </button>
       </div>
-      {err && <p className="text-red-400 text-sm">{err}</p>}
+      {err && <p className="text-sm text-bad">{err}</p>}
       {res && (
-        <dl data-testid="result" className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+        <dl data-testid="result" className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-white/[0.08] bg-surface p-5 text-sm">
           <dt>Proof size</dt>
           <dd>{res.proofBytes.toLocaleString()} bytes</dd>
           <dt>Prove time (this browser)</dt>
@@ -174,5 +177,6 @@ export default function Lab() {
         </dl>
       )}
     </main>
+    </>
   );
 }

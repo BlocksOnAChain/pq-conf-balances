@@ -1,5 +1,5 @@
 /**
- * Proof attestation — SPEC §10 fallback "Verification: off-chain attestation (demo only)"
+ * Proof attestation - SPEC §10 fallback "Verification: off-chain attestation (demo only)"
  * (docs/DECISIONS.md D-013). The attestor runs the full Plonky3 verifier and signs
  * keccak("pqcb/attest/v1" ‖ program ‖ kind ‖ keccak(proof) ‖ public inputs) with Ed25519; the
  * program checks the signature through the Ed25519 precompile.

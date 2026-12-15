@@ -1,6 +1,6 @@
 # Auditor keys
 
-A PQCB mint can name an auditor who can read every transfer amount, and nobody else can. The auditor cannot spend or move funds.
+A pool can name an auditor who can read every transfer amount, and nobody else can. The auditor cannot spend or move funds.
 
 ## How the auditor learns amounts
 

@@ -1,6 +1,6 @@
 # Create a mint
 
-`InitializeMint` creates a PQCB pool (a `MintConfig` account) for an existing SPL or Token-2022 mint. The pool holds the underlying tokens in a vault and records the auditor, the attestor, the freeze authority and the withdrawal rate limit.
+`InitializeMint` creates a pool (a `MintConfig` account) for an existing SPL or Token-2022 mint. The pool holds the underlying tokens in a vault and records the auditor, the attestor, the freeze authority and the withdrawal rate limit.
 
 ## Accounts
 

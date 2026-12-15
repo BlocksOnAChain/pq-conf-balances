@@ -10,7 +10,7 @@
  */
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
-import { Marked, type Tokens } from "marked";
+import { Marked, Renderer, type Tokens } from "marked";
 
 export const REPO = path.resolve(process.cwd(), "../..");
 const DOCS = path.join(REPO, "apps/docs");
@@ -42,6 +42,23 @@ function md(): Marked {
         const esc = t.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         if (t.lang === "mermaid") return `<pre class="mermaid">${esc}</pre>\n`;
         return `<pre class="code"><code data-lang="${t.lang ?? ""}">${esc}</code></pre>\n`;
+      },
+      // Callouts: "> [!NOTE]", "> [!WARNING]", "> [!FALLBACK]", "> [!TIP]" (GitHub alert syntax); a plain
+      // blockquote renders as a neutral callout.
+      blockquote(this: { parser: { parse: (t: Tokens.Generic[]) => string } }, t: Tokens.Blockquote) {
+        let body = this.parser.parse(t.tokens);
+        const m = body.match(/^<p>\[!(NOTE|WARNING|FALLBACK|TIP)\]\s*/);
+        if (!m) return `<div class="callout callout-quote">${body}</div>\n`;
+        const kind = m[1]!.toLowerCase();
+        body = "<p>" + body.slice(m[0].length);
+        const title = { note: "Note", warning: "Warning", fallback: "Demo fallback", tip: "Tip" }[kind];
+        return `<div class="callout callout-${kind}" role="note"><p class="callout-title">${title}</p>${body}</div>\n`;
+      },
+      // A list whose every item starts with a bold term renders as a term list.
+      list(this: Renderer, t: Tokens.List) {
+        const html = Renderer.prototype.list.call(this, t);
+        const terms = !t.ordered && t.items.length > 1 && t.items.every((it) => /^\*\*[^*]+\*\*/.test(it.text.trim()));
+        return terms ? html.replace(/^<ul>/, '<ul class="terms">') : html;
       },
       link(this: { parser: { parseInline: (t: Tokens.Generic[]) => string } }, t: Tokens.Link) {
         const text = this.parser.parseInline(t.tokens);
@@ -91,6 +108,18 @@ function tabs(name: string): Segment {
   return { kind: "tabs", region: name, tabs: out };
 }
 
+/**
+ * Presentation-only normalisation of every rendered page (D-026): no em or en dashes in visible
+ * text, and no date/author byline under the title (the design docs carry one in the repo).
+ */
+export function normalize(src: string): string {
+  return src
+    .replace(/^[A-Z][a-z]{2} \d{1,2}, \d{4} · @\S+[ \t]*\n+/m, "")
+    .replace(/ — /g, " - ")
+    .replace(/—/g, "-")
+    .replace(/–/g, "-");
+}
+
 export function contentPath(slug: string): string {
   if (slug.startsWith("design/")) return path.join(REPO, "docs", `${slug}.md`);
   return path.join(DOCS, "content", `${slug}.md`);
@@ -99,7 +128,7 @@ export function contentPath(slug: string): string {
 export function loadPage(slug: string): { title: string; segments: Segment[]; headings: { id: string; text: string }[] } {
   const file = contentPath(slug);
   if (!existsSync(file)) throw new Error(`missing content ${file}`);
-  let src = readFileSync(file, "utf8");
+  let src = normalize(readFileSync(file, "utf8"));
   const titleMatch = src.match(/^# (.+)$/m);
   const title = titleMatch ? titleMatch[1]!.trim() : slug;
   if (slug.startsWith("design/")) {

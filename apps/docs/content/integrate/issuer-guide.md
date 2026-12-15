@@ -1,6 +1,6 @@
 # Issuer guide
 
-How an issuer runs a PQCB pool: auditor epochs, freeze, rate limit and the supply check.
+How an issuer runs a pool: auditor epochs, freeze, rate limit and the supply check.
 
 ## Roles
 
@@ -11,7 +11,8 @@ How an issuer runs a PQCB pool: auditor epochs, freeze, rate limit and the suppl
 | Auditor | Auditor seed, split 2-of-3 | Decrypt transfer amounts; run the supply check |
 | Attestor (demo fallback) | An Ed25519 key | Sign that a proof verified off-chain |
 
-In the demo (localnet and devnet) all authorities are plain keypairs: **Authority: classical keypair (demo)**. The attestor exists only because the on-chain verifier is not built yet (Verification: off-chain attestation, demo only).
+> [!FALLBACK]
+> In the demo (localnet and devnet) all authorities are plain keypairs: **Authority: classical keypair (demo)**. The attestor exists only because the on-chain verifier is not built yet (Verification: off-chain attestation, demo only).
 
 ## Auditor epochs
 

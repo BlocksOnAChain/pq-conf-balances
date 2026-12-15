@@ -335,3 +335,15 @@ Checks against https://pqcb-demo.vercel.app:
   rejected on-chain, leftover SOL returned. Measured browser-run cost 9,023,925 lamports
   (funded 250,000,000, returned 240,976,075; `demo_browser_devnet` in results.json). The
   0.25 SOL payout stays: it is about 28 times the net cost and covers the open proof buffer's rent.
+
+## Design and copy polish (2026-12-15, D-026)
+
+Landing, docs and demo restyled on the user's feedback; content, numbers and flows unchanged.
+One accent colour across the site, "Post-Quantum Confidential Balances" in titles and navigation,
+no em dashes or byline in rendered pages, the footer disclaimer line removed (badge, banner and
+FAQ answer kept). The demo's dependent scenes (0, 3-7) are now strictly sequential; explainers
+(1, 2, 8) open at any time. Checks on this commit: `pnpm -r typecheck` OK; `test:landing` PASSED
+(Lighthouse mobile and desktop: performance 100, accessibility 100; no overflow at 375 px; band
+equals results.json); `test:site` PASSED (31 pages, 32 internal links); reduced-motion check 0
+animated elements on / and /demo; `test:demo` on localnet PASSED (47 checks, including the new
+locking checks and all five attacks rejected).

@@ -1,10 +1,10 @@
 # Migrating from Token-2022 Confidential Transfers
 
-PQCB keeps the Token-2022 Confidential Transfer flow, so most integration code maps one to one. What changes is the cryptography, the transaction count, and who holds what.
+Post-Quantum Confidential Balances keep the Token-2022 Confidential Transfer flow, so most integration code maps one to one. What changes is the cryptography, the transaction count, and who holds what.
 
 ## Concept mapping
 
-| Token-2022 CT | PQCB |
+| Token-2022 CT | Post-Quantum Confidential Balances |
 | --- | --- |
 | ElGamal keypair derived from a signature | Seed → spend key, ML-KEM-768 + X25519 viewing key, per-epoch auditor key |
 | `available_balance`, `decryptable_available_balance` | One commitment C = H(b, r); the wallet keeps (b, r) |
@@ -15,8 +15,8 @@ PQCB keeps the Token-2022 Confidential Transfer flow, so most integration code m
 
 ## Steps for a token issuer
 
-1. Create a PQCB pool for the existing mint ([Create a mint](/docs/guides/create-mint/)). The pool wraps the mint: it holds tokens in a vault, so the Token-2022 mint itself is not changed.
-2. Holders withdraw from Token-2022 confidential balances to their public balance (`withdraw-confidential-tokens`), then deposit into PQCB.
+1. Create a pool for the existing mint ([Create a mint](/docs/guides/create-mint/)). The pool wraps the mint: it holds tokens in a vault, so the Token-2022 mint itself is not changed.
+2. Holders withdraw from Token-2022 confidential balances to their public balance (`withdraw-confidential-tokens`), then deposit into the pool.
 3. Until everyone has moved, contain the old exposure: cap the value held in Token-2022 confidential balances, rotate auditor keys, move authorities to post-quantum accounts.
 
 ## Steps for a wallet

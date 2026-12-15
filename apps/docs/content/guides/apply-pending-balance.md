@@ -16,7 +16,10 @@ The proof shows: knowledge of sk with H(sk) = K; C_old = H(b, r); each note the 
 | 3 | payer | ✓ | | Receives the buffer rent |
 | 4 | instructions sysvar | | | For the attestation check |
 
-Data: `c_old [32] | c_new [32] | n u8 | cm_1..cm_n [n × 32]`. In the demo (localnet and devnet) the instruction must follow an Ed25519 instruction carrying the attestor's signature (Verification: off-chain attestation, demo only).
+Data: `c_old [32] | c_new [32] | n u8 | cm_1..cm_n [n × 32]`.
+
+> [!FALLBACK]
+> In the demo (localnet and devnet) the instruction must follow an Ed25519 instruction carrying the attestor's signature (Verification: off-chain attestation, demo only).
 
 ## Code
 

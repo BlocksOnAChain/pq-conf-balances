@@ -2,10 +2,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CLUSTER_LABEL } from "@/lib/cluster";
 
-export function Card({ children, className = "", title }: { children: ReactNode; className?: string; title?: ReactNode }) {
+export function Card({ children, className = "", title, aside }: { children: ReactNode; className?: string; title?: ReactNode; aside?: ReactNode }) {
   return (
-    <section className={`rounded-2xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_0_40px_-20px_rgba(139,92,246,0.5)] ${className}`}>
-      {title && <h3 className="mb-3 text-sm font-semibold tracking-wide text-violet-200">{title}</h3>}
+    <section className={`rounded-xl border border-white/[0.08] bg-surface p-5 sm:p-6 ${className}`}>
+      {(title || aside) && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          {title && <h3 className="text-[15px] font-semibold text-fg">{title}</h3>}
+          {aside}
+        </div>
+      )}
       {children}
     </section>
   );
@@ -13,28 +18,52 @@ export function Card({ children, className = "", title }: { children: ReactNode;
 
 export function Label({ kind }: { kind: "real" | "simulation" | "projection" | "fallback" | "explained" }) {
   const styles: Record<string, string> = {
-    real: "border-emerald-400/50 text-emerald-200",
-    explained: "border-sky-400/50 text-sky-200",
-    simulation: "border-amber-400/60 text-amber-200",
-    projection: "border-amber-400/60 text-amber-200",
-    fallback: "border-orange-400/60 text-orange-200",
+    real: "border-ok/40 text-ok",
+    explained: "border-accent/40 text-accent",
+    simulation: "border-warn/50 text-warn",
+    projection: "border-warn/50 text-warn",
+    fallback: "border-warn/50 text-warn",
   };
   const text: Record<string, string> = { real: `Real · ${CLUSTER_LABEL}`, explained: "Real data, explained", simulation: "Simulation", projection: "Projection", fallback: "Fallback" };
-  return <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${styles[kind]}`}>{text[kind]}</span>;
+  return <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4 ${styles[kind]}`}>{text[kind]}</span>;
 }
 
 export function Mono({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <code className={`break-all font-mono text-[12px] text-teal-100/90 ${className}`}>{children}</code>;
+  return <code className={`break-all font-mono text-[12px] text-fg/85 ${className}`}>{children}</code>;
 }
 
-export function Button({ children, onClick, disabled, variant = "primary", testid }: { children: ReactNode; onClick?: () => void; disabled?: boolean; variant?: "primary" | "ghost" | "danger"; testid?: string }) {
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "done";
+
+export function Button({
+  children,
+  onClick,
+  disabled,
+  variant = "primary",
+  testid,
+  title,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  disabled?: boolean;
+  variant?: ButtonVariant;
+  testid?: string;
+  title?: string;
+}) {
   const v = {
-    primary: "bg-gradient-to-r from-violet-600 to-teal-600 text-white hover:brightness-110",
-    ghost: "border border-white/20 text-white/90 hover:bg-white/5",
-    danger: "border border-rose-400/50 text-rose-100 hover:bg-rose-500/10",
+    primary: "bg-accent-strong text-white shadow-[0_6px_24px_-10px_rgba(66,99,235,0.9)] hover:brightness-110",
+    secondary: "border border-white/15 text-fg hover:border-white/30 hover:bg-white/[0.04]",
+    ghost: "text-muted hover:bg-white/[0.05] hover:text-fg",
+    danger: "border border-bad/50 text-bad hover:bg-bad/10",
+    done: "border border-ok/30 text-ok hover:bg-ok/[0.06]",
   }[variant];
   return (
-    <button data-testid={testid} onClick={onClick} disabled={disabled} className={`rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${v}`}>
+    <button
+      data-testid={testid}
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/[0.03] disabled:text-subtle disabled:shadow-none disabled:brightness-100 ${v}`}
+    >
       {children}
     </button>
   );
@@ -62,11 +91,69 @@ export function Scramble({ text, className = "" }: { text: string; className?: s
 
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-      <div className="text-[11px] uppercase tracking-wider text-white/70">{label}</div>
-      <div className="mt-1 font-mono text-lg text-white">{value}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-white/70">{sub}</div>}
+    <div className="rounded-lg border border-white/[0.08] bg-ink/60 p-3.5">
+      <div className="text-[11px] font-medium uppercase tracking-[0.1em] text-subtle">{label}</div>
+      <div className="mt-1.5 font-mono text-lg text-fg">{value}</div>
+      {sub && <div className="mt-0.5 text-[11px] text-muted">{sub}</div>}
     </div>
+  );
+}
+
+/**
+ * One action inside a scene: a numbered row with its state. Locked actions say what to do first;
+ * the next action is the only primary button on screen.
+ */
+export function ActionRow({
+  n,
+  title,
+  state,
+  lockedReason,
+  children,
+  description,
+}: {
+  n: number;
+  title: ReactNode;
+  state: "done" | "next" | "locked" | "open";
+  lockedReason?: string;
+  description?: ReactNode;
+  children?: ReactNode;
+}) {
+  const dot =
+    state === "done" ? (
+      <span className="grid h-7 w-7 place-items-center rounded-full bg-ok/15 text-sm text-ok" aria-label="done">
+        ✓
+      </span>
+    ) : state === "next" ? (
+      <span className="grid h-7 w-7 place-items-center rounded-full bg-accent-strong font-mono text-xs font-semibold text-white">{n}</span>
+    ) : (
+      <span className="grid h-7 w-7 place-items-center rounded-full border border-white/15 font-mono text-xs text-subtle">{n}</span>
+    );
+  return (
+    <div className={`grid grid-cols-[1.75rem_1fr] gap-x-4 rounded-xl border p-5 sm:p-6 ${state === "next" ? "border-accent/40 bg-accent/[0.04]" : "border-white/[0.08] bg-surface"}`}>
+      <div className="pt-0.5">{dot}</div>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className={`text-[15px] font-semibold ${state === "locked" ? "text-muted" : "text-fg"}`}>{title}</h3>
+          {state === "next" && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent">Next step</span>}
+        </div>
+        {description && <div className="mt-1.5 text-sm leading-relaxed text-muted">{description}</div>}
+        {state === "locked" && lockedReason && (
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-subtle">
+            <LockIcon /> {lockedReason}
+          </p>
+        )}
+        {children && <div className="mt-4">{children}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function LockIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
+      <rect x="3" y="7" width="10" height="7" rx="1.5" />
+      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+    </svg>
   );
 }
 

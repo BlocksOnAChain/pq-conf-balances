@@ -1,5 +1,5 @@
 /**
- * @pqcb/sdk — TypeScript SDK for PQ Confidential Balances on @solana/kit.
+ * @pqcb/sdk - TypeScript SDK for Post-Quantum Confidential Balances on @solana/kit.
  *
  * Proposal · devnet demo · not audited. Verification: off-chain attestation (demo only).
  */

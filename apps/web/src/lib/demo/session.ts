@@ -60,6 +60,12 @@ export interface Persona {
   account?: Address;
 }
 
+/**
+ * Demo progress (UI only, D-026): which dependent actions this browser has completed, so the
+ * demo can lock later scenes until earlier ones are done. Nothing on-chain depends on it.
+ */
+export type ProgressKey = "connect" | "pool" | "configure" | "deposit" | "applyAlice" | "transfer" | "views" | "applyBob" | `attack:${string}`;
+
 export interface TxRecord {
   label: string;
   signature: Signature;
@@ -94,16 +100,30 @@ export class DemoSession {
   prover: WorkerProver;
   payerHex?: string;
   txs: TxRecord[] = [];
+  progress: Partial<Record<ProgressKey, true>> = {};
+  /** Bumped on every change; the React hook subscribes to it. */
+  version = 0;
   listeners = new Set<() => void>();
 
   constructor() {
     // Only the localnet build lets visitors point the demo at other local endpoints.
     this.cfg = (BUILD_CLUSTER === "localnet" ? load<DemoConfig>("config") : null) ?? DEFAULT_CONFIG;
     this.prover = getWorkerProver();
+    // Progress is read synchronously so locked scenes are known before the async restore.
+    if (load("state")) this.progress = load<DemoSession["progress"]>("progress") ?? deriveProgress(load<TxRecord[]>("txs") ?? []);
   }
 
   emit() {
+    this.version++;
     for (const l of this.listeners) l();
+  }
+  done(k: ProgressKey): boolean {
+    return !!this.progress[k];
+  }
+  mark(k: ProgressKey) {
+    this.progress = { ...this.progress, [k]: true };
+    save("progress", this.progress);
+    this.emit();
   }
   record(label: string, signature: Signature, cu?: number) {
     this.txs = [{ label, signature, cu, at: Date.now() }, ...this.txs].slice(0, 400);
@@ -225,7 +245,9 @@ export class DemoSession {
     }
     await this.makeClient();
     this.persist();
-    this.emit();
+    // A new burner means new personas: every later step starts over.
+    this.progress = {};
+    this.mark("connect");
   }
 
   /** Scene 0: test SPL mint, tokens for Alice, and a fresh pqcb pool (MintConfig + vault). */
@@ -238,7 +260,7 @@ export class DemoSession {
     this.mintConfig = r.mintConfig;
     this.record("InitializeMint (pool, 5%/hour rate limit)", r.signature, r.computeUnits);
     this.persist();
-    this.emit();
+    this.mark("pool");
   }
 
   /**
@@ -278,6 +300,24 @@ export class DemoSession {
     for (const k of Object.keys(localStorage)) if (k.startsWith(LS) || k.startsWith(WALLET_LS)) localStorage.removeItem(k);
     location.reload();
   }
+}
+
+/** Sessions saved before progress tracking existed: infer progress from the recorded transactions. */
+function deriveProgress(txs: TxRecord[]): DemoSession["progress"] {
+  const p: DemoSession["progress"] = {};
+  const has = (re: RegExp) => txs.some((t) => re.test(t.label));
+  if (has(/^(Faucet|Airdrop)/)) p.connect = true;
+  if (has(/^InitializeMint/)) p.pool = true;
+  if (has(/^Carol: ConfigureAccount/)) p.configure = true;
+  if (has(/^Alice: Deposit/)) p.deposit = true;
+  if (has(/^Alice: ApplyPendingBalance/)) p.applyAlice = true;
+  if (has(/^Alice → Bob transfer/)) p.transfer = true;
+  if (has(/^Bob: ApplyPendingBalance/)) p.applyBob = p.views = true;
+  for (const t of txs) {
+    const m = /^Attack (\w+):/.exec(t.label);
+    if (m) p[`attack:${m[1]}`] = true;
+  }
+  return p;
 }
 
 let session: DemoSession | null = null;

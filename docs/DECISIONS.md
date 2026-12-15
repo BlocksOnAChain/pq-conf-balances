@@ -361,3 +361,53 @@ Vercel blocked the first production deployment because the commit author
 (`…@Dragans-Mac-mini.local`) matched no Git account. On the user's decision, this repository's
 local git config now authors commits as `BlocksOnAChain <45310805+BlocksOnAChain@users.noreply.github.com>`;
 pushed history was not rewritten. The next commit deployed normally.
+
+## D-026 — Design and copy polish (landing, docs, demo)
+On the user's design feedback (2026-12-15). Style, layout and wording only: no fact, number, flow,
+program, SDK, CLI, service, transaction or test meaning changed; every metric still comes from
+`bench/results.json`.
+- **Palette (deviates from SPEC "Visual direction").** The violet-to-teal gradient accent is
+  replaced by one periwinkle accent (`#8ea8ff` for text and highlights, `#4263eb` for primary
+  buttons) on the same near-black ground (#0A0A12), used identically on the landing page, docs and
+  demo. Contrast on the background: accent 8.6:1, body muted text 7.9:1, subtle text 6.2:1; white on
+  the button colour 5.0:1 (WCAG AA). Status colours: green for "Real", amber for the proposal badge,
+  fallbacks, simulation and projection, rose for failures. Still no Solana marks.
+- **Name.** User-visible titles, headings, metadata, navigation and prose say "Post-Quantum
+  Confidential Balances" (or "the protocol", "the pool"); `pqcb` remains only as the command,
+  package names, identifiers, env vars, URLs and file names.
+- **Removed, as the user asked:** the footer line "A research proposal. Not official Solana
+  documentation, not affiliated with or endorsed by the Solana Foundation" and the "Dec 14, 2026 ·
+  @Gagi" byline on rendered pages (stripped by the docs loader; the design-doc sources keep it). The
+  badge on every page, the docs banner and the FAQ answer "Is this official? No" remain.
+- **No em dashes** in visible text. Docs content, sources and component strings use "-" or are
+  rephrased; the docs loader also normalises em/en dashes in the design doc and research paper at
+  render time (their repo sources are unchanged), and the demo normalises the dash in
+  results.json source strings when it displays them.
+- **Landing page.** Same ten sections and content, varied layouts (statement and timeline, row
+  table, interactive five-step selector, full-width numbers band, numbered list, comparison table,
+  code and link list, roadmap timeline, accordion FAQ). The "Honestly: ..." sentence now reads
+  "Trade-off. Today's design uses fewer bytes per transfer. Post-Quantum Confidential Balances use
+  larger proofs, and in return keep privacy and soundness after Q-day." (same fact). The how-it-works
+  step details show one step at a time (hover, focus or click), as SPEC section 4 describes.
+- **Docs.** Header matching the landing page (brand to home, Docs / Demo / Design with the current
+  one marked); sidebar marks the current page and section and lists the page's sections; "On this
+  page" and the sidebar's section list highlight the section in view (scroll-spy); collapsible menu on
+  small screens; styled list markers, term lists, callouts (`> [!NOTE]`, `[!WARNING]`,
+  `[!FALLBACK]`, `[!TIP]`), restyled tables, tabs, pager and Mermaid theme. A few long paragraphs were
+  split into short paragraphs or lists with the same sentences.
+- **Demo ordering (deviates from SPEC "each scene can also be opened directly").** On the user's
+  decision, the real, dependent scenes 0, 3, 4, 5, 6 and 7 must be completed in order: each is
+  disabled, with a reason ("Complete Set up first"), until the previous one is done; inside a scene
+  the next action is the only primary button and later actions are locked. Explainer scenes 1, 2
+  and 8 open at any time. A direct link to a locked scene lands on the next unfinished step with a
+  notice. Progress is tracked in the browser (`progress` in localStorage, UI only; sessions saved
+  before this are inferred from their recorded transactions). Creating a new burner resets progress.
+  After the pool exists, "Create test mint + pool" is disabled (a second pool would orphan the
+  configured accounts); the other actions stay re-runnable as secondary buttons. The five attacks
+  can be run in any order; the next one is highlighted. The Bill's "Return leftover SOL" warns that
+  unfinished real steps then need a new burner. What each step sends and measures is unchanged.
+- **Tests.** `test:demo` additionally checks that scenes 3-7 are disabled before Connect, that
+  clicking a locked scene does nothing, that a direct link to a locked scene lands on Connect with a
+  notice, that the pool, deposit and apply actions are locked before their prerequisites, and that
+  scenes 4 and 5 stay locked until set up and transfer are done. `PQCB_SHOTS=<dir>` saves a
+  screenshot of each state; `apps/web/scripts/shots.mjs` screenshots the static pages.

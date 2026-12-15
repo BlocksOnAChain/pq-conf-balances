@@ -2,7 +2,7 @@
 
 ## Adversaries
 
-| Adversary | Capability | What PQCB guarantees |
+| Adversary | Capability | What the protocol guarantees |
 | --- | --- | --- |
 | Passive observer, today | Reads every transaction and log | Learns accounts, deposit and withdrawal amounts, and who transferred to whom; not balances or transfer amounts |
 | Harvest-now-decrypt-later | Stores the ledger; later has a quantum computer | Same as above: commitments are hashes, notes are under ML-KEM + X25519 and AES-256 |
