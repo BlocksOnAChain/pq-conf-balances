@@ -30,7 +30,8 @@ ALL PHASES DONE
 **Blockers / TODO**
 - Token-2022 CT baseline: only configure is measured; deposit fails with
   InvalidInstructionData (see Blockers).
-- Devnet deploy not done (TODO).
+- Devnet: program deployed and CLI runs recorded (see "Devnet" below). The hosted Vercel deployment
+  is BLOCKED by Vercel (commit author has no linked Git account), not by a build error.
 - No measurement yet of the SBF verifier's compute-unit cost.
 
 **How to run the demo** (details in README.md)
@@ -170,7 +171,7 @@ for the first channel open) / 40,547 CU / 68,358 B; withdraw 62 txs / 45,597 CU 
 WASM-in-Node prove: apply 900 ms, transfer 870 ms, withdraw 197 ms (single runs; grinding
 makes these vary).
 
-TODO: devnet run of `pqcb demo e2e` (localnet only tonight).
+Devnet runs of `pqcb demo e2e` and `attacks`: done 2026-12-15 (see "Devnet").
 
 Re-run after adding byte tracking (latest `e2e_localnet`): apply 75 txs / 88,813 B on the wire /
 41,533 CU; transfer 74 txs (incl. channel open) / 85,025 B / 40,083 CU; withdraw 63 txs /
@@ -273,8 +274,57 @@ Checks:
 
 ## TODO (not blocking)
 - SBF Plonky3 verifier CU probe (D-013).
-- **TODO: Devnet deploy (Phase 8)** — skipped tonight per instructions (localnet only). Steps:
-  `solana program deploy target/deploy/pqcb_program.so -u devnet` with a funded devnet
-  keypair, point the SDK/site cluster config at devnet, and re-run `demo e2e` to record
-  devnet numbers in results.json (cluster = devnet).
+- Devnet deploy (Phase 8): program and CLI runs done; hosted site waiting on the Vercel
+  Git-author block (see "Devnet").
 - Security contact in README/docs disclosure page; LICENSE file.
+
+## Devnet (2026-12-15)
+
+**Program.** `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd` (programdata
+`CrPSahWGSMTmai3AzcoZBJsFvrJ171HLcFakYoTXHGJj`, upgrade authority = deployer
+`AKfSF7SEDDHPiwJdp4MfWMV5tis8qp84TAnXRJ1Qdipw`). SBPF v3 build (`pnpm build:program:devnet`),
+126,200-byte ELF, sha256 `ce1da493…8e8dd2` equals the on-chain programdata. Deploy tx
+`5NwbPYdsqwD546LBEVocYeeVAfHtqVj4mCKSF6xShEVA3f4RqqXLPDrvCFFYp8x4LQ2VmEAQHtRJZXsaFGn223Rv`
+(slot 533,339,903), cost 326,487,775 lamports. The test-forge build is not deployed (D-021).
+
+**CLI e2e on devnet** (`bench/results.json` `e2e_devnet`, `e2e_devnet_v1`; supply check OK in both):
+
+| step | localnet legacy txs / bytes / CU | devnet legacy txs / bytes / CU | devnet v1 txs / bytes / CU |
+| --- | --- | --- | --- |
+| apply (deposit) | 74 / 87,420 / 40,941 | 72 / 84,986 / 39,818 | 22 / 78,195 / 41,514 |
+| transfer (incl. channel open) | 74 / 85,121 / 40,131 | 75 / 86,002 / 40,331 | 23 / 74,968 / 40,107 |
+| apply (note) | 76 / 89,950 / 42,266 | 76 / 89,950 / 42,154 | 22 / 77,779 / 41,578 |
+| withdraw | 59 / 69,406 / 44,301 | 61 / 71,744 / 40,471 | 18 / 63,808 / 46,887 |
+
+Run time 83 s (legacy) and 59 s (v1); net cost of one run 7,645,200 and 6,630,200 lamports.
+Final signatures: legacy `3ATSFLqQ…xH9Z`, v1 `KDYY3Ksc…a8yS` (full values in results.json).
+
+**v1 (4,096-byte) transactions:** accepted on devnet (probe tx
+`4BGCKD4NRBPTX8wVxfpamQxp4aHw3EePoMVHnfcPX5g6nGC7Av9gopYfQpWbtFBbjPXvC9euc7N3hY8dwJENTRJ8`,
+3,182 bytes) and used for the `_v1` runs above (D-022).
+
+**Attacks on devnet:** all five rejected with the expected errors in both formats
+(`attacks_devnet`, `attacks_devnet_v1`, each with its failed-transaction signatures); net cost
+10,828,925 (legacy) and 8,873,925 (v1) lamports after closing leftover proof buffers (D-023).
+
+**Token-2022 baseline on devnet:** fails at configure (ZK ElGamal proof program rejects the
+proof), every later step fails with custom error 48; recorded with program logs in
+`baseline_token2022_ct_devnet` (D-024).
+
+**Hosted service.** `api/index.ts` (one Vercel function) + `vercel.json`. Tested locally against
+devnet: `/health`, `/config`, `/reconcile` 200; bad address 400; per-IP faucet limit returns 429
+on the third payout. Vercel production env vars set. Faucet 0.25 SOL per burner, 3 per IP per
+24 h, 4 per hour overall, 0.01 SOL reserve.
+
+**Build check.** Fresh `git clone` with no cargo on PATH, running the exact `vercel.json`
+install and build commands: build OK, `/api` module imports, browser RPC key present in the
+bundle, server RPC key absent, all 174 HTML pages carry the label.
+
+**Localnet regression (same commit):** `pqcb demo e2e` PASSED (113.6 s), `attacks` ALL REJECTED,
+`forge` FLAGGED, and `test:demo` (every scene + 5 attacks in Chrome) PASSED.
+
+**Not done yet:** the hosted deployment. The first push (`46506c4`) created production
+deployment `dpl_49yUdrYaE43EJV2qoLAU9K47zfBT` with state BLOCKED: "The deployment was blocked
+because Vercel couldn't find a Git account for the commit author." Still to do once it
+deploys: run `test:demo` against https://pqcb-demo.vercel.app, check `/` and `/docs`, record
+the browser run's cost and re-check the faucet amount.
