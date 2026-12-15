@@ -40,7 +40,16 @@ try {
   for (const formFactor of ["mobile", "desktop"]) {
     // Lighthouse's own presets: default (mobile) and core/config/desktop-config.js.
     const config = formFactor === "desktop" ? desktopConfig : { extends: "lighthouse:default" };
-    const r = await lighthouse(url, { port: debugPort, output: "json", logLevel: "error", onlyCategories: ["performance", "accessibility", "best-practices", "seo"] }, config);
+    // Mobile throttling makes the performance score swing on slow shared CI runners, so mobile
+    // runs three times and the run with the median performance score is used (D-027).
+    const runs = formFactor === "mobile" ? 3 : 1;
+    const results = [];
+    for (let i = 0; i < runs; i++) {
+      results.push(await lighthouse(url, { port: debugPort, output: "json", logLevel: "error", onlyCategories: ["performance", "accessibility", "best-practices", "seo"] }, config));
+    }
+    results.sort((a, b) => a.lhr.categories.performance.score - b.lhr.categories.performance.score);
+    if (runs > 1) console.log(`   ${formFactor} performance per run: ${results.map((x) => Math.round(x.lhr.categories.performance.score * 100)).join(", ")} (median used)`);
+    const r = results[Math.floor(results.length / 2)];
     const c = r.lhr.categories;
     scores[formFactor] = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, Math.round(v.score * 100)]));
     const m = (id) => r.lhr.audits[id]?.displayValue;

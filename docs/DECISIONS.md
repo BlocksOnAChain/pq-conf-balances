@@ -411,3 +411,13 @@ program, SDK, CLI, service, transaction or test meaning changed; every metric st
   notice, that the pool, deposit and apply actions are locked before their prerequisites, and that
   scenes 4 and 5 stay locked until set up and transfer are done. `PQCB_SHOTS=<dir>` saves a
   screenshot of each state; `apps/web/scripts/shots.mjs` screenshots the static pages.
+
+## D-027 — Landing Lighthouse check: median of three mobile runs
+
+- **Why.** The GitHub Actions `site` job failed on 978586e: Lighthouse mobile performance 76 (TBT
+  1,150 ms) on the Ubuntu runner, while the same commit scored 100 (TBT 10 ms) locally. The landing
+  page's JavaScript was unchanged by D-026 (8 scripts, 180,041 vs 180,713 bytes gzip before and after),
+  so the drop comes from the runner's CPU under Lighthouse's simulated mobile throttling.
+- **Change.** `apps/web/scripts/landing-test.mjs` runs the mobile audit three times and uses the run
+  with the median performance score. The bar stays at 95 for performance and accessibility; desktop
+  still runs once. The page itself is unchanged.
