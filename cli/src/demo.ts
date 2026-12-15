@@ -1,4 +1,4 @@
-/** `pqcb demo …` — scripted end-to-end flows on localnet. */
+/** `pqcb demo …` — scripted end-to-end flows on localnet or devnet (forge: localnet only). */
 import path from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { generateKeyPairSigner, type Address, type KeyPairSigner } from "@solana/kit";
@@ -20,7 +20,7 @@ import {
   type Reconciliation,
 } from "@pqcb/sdk";
 import { fileStore, loadNodeCore } from "@pqcb/sdk/node";
-import { airdrop, auditorSeed, explorerTx, FORGE_PROGRAM_ID, newSecretHex, PROGRAM_ID, readState, REPO, rpcs, signerFromHex, writeState, type DemoState } from "./env.js";
+import { airdrop, auditorSeed, currentCluster, explorerTx, FORGE_PROGRAM_ID, newSecretHex, PROGRAM_ID, readState, REPO, rpcLabel, rpcs, signerFromHex, sweepBack, txVersion, writeState, type DemoState } from "./env.js";
 
 const fmt = (n: bigint | number) => n.toLocaleString("en-US");
 const log = (s = "") => console.log(s);
@@ -43,6 +43,8 @@ export interface Setup {
   auditorSeed: Uint8Array;
   mint: Address;
   mintConfig: Address;
+  /** Lamports sent to the burner payer (devnet: from PQCB_FUNDER). */
+  funded: bigint;
 }
 
 /** Fresh mint + MintConfig + funded payer. Writes .pqcb/localnet.json for the services. */
@@ -62,7 +64,7 @@ export async function setup(opts: { programId?: Address; rateLimitBps?: number; 
     })(),
   };
   const payer = await signerFromHex(state.payer);
-  await airdrop(rpc, rpcSubscriptions, payer.address, 100);
+  const funded = await airdrop(rpc, rpcSubscriptions, payer.address, 100);
   const audSeed = auditorSeed(core, state.auditorShares);
   const attestor = await createLocalAttestor(core, programId, Uint8Array.from(Buffer.from(state.attestor, "hex")));
   const client = createPqcbClient({
@@ -72,7 +74,8 @@ export async function setup(opts: { programId?: Address; rateLimitBps?: number; 
     core,
     payer,
     attestor,
-    store: fileStore(path.join(REPO, `.pqcb/wallets-${opts.label ?? "demo"}.json`)),
+    txVersion: txVersion(),
+    store: fileStore(path.join(REPO, `.pqcb/wallets-${currentCluster()}-${opts.label ?? "demo"}.json`)),
     auditorPublicKey: core.viewPublicKey(audSeed),
   });
   const { mint } = await createTestMint(client.sender, 6);
@@ -80,7 +83,7 @@ export async function setup(opts: { programId?: Address; rateLimitBps?: number; 
   state.underlyingMint = mint.address;
   state.mintConfig = init.mintConfig;
   state.initializeMint = { signature: init.signature, computeUnits: init.computeUnits };
-  return { core, client, payer, state, auditorSeed: audSeed, mint: mint.address, mintConfig: init.mintConfig };
+  return { core, client, payer, state, auditorSeed: audSeed, mint: mint.address, mintConfig: init.mintConfig, funded };
 }
 
 async function persona(s: Setup, name: string, tokens: bigint) {
@@ -91,6 +94,15 @@ async function persona(s: Setup, name: string, tokens: bigint) {
   return { owner, token, handle: cfg.account, configure: cfg };
 }
 
+/** devnet: return the burner's leftover SOL to the funder and report what the run cost. */
+async function runCost(s: Setup): Promise<bigint> {
+  if (currentCluster() !== "devnet") return 0n;
+  const back = await sweepBack(s.client.sender.rpc, s.payer);
+  const cost = s.funded - back;
+  log(`  devnet cost of this run: ${fmt(cost)} lamports (funded ${fmt(s.funded)}, returned ${fmt(back)})`);
+  return cost;
+}
+
 function printReconcile(r: Reconciliation) {
   log(`  vault            ${fmt(r.vault)}`);
   log(`  rebuilt total    ${fmt(r.rebuiltTotal)}   (deposits ${fmt(r.depositsTotal)} − withdrawals ${fmt(r.withdrawalsTotal)})`);
@@ -99,12 +111,26 @@ function printReconcile(r: Reconciliation) {
   log(`  supply check     ${r.ok ? "OK" : "FAILED"}`);
 }
 
+/** Run `body` on a fresh setup; on devnet, if it throws, still return the burner's SOL to the funder. */
+async function withSetup<T>(opts: Parameters<typeof setup>[0], body: (s: Setup) => Promise<T>): Promise<T> {
+  const s = await setup(opts);
+  try {
+    return await body(s);
+  } catch (e) {
+    await runCost(s).catch(() => undefined);
+    throw e;
+  }
+}
+
 export async function e2e(): Promise<boolean> {
   log(`pqcb demo e2e — ${PQCB_BADGE}`);
-  log(`${VERIFICATION_LABEL} · ${AUTHORITY_LABEL} · localnet`);
+  log(`${VERIFICATION_LABEL} · ${AUTHORITY_LABEL} · ${rpcLabel()} · ${txVersion() === 1 ? "v1 (4,096-byte)" : "legacy (1,232-byte)"} transactions`);
   log();
   const t0 = Date.now();
-  const s = await setup({ label: "e2e" });
+  return withSetup({ label: "e2e" }, (s) => e2eBody(s, t0));
+}
+
+async function e2eBody(s: Setup, t0: number): Promise<boolean> {
   log(`program      ${s.client.programId}`);
   log(`mint         ${s.mint}  (test SPL mint, 6 decimals)`);
   log(`mint config  ${s.mintConfig}  rate limit 5% / hour`);
@@ -160,27 +186,55 @@ export async function e2e(): Promise<boolean> {
     bob: { address: bob.handle.address, owner: bob.owner.address, ownerKey: "", token: bob.token },
   };
   writeState(s.state);
+  const cost = await runCost(s);
   if (ok) {
     const resultsPath = path.join(REPO, "bench/results.json");
     const res = JSON.parse(readFileSync(resultsPath, "utf8")) as Record<string, unknown>;
-    res.e2e_localnet = {
-      generated_at: new Date().toISOString(),
-      source: "pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave 3.1.14), legacy 1,232-byte txs, WASM prover in Node",
-      verification: VERIFICATION_LABEL,
-      steps: rows.map((r) => ({ step: r.step, tx_count: r.txCount, total_tx_bytes: r.txBytes ?? null, compute_units: r.computeUnits, proof_bytes: r.proofBytes, prove_ms_wasm_node: Math.round(r.proveMs) })),
-      transfer_channel_open_tx_count: tr.channelTxCount,
-      reconcile_ok: rec.ok,
-    };
+    const cl = currentCluster();
+    const v1 = txVersion() === 1;
+    const stepRows = rows.map((r) => ({ step: r.step, tx_count: r.txCount, total_tx_bytes: r.txBytes ?? null, compute_units: r.computeUnits, proof_bytes: r.proofBytes, prove_ms_wasm_node: Math.round(r.proveMs) }));
     // SPEC schema fields per instruction (cu = the instruction's own transaction, which carries
     // the attestation check — not a Plonky3 verifier, D-013).
-    const ins = (res.instructions ?? {}) as Record<string, Record<string, unknown>>;
-    const put = (k: string, r: Row, extraTx = 0, extraBytes = 0) => {
-      ins[k] = { ...(ins[k] ?? {}), tx_count: r.txCount - extraTx, total_tx_bytes: (r.txBytes ?? 0) - extraBytes, verify_cu: r.computeUnits, verify_cu_note: "attestation check (D-013)", cluster: "localnet" };
+    const perIns = (prev: Record<string, Record<string, unknown>>) => {
+      const ins = { ...prev };
+      const put = (k: string, r: Row, extraTx = 0, extraBytes = 0) => {
+        ins[k] = { ...(ins[k] ?? {}), tx_count: r.txCount - extraTx, total_tx_bytes: (r.txBytes ?? 0) - extraBytes, verify_cu: r.computeUnits, verify_cu_note: "attestation check (D-013)", cluster: cl, tx_format: v1 ? "v1 (4,096 B)" : "legacy (1,232 B)" };
+      };
+      put("apply", rows.find((r) => r.step === "apply (note)")!);
+      put("withdraw", rows.find((r) => r.step === "withdraw")!);
+      put("transfer", rows.find((r) => r.step === "transfer")!, tr.channelTxCount, tr.channelTxBytes);
+      return ins;
     };
-    put("apply", rows.find((r) => r.step === "apply (note)")!);
-    put("withdraw", rows.find((r) => r.step === "withdraw")!);
-    put("transfer", rows.find((r) => r.step === "transfer")!, tr.channelTxCount, tr.channelTxBytes);
-    res.instructions = ins;
+    if (cl === "localnet") {
+      res.e2e_localnet = {
+        generated_at: new Date().toISOString(),
+        source: "pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave 3.1.14), legacy 1,232-byte txs, WASM prover in Node",
+        verification: VERIFICATION_LABEL,
+        steps: stepRows,
+        transfer_channel_open_tx_count: tr.channelTxCount,
+        reconcile_ok: rec.ok,
+      };
+      res.instructions = perIns((res.instructions ?? {}) as Record<string, Record<string, unknown>>);
+    } else {
+      const key = v1 ? "e2e_devnet_v1" : "e2e_devnet";
+      res[key] = {
+        generated_at: new Date().toISOString(),
+        cluster: "devnet",
+        program_id: s.client.programId,
+        source: `pqcb demo e2e (cli/src/demo.ts) on Solana devnet, ${v1 ? "v1 4,096-byte" : "legacy 1,232-byte"} txs, WASM prover in Node`,
+        verification: VERIFICATION_LABEL,
+        steps: stepRows,
+        transfer_channel_open_tx_count: tr.channelTxCount,
+        reconcile_ok: rec.ok,
+        mint_config: s.mintConfig,
+        final_signature: rows[rows.length - 1]!.signature,
+        sol_cost_lamports: cost.toString(),
+        sol_cost_note: "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
+        elapsed_s: Math.round((Date.now() - t0) / 1000),
+      };
+      const k2 = v1 ? "instructions_devnet_v1" : "instructions_devnet";
+      res[k2] = perIns({});
+    }
     writeFileSync(resultsPath, JSON.stringify(res, null, 2) + "\n");
   }
   return ok;
@@ -189,7 +243,10 @@ export async function e2e(): Promise<boolean> {
 /** Run the five attacks against a fresh pool. */
 export async function attacks(): Promise<boolean> {
   log(`pqcb demo attacks — ${PQCB_BADGE}`);
-  const s = await setup({ label: "attacks" });
+  return withSetup({ label: "attacks" }, attacksBody);
+}
+
+async function attacksBody(s: Setup): Promise<boolean> {
   const alice = await persona(s, "Alice", 5_000_000n);
   const bob = await persona(s, "Bob", 0n);
   const carol = await persona(s, "Carol", 0n);
@@ -199,13 +256,29 @@ export async function attacks(): Promise<boolean> {
   await s.client.withdraw({ account: alice.handle, amount: 40_000n, destination: alice.token });
   log();
   let all = true;
+  const results: { name: string; expected: string; got: string; rejected: boolean; signature?: string }[] = [];
   for (const a of ATTACKS) {
     const r = await runAttack({ client: s.client, alice: alice.handle, bob: bob.handle.address, carol: carol.handle.address, destination: alice.token }, a);
+    results.push({ name: a, expected: r.expected, got: r.got, rejected: r.rejected, signature: r.rejectedSignature });
     all &&= r.rejected;
     log(`  ${r.rejected ? "✓ rejected" : "✗ NOT rejected"}  ${a.padEnd(14)} expected ${r.expected.padEnd(16)} got ${r.got}`);
   }
   log();
   log(`attacks ${all ? "ALL REJECTED" : "FAILED"}`);
+  const cost = await runCost(s);
+  if (currentCluster() === "devnet") {
+    const resultsPath = path.join(REPO, "bench/results.json");
+    const res = JSON.parse(readFileSync(resultsPath, "utf8")) as Record<string, unknown>;
+    res[txVersion() === 1 ? "attacks_devnet_v1" : "attacks_devnet"] = {
+      generated_at: new Date().toISOString(),
+      cluster: "devnet",
+      program_id: s.client.programId,
+      all_rejected: all,
+      results: results.map((r) => ({ attack: r.name, expected: r.expected, got: r.got, rejected: r.rejected, signature: r.signature ?? null })),
+      sol_cost_lamports: cost.toString(),
+    };
+    writeFileSync(resultsPath, JSON.stringify(res, null, 2) + "\n");
+  }
   return all;
 }
 

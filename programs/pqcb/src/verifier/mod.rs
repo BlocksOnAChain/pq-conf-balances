@@ -1,8 +1,9 @@
 //! Proof verification.
 //!
 //! FALLBACK IN USE (SPEC section 10, option 2): **"Verification: off-chain attestation (demo
-//! only)"**. The Plonky3 verifier does not fit the 1.4M CU budget for our ~60-73 KB proofs
-//! (see docs/DECISIONS.md D-013 and PROGRESS.md for the measurement). Instead an off-chain
+//! only)"**. An SBF port of the Plonky3 verifier was NOT attempted, so its compute-unit cost
+//! for our ~60-73 KB proofs is unmeasured: we do not know whether it fits the 1.4M CU budget
+//! (see docs/DECISIONS.md D-013; the CU probe is a TODO in PROGRESS.md). Instead an off-chain
 //! verifier service runs the full Plonky3 verifier and signs
 //!
 //!   msg = keccak("pqcb/attest/v1" || program_id || kind || keccak(proof) || public_values)

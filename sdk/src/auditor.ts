@@ -57,7 +57,7 @@ export function createAuditor(a: { rpc: SolanaRpc; programId: Address; core: Pqc
       if (s.err) continue;
       let c = cache.get(s.signature);
       if (!c) {
-        const t = await rpc.getTransaction(s.signature, { encoding: "json", maxSupportedTransactionVersion: 0, commitment: "confirmed" }).send();
+        const t = await rpc.getTransaction(s.signature, { encoding: "json", maxSupportedTransactionVersion: 1, commitment: "confirmed" } as never).send();
         c = { slot: BigInt(t?.slot ?? 0), events: parseEvents((t?.meta?.logMessages ?? []) as string[]) };
         cache.set(s.signature, c);
       }

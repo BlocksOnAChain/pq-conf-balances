@@ -9,6 +9,7 @@ export type Results = typeof results;
 export const R = results as Results & Record<string, unknown>;
 export const T22 = t22sample as unknown as {
   note: string;
+  cluster?: string;
   mint: string;
   account: string;
   parsed: { info: { extensions: { extension: string; state?: Record<string, unknown> }[]; owner: string; mint: string } } | null;
@@ -18,8 +19,16 @@ export const T22 = t22sample as unknown as {
 type Ins = { proof_bytes?: number; proof_bytes_min?: number; prove_ms_native?: number; prove_ms_wasm?: number; verify_ms_native?: number; tx_count?: number; total_tx_bytes?: number; verify_cu?: number; trace_rows?: number; trace_width?: number };
 export const INS = R.instructions as unknown as Record<"transfer" | "apply" | "withdraw", Ins>;
 
-export type Baseline = Record<string, { tx_count?: number; total_tx_bytes?: number; cu?: number; error?: string }> & { measured_at?: string; source?: string };
+export type Baseline = Record<string, { tx_count?: number; total_tx_bytes?: number; cu?: number; error?: string; program_logs?: string[] }> & { measured_at?: string; source?: string; cluster?: string };
 export const BASELINE = (R as Record<string, unknown>).baseline_token2022_ct as Baseline | undefined;
+/** The same baseline re-run on Solana devnet (bench/token2022-baseline.mjs with PQCB_RPC=devnet). */
+export const BASELINE_DEVNET = (R as Record<string, unknown>).baseline_token2022_ct_devnet as
+  | (Record<string, { tx_count?: number; error?: string; program_logs?: string[] }> & { measured_at?: string; source?: string })
+  | undefined;
+
+/** Per-instruction numbers from the devnet run with v1 (4,096-byte) transactions, if recorded. */
+export const INS_DEVNET_V1 = (R as Record<string, unknown>).instructions_devnet_v1 as Partial<Record<"transfer" | "apply" | "withdraw", Ins>> | undefined;
+export const INS_DEVNET = (R as Record<string, unknown>).instructions_devnet as Partial<Record<"transfer" | "apply" | "withdraw", Ins>> | undefined;
 
 export const E2E = (R as Record<string, unknown>).e2e_localnet as
   | { generated_at: string; steps: { step: string; tx_count: number; total_tx_bytes: number | null; compute_units: number; proof_bytes: number; prove_ms_wasm_node: number }[]; transfer_channel_open_tx_count?: number }

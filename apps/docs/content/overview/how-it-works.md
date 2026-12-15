@@ -25,7 +25,7 @@ flowchart LR
 sequenceDiagram
   participant S as Sender wallet
   participant P as Prover (WASM worker)
-  participant A as Attestor (localnet fallback)
+  participant A as Attestor (demo fallback)
   participant Prog as pqcb program
   participant R as Recipient wallet
   participant Au as Auditor

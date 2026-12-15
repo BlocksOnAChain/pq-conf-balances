@@ -1,10 +1,12 @@
 "use client";
 /**
  * Demo session: a funded burner payer, three personas (Alice, Bob, Carol), a fresh test mint and
- * pool, and an SDK client that proves in the Web Worker and asks the local attestor service to
- * attest proofs. Everything is localnet; keys are throwaway and kept in localStorage.
+ * pool, and an SDK client that proves in the Web Worker and asks the attestor service to attest
+ * proofs. Runs on localnet or devnet (chosen at build time, lib/cluster.ts); mainnet is refused.
+ * Keys are throwaway and kept in localStorage. Devnet burners are funded by the service faucet.
  */
 import {
+  AccountRole,
   airdropFactory,
   createKeyPairSignerFromPrivateKeyBytes,
   createSolanaRpc,
@@ -18,6 +20,8 @@ import {
   createPqcbClient,
   createRemoteAttestor,
   createTestMint,
+  detectCluster,
+  explorerUrl,
   fromB64,
   fromHex,
   fundTokens,
@@ -28,6 +32,7 @@ import {
   type PqcbCore,
 } from "@pqcb/sdk";
 import { getWorkerProver, type WorkerProver } from "@/lib/prover";
+import { BUILD_CLUSTER, BUILD_DEFAULTS, BUILD_TX_VERSION } from "@/lib/cluster";
 
 export interface DemoConfig {
   rpcUrl: string;
@@ -35,11 +40,7 @@ export interface DemoConfig {
   serviceUrl: string;
 }
 
-export const DEFAULT_CONFIG: DemoConfig = {
-  rpcUrl: "http://127.0.0.1:8899",
-  wsUrl: "ws://127.0.0.1:8900",
-  serviceUrl: "http://127.0.0.1:8787",
-};
+export const DEFAULT_CONFIG: DemoConfig = BUILD_DEFAULTS;
 
 export interface ServiceConfig {
   programId: Address;
@@ -47,6 +48,8 @@ export interface ServiceConfig {
   auditorPublicKey: string; // b64
   verification: string;
   keyShares: string;
+  cluster?: "localnet" | "devnet";
+  faucet?: { address: Address; lamports: string; perIpPerDay: number; globalPerHour: number } | null;
 }
 
 export interface Persona {
@@ -64,7 +67,9 @@ export interface TxRecord {
   at: number;
 }
 
-const LS = "pqcb-demo:";
+/** Separate storage per cluster, so localnet burners never mix with devnet ones. */
+const LS = `pqcb-demo:${BUILD_CLUSTER}:`;
+const WALLET_LS = BUILD_CLUSTER === "localnet" ? "pqcb-demo-wallet:" : `pqcb-demo-wallet:${BUILD_CLUSTER}:`;
 const save = (k: string, v: unknown) => localStorage.setItem(LS + k, JSON.stringify(v));
 const load = <T,>(k: string): T | null => {
   const s = localStorage.getItem(LS + k);
@@ -72,10 +77,10 @@ const load = <T,>(k: string): T | null => {
 };
 
 export function explorerTx(sig: string, rpcUrl: string) {
-  return `https://explorer.solana.com/tx/${sig}?cluster=custom&customUrl=${encodeURIComponent(rpcUrl)}`;
+  return explorerUrl("tx", sig, BUILD_CLUSTER, rpcUrl);
 }
 export function explorerAddress(a: string, rpcUrl: string) {
-  return `https://explorer.solana.com/address/${a}?cluster=custom&customUrl=${encodeURIComponent(rpcUrl)}`;
+  return explorerUrl("address", a, BUILD_CLUSTER, rpcUrl);
 }
 
 export class DemoSession {
@@ -92,7 +97,8 @@ export class DemoSession {
   listeners = new Set<() => void>();
 
   constructor() {
-    this.cfg = load<DemoConfig>("config") ?? DEFAULT_CONFIG;
+    // Only the localnet build lets visitors point the demo at other local endpoints.
+    this.cfg = (BUILD_CLUSTER === "localnet" ? load<DemoConfig>("config") : null) ?? DEFAULT_CONFIG;
     this.prover = getWorkerProver();
   }
 
@@ -105,16 +111,27 @@ export class DemoSession {
     this.emit();
   }
 
+  private clusterChecked = false;
+  /** Refuse anything but this build's cluster: loopback for localnet, devnet's genesis hash for devnet. */
+  async checkCluster() {
+    if (this.clusterChecked) return;
+    const c = await detectCluster(this.cfg.rpcUrl);
+    if (c !== BUILD_CLUSTER) throw new Error(`This demo build runs on ${BUILD_CLUSTER}; the RPC is ${c}.`);
+    this.clusterChecked = true;
+  }
+
   rpc() {
     const h = new URL(this.cfg.rpcUrl).hostname;
-    if (!["127.0.0.1", "localhost"].includes(h)) throw new Error("This demo build is localnet only.");
+    if (BUILD_CLUSTER === "localnet" && !["127.0.0.1", "localhost"].includes(h)) throw new Error("This demo build is localnet only.");
     return { rpc: createSolanaRpc(this.cfg.rpcUrl), rpcSubscriptions: createSolanaRpcSubscriptions(this.cfg.wsUrl) };
   }
 
   async fetchService(): Promise<ServiceConfig> {
     const r = await fetch(`${this.cfg.serviceUrl}/config`);
     if (!r.ok) throw new Error(`auditor/attestor service not reachable at ${this.cfg.serviceUrl}`);
-    this.service = (await r.json()) as ServiceConfig;
+    const svc = (await r.json()) as ServiceConfig;
+    if ((svc.cluster ?? "localnet") !== BUILD_CLUSTER) throw new Error(`service runs on ${svc.cluster}, this build on ${BUILD_CLUSTER}`);
+    this.service = svc;
     return this.service;
   }
 
@@ -144,7 +161,7 @@ export class DemoSession {
     this.mint = st.mint;
     this.mintConfig = st.mintConfig;
     await this.fetchService().catch(() => undefined);
-    if (this.service) await this.makeClient();
+    if (this.service) await this.checkCluster().then(() => this.makeClient()).catch(() => undefined);
     this.emit();
     return true;
   }
@@ -177,22 +194,31 @@ export class DemoSession {
       payer: this.payer!,
       attestor: createRemoteAttestor(`${this.cfg.serviceUrl}/attest`, svc.attestor),
       prover: this.prover,
-      store: localStorageStore("pqcb-demo-wallet:"),
+      store: localStorageStore(WALLET_LS),
       auditorPublicKey: fromB64(svc.auditorPublicKey),
+      txVersion: BUILD_TX_VERSION,
     });
     return this.client;
   }
 
-  /** Scene 0: burner payer + airdrop. */
+  /** Scene 0: burner payer, funded by airdrop (localnet) or by the service faucet (devnet). */
   async connect(): Promise<void> {
     await this.fetchService();
+    await this.checkCluster();
     const secret = crypto.getRandomValues(new Uint8Array(32));
     this.payerHex = toHex(secret);
     this.payer = await createKeyPairSignerFromPrivateKeyBytes(secret);
-    const { rpc, rpcSubscriptions } = this.rpc();
-    const drop = airdropFactory({ rpc, rpcSubscriptions } as never) as unknown as (c: { recipientAddress: Address; lamports: bigint; commitment: "confirmed" }) => Promise<Signature>;
-    const sig = await drop({ recipientAddress: this.payer.address, lamports: 50_000_000_000n, commitment: "confirmed" });
-    this.record("Airdrop 50 SOL to burner payer (localnet)", sig);
+    if (BUILD_CLUSTER === "devnet") {
+      const r = await fetch(`${this.cfg.serviceUrl}/faucet`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: this.payer.address }) });
+      const j = (await r.json()) as { ok: boolean; signature?: Signature; lamports?: string; error?: string };
+      if (!j.ok || !j.signature) throw new Error(`devnet faucet: ${j.error ?? r.status}`);
+      this.record(`Faucet: ${Number(j.lamports) / 1e9} SOL to burner payer (devnet)`, j.signature);
+    } else {
+      const { rpc, rpcSubscriptions } = this.rpc();
+      const drop = airdropFactory({ rpc, rpcSubscriptions } as never) as unknown as (c: { recipientAddress: Address; lamports: bigint; commitment: "confirmed" }) => Promise<Signature>;
+      const sig = await drop({ recipientAddress: this.payer.address, lamports: 50_000_000_000n, commitment: "confirmed" });
+      this.record("Airdrop 50 SOL to burner payer (localnet)", sig);
+    }
     for (const name of ["Alice", "Bob", "Carol"] as const) {
       const hex = toHex(crypto.getRandomValues(new Uint8Array(32)));
       this.personas[name] = { name, owner: await createKeyPairSignerFromPrivateKeyBytes(fromHex(hex)), ownerHex: hex };
@@ -215,14 +241,41 @@ export class DemoSession {
     this.emit();
   }
 
+  /**
+   * Devnet: send what is left on the burner back to the faucet, so the next visitor can be funded.
+   * Leaves the burner at exactly 0 lamports (balance − 5,000 transferred, 5,000 fee).
+   */
+  async returnLeftover(): Promise<bigint> {
+    const to = this.service?.faucet?.address;
+    if (BUILD_CLUSTER !== "devnet" || !to || !this.payer || !this.client) return 0n;
+    const { value } = await this.client.sender.rpc.getBalance(this.payer.address, { commitment: "confirmed" }).send();
+    const back = BigInt(value) - 5000n;
+    if (back <= 0n) return 0n;
+    const data = new Uint8Array(12);
+    new DataView(data.buffer).setUint32(0, 2, true); // System Program: Transfer
+    new DataView(data.buffer).setBigUint64(4, back, true);
+    const r = await this.client.sender.send([
+      {
+        programAddress: "11111111111111111111111111111111" as Address,
+        accounts: [
+          { address: this.payer.address, role: AccountRole.WRITABLE_SIGNER, signer: this.payer } as never,
+          { address: to, role: AccountRole.WRITABLE },
+        ],
+        data,
+      },
+    ]);
+    this.record(`Return ${Number(back) / 1e9} SOL to the faucet (devnet)`, r.signature);
+    return back;
+  }
+
   async handle(name: Persona["name"]): Promise<AccountHandle | null> {
     const p = this.personas[name];
     if (!p?.account) return null;
-    return loadAccount(localStorageStore("pqcb-demo-wallet:"), p.account);
+    return loadAccount(localStorageStore(WALLET_LS), p.account);
   }
 
   reset() {
-    for (const k of Object.keys(localStorage)) if (k.startsWith(LS) || k.startsWith("pqcb-demo-wallet:")) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith(LS) || k.startsWith(WALLET_LS)) localStorage.removeItem(k);
     location.reload();
   }
 }

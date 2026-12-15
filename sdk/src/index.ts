@@ -4,6 +4,7 @@
  * Proposal · devnet demo · not audited. Verification: off-chain attestation (demo only).
  */
 export * from "./constants.js";
+export * from "./cluster.js";
 export * from "./bytes.js";
 export * from "./core.js";
 export * from "./accounts.js";

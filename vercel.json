@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm install --frozen-lockfile && pnpm --filter @pqcb/sdk build && pnpm --filter @pqcb/auditor build",
+  "buildCommand": "NEXT_PUBLIC_PQCB_CLUSTER=devnet NEXT_PUBLIC_PQCB_TX_VERSION=1 NEXT_PUBLIC_PQCB_SERVICE=/api pnpm build:site",
+  "outputDirectory": "apps/web/out",
+  "cleanUrls": true,
+  "functions": {
+    "api/index.ts": {
+      "maxDuration": 60,
+      "includeFiles": "sdk/wasm/node/**"
+    }
+  },
+  "rewrites": [{ "source": "/api/:path*", "destination": "/api?_pqcb_route=:path*" }],
+  "headers": [
+    { "source": "/api/(.*)", "headers": [{ "key": "cache-control", "value": "no-store" }] },
+    { "source": "/(.*)\\.wasm", "headers": [{ "key": "content-type", "value": "application/wasm" }] }
+  ]
+}
