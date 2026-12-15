@@ -19,7 +19,7 @@ import {
 } from "./accounts.js";
 import type { Attestor } from "./attestor.js";
 import { addrBytes, concat, eq, fromB64, fromHex, toHex, u32, words } from "./bytes.js";
-import { ATA_PROGRAM, BUFFER_KIND, LEGACY_CHUNK_BYTES, MAX_PENDING, SYSTEM_PROGRAM, TOKEN_PROGRAM, type ProofKind } from "./constants.js";
+import { ATA_PROGRAM, BUFFER_KIND, LEGACY_CHUNK_BYTES, MAX_PENDING, V1_CHUNK_BYTES, SYSTEM_PROGRAM, TOKEN_PROGRAM, type ProofKind } from "./constants.js";
 import { decodeAmountAndRand, type PqcbCore, type ProofOut } from "./core.js";
 import { parseEvents, type PqcbEvent } from "./events.js";
 import {
@@ -34,7 +34,7 @@ import {
   transferIx,
   withdrawIx,
 } from "./instructions.js";
-import { Sender, type SolanaRpc, type SolanaRpcSubscriptions } from "./tx.js";
+import { Sender, type SolanaRpc, type SolanaRpcSubscriptions, type TxVersion } from "./tx.js";
 import { AccountHandle, loadAccount, memoryStore, saveAccount, type Store } from "./wallet.js";
 
 export type Stage = "prepare" | "prove" | "attest" | "upload" | "submit" | "done";
@@ -70,7 +70,9 @@ export interface PqcbClientConfig {
   attestor: Attestor;
   prover?: Prover;
   store?: Store;
-  /** Buffer bytes per chunk transaction. Default 1,000 (legacy 1,232-byte transactions, D-012). */
+  /** Transaction format: "legacy" (1,232 bytes, default) or 1 (v1, 4,096 bytes; devnet, D-021). */
+  txVersion?: TxVersion;
+  /** Buffer bytes per chunk transaction. Default 1,000 for legacy (D-012), V1_CHUNK_BYTES for v1. */
   chunkBytes?: number;
   concurrency?: number;
   /** The mint auditor's viewing public key (1,216 bytes); checked against MintConfig.auditorKeyHash. */
@@ -99,8 +101,9 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
   const { rpc, programId, core } = cfg;
   const prover = cfg.prover ?? inThreadProver(core);
   const store = cfg.store ?? memoryStore();
-  const chunk = cfg.chunkBytes ?? LEGACY_CHUNK_BYTES;
-  const tx = new Sender(rpc, cfg.rpcSubscriptions, cfg.payer, programId);
+  const txVersion: TxVersion = cfg.txVersion ?? "legacy";
+  const chunk = cfg.chunkBytes ?? (txVersion === 1 ? V1_CHUNK_BYTES : LEGACY_CHUNK_BYTES);
+  const tx = new Sender(rpc, cfg.rpcSubscriptions, cfg.payer, programId, txVersion);
   const txCache = new Map<string, { slot: bigint; events: PqcbEvent[] }>();
 
   async function fetchData(a: Address): Promise<Uint8Array | null> {

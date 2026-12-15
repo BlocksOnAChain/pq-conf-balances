@@ -1,6 +1,6 @@
 # Costs and limits
 
-Every number on this page comes from `bench/results.json`, produced by this repository's benchmarks and localnet runs.
+Every number on this page comes from `bench/results.json`, produced by this repository's benchmarks, localnet runs and devnet runs.
 
 ## Per instruction
 
@@ -8,7 +8,7 @@ Every number on this page comes from `bench/results.json`, produced by this repo
 
 ## Why so many transactions
 
-A proof is uploaded into a buffer account before the instruction that uses it. The local validator accepts only 1,232-byte legacy transactions, so each chunk transaction carries about one kilobyte of proof. Larger transactions would cut the count roughly in proportion; the 8,192-byte column above is a **Projection** (proof bytes ÷ per-transaction payload), not a measurement. The proof size itself is dominated by Merkle authentication paths in FRI queries.
+A proof is uploaded into a buffer account before the instruction that uses it. The local validator (Agave 3.1.14) accepts only 1,232-byte legacy transactions, so each chunk transaction carries about one kilobyte of proof. Solana devnet accepts v1 transactions of up to 4,096 bytes; with 3,800-byte chunks the devnet column above is measured, not projected. The 8,192-byte column is a **Projection** (proof bytes ÷ per-transaction payload), not a measurement. The proof size itself is dominated by Merkle authentication paths in FRI queries.
 
 ## Limits
 

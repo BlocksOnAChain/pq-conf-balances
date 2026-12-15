@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
+import { CLUSTER_LABEL } from "@/lib/cluster";
 
 export function Card({ children, className = "", title }: { children: ReactNode; className?: string; title?: ReactNode }) {
   return (
@@ -18,7 +19,7 @@ export function Label({ kind }: { kind: "real" | "simulation" | "projection" | "
     projection: "border-amber-400/60 text-amber-200",
     fallback: "border-orange-400/60 text-orange-200",
   };
-  const text: Record<string, string> = { real: "Real · localnet", explained: "Real data, explained", simulation: "Simulation", projection: "Projection", fallback: "Fallback" };
+  const text: Record<string, string> = { real: `Real · ${CLUSTER_LABEL}`, explained: "Real data, explained", simulation: "Simulation", projection: "Projection", fallback: "Fallback" };
   return <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${styles[kind]}`}>{text[kind]}</span>;
 }
 

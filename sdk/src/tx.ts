@@ -8,7 +8,9 @@ import {
   pipe,
   sendAndConfirmTransactionFactory,
   setTransactionMessageFeePayerSigner,
+  setTransactionMessageComputeUnitLimit,
   setTransactionMessageLifetimeUsingBlockhash,
+  setTransactionMessageLoadedAccountsDataSizeLimit,
   signTransactionMessageWithSigners,
   type Address,
   type Instruction,
@@ -62,6 +64,17 @@ function describe(err: unknown, programId: Address, logs: string[]): PqcbTxError
   return new PqcbTxError(name, failedPqcb ? code : null, logs, err);
 }
 
+/**
+ * Transaction format. "legacy": 1,232-byte transactions (every cluster). 1: v1 transactions,
+ * 4,096 bytes (SPEC section 6), accepted by devnet but not by the local Agave 3.1.14 validator
+ * (D-012, D-021).
+ */
+export type TxVersion = "legacy" | 1;
+
+/** v1 transactions budget zero CUs and zero loaded-account bytes unless set (@solana/kit 8.6 docs). */
+export const V1_MAX_CU = 1_400_000;
+export const V1_LOADED_ACCOUNTS_DATA_LIMIT = 64 * 1024 * 1024;
+
 export class Sender {
   private sendAndConfirm: ReturnType<typeof sendAndConfirmTransactionFactory>;
   constructor(
@@ -69,6 +82,7 @@ export class Sender {
     rpcSubscriptions: SolanaRpcSubscriptions,
     public payer: TransactionSigner,
     public programId: Address,
+    public version: TxVersion = "legacy",
   ) {
     this.sendAndConfirm = sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions } as never);
   }
@@ -90,19 +104,28 @@ export class Sender {
    */
   async send(ixs: Instruction[], opts: { readCu?: boolean; landFailures?: boolean } = {}): Promise<SentTx> {
     const bh = await this.latestBlockhash();
-    const msg = pipe(
-      createTransactionMessage({ version: "legacy" }),
-      (m) => setTransactionMessageFeePayerSigner(this.payer, m),
-      (m) => setTransactionMessageLifetimeUsingBlockhash(bh as never, m),
-      (m) => appendTransactionMessageInstructions(ixs as never, m),
-    );
-    const tx = await signTransactionMessageWithSigners(msg as never);
-    const wire = getBase64EncodedWireTransaction(tx as never);
-    const bytes = Math.floor((wire.length * 3) / 4) - (wire.endsWith("==") ? 2 : wire.endsWith("=") ? 1 : 0);
+    const build = async (cuLimit: number) => {
+      const base = pipe(
+        createTransactionMessage({ version: this.version } as { version: "legacy" }),
+        (m) => setTransactionMessageFeePayerSigner(this.payer, m),
+        (m) => setTransactionMessageLifetimeUsingBlockhash(bh as never, m),
+        (m) => appendTransactionMessageInstructions(ixs as never, m),
+      );
+      const msg =
+        this.version === 1
+          ? setTransactionMessageLoadedAccountsDataSizeLimit(V1_LOADED_ACCOUNTS_DATA_LIMIT, setTransactionMessageComputeUnitLimit(cuLimit, base as never) as never)
+          : base;
+      const signed = await signTransactionMessageWithSigners(msg as never);
+      const w = getBase64EncodedWireTransaction(signed as never);
+      return { tx: signed, wire: w, bytes: Math.floor((w.length * 3) / 4) - (w.endsWith("==") ? 2 : w.endsWith("=") ? 1 : 0) };
+    };
+    let { tx, wire, bytes } = await build(V1_MAX_CU);
     const sim = await this.rpc
       .simulateTransaction(wire, { encoding: "base64", commitment: "confirmed", replaceRecentBlockhash: false, sigVerify: false })
       .send();
     const logs = (sim.value.logs ?? []) as string[];
+    // v1: re-sign with a CU limit sized from the simulation (same byte length).
+    if (this.version === 1 && !sim.value.err) ({ tx, wire, bytes } = await build(Math.min(V1_MAX_CU, Math.ceil(Number(sim.value.unitsConsumed ?? 0) * 1.2) + 5_000)));
     if (sim.value.err) {
       const err = describe(sim.value.err, this.programId, logs);
       if (opts.landFailures) {
@@ -130,7 +153,7 @@ export class Sender {
 
   async getTx(signature: Signature) {
     for (let i = 0; i < 20; i++) {
-      const t = await this.rpc.getTransaction(signature, { encoding: "json", maxSupportedTransactionVersion: 0, commitment: "confirmed" }).send();
+      const t = await this.rpc.getTransaction(signature, { encoding: "json", maxSupportedTransactionVersion: 1, commitment: "confirmed" } as never).send();
       if (t) return t;
       await new Promise((r) => setTimeout(r, 250));
     }

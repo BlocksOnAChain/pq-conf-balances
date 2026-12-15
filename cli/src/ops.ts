@@ -1,6 +1,6 @@
 /**
- * Per-operation CLI commands (used by the docs' CLI tabs). Localnet only.
- * State: .pqcb/cli.json (payer, pool, named accounts); wallet secrets: .pqcb/wallets-cli.json.
+ * Per-operation CLI commands (used by the docs' CLI tabs). Localnet or devnet.
+ * State: .pqcb/cli-<cluster>.json (payer, pool, named accounts); wallet secrets: .pqcb/wallets-cli.json.
  *
  *   pqcb mint create [--rate-limit-bps 500]
  *   pqcb account create <name> [--tokens 5000000]
@@ -17,9 +17,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { type Address, type KeyPairSigner } from "@solana/kit";
 import { createAuditor, createLocalAttestor, createPqcbClient, createTestMint, fundTokens, fromHex, toHex, type PqcbClient } from "@pqcb/sdk";
 import { fileStore, loadNodeCore } from "@pqcb/sdk/node";
-import { airdrop, auditorSeed, explorerTx, newSecretHex, PROGRAM_ID, readState, REPO, rpcs, signerFromHex } from "./env.js";
+import { airdrop, auditorSeed, currentCluster, explorerTx, newSecretHex, PROGRAM_ID, readState, REPO, rpcs, signerFromHex, txVersion } from "./env.js";
 
-const CLI_STATE = path.join(REPO, ".pqcb/cli.json");
+const cliState = () => path.join(REPO, currentCluster() === "localnet" ? ".pqcb/cli.json" : `.pqcb/cli-${currentCluster()}.json`);
 const fmt = (n: bigint | number) => n.toLocaleString("en-US");
 
 interface CliState {
@@ -33,12 +33,12 @@ interface CliState {
 }
 
 function load(): CliState {
-  if (!existsSync(CLI_STATE)) throw new Error("no .pqcb/cli.json; run `pqcb mint create` first");
-  return JSON.parse(readFileSync(CLI_STATE, "utf8")) as CliState;
+  if (!existsSync(cliState())) throw new Error("no .pqcb/cli.json; run `pqcb mint create` first");
+  return JSON.parse(readFileSync(cliState(), "utf8")) as CliState;
 }
 function save(s: CliState) {
-  mkdirSync(path.dirname(CLI_STATE), { recursive: true });
-  writeFileSync(CLI_STATE, JSON.stringify(s, null, 2));
+  mkdirSync(path.dirname(cliState()), { recursive: true });
+  writeFileSync(cliState(), JSON.stringify(s, null, 2));
 }
 
 async function clientFor(s: CliState): Promise<{ client: PqcbClient; payer: KeyPairSigner }> {
@@ -53,7 +53,8 @@ async function clientFor(s: CliState): Promise<{ client: PqcbClient; payer: KeyP
     core,
     payer,
     attestor,
-    store: fileStore(path.join(REPO, ".pqcb/wallets-cli.json")),
+    txVersion: txVersion(),
+    store: fileStore(path.join(REPO, currentCluster() === "localnet" ? ".pqcb/wallets-cli.json" : `.pqcb/wallets-cli-${currentCluster()}.json`)),
     auditorPublicKey: core.viewPublicKey(auditorSeed(core, s.auditorShares)),
   });
   return { client, payer };
@@ -124,7 +125,7 @@ export async function ops(argv: string[]): Promise<number | null> {
     s.accounts[a2] = { address: cfg.account.address, ownerKey, token };
     save(s);
     console.log(`${a2}: account ${cfg.account.address}, token account ${token}`);
-    console.log(`backup (24 words, localnet throwaway): ${client.core.seedToWords(cfg.account.seed)}`);
+    console.log(`backup (24 words, ${currentCluster()} throwaway): ${client.core.seedToWords(cfg.account.seed)}`);
     out("ConfigureAccount + auditor channel", cfg);
     return 0;
   }

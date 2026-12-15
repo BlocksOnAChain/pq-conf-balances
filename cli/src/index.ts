@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * pqcb CLI — localnet only. Proposal · devnet demo · not audited.
+ * pqcb CLI — localnet or devnet (mainnet refused). Proposal · devnet demo · not audited.
  *
  *   pqcb demo e2e        configure → deposit → apply → transfer → apply → withdraw → reconcile
  *   pqcb demo attacks    the five attack-lab cases, each must be rejected
@@ -10,12 +10,13 @@
 import { PQCB_BADGE, createAuditor } from "@pqcb/sdk";
 import { loadNodeCore } from "@pqcb/sdk/node";
 import { attacks, e2e, forge } from "./demo.js";
-import { auditorSeed, readState, rpcs } from "./env.js";
+import { auditorSeed, initCluster, readState, rpcs } from "./env.js";
 import { ops } from "./ops.js";
 
 const [cmd, sub] = process.argv.slice(2);
 
 async function main(): Promise<number> {
+  if (cmd) await initCluster();
   const op = await ops(process.argv.slice(2));
   if (op !== null) return op;
   if (cmd === "demo" && sub === "e2e") return (await e2e()) ? 0 : 1;
@@ -23,7 +24,7 @@ async function main(): Promise<number> {
   if (cmd === "demo" && sub === "forge") return (await forge()) ? 0 : 1;
   if (cmd === "reconcile") {
     const st = readState();
-    if (!st?.mintConfig) throw new Error("no .pqcb/localnet.json; run `pqcb demo e2e` first");
+    if (!st?.mintConfig) throw new Error("no .pqcb/<cluster>.json; run `pqcb demo e2e` first");
     const core = loadNodeCore();
     const { rpc } = rpcs();
     const aud = createAuditor({ rpc, programId: st.programId as never, core, seed: auditorSeed(core, st.auditorShares) });

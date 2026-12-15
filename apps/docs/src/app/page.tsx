@@ -6,7 +6,7 @@ export default function DocsHome() {
       <h1>PQ Confidential Balances</h1>
       <p>
         Private token balances on Solana whose privacy and soundness rest on hash functions and ML-KEM, not discrete logs. Same five steps as Token-2022 Confidential Transfers:
-        configure, deposit, apply, transfer, withdraw. This is a proposal with a localnet demo; it is not audited.
+        configure, deposit, apply, transfer, withdraw. This is a proposal with a devnet demo (and a localnet setup); it is not audited.
       </p>
       <p>
         Start with <a href="/docs/overview/what-is-pqcb/">What are PQ Confidential Balances?</a>, or jump to the <a href="/docs/guides/transfer/">Transfer guide</a>.

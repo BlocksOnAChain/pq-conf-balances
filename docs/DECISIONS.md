@@ -263,3 +263,94 @@ the proof.
 - Lighthouse runs through its Node API against the static export, with the official mobile
   default and `desktop-config.js` presets; scores are written to results.json
   `landing_lighthouse`.
+
+## D-021 — Devnet deployment (2026-12-15)
+Devnet was authorised for this step; mainnet stays refused everywhere.
+- **Cluster guard.** `sdk/src/cluster.ts` (`detectCluster`): a loopback RPC host is localnet; any
+  other host must answer `getGenesisHash` with devnet's `EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG`.
+  Mainnet's genesis hash and unknown clusters throw. Used by the CLI (`initCluster`), the service
+  (before its first request) and the web app (before the burner is funded). The old "localnet only"
+  guards in `cli/src/env.ts`, `services/auditor/src/index.ts` and `apps/web/src/lib/demo/session.ts`
+  are replaced by it. Localnet keeps working with the same defaults.
+- **SBPF v3 build for devnet.** Deploying the localnet build (`cargo build-sbf`, default `--arch v0`)
+  to devnet failed in the loader with "Detected sbpf_version required by the executable which are
+  not enabled". The devnet artefact is therefore built with `pnpm build:program:devnet`
+  (`--arch v3`, platform-tools v1.54, because v1.52 ships no `sbpfv3` sysroot) into
+  `target/deploy-devnet/`. Same source, same program id. Localnet keeps the v0 build: the kit's
+  Agave 3.1.14 validator and CLI are what the localnet tests use. Why devnet wants v3 is inferred
+  from Agave's `disable_sbpf_v0_v1_v2_deployment` feature gate (read via DeepWiki, not checked
+  against devnet's feature set): **unverified**; the observed fact is only the loader error above.
+- **Deploy tool.** The kit's Solana CLI 3.1.14 cannot parse an SBPF v3 ELF ("Failed to parse ELF
+  file: invalid file header", also with `--skip-feature-verify`). Installing a newer Agave CLI was
+  not permitted in this session, so `scripts/deploy-devnet.mjs` performs the loader-v3 first deploy
+  (InitializeBuffer, Write × 127, DeployWithMaxDataLen) with @solana/kit. The deployed programdata
+  hash equals the local ELF hash (bench/results.json `devnet_deploy`). `max_data_len` = ELF length,
+  so a larger future build needs `ExtendProgram` first.
+- **Cost of the failed first attempt:** about 0.0007 SOL of fees (deployer balance 5.000 SOL before,
+  4.99929 SOL after); its buffer was closed and the rent refunded.
+- **The forge scene and `pqcb demo forge` stay localnet-only.** The test-forge build is not
+  deployed to devnet; `FORGE_PROGRAM_ID()` throws on devnet.
+- **Authority label** is now "Authority: classical keypair (demo)" (was "(localnet)"): the
+  authorities are plain keypairs on devnet too. Same SPEC §10 fallback, just not localnet-specific.
+
+## D-022 — v1 (4,096-byte) transactions on devnet
+- Devnet accepts v1 transactions: a 3,182-byte v1 memo transaction from the deployer finalized
+  (signature in bench/results.json `devnet_deploy.v1_transactions`). The local Agave 3.1.14
+  validator still does not (D-012).
+- The SDK gains `txVersion: "legacy" | 1` (default legacy). v1 messages set the compute-unit
+  limit and the loaded-accounts-data limit explicitly, because @solana/kit 8.6 documents that an
+  unset v1 limit budgets zero; the CU limit is re-signed from the simulation (× 1.2 + 5,000).
+  `V1_CHUNK_BYTES` = 3,800 (a chunk transaction serialises to 4,021 bytes, `sdk/test/v1size.test.mjs`).
+  `getTransaction` now asks for `maxSupportedTransactionVersion: 1` (SDK, auditor).
+- The CLI keeps legacy by default; `PQCB_TX_VERSION=1` switches. The devnet site is built with
+  `NEXT_PUBLIC_PQCB_TX_VERSION=1`. Both devnet runs are recorded (`e2e_devnet`, `e2e_devnet_v1`).
+- The bill scene keeps its 4 KB / 8 KB projection columns (the localnet numbers) and adds a
+  measured "v1 4 KB, devnet" column.
+
+## D-023 — Hosted service and faucet (Vercel)
+- **One Vercel function**, `api/index.ts` (fetch handler), serves every `/api/*` route; `vercel.json`
+  rewrites `/api/<route>` to it. The logic is `services/auditor/src/service.ts`, shared with the
+  local Node server. Checked against Vercel's documented limits (functions/limitations): bundle
+  250 MB uncompressed (the WASM core is 2.7 MB), request body 4.5 MB (an attest request is about
+  100 KB of base64), Hobby max duration 300 s (`maxDuration` 60 set; a faucet payout waits at most
+  45 s for confirmation), memory 2 GB. It fits; no other host is used.
+- **Build on Vercel without Rust.** `installCommand` builds `@pqcb/sdk` and `@pqcb/auditor` right
+  after `pnpm install`, so `sdk/dist` exists before both the site build and the function build,
+  whatever order Vercel runs them in; `build:site` also builds the SDK first. The root
+  package.json became `"type": "module"` and depends on the two workspace packages so the function
+  can import them. The WASM prover is the committed `sdk/wasm/` build (D-015).
+- **Keys.** The attestor key is new (devnet only, generated in `.localenv/devnet/`). The brief named
+  only the attestor and faucet keys as Vercel secrets; the service also needs the auditor's
+  2-of-3 demo key shares and a salt for the faucet's IP hash, so those are Vercel "sensitive"
+  variables too (deviation). `PQCB_RPC` (server Helius URL) is server-only; the only key in the
+  client bundle is the browser Helius URL (`NEXT_PUBLIC_PQCB_RPC`).
+- **Faucet instead of a 50 SOL airdrop.** `POST /api/faucet {address}` pays a fixed amount per
+  burner from the faucet wallet. Rate limits are enforced from on-chain data, so they hold across
+  stateless function instances: each payout carries the memo `pqcb-faucet:v1:<h>` with h = a salted
+  SHA-256 of the client IP (the IP is never stored), and before paying the service reads the
+  faucet's recent signatures (`getSignaturesForAddress` returns each memo) and counts payouts per
+  hash in the last 24 h and overall in the last hour. Also refused: addresses that already hold the
+  payout amount, and payouts that would leave the faucet under 0.01 SOL. Tested locally: the third
+  payout for one IP got HTTP 429.
+  Concurrent requests from different IPs can briefly exceed the hourly limit by the number of
+  requests in flight (not atomic); the per-IP limit has an in-instance lock only.
+- **Amount from measurement.** Net cost of one CLI devnet run: e2e 7,645,200 lamports (legacy) and
+  6,630,200 (v1); attacks 10,828,925 (legacy) and 8,873,925 (v1). The burner must also hold one
+  proof buffer's rent while it is open (about 0.19 SOL for a 74 KB buffer at devnet's rent), so the
+  payout is 0.25 SOL. The demo's last scene has a "Return leftover SOL" button that sends the rest
+  back to the faucet; the browser test uses it and prints the run's real cost (PROGRESS).
+- **Attack buffers are now closed.** A rejected attack transaction used to leave its proof buffer
+  open; on devnet the first CLI attack run therefore spent 852,966,775 lamports, mostly buffer rent
+  that could not be recovered (the burner's key was not kept). `runAttack` now closes leftover
+  buffers (CloseProofBuffer), and the CLI keeps sweeping the burner back to the funder even when a
+  run throws. A crashed v1 e2e run (auditor `getTransaction` without v1 support, fixed) lost its
+  burner's ~0.99 SOL the same way, before that fix.
+
+## D-024 — Token-2022 baseline on devnet
+`bench/token2022-baseline.mjs` now runs on devnet too (`PQCB_RPC`, `PQCB_FUNDER`). On devnet even
+`configure-confidential-transfer-account` fails: the ZK ElGamal proof program rejects the CLI's
+proof ("proof verification failed: SigmaProof(PubkeyValidity, AlgebraicRelation)"), and every later
+step fails for lack of a configured account (custom error 0x30). Tried spl-token-cli 5.5.0, 5.3.0
+and 5.1.0, all the same. Recorded as `baseline_token2022_ct_devnet` with the program logs; nothing is
+estimated. A likely cause is a proof-format change between these CLIs and devnet's ZK ElGamal proof
+program, but that is **unverified**. Scene 1 keeps the localnet sample (labelled localnet).

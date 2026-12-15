@@ -7,7 +7,7 @@ The most likely failure is a bug in a circuit or the verifier, not a broken hash
 | 1. Pool cap and rate limit | Withdrawals can never exceed deposits (W ≤ D); an hourly limit slows any drain | Built; checked before the proof (attack lab: `CapExceeded`, `RateLimited`) |
 | 2. Continuous supply check | The auditor rebuilds every balance from proved payloads and compares with the vault; a mismatch triggers a freeze | Built (`pnpm auditor`, `pnpm pqcb demo forge` shows a forged balance flagged) |
 | 3. Two independent verifiers | A bug in one verifier alone cannot mint | Not built (no on-chain verifier yet) |
-| 4. Post-quantum or no program authority | A stolen upgrade key cannot replace the program; a timelock leaves time to react | Fallback: **Authority: classical keypair (localnet)** |
+| 4. Post-quantum or no program authority | A stolen upgrade key cannot replace the program; a timelock leaves time to react | Fallback: **Authority: classical keypair (demo)** |
 
 Layer 1 bounds total loss to the pool. It does not stop a forged proof from taking other holders' share of the pool; layer 2 is what detects that.
 

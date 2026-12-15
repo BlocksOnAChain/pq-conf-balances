@@ -3,7 +3,7 @@
 **Proposal · devnet demo · not audited.**
 
 - No part of PQCB has been audited. Do not use it with real funds.
-- It runs on a local validator. A devnet deployment is pending; there is no mainnet deployment.
+- It runs on Solana devnet (program `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd`) and on a local validator. There is no mainnet deployment, and the code refuses mainnet RPCs.
 - These pages are not official Solana documentation and are not endorsed by the Solana Foundation.
 
 ## What is real in the demo
@@ -11,12 +11,12 @@
 | Component | Status |
 | --- | --- |
 | Circuits and proofs (Plonky3, zero knowledge) | Built; positive and negative tests pass |
-| Program (accounts, instructions, cap, rate limit, attack checks) | Built; tested in LiteSVM and on a local validator |
+| Program (accounts, instructions, cap, rate limit, attack checks) | Built; tested in LiteSVM, on a local validator and on Solana devnet |
 | Encryption, ratchet, auditor channel | Built |
 | Supply check | Built |
 | On-chain proof verification | **Fallback: off-chain attestation (demo only)** |
 | Threshold auditor | **Demo key shares** (2-of-3, held by one process) |
-| Post-quantum authorities | **Fallback: classical keypair (localnet)** |
+| Post-quantum authorities | **Fallback: classical keypair (demo)** |
 | Larger transactions | **Projection** only |
 
 See [Known limitations](/docs/security/known-limitations/).

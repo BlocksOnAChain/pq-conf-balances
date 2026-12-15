@@ -22,7 +22,7 @@ Amounts are four 16-bit limbs; subtraction uses a borrow chain whose final borro
 
 ## Verification on Solana
 
-The target is the Plonky3 verifier compiled for the Solana runtime, in one transaction or split across two using the proof buffer. That port has not been built, and its compute cost is **unmeasured**. The localnet demo therefore uses the SPEC's last fallback: **Verification: off-chain attestation (demo only)**. An attestor runs the full verifier and signs
+The target is the Plonky3 verifier compiled for the Solana runtime, in one transaction or split across two using the proof buffer. That port has not been built, and its compute cost is **unmeasured**. The demo (localnet and devnet) therefore uses the SPEC's last fallback: **Verification: off-chain attestation (demo only)**. An attestor runs the full verifier and signs
 
 ```
 keccak("pqcb/attest/v1" ‖ program ‖ kind ‖ keccak(proof) ‖ public inputs)

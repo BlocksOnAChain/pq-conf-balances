@@ -1,12 +1,13 @@
 "use client";
-/* The eight scenes of /demo (plus Connect). Real scenes send transactions to localnet and link
-   to an explorer; simulated parts are labelled on screen. */
+/* The eight scenes of /demo (plus Connect). Real scenes send transactions to the build's cluster
+   (Solana devnet or localnet) and link to an explorer; simulated parts are labelled on screen. */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Signature } from "@solana/kit";
 import { ATTACKS, ATTACK_EXPECTED, toHex, encryptSeed, type AttackName, type AttackResult, type PqcbEvent } from "@pqcb/sdk";
 import { Button, Card, Label, Mono, Scramble, Stat, short } from "@/components/ui";
 import { explorerAddress, explorerTx, type DemoSession } from "@/lib/demo/session";
-import { BASELINE, E2E, INS, META, T22, TX_SIZE, fmt, projectTxCount } from "@/lib/results";
+import { BASELINE, BASELINE_DEVNET, E2E, INS, INS_DEVNET_V1, META, T22, TX_SIZE, fmt, projectTxCount } from "@/lib/results";
+import { BUILD_CLUSTER, BUILD_TX_VERSION, CLUSTER_LABEL } from "@/lib/cluster";
 
 export interface SceneProps {
   s: DemoSession;
@@ -42,6 +43,20 @@ export function Connect({ s, run, busy }: SceneProps) {
   const [cfg, setCfg] = useState(s.cfg);
   return (
     <div className="space-y-4">
+      {BUILD_CLUSTER === "devnet" ? (
+        <Card title="Cluster and services">
+          <p className="text-sm text-white/80">
+            This build runs on <b>Solana devnet</b> (checked by genesis hash; mainnet is refused). The auditor, attestor and faucet run as serverless functions on this site at{" "}
+            <Mono>/api</Mono>. Transactions use the {BUILD_TX_VERSION === 1 ? `v1 ${fmt(TX_SIZE.v1)}-byte` : `legacy ${fmt(TX_SIZE.legacy)}-byte`} format.
+          </p>
+          {s.service?.faucet && (
+            <p className="mt-2 text-xs text-white/70" data-testid="faucet-terms">
+              Faucet: {Number(s.service.faucet.lamports) / 1e9} devnet SOL per burner; at most {s.service.faucet.perIpPerDay} burners per IP address per 24 hours and{" "}
+              {s.service.faucet.globalPerHour} per hour for all visitors. Devnet SOL has no value.
+            </p>
+          )}
+        </Card>
+      ) : (
       <Card title="Cluster and services">
         <div className="grid gap-3 sm:grid-cols-3">
           {(["rpcUrl", "wsUrl", "serviceUrl"] as const).map((k) => (
@@ -61,14 +76,18 @@ export function Connect({ s, run, busy }: SceneProps) {
           </Button>
         </div>
       </Card>
+      )}
       <Card title={<span className="flex items-center gap-2">Wallet <Label kind="fallback" /></span>}>
         <p className="text-sm text-white/80">
-          Wallet Standard wallets would need v1 (4,096-byte) transaction support, which this localnet does not have, so the demo uses a <b>funded burner keypair</b> kept in this
-          browser. It pays fees and buffer rent; Alice, Bob and Carol are separate local keypairs.
+          {BUILD_CLUSTER === "devnet"
+            ? "Every proof is uploaded in many transactions, each needing a wallet signature, so the demo uses a "
+            : "Wallet Standard wallets would need v1 (4,096-byte) transaction support, which this localnet does not have, so the demo uses a "}
+          <b>funded burner keypair</b> kept in this browser{BUILD_CLUSTER === "devnet" ? ", funded by the demo faucet" : ""}. It pays fees and buffer rent; Alice, Bob and Carol are
+          separate local keypairs.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <Button testid="connect" disabled={!!busy} onClick={() => run("Create burner and airdrop", () => s.connect())}>
-            {s.payer ? "New burner + airdrop" : "Create burner + airdrop"}
+          <Button testid="connect" disabled={!!busy} onClick={() => run(BUILD_CLUSTER === "devnet" ? "Create burner and fund it from the faucet" : "Create burner and airdrop", () => s.connect())}>
+            {BUILD_CLUSTER === "devnet" ? (s.payer ? "New burner + faucet" : "Create burner + faucet") : s.payer ? "New burner + airdrop" : "Create burner + airdrop"}
           </Button>
           <Button testid="pool" variant="ghost" disabled={!!busy || !s.payer} onClick={() => run("Create test mint and pool", () => s.createPool())}>
             Create test mint + pool
@@ -115,7 +134,7 @@ export function TodaysDesign() {
   const st = T22.parsed?.info.extensions.find((e) => e.extension === "confidentialTransferAccount")?.state ?? {};
   return (
     <div className="space-y-4">
-      <Card title={<span className="flex items-center gap-2">A Token-2022 confidential account on this localnet <Label kind="explained" /></span>}>
+      <Card title={<span className="flex items-center gap-2">A Token-2022 confidential account on {T22.cluster ?? "localnet"} <Label kind="explained" /></span>}>
         <p className="mb-3 text-xs text-white/70">
           Read with <Mono>getAccountInfo(…, jsonParsed)</Mono> after <Mono>spl-token configure-confidential-transfer-account</Mono> (bench/token2022-baseline.mjs). Account{" "}
           <Mono>{T22.account}</Mono>.
@@ -221,7 +240,7 @@ export function SetUp({ s, run, busy }: SceneProps) {
         </div>
         {words24 && (
           <div className="mt-4 rounded-lg border border-white/10 p-3">
-            <div className="text-xs text-white/70">Alice&apos;s seed backup (24 words; localnet throwaway)</div>
+            <div className="text-xs text-white/70">Alice&apos;s seed backup (24 words; {CLUSTER_LABEL} throwaway)</div>
             <ol className="mt-2 grid grid-cols-3 gap-1 font-mono text-[12px] sm:grid-cols-6" data-testid="words">
               {words24.split(" ").map((w, i) => (
                 <li key={i}>
@@ -360,8 +379,17 @@ export function Transfer({ s, run, busy }: SceneProps) {
       )}
       {res && <Result r={res} s={s} />}
       <p className="mt-3 text-xs text-white/70">
-        Legacy {fmt(TX_SIZE.legacy)}-byte transactions on this localnet, so a transfer proof (benchmark: {fmt(INS.transfer.proof_bytes)} bytes) takes about{" "}
-        {fmt(INS.transfer.tx_count)} transactions (bench/results.json). Scene 8 projects larger transaction sizes.
+        {BUILD_CLUSTER === "devnet" && BUILD_TX_VERSION === 1 && INS_DEVNET_V1 ? (
+          <>
+            v1 {fmt(TX_SIZE.v1)}-byte transactions on Solana devnet, so a transfer proof (benchmark: {fmt(INS.transfer.proof_bytes)} bytes) took{" "}
+            {fmt(INS_DEVNET_V1.transfer?.tx_count)} transactions in the devnet run (bench/results.json). Scene 8 compares transaction sizes.
+          </>
+        ) : (
+          <>
+            Legacy {fmt(TX_SIZE.legacy)}-byte transactions on this localnet, so a transfer proof (benchmark: {fmt(INS.transfer.proof_bytes)} bytes) takes about{" "}
+            {fmt(INS.transfer.tx_count)} transactions (bench/results.json). Scene 8 projects larger transaction sizes.
+          </>
+        )}
       </p>
     </Card>
   );
@@ -543,14 +571,25 @@ export function AttackLab({ s, run, busy }: SceneProps) {
 
 // ------------------------------------------------------------------ 8 The bill
 
-export function Bill({ s }: SceneProps) {
+export function Bill({ s, run, busy }: SceneProps) {
   const rows = useMemo(() => {
     const k = ["transfer", "apply", "withdraw"] as const;
     return k.map((name) => ({ name, i: INS[name], b: BASELINE?.[name] }));
   }, []);
-  void s;
+  const [returned, setReturned] = useState<string | null>(null);
   return (
     <div className="space-y-4">
+      {BUILD_CLUSTER === "devnet" && s.payer && (
+        <Card title="Done? Give the devnet SOL back">
+          <p className="text-sm text-white/80">Sends what is left on your burner back to the demo faucet, so the next visitor can be funded. You can still read every scene afterwards.</p>
+          <div className="mt-3 flex items-center gap-3">
+            <Button testid="return-sol" variant="ghost" disabled={!!busy} onClick={() => run("Return leftover SOL to the faucet", async () => setReturned(String(await s.returnLeftover())))}>
+              Return leftover SOL
+            </Button>
+            {returned !== null && <span className="text-xs text-white/75" data-testid="returned">returned {fmt(Number(returned))} lamports</span>}
+          </div>
+        </Card>
+      )}
       <Card title={<span className="flex items-center gap-2">Per instruction, measured <Label kind="real" /></span>}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
@@ -563,6 +602,7 @@ export function Bill({ s }: SceneProps) {
                 <th>CU (final ix)</th>
                 <th>Prove native</th>
                 <th>Prove browser</th>
+                <th>Txs v1 4 KB, devnet (measured)</th>
                 <th>
                   Txs at 4 KB <Label kind="projection" />
                 </th>
@@ -581,6 +621,7 @@ export function Bill({ s }: SceneProps) {
                   <td>{fmt(i.verify_cu)}</td>
                   <td>{fmt(i.prove_ms_native)} ms</td>
                   <td>{fmt(i.prove_ms_wasm)} ms</td>
+                  <td>{fmt(INS_DEVNET_V1?.[name]?.tx_count)}</td>
                   <td>{i.proof_bytes ? fmt(projectTxCount(i.proof_bytes, 4096)) : "—"}</td>
                   <td>{i.proof_bytes ? fmt(projectTxCount(i.proof_bytes, 8192)) : "—"}</td>
                 </tr>
@@ -590,10 +631,11 @@ export function Bill({ s }: SceneProps) {
         </div>
         <p className="mt-3 text-xs text-white/70">
           Source: bench/results.json (generated {META.generatedAt}, commit {META.commit}; e2e {E2E?.generated_at ?? "—"}). CU covers the attestation check, not an on-chain Plonky3 verifier
-          (Verification: off-chain attestation, demo only). Projections divide the measured proof bytes by the payload of a 4,096-byte (v1) or 8,192-byte (SIMD-0742 draft) transaction.
+          (Verification: off-chain attestation, demo only). The first columns are the localnet run (legacy transactions); the devnet column is the v1 run on Solana devnet
+          ({fmt(TX_SIZE.v1)}-byte transactions, bench/results.json instructions_devnet_v1). Projections divide the measured proof bytes by the payload of a 4,096-byte (v1) or 8,192-byte (SIMD-0742 draft) transaction.
         </p>
       </Card>
-      <Card title={<span className="flex items-center gap-2">Token-2022 Confidential Transfers, same localnet <Label kind="real" /></span>}>
+      <Card title={<span className="flex items-center gap-2">Token-2022 Confidential Transfers, measured on {BASELINE?.cluster ?? "localnet"} <Label kind="real" /></span>}>
         {BASELINE ? (
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-white/70">
@@ -630,6 +672,15 @@ export function Bill({ s }: SceneProps) {
           <p className="text-sm">Not measured yet (run node bench/token2022-baseline.mjs).</p>
         )}
         <p className="mt-2 text-xs text-white/70">{BASELINE?.source}</p>
+        {BASELINE_DEVNET && (
+          <p className="mt-2 text-xs text-white/70" data-testid="t22-devnet">
+            Re-run on Solana devnet ({BASELINE_DEVNET.measured_at?.slice(0, 10)}):{" "}
+            {BASELINE_DEVNET.configure?.error
+              ? `not measured — configure failed: ${(BASELINE_DEVNET.configure.program_logs ?? []).join("; ") || BASELINE_DEVNET.configure.error.slice(0, 120)}`
+              : `configure ${fmt(BASELINE_DEVNET.configure?.tx_count)} txs`}
+            . {BASELINE_DEVNET.source}
+          </p>
+        )}
         <p className="mt-1 text-xs text-white/70">Honest summary: today&apos;s design uses far fewer bytes. PQCB pays in proof size for privacy and soundness that survive Q-day.</p>
       </Card>
     </div>

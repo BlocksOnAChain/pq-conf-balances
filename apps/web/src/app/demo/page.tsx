@@ -5,6 +5,7 @@ import { Badge } from "@/components/Badge";
 import { Label } from "@/components/ui";
 import { SCENES } from "@/components/demo/scenes";
 import { explorerTx, getSession, type DemoSession } from "@/lib/demo/session";
+import { AUTHORITY_LABEL } from "@pqcb/sdk";
 
 function useSession(): DemoSession | null {
   const [s, setS] = useState<DemoSession | null>(null);
@@ -64,7 +65,7 @@ export default function Demo() {
         </div>
         <div className="flex flex-wrap gap-2 text-xs">
           <span className="rounded-full border border-orange-400/60 px-2 py-0.5 text-orange-200">Verification: off-chain attestation (demo only)</span>
-          <span className="rounded-full border border-orange-400/60 px-2 py-0.5 text-orange-200">Authority: classical keypair (localnet)</span>
+          <span className="rounded-full border border-orange-400/60 px-2 py-0.5 text-orange-200">{AUTHORITY_LABEL}</span>
           <span className="rounded-full border border-orange-400/60 px-2 py-0.5 text-orange-200">Demo key shares</span>
         </div>
       </header>

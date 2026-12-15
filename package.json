@@ -1,13 +1,16 @@
 {
   "name": "pqcb",
   "private": true,
+  "type": "module",
   "description": "PQ Confidential Balances — proposal, devnet demo, not audited",
   "packageManager": "pnpm@11.0.4",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "pnpm --filter @pqcb/web dev",
     "build": "pnpm -r build",
-    "build:site": "pnpm --filter @pqcb/web build && pnpm --filter @pqcb/docs build && node scripts/merge-site.mjs",
+    "build:site": "pnpm --filter @pqcb/sdk build && pnpm --filter @pqcb/web build && pnpm --filter @pqcb/docs build && node scripts/merge-site.mjs",
     "start": "pnpm --filter @pqcb/web start",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
@@ -16,9 +19,15 @@
     "build:wasm": "bash scripts/build-wasm.sh",
     "build:program": "cargo build-sbf --manifest-path programs/pqcb/Cargo.toml && cargo build-sbf --manifest-path programs/pqcb/Cargo.toml --features test-forge --sbf-out-dir target/deploy-forge",
     "pqcb": "node cli/dist/index.js",
-    "auditor": "node services/auditor/dist/index.js"
+    "auditor": "node services/auditor/dist/index.js",
+    "build:program:devnet": "cargo build-sbf --manifest-path programs/pqcb/Cargo.toml --tools-version v1.54 --arch v3 --sbf-out-dir target/deploy-devnet"
   },
   "devDependencies": {
     "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@pqcb/auditor": "workspace:*",
+    "@pqcb/sdk": "workspace:*",
+    "@solana/kit": "8.6.0"
   }
 }

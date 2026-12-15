@@ -11,6 +11,10 @@ const R = results as unknown as {
   instructions: Record<"transfer" | "apply" | "withdraw", Ins>;
   onchain: { cu: Record<string, number>; tx_count_legacy_1232: Record<string, number>; chunk_bytes: number; source: string };
   e2e_localnet?: { generated_at: string; steps: { step: string; tx_count: number; total_tx_bytes: number | null; compute_units: number }[] };
+  /** Devnet runs (pqcb demo e2e against Solana devnet), legacy and v1 (4,096-byte) transactions. */
+  instructions_devnet?: Partial<Record<"transfer" | "apply" | "withdraw", Ins>>;
+  instructions_devnet_v1?: Partial<Record<"transfer" | "apply" | "withdraw", Ins>>;
+  e2e_devnet_v1?: { generated_at: string; program_id: string };
 };
 
 const fmt = (n: number | null | undefined, d = 0) => (n === undefined || n === null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d }));
@@ -22,7 +26,8 @@ function Source() {
   return (
     <p className="source">
       Source: <code>bench/results.json</code> · generated {R.generated_at} · commit <code>{R.commit}</code> · cluster {R.cluster}
-      {R.e2e_localnet ? ` · localnet e2e ${R.e2e_localnet.generated_at}` : ""}. Compute units are for the final instruction and cover the{" "}
+      {R.e2e_localnet ? ` · localnet e2e ${R.e2e_localnet.generated_at}` : ""}
+      {R.e2e_devnet_v1 ? ` · devnet e2e ${R.e2e_devnet_v1.generated_at} (program ${R.e2e_devnet_v1.program_id})` : ""}. Compute units are for the final instruction and cover the{" "}
       <strong>off-chain attestation check</strong> (Verification: off-chain attestation, demo only), not an on-chain STARK verifier.
     </p>
   );
@@ -49,6 +54,9 @@ export function Cost({ step }: { step: string }) {
             <tr><th>Compute units (final instruction)</th><td>{fmt(i.verify_cu)}</td></tr>
             <tr><th>Chunk write</th><td>{fmt(R.onchain.cu.WriteProofChunk)} CU each, {fmt(R.onchain.chunk_bytes)} bytes of proof per transaction</td></tr>
             <tr><th>Prove time</th><td>{fmt(i.prove_ms_native)} ms native · {fmt(i.prove_ms_wasm)} ms in the browser (WASM, one thread)</td></tr>
+            {R.instructions_devnet_v1?.[k] && (
+              <tr><th>On Solana devnet (measured)</th><td>{fmt(R.instructions_devnet?.[k]?.tx_count)} legacy transactions · {fmt(R.instructions_devnet_v1[k]?.tx_count)} v1 ({fmt(TX.v1)}-byte) transactions, {fmt(R.instructions_devnet_v1[k]?.total_tx_bytes)} bytes, {fmt(R.instructions_devnet_v1[k]?.verify_cu)} CU</td></tr>
+            )}
             <tr><th>Transactions at {fmt(TX.v1)} / {fmt(TX.simd0742)} bytes</th><td>{i.proof_bytes ? `${project(i.proof_bytes, TX.v1)} / ${project(i.proof_bytes, TX.simd0742)}` : "—"} <span className="label">Projection</span></td></tr>
           </tbody>
         </table>
@@ -94,6 +102,7 @@ export function Costs() {
             <th>CU</th>
             <th>Prove native</th>
             <th>Prove browser</th>
+            <th>Txs devnet (v1, {fmt(TX.v1)} B)</th>
             <th>Txs at {fmt(TX.simd0742)} B <span className="label">Projection</span></th>
           </tr>
         </thead>
@@ -109,6 +118,7 @@ export function Costs() {
                 <td>{fmt(i.verify_cu)}</td>
                 <td>{fmt(i.prove_ms_native)} ms</td>
                 <td>{fmt(i.prove_ms_wasm)} ms</td>
+                <td>{fmt(R.instructions_devnet_v1?.[k]?.tx_count)}</td>
                 <td>{i.proof_bytes ? project(i.proof_bytes, TX.simd0742) : "—"}</td>
               </tr>
             );

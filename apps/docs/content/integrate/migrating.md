@@ -10,7 +10,7 @@ PQCB keeps the Token-2022 Confidential Transfer flow, so most integration code m
 | `available_balance`, `decryptable_available_balance` | One commitment C = H(b, r); the wallet keeps (b, r) |
 | `pending_balance_lo/hi`, credit counter | Keccak chain of note commitments, at most 8 pending |
 | Proof context state accounts | Proof buffers (keypair accounts, uploaded in chunks) |
-| Zero-knowledge proof program (on-chain sigma/range proofs) | One STARK per instruction (on localnet: off-chain attestation) |
+| Zero-knowledge proof program (on-chain sigma/range proofs) | One STARK per instruction (in the demo: off-chain attestation) |
 | Auditor ElGamal key on the mint | Auditor key hash + epoch on the pool; per-account auditor channel |
 
 ## Steps for a token issuer

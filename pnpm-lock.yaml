@@ -7,6 +7,16 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@pqcb/auditor':
+        specifier: workspace:*
+        version: link:services/auditor
+      '@pqcb/sdk':
+        specifier: workspace:*
+        version: link:sdk
+      '@solana/kit':
+        specifier: 8.6.0
+        version: 8.6.0(typescript@5.9.3)
     devDependencies:
       typescript:
         specifier: 5.9.3

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/Badge";
 import { SiteFooter, SiteHeader, DOCS, DESIGN_DOC, RESEARCH_PAPER } from "@/components/site";
 import { BASELINE, INS, META, TX_SIZE, fmt, projectTxCount } from "@/lib/results";
+import { BUILD_CLUSTER } from "@/lib/cluster";
 
 const kb = (b?: number) => (b ? `${fmt(b / 1000, 1)} KB` : "—");
 
@@ -53,7 +54,7 @@ const FAQ = [
   { q: "Why not lattices?", a: "Published lattice confidential-transaction schemes are still larger than a Solana transaction per transfer and have no Solana verifier (see the research paper). This design uses ML-KEM only for encryption, hedged with X25519, so soundness never rests on lattices." },
   { q: "Why not Groth16?", a: "Groth16 needs pairings, and pairings fall to Shor's algorithm; its usual curve, BN254, is also now treated as below target security. A STARK's soundness rests on hash functions." },
   { q: "Why a wrapper, not a Token-2022 change?", a: "The design keeps today's account model and swaps only the cryptography. A separate program holds the underlying tokens in a vault, so it works with an existing mint without changing the Token-2022 program itself, and keeps the same five-step flow." },
-  { q: "Is this official?", a: "No. It is a proposal with a localnet demo. It is not audited, not endorsed by the Solana Foundation, and not official Solana documentation." },
+  { q: "Is this official?", a: "No. It is a proposal with a devnet demo. It is not audited, not endorsed by the Solana Foundation, and not official Solana documentation." },
 ];
 
 const SNIPPET = `const pq = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer, attestor });
@@ -105,7 +106,11 @@ export default function Home() {
                 Read the design
               </a>
             </div>
-            <p className="mt-4 text-xs text-white/75">The demo runs on a local validator today (localnet); a devnet deployment is pending.</p>
+            <p className="mt-4 text-xs text-white/75">
+              {BUILD_CLUSTER === "devnet"
+                ? "The demo sends real transactions on Solana devnet from a throwaway burner wallet that the demo faucet funds with devnet SOL (no real funds)."
+                : "This build of the demo runs on a local validator (localnet)."}
+            </p>
           </div>
         </section>
 
@@ -203,7 +208,7 @@ export default function Home() {
             ))}
           </div>
           <p className="mt-3 text-sm text-white/80">
-            The demo&apos;s attack lab sends five real attacks; the program rejects each one. Layer 3 is not built in the demo; layer 4 uses a classical keypair on localnet.
+            The demo&apos;s attack lab sends five real attacks; the program rejects each one. Layer 3 is not built in the demo; layer 4 uses a classical keypair in the demo.
           </p>
         </Section>
 
@@ -231,14 +236,14 @@ export default function Home() {
                 </tr>
                 <tr className="border-t border-white/10">
                   <th scope="row" className="p-4 font-medium">Transactions per transfer</th>
-                  <td className="p-4 font-mono">{bTransfer?.tx_count ? fmt(bTransfer.tx_count) : <span className="font-sans text-xs text-amber-200">not measured on this localnet</span>}</td>
+                  <td className="p-4 font-mono">{bTransfer?.tx_count ? fmt(bTransfer.tx_count) : <span className="font-sans text-xs text-amber-200">not measured: the spl-token CLI&apos;s confidential commands failed on localnet and devnet (demo scene 8)</span>}</td>
                   <td className="p-4 font-mono">
                     {fmt(t.tx_count)} <span className="font-sans text-xs text-white/75">({kb(t.total_tx_bytes)} on the wire)</span>
                   </td>
                 </tr>
                 <tr className="border-t border-white/10">
                   <th scope="row" className="p-4 font-medium">Compute units</th>
-                  <td className="p-4 font-mono">{bTransfer?.cu ? fmt(bTransfer.cu) : <span className="font-sans text-xs text-amber-200">not measured on this localnet</span>}</td>
+                  <td className="p-4 font-mono">{bTransfer?.cu ? fmt(bTransfer.cu) : <span className="font-sans text-xs text-amber-200">not measured: the spl-token CLI&apos;s confidential commands failed on localnet and devnet (demo scene 8)</span>}</td>
                   <td className="p-4 font-mono">
                     {fmt(t.verify_cu)} <span className="font-sans text-xs text-white/75">(attestation check, not an on-chain STARK verifier)</span>
                   </td>

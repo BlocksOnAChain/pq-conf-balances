@@ -3,7 +3,8 @@ import { address, type Address } from "@solana/kit";
 
 export const PQCB_BADGE = "Proposal · devnet demo · not audited";
 export const VERIFICATION_LABEL = "Verification: off-chain attestation (demo only)";
-export const AUTHORITY_LABEL = "Authority: classical keypair (localnet)";
+/** SPEC §10 fallback label; on devnet too the authorities are plain keypairs (D-021). */
+export const AUTHORITY_LABEL = "Authority: classical keypair (demo)";
 
 export const SYSTEM_PROGRAM: Address = address("11111111111111111111111111111111");
 export const TOKEN_PROGRAM: Address = address("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
@@ -75,3 +76,8 @@ export const MAX_PENDING = 8;
 export const VIEW_PK_LEN = 1216;
 /** Bytes of buffer data per WriteProofChunk in a 1,232-byte legacy transaction (D-012). */
 export const LEGACY_CHUNK_BYTES = 1000;
+/**
+ * Bytes of buffer data per WriteProofChunk in a 4,096-byte v1 transaction (D-021): the largest
+ * chunk whose serialized v1 transaction still fits 4,096 bytes (checked by sdk/test).
+ */
+export const V1_CHUNK_BYTES = 3_800;
