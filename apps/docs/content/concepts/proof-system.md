@@ -1,6 +1,6 @@
 # Proof system
 
-PQCB uses [Plonky3](https://github.com/Plonky3/Plonky3) 0.8.0 uni-STARKs over the BabyBear field with its quartic extension, FRI commitments with Keccak-256 Merkle trees, and zero knowledge (`HidingFriPcs`).
+The protocol uses [Plonky3](https://github.com/Plonky3/Plonky3) 0.8.0 uni-STARKs over the BabyBear field with its quartic extension, FRI commitments with Keccak-256 Merkle trees, and zero knowledge (`HidingFriPcs`).
 
 ## Configuration
 

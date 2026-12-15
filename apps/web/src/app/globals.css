@@ -1,51 +1,127 @@
 @import "tailwindcss";
 
+/* Palette (D-026): near-black ground, one periwinkle accent, status colours for labels.
+   Contrast on --bg: accent 8.6:1, muted 7.9:1, subtle 6.2:1; white on accent-strong 5.0:1. */
+@theme {
+  --color-ink: #0a0a12;
+  --color-surface: #11121c;
+  --color-surface-2: #161827;
+  --color-fg: #e8e8f0;
+  --color-muted: #9aa4b8;
+  --color-subtle: #8b8fa3;
+  --color-accent: #8ea8ff;
+  --color-accent-strong: #4263eb;
+  --color-ok: #6ee7b7;
+  --color-warn: #f0b35a;
+  --color-bad: #fda4af;
+}
+
 :root {
   --bg: #0a0a12;
   --fg: #e8e8f0;
 }
 
-html, body {
+html,
+body {
   background: var(--bg);
   color: var(--fg);
 }
 
 body {
   font-family: "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 .font-mono {
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+::selection {
+  background: rgba(142, 168, 255, 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid #8ea8ff;
+  outline-offset: 2px;
+}
+
 .bg-grid {
-  background-image: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 40px 40px;
-  mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+  background-image: linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 30% 0%, black 25%, transparent 70%);
+}
+
+.hairline {
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 /* Motion: CSS only, disabled under prefers-reduced-motion (D-018). */
 @keyframes rise {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-@keyframes pulse-border {
-  0%, 100% { border-color: rgba(255, 255, 255, 0.1); }
-  50% { border-color: rgba(167, 139, 250, 0.7); }
+@keyframes travel {
+  0% {
+    left: 0%;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
 }
-.timeline-step {
-  border-left: 2px solid rgba(255, 255, 255, 0.1);
-  padding-left: 1rem;
-  animation: pulse-border 6s ease-in-out infinite;
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
-.timeline-step:nth-child(2) { animation-delay: 2s; }
-.timeline-step:nth-child(3) { animation-delay: 4s; }
-.step { animation: rise 0.6s ease-out both; transition: border-color 0.2s, transform 0.2s; }
-.step:hover, .step:focus-visible { border-color: rgba(45, 212, 191, 0.5); transform: translateY(-2px); }
+.rise {
+  animation: rise 0.45s ease-out both;
+}
+.timeline-pulse {
+  position: absolute;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #8ea8ff;
+  box-shadow: 0 0 12px 2px rgba(142, 168, 255, 0.6);
+  animation: travel 6s ease-in-out infinite;
+}
+.spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 2px solid rgba(142, 168, 255, 0.3);
+  border-top-color: #8ea8ff;
+  animation: spin 0.8s linear infinite;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation: none !important;
     transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .timeline-pulse {
+    display: none;
   }
 }

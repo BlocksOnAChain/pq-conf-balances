@@ -137,7 +137,7 @@ async function runAttackInner(ctx: AttackContext, attack: AttackName, leftover: 
         const used = now >= m.windowStart + 3600n ? 0n : m.withdrawnInWindow;
         const amount = limit - used + 1n;
         if (amount > alice.balance) throw new Error(`tooFast needs a balance above ${amount}`);
-        // A valid proof for an amount the account really holds — only the rate limit stops it.
+        // A valid proof for an amount the account really holds - only the rate limit stops it.
         const prep = await client.prepareWithdraw({ account: alice, amount, destination: ctx.destination });
         const att = await client.attest("withdraw", prep.out.proof, prep.out.pubs);
         const up = await client.sender.upload(BUFFER_KIND.withdraw, prep.out.proof, client.chunkBytes);

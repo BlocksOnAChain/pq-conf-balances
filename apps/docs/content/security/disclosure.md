@@ -1,6 +1,6 @@
 # Responsible disclosure
 
-PQCB is a research proposal running on Solana devnet and a local validator, with no deployment that holds value. Even so, please report weaknesses privately first:
+Post-Quantum Confidential Balances is a research proposal running on Solana devnet and a local validator, with no deployment that holds value. Even so, please report weaknesses privately first:
 
 - soundness bugs in the circuits (anything that lets a proof accept a false statement);
 - program checks that can be bypassed (cap, rate limit, recipient binding, replay);

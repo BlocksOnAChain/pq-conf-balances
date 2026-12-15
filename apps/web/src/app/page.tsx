@@ -1,24 +1,26 @@
 import Link from "next/link";
 import { Badge } from "@/components/Badge";
-import { SiteFooter, SiteHeader, DOCS, DESIGN_DOC, RESEARCH_PAPER } from "@/components/site";
+import { FlowSteps } from "@/components/landing";
+import { SiteFooter, SiteHeader, DOCS, DESIGN_DOC, RESEARCH_PAPER, NAME } from "@/components/site";
 import { BASELINE, INS, META, TX_SIZE, fmt, projectTxCount } from "@/lib/results";
 import { BUILD_CLUSTER } from "@/lib/cluster";
 
-const kb = (b?: number) => (b ? `${fmt(b / 1000, 1)} KB` : "—");
+const kb = (b?: number) => (b ? `${fmt(b / 1000, 1)} KB` : "-");
 
-function Section({ id, eyebrow, title, children }: { id: string; eyebrow: string; title: string; children: React.ReactNode }) {
+function Section({ id, eyebrow, title, intro, children, className = "", wide = false }: { id: string; eyebrow: string; title: string; intro?: React.ReactNode; children: React.ReactNode; className?: string; wide?: boolean }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="mx-auto max-w-6xl px-4 pt-24">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-300">{eyebrow}</p>
-      <h2 id={`${id}-h`} className="mt-2 text-2xl font-semibold sm:text-3xl">
-        {title}
-      </h2>
-      <div className="mt-8">{children}</div>
+    <section id={id} aria-labelledby={`${id}-h`} className={`pt-28 sm:pt-36 ${wide ? "" : "mx-auto max-w-6xl px-5"} ${className}`}>
+      <div className={wide ? "mx-auto max-w-6xl px-5" : ""}>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">{eyebrow}</p>
+        <h2 id={`${id}-h`} className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
+          {title}
+        </h2>
+        {intro && <div className="mt-4 max-w-2xl text-base leading-relaxed text-muted">{intro}</div>}
+      </div>
+      <div className="mt-12">{children}</div>
     </section>
   );
 }
-
-const glass = "rounded-2xl border border-white/10 bg-white/[0.03] shadow-[0_0_0_1px_rgba(139,92,246,0.06),0_8px_40px_-20px_rgba(45,212,191,0.25)]";
 
 const BREAKS = [
   { name: "Twisted ElGamal", protects: "Hides every balance and transfer amount.", qday: "Shor's algorithm recovers the secret key from the public key; every stored ciphertext opens, back to the first transfer." },
@@ -36,7 +38,7 @@ const STEPS = [
 ];
 
 const LAYERS = [
-  { t: "Pool cap and rate limit", s: "Withdrawals never exceed deposits (W ≤ D), and an hourly limit slows any drain — even with a forged proof." },
+  { t: "Pool cap and rate limit", s: "Withdrawals never exceed deposits (W ≤ D), and an hourly limit slows any drain, even with a forged proof." },
   { t: "Continuous supply check", s: "The auditor rebuilds every balance from proved payloads and compares the total with the vault; a mismatch triggers a freeze." },
   { t: "Second verifier", s: "An independently written verifier runs as a shadow, so one verifier bug is not enough to mint." },
   { t: "Post-quantum authority", s: "Upgrade and freeze keys held in a Falcon-512 smart account with a timelock, or no upgrade key at all." },
@@ -75,38 +77,49 @@ const bal = await pq.getBalance({ account: from });         // decrypted locally
 const view = await auditor.decryptTransfers({ mint });
 const check = await auditor.reconcileSupply({ mint });     // { vault, rebuiltTotal, ok }`;
 
+const ArrowLink = ({ href, children, sub }: { href: string; children: React.ReactNode; sub?: string }) => (
+  <a href={href} className="group flex items-baseline justify-between gap-4 border-b border-white/[0.08] py-4 transition-colors hover:border-accent/50">
+    <span>
+      <span className="font-medium text-fg group-hover:text-accent">{children}</span>
+      {sub && <span className="mt-0.5 block text-sm text-muted">{sub}</span>}
+    </span>
+    <span aria-hidden className="text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent">
+      →
+    </span>
+  </a>
+);
+
 export default function Home() {
   const t = INS.transfer;
   const bTransfer = BASELINE?.transfer;
+  const notMeasured = <span className="font-sans text-xs text-warn">not measured: the spl-token CLI&apos;s confidential commands failed on localnet and devnet (demo scene 8)</span>;
   return (
     <>
-      <SiteHeader />
+      <SiteHeader current="home" />
       <main id="main">
         {/* 1 Hero */}
-        <section className="relative overflow-hidden">
-          <div aria-hidden className="bg-grid pointer-events-none absolute inset-0 opacity-60" />
-          <div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 h-[480px] w-[720px] -translate-x-1/2 rounded-full bg-gradient-to-r from-violet-600/30 to-teal-500/20 blur-3xl" />
-          <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-20 sm:pt-28">
+        <section className="relative overflow-hidden border-b border-white/[0.06]">
+          <div aria-hidden className="bg-grid pointer-events-none absolute inset-0" />
+          <div aria-hidden className="pointer-events-none absolute -top-48 left-[-10%] h-[520px] w-[760px] rounded-full bg-accent-strong/20 blur-3xl" />
+          <div className="relative mx-auto max-w-6xl px-5 pb-24 pt-20 sm:pb-32 sm:pt-28">
             <Badge />
-            <h1 className="mt-6 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-6xl">
-              Confidential balances that{" "}
-              <span className="bg-gradient-to-r from-violet-400 to-teal-300 bg-clip-text text-transparent">outlive quantum computers.</span>
-            </h1>
-            <p className="mt-6 max-w-2xl text-lg text-white/85">
+            <p className="mt-8 text-sm font-medium text-accent">{NAME}</p>
+            <h1 className="mt-3 max-w-4xl text-4xl font-semibold leading-[1.08] tracking-tight sm:text-6xl">Confidential balances that outlive quantum computers.</h1>
+            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted">
               A post-quantum design for private token balances on Solana: hash-based proofs, ML-KEM encryption, the same five-step flow.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/demo" className="rounded-xl bg-gradient-to-r from-violet-600 to-teal-600 px-5 py-3 font-medium text-white shadow-lg shadow-violet-900/40">
+            <div className="mt-10 flex flex-wrap items-center gap-3">
+              <Link href="/demo" className="rounded-lg bg-accent-strong px-5 py-3 text-sm font-semibold text-white shadow-[0_8px_30px_-10px_rgba(66,99,235,0.8)] transition hover:brightness-110">
                 Try the devnet demo
               </Link>
-              <a href={`${DOCS}/`} className="rounded-xl border border-white/20 px-5 py-3 font-medium">
+              <a href={`${DOCS}/`} className="rounded-lg border border-white/15 px-5 py-3 text-sm font-semibold text-fg transition hover:border-white/30 hover:bg-white/[0.04]">
                 Read the docs
               </a>
-              <a href={DESIGN_DOC} className="rounded-xl border border-white/20 px-5 py-3 font-medium">
-                Read the design
+              <a href={DESIGN_DOC} className="px-3 py-3 text-sm font-semibold text-accent hover:underline">
+                Read the design →
               </a>
             </div>
-            <p className="mt-4 text-xs text-white/75">
+            <p className="mt-8 max-w-2xl text-sm text-subtle">
               {BUILD_CLUSTER === "devnet"
                 ? "The demo sends real transactions on Solana devnet from a throwaway burner wallet that the demo faucet funds with devnet SOL (no real funds)."
                 : "This build of the demo runs on a local validator (localnet)."}
@@ -114,216 +127,236 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 2 Problem */}
+        {/* 2 Problem: a full-width statement over a timeline */}
         <Section id="problem" eyebrow="The problem" title="Harvest now, decrypt later">
-          <div className={`${glass} p-6`}>
-            <ol className="timeline grid gap-4 sm:grid-cols-3" aria-label="Timeline">
-              <li className="timeline-step">
-                <div className="font-mono text-xs text-white/75">Today</div>
-                <div className="mt-2 font-medium">Ciphertexts are written to the chain</div>
-                <div className="mt-2 font-mono text-[12px] text-violet-200">ElGamal(250 000) → 0x9f3c…a1e0</div>
-              </li>
-              <li className="timeline-step">
-                <div className="font-mono text-xs text-white/75">Every day after</div>
-                <div className="mt-2 font-medium">Anyone can copy the full ledger</div>
-                <div className="mt-2 font-mono text-[12px] text-violet-200">archive ← every account, every transfer</div>
-              </li>
-              <li className="timeline-step">
-                <div className="font-mono text-xs text-white/75">Q-day</div>
-                <div className="mt-2 font-medium">A quantum computer opens them</div>
-                <div className="mt-2 font-mono text-[12px] text-rose-200">0x9f3c…a1e0 → 250 000</div>
-              </li>
+          <p className="max-w-3xl text-2xl font-medium leading-snug tracking-tight text-fg sm:text-3xl">
+            What is published on-chain cannot be unpublished. <span className="text-muted">Ciphertexts written today can be stored and opened later.</span>
+          </p>
+          <div className="relative mt-14">
+            <div aria-hidden className="absolute left-0 right-0 top-[7px] hidden h-px bg-gradient-to-r from-white/20 via-white/20 to-bad/60 sm:block">
+              <span className="timeline-pulse" />
+            </div>
+            <ol aria-label="Timeline" className="grid gap-10 sm:grid-cols-3 sm:gap-8">
+              {[
+                { when: "Today", what: "Ciphertexts are written to the chain", code: "ElGamal(250 000) → 0x9f3c…a1e0", bad: false },
+                { when: "Every day after", what: "Anyone can copy the full ledger", code: "archive ← every account, every transfer", bad: false },
+                { when: "Q-day", what: "A quantum computer opens them", code: "0x9f3c…a1e0 → 250 000", bad: true },
+              ].map((x) => (
+                <li key={x.when} className="relative">
+                  <span aria-hidden className={`hidden h-[15px] w-[15px] rounded-full border-2 sm:block ${x.bad ? "border-bad bg-bad/30" : "border-white/40 bg-ink"}`} />
+                  <p className="font-mono text-xs uppercase tracking-wider text-subtle sm:mt-5">{x.when}</p>
+                  <p className="mt-2 text-lg font-medium">{x.what}</p>
+                  <p className={`mt-2 font-mono text-[13px] ${x.bad ? "text-bad" : "text-accent"}`}>{x.code}</p>
+                </li>
+              ))}
             </ol>
-            <p className="mt-6 text-white/85">What&apos;s published can&apos;t be unpublished.</p>
-            <p className="mt-1 text-xs text-white/75">Illustration. The demo&apos;s Q-day scene is a labelled simulation.</p>
           </div>
+          <p className="mt-10 text-xs text-subtle">Illustration. The demo&apos;s Q-day scene is a labelled simulation.</p>
         </Section>
 
-        {/* 3 What breaks */}
-        <Section id="breaks" eyebrow="What breaks today" title="Four primitives, one assumption">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 3 What breaks: a table of rows, not cards */}
+        <Section id="breaks" eyebrow="What breaks today" title="Four primitives, one assumption" intro="Token-2022 Confidential Transfers rest on the discrete-logarithm problem. Shor's algorithm solves it.">
+          <div className="border-t border-white/[0.08]">
+            <div className="hidden grid-cols-[14rem_1fr_1fr] gap-8 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-subtle md:grid">
+              <span>Primitive</span>
+              <span>Protects</span>
+              <span>At Q-day</span>
+            </div>
             {BREAKS.map((b) => (
-              <div key={b.name} className={`${glass} p-5`}>
-                <h3 className="font-semibold">{b.name}</h3>
-                <p className="mt-3 text-xs uppercase tracking-wider text-white/70">Protects</p>
-                <p className="mt-1 text-sm text-white/85">{b.protects}</p>
-                <p className="mt-3 text-xs uppercase tracking-wider text-rose-200">At Q-day</p>
-                <p className="mt-1 text-sm text-white/85">{b.qday}</p>
+              <div key={b.name} className="grid gap-2 border-t border-white/[0.08] py-6 md:grid-cols-[14rem_1fr_1fr] md:gap-8">
+                <h3 className="font-semibold text-fg">{b.name}</h3>
+                <p className="text-sm leading-relaxed text-muted">
+                  <span className="mr-1 font-semibold text-fg md:hidden">Protects:</span>
+                  {b.protects}
+                </p>
+                <p className="text-sm leading-relaxed text-fg/90">
+                  <span className="mr-1 font-semibold text-bad md:hidden">At Q-day:</span>
+                  {b.qday}
+                </p>
               </div>
             ))}
           </div>
         </Section>
 
-        {/* 4 How it works */}
-        <Section id="how" eyebrow="How it works" title="Same five steps, different cryptography">
-          <ol className="grid gap-3 md:grid-cols-5">
-            {STEPS.map((s, i) => (
-              <li key={s.k} tabIndex={0} className={`${glass} group step p-4 outline-none focus-visible:ring-2 focus-visible:ring-teal-300`} style={{ animationDelay: `${i * 120}ms` }}>
-                <div className="flex items-center gap-2">
-                  <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-violet-600 to-teal-600 text-sm font-semibold">{i + 1}</span>
-                  <span className="font-semibold">{s.t}</span>
-                </div>
-                <div className="mt-3 text-sm">
-                  <p className="text-xs uppercase tracking-wider text-teal-200">Proved</p>
-                  <p className="mt-1 text-white/85">{s.proved}</p>
-                  <p className="mt-3 text-xs uppercase tracking-wider text-violet-200">On-chain</p>
-                  <p className="mt-1 text-white/85">{s.chain}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+        {/* 4 How it works: interactive stepper */}
+        <Section id="how" eyebrow="How it works" title="Same five steps, different cryptography" intro="Select a step to see what its proof shows and what is written on-chain.">
+          <FlowSteps steps={STEPS} />
         </Section>
 
-        {/* 5 Live numbers */}
-        <Section id="numbers" eyebrow="Live numbers" title="Measured by this repository, not estimated">
-          <div className={`${glass} grid grid-cols-2 gap-6 p-6 md:grid-cols-4`}>
-            {[
-              { l: "Transfer proof", v: kb(t.proof_bytes), s: "Plonky3 STARK, ZK" },
-              { l: "Transactions per transfer", v: fmt(t.tx_count), s: `${fmt(TX_SIZE.legacy)}-byte legacy txs; ${fmt(projectTxCount(t.proof_bytes ?? 0, TX_SIZE.simd0742))} at ${fmt(TX_SIZE.simd0742)} bytes (projection)` },
-              { l: "Compute units", v: fmt(t.verify_cu), s: "final instruction; attestation check (demo fallback)" },
-              { l: "Prove in the browser", v: t.prove_ms_wasm ? `${fmt(t.prove_ms_wasm)} ms` : "—", s: "WASM, Web Worker, single thread" },
-            ].map((x) => (
-              <div key={x.l}>
-                <div className="text-xs uppercase tracking-wider text-white/75">{x.l}</div>
-                <div className="mt-2 font-mono text-3xl text-white">{x.v}</div>
-                <div className="mt-1 text-xs text-white/75">{x.s}</div>
-              </div>
-            ))}
+        {/* 5 Live numbers: a full-width band */}
+        <Section id="numbers" eyebrow="Live numbers" title="Measured by this repository, not estimated" wide>
+          <div className="border-y border-white/[0.08] bg-surface">
+            <div className="mx-auto grid max-w-6xl grid-cols-2 px-5 md:grid-cols-4">
+              {[
+                { l: "Transfer proof", v: kb(t.proof_bytes), s: "Plonky3 STARK, ZK" },
+                { l: "Transactions per transfer", v: fmt(t.tx_count), s: `${fmt(TX_SIZE.legacy)}-byte legacy txs; ${fmt(projectTxCount(t.proof_bytes ?? 0, TX_SIZE.simd0742))} at ${fmt(TX_SIZE.simd0742)} bytes (projection)` },
+                { l: "Compute units", v: fmt(t.verify_cu), s: "final instruction; attestation check (demo fallback)" },
+                { l: "Prove in the browser", v: t.prove_ms_wasm ? `${fmt(t.prove_ms_wasm)} ms` : "-", s: "WASM, Web Worker, single thread" },
+              ].map((x, i) => (
+                <div key={x.l} className={`py-10 pr-4 md:px-8 ${i % 2 === 1 ? "pl-4 md:pl-8" : ""} ${i === 0 ? "md:pl-0" : "md:border-l md:border-white/[0.08]"} ${i >= 2 ? "border-t border-white/[0.08] md:border-t-0" : ""}`}>
+                  <div className="text-xs font-medium uppercase tracking-[0.12em] text-subtle">{x.l}</div>
+                  <div className="mt-3 font-mono text-3xl font-medium text-fg sm:text-4xl">{x.v}</div>
+                  <div className="mt-2 text-xs leading-relaxed text-muted">{x.s}</div>
+                </div>
+              ))}
+            </div>
           </div>
-          <p className="mt-3 text-xs text-white/75">
+          <p className="mx-auto mt-4 max-w-6xl px-5 text-xs text-subtle">
             From <span className="font-mono">bench/results.json</span> · generated {META.generatedAt} · commit <span className="font-mono">{META.commit}</span> · cluster {META.cluster}. Verification
             today: off-chain attestation (demo only).
           </p>
         </Section>
 
-        {/* 6 Defence in depth */}
+        {/* 6 Defence in depth: split, numbered list */}
         <Section id="defence" eyebrow="Defence in depth" title="Four layers that don't trust the proofs">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {LAYERS.map((l, i) => (
-              <div key={l.t} className={`${glass} p-5`}>
-                <div className="font-mono text-xs text-teal-200">Layer {i + 1}</div>
-                <h3 className="mt-1 font-semibold">{l.t}</h3>
-                <p className="mt-2 text-sm text-white/85">{l.s}</p>
-              </div>
-            ))}
+          <div className="grid gap-12 lg:grid-cols-[1fr_1.6fr]">
+            <div className="text-muted">
+              <p className="leading-relaxed">Each layer limits the damage if a proof or verifier is wrong.</p>
+              <p className="mt-4 text-sm leading-relaxed">
+                The demo&apos;s attack lab sends five real attacks; the program rejects each one. Layer 3 is not built in the demo; layer 4 uses a classical keypair in the demo.
+              </p>
+              <Link href="/demo" className="mt-6 inline-block text-sm font-semibold text-accent hover:underline">
+                Open the attack lab in the demo →
+              </Link>
+            </div>
+            <ol className="border-t border-white/[0.08]">
+              {LAYERS.map((l, i) => (
+                <li key={l.t} className="grid grid-cols-[3rem_1fr] gap-4 border-b border-white/[0.08] py-6">
+                  <span className="font-mono text-sm text-accent">0{i + 1}</span>
+                  <div>
+                    <h3 className="font-semibold">{l.t}</h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-muted">{l.s}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
-          <p className="mt-3 text-sm text-white/80">
-            The demo&apos;s attack lab sends five real attacks; the program rejects each one. Layer 3 is not built in the demo; layer 4 uses a classical keypair in the demo.
-          </p>
         </Section>
 
         {/* 7 Side by side */}
         <Section id="compare" eyebrow="Side by side" title="Against Token-2022 Confidential Transfers">
-          <div className={`${glass} overflow-x-auto`}>
-            <table className="w-full min-w-[560px] text-left text-sm">
-              <thead className="text-xs uppercase tracking-wider text-white/75">
-                <tr>
-                  <th scope="col" className="p-4" />
-                  <th scope="col" className="p-4">Token-2022 CT</th>
-                  <th scope="col" className="p-4">PQCB</th>
+          <div className="overflow-x-auto rounded-2xl border border-white/[0.08]">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead>
+                <tr className="text-xs uppercase tracking-[0.12em] text-subtle">
+                  <th scope="col" className="w-[22%] p-5 font-semibold">
+                    <span className="sr-only">Property</span>
+                  </th>
+                  <th scope="col" className="p-5 font-semibold">
+                    Token-2022 CT
+                  </th>
+                  <th scope="col" className="bg-accent/[0.06] p-5 font-semibold text-accent">
+                    {NAME}
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                <tr className="border-t border-white/10">
-                  <th scope="row" className="p-4 font-medium">Privacy after Q-day</th>
-                  <td className="p-4 text-rose-200">No: ElGamal ciphertexts open</td>
-                  <td className="p-4 text-emerald-200">Yes: hash commitments; ML-KEM + X25519</td>
+                <tr className="border-t border-white/[0.08]">
+                  <th scope="row" className="p-5 font-medium">Privacy after Q-day</th>
+                  <td className="p-5 text-muted"><span className="font-medium text-bad">No.</span> ElGamal ciphertexts open</td>
+                  <td className="bg-accent/[0.06] p-5"><span className="font-medium text-ok">Yes.</span> Hash commitments; ML-KEM + X25519</td>
                 </tr>
-                <tr className="border-t border-white/10">
-                  <th scope="row" className="p-4 font-medium">Soundness after Q-day</th>
-                  <td className="p-4 text-rose-200">No: Pedersen binding and range proofs rest on discrete logs</td>
-                  <td className="p-4 text-emerald-200">Yes: STARK over hashes, plus the W ≤ D cap</td>
+                <tr className="border-t border-white/[0.08]">
+                  <th scope="row" className="p-5 font-medium">Soundness after Q-day</th>
+                  <td className="p-5 text-muted"><span className="font-medium text-bad">No.</span> Pedersen binding and range proofs rest on discrete logs</td>
+                  <td className="bg-accent/[0.06] p-5"><span className="font-medium text-ok">Yes.</span> STARK over hashes, plus the W ≤ D cap</td>
                 </tr>
-                <tr className="border-t border-white/10">
-                  <th scope="row" className="p-4 font-medium">Transactions per transfer</th>
-                  <td className="p-4 font-mono">{bTransfer?.tx_count ? fmt(bTransfer.tx_count) : <span className="font-sans text-xs text-amber-200">not measured: the spl-token CLI&apos;s confidential commands failed on localnet and devnet (demo scene 8)</span>}</td>
-                  <td className="p-4 font-mono">
-                    {fmt(t.tx_count)} <span className="font-sans text-xs text-white/75">({kb(t.total_tx_bytes)} on the wire)</span>
+                <tr className="border-t border-white/[0.08]">
+                  <th scope="row" className="p-5 font-medium">Transactions per transfer</th>
+                  <td className="p-5 font-mono">{bTransfer?.tx_count ? fmt(bTransfer.tx_count) : notMeasured}</td>
+                  <td className="bg-accent/[0.06] p-5 font-mono">
+                    {fmt(t.tx_count)} <span className="font-sans text-xs text-muted">({kb(t.total_tx_bytes)} on the wire)</span>
                   </td>
                 </tr>
-                <tr className="border-t border-white/10">
-                  <th scope="row" className="p-4 font-medium">Compute units</th>
-                  <td className="p-4 font-mono">{bTransfer?.cu ? fmt(bTransfer.cu) : <span className="font-sans text-xs text-amber-200">not measured: the spl-token CLI&apos;s confidential commands failed on localnet and devnet (demo scene 8)</span>}</td>
-                  <td className="p-4 font-mono">
-                    {fmt(t.verify_cu)} <span className="font-sans text-xs text-white/75">(attestation check, not an on-chain STARK verifier)</span>
+                <tr className="border-t border-white/[0.08]">
+                  <th scope="row" className="p-5 font-medium">Compute units</th>
+                  <td className="p-5 font-mono">{bTransfer?.cu ? fmt(bTransfer.cu) : notMeasured}</td>
+                  <td className="bg-accent/[0.06] p-5 font-mono">
+                    {fmt(t.verify_cu)} <span className="font-sans text-xs text-muted">(attestation check, not an on-chain STARK verifier)</span>
                   </td>
                 </tr>
-                <tr className="border-t border-white/10">
-                  <th scope="row" className="p-4 font-medium">User flow</th>
-                  <td className="p-4">configure · deposit · apply · transfer · withdraw</td>
-                  <td className="p-4">the same five steps</td>
+                <tr className="border-t border-white/[0.08]">
+                  <th scope="row" className="p-5 font-medium">User flow</th>
+                  <td className="p-5 text-muted">configure · deposit · apply · transfer · withdraw</td>
+                  <td className="bg-accent/[0.06] p-5">The same five steps</td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-sm text-white/80">Honestly: today&apos;s design uses fewer bytes per transfer. PQCB pays in proof size for privacy and soundness that survive Q-day.</p>
+          <p className="mt-5 max-w-3xl text-sm leading-relaxed text-muted">
+            <span className="font-semibold text-fg">Trade-off.</span> Today&apos;s design uses fewer bytes per transfer. {NAME} use larger proofs, and in return keep privacy and soundness after Q-day.
+          </p>
         </Section>
 
-        {/* 8 For engineers */}
+        {/* 8 For engineers: split code and links */}
         <Section id="engineers" eyebrow="For engineers" title="A TypeScript SDK on @solana/kit">
-          <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-            <pre className={`${glass} overflow-x-auto p-5 font-mono text-[12.5px] leading-relaxed text-white/90`}>
-              <code>{SNIPPET}</code>
-            </pre>
-            <ul className="space-y-3 text-sm">
-              <li>
-                <a className="underline" href={`${DOCS}/`}>
-                  Docs
-                </a>{" "}
-                — guides, reference, costs
-              </li>
-              <li>
-                <a className="underline" href={`${DOCS}/reference/sdk/`}>
-                  SDK reference
-                </a>{" "}
-                (TypeDoc)
-              </li>
-              <li>
-                <a className="underline" href={DESIGN_DOC}>
-                  Implementation design
-                </a>
-              </li>
-              <li>
-                <a className="underline" href={RESEARCH_PAPER}>
-                  Research paper
-                </a>
-              </li>
-              <li className="text-white/80">
-                Repository: run <span className="font-mono">pnpm pqcb demo e2e</span> from the README quick start. Proving happens on the client only.
-              </li>
-            </ul>
+          <div className="grid gap-10 lg:grid-cols-[1.7fr_1fr]">
+            <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-surface">
+              <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3 text-xs text-subtle">
+                <span className="font-mono">@pqcb/sdk</span>
+                <span>TypeScript</span>
+              </div>
+              <pre className="overflow-x-auto p-5 font-mono text-[12.5px] leading-relaxed text-fg/90">
+                <code>{SNIPPET}</code>
+              </pre>
+            </div>
+            <div>
+              <ArrowLink href={`${DOCS}/`} sub="Guides, reference, costs">
+                Docs
+              </ArrowLink>
+              <ArrowLink href={`${DOCS}/reference/sdk/`} sub="Generated with TypeDoc">
+                SDK reference
+              </ArrowLink>
+              <ArrowLink href={DESIGN_DOC} sub="Accounts, circuits, encryption, security">
+                Implementation design
+              </ArrowLink>
+              <ArrowLink href={RESEARCH_PAPER} sub="Why other designs were rejected">
+                Research paper
+              </ArrowLink>
+              <p className="mt-6 text-sm leading-relaxed text-muted">
+                Repository: run <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[12px] text-fg">pnpm pqcb demo e2e</code> from the README quick start. Proving happens on
+                the client only.
+              </p>
+            </div>
           </div>
         </Section>
 
-        {/* 9 Roadmap */}
+        {/* 9 Roadmap: a timeline */}
         <Section id="roadmap" eyebrow="Roadmap" title="Five phases, four gates">
-          <ol className="grid gap-3 md:grid-cols-5">
+          <div className="relative">
+          <div aria-hidden className="absolute left-0 right-0 top-[5px] hidden h-px bg-white/10 md:block" />
+          <ol className="relative grid gap-10 border-l border-white/10 pl-6 md:grid-cols-5 md:gap-6 md:border-l-0 md:pl-0">
             {PHASES.map((p, i) => (
-              <li key={p.t} className={`${glass} p-4`}>
-                <div className="font-mono text-xs text-violet-200">Phase {i + 1}</div>
-                <h3 className="mt-1 font-semibold">{p.t}</h3>
-                <p className="mt-2 text-sm text-white/85">{p.s}</p>
+              <li key={p.t} className="relative">
+                <span aria-hidden className="absolute -left-[29.5px] top-1 h-[11px] w-[11px] rounded-full border-2 border-accent bg-ink md:static md:block" />
+                <p className="font-mono text-xs text-subtle md:mt-5">Phase {i + 1}</p>
+                <h3 className="mt-1 text-lg font-semibold">{p.t}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted">{p.s}</p>
                 {p.gate && (
-                  <p className="mt-3 border-t border-white/10 pt-2 text-xs text-teal-200">
-                    Gate: <span className="text-white/85">{p.gate}</span>
+                  <p className="mt-4 text-xs leading-relaxed text-fg/90">
+                    <span className="mr-1.5 rounded border border-accent/40 px-1.5 py-0.5 font-semibold uppercase tracking-wider text-accent">Gate</span>
+                    {p.gate}
                   </p>
                 )}
               </li>
             ))}
           </ol>
-          <p className="mt-3 text-xs text-white/75">Planning outline from the research paper, section 8. Dates there are estimates.</p>
+          </div>
+          <p className="mt-10 text-xs text-subtle">Planning outline from the research paper, section 8. Dates there are estimates.</p>
         </Section>
 
-        {/* 10 FAQ */}
+        {/* 10 FAQ: accordion */}
         <Section id="faq" eyebrow="FAQ" title="Questions engineers ask first">
-          <div className="space-y-3">
+          <div className="border-t border-white/[0.08]">
             {FAQ.map((f) => (
-              <details key={f.q} className={`${glass} group p-5`}>
-                <summary className="cursor-pointer list-none font-medium">
-                  <span className="mr-2 inline-block text-teal-300 transition-transform group-open:rotate-90">›</span>
+              <details key={f.q} className="group border-b border-white/[0.08]">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-lg font-medium hover:text-accent">
                   {f.q}
+                  <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-white/15 text-muted transition-transform group-open:rotate-45">
+                    +
+                  </span>
                 </summary>
-                <p className="mt-3 text-sm text-white/85">{f.a}</p>
+                <p className="max-w-3xl pb-6 leading-relaxed text-muted">{f.a}</p>
               </details>
             ))}
           </div>

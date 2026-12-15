@@ -1,10 +1,14 @@
 # CLI
 
-`pqcb` runs against a local validator (default `http://127.0.0.1:8899`) or Solana devnet. Set `PQCB_RPC` to choose; any non-loopback URL must answer with devnet's genesis hash, and mainnet is refused. On devnet, `PQCB_FUNDER` names a keypair file that funds each burner (1 SOL by default, swept back at the end) and `PQCB_TX_VERSION=1` switches to 4,096-byte v1 transactions. Run it from the repository root with `pnpm pqcb …`. Proving runs locally (the WASM core in Node).
+`pqcb` runs against a local validator (default `http://127.0.0.1:8899`) or Solana devnet. Set `PQCB_RPC` to choose; any non-loopback URL must answer with devnet's genesis hash, and mainnet is refused.
+
+- **Devnet funding.** On devnet, `PQCB_FUNDER` names a keypair file that funds each burner (1 SOL by default, swept back at the end).
+- **Transaction format.** `PQCB_TX_VERSION=1` switches to 4,096-byte v1 transactions.
+- **Where to run it.** Run it from the repository root with `pnpm pqcb …`. Proving runs locally (the WASM core in Node).
 
 | Command | Does |
 | --- | --- |
-| `pqcb mint create [--rate-limit-bps 500]` | Creates a test SPL mint and a PQCB pool for it |
+| `pqcb mint create [--rate-limit-bps 500]` | Creates a test SPL mint and a pool for it |
 | `pqcb account create <name> [--tokens N]` | New owner keypair, funded token account, ConfigureAccount + auditor channel; prints the 24-word backup |
 | `pqcb deposit <name> <amount>` | Deposit from the account's token account |
 | `pqcb apply <name>` | Apply pending notes and deposits |

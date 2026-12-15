@@ -3,7 +3,7 @@ export const NAV: { section: string; pages: { slug: string; title: string }[] }[
   {
     section: "Overview",
     pages: [
-      { slug: "overview/what-is-pqcb", title: "What are PQ Confidential Balances?" },
+      { slug: "overview/what-is-pqcb", title: "What are Post-Quantum Confidential Balances?" },
       { slug: "overview/how-it-works", title: "How does it work?" },
       { slug: "overview/auditor-keys", title: "Auditor keys" },
       { slug: "overview/instructions", title: "Instruction table" },

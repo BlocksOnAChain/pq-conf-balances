@@ -41,10 +41,13 @@ export const META = { generatedAt: R.generated_at as string, commit: R.commit as
 /** Protocol transaction sizes (parameters, not measurements): legacy, v1, SIMD-0742 draft. */
 export const TX_SIZE = { legacy: 1232, v1: 4096, simd0742: 8192 } as const;
 
-/** Projection only (SPEC §10: "8 KB transactions — Projection"): proof bytes / per-tx payload. */
+/** Projection only (SPEC §10: "8 KB transactions: Projection"): proof bytes / per-tx payload. */
 export function projectTxCount(proofBytes: number, txSize: number, overhead = 232): number {
   const per = txSize - overhead;
   return 1 + Math.ceil(proofBytes / per) + 1; // create+init, chunks, final instruction
 }
 
-export const fmt = (n: number | undefined | null, d = 0) => (n === undefined || n === null || Number.isNaN(n) ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d }));
+/** Display text from results.json without em/en dashes (D-026); the stored data is unchanged. */
+export const dash = (t: string | undefined | null) => (t ?? "").replace(/ — /g, " - ").replace(/[—–]/g, "-");
+
+export const fmt = (n: number | undefined | null, d = 0) => (n === undefined || n === null || Number.isNaN(n) ? "-" : n.toLocaleString("en-US", { maximumFractionDigits: d }));

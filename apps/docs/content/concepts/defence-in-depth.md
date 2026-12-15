@@ -13,4 +13,12 @@ Layer 1 bounds total loss to the pool. It does not stop a forged proof from taki
 
 ## Seeing it work
 
-The demo's [attack lab](/demo?scene=7) sends five real attacks that the program rejects: a tampered proof (`ProofInvalid`), a replay (`StaleCommitment`), a redirect to another recipient (`WrongRecipient`), a withdrawal beyond deposits (`CapExceeded`), and a withdrawal above the hourly limit (`RateLimited`). The drain and rate-limit attacks use proofs that never get examined: the limits fail first.
+The demo's [attack lab](/demo?scene=7) sends five real attacks that the program rejects:
+
+- a tampered proof (`ProofInvalid`);
+- a replay (`StaleCommitment`);
+- a redirect to another recipient (`WrongRecipient`);
+- a withdrawal beyond deposits (`CapExceeded`);
+- a withdrawal above the hourly limit (`RateLimited`).
+
+The drain and rate-limit attacks use proofs that never get examined: the limits fail first.

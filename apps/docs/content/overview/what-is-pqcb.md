@@ -1,10 +1,10 @@
-# What are PQ Confidential Balances?
+# What are Post-Quantum Confidential Balances?
 
-PQ Confidential Balances (PQCB) is a proposal for private token balances on Solana that stay private, and stay sound, after a large quantum computer exists.
+Post-Quantum Confidential Balances is a proposal for private token balances on Solana that stay private, and stay sound, after a large quantum computer exists.
 
 It keeps the account model and the five-step flow of Token-2022 Confidential Transfers (configure, deposit, apply, transfer, withdraw) and swaps the cryptography underneath:
 
-| | Token-2022 Confidential Transfers | PQCB |
+| | Token-2022 Confidential Transfers | Post-Quantum Confidential Balances |
 | --- | --- | --- |
 | Balance on-chain | Twisted ElGamal ciphertexts | A Poseidon2 hash commitment C = H(b, r) |
 | Proofs | Sigma protocols and Bulletproofs (discrete log) | A Plonky3 STARK per state change (hash-based) |

@@ -17,7 +17,7 @@ const R = results as unknown as {
   e2e_devnet_v1?: { generated_at: string; program_id: string };
 };
 
-const fmt = (n: number | null | undefined, d = 0) => (n === undefined || n === null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d }));
+const fmt = (n: number | null | undefined, d = 0) => (n === undefined || n === null ? "-" : n.toLocaleString("en-US", { maximumFractionDigits: d }));
 const TX = { legacy: 1232, v1: 4096, simd0742: 8192 };
 /** Projection only: create+init, chunk writes, final instruction. */
 const project = (bytes: number, size: number) => 2 + Math.ceil(bytes / (size - 232));
@@ -49,7 +49,7 @@ export function Cost({ step }: { step: string }) {
         <table>
           <tbody>
             <tr><th>Proof size</th><td>{fmt(i.proof_bytes)} bytes</td></tr>
-            <tr><th>Transactions (1,232-byte legacy)</th><td>{fmt(i.tx_count)} — buffer create + init, chunk writes, final instruction</td></tr>
+            <tr><th>Transactions (1,232-byte legacy)</th><td>{fmt(i.tx_count)} (buffer create + init, chunk writes, final instruction)</td></tr>
             <tr><th>Bytes on the wire</th><td>{fmt(i.total_tx_bytes)}</td></tr>
             <tr><th>Compute units (final instruction)</th><td>{fmt(i.verify_cu)}</td></tr>
             <tr><th>Chunk write</th><td>{fmt(R.onchain.cu.WriteProofChunk)} CU each, {fmt(R.onchain.chunk_bytes)} bytes of proof per transaction</td></tr>
@@ -57,7 +57,7 @@ export function Cost({ step }: { step: string }) {
             {R.instructions_devnet_v1?.[k] && (
               <tr><th>On Solana devnet (measured)</th><td>{fmt(R.instructions_devnet?.[k]?.tx_count)} legacy transactions · {fmt(R.instructions_devnet_v1[k]?.tx_count)} v1 ({fmt(TX.v1)}-byte) transactions, {fmt(R.instructions_devnet_v1[k]?.total_tx_bytes)} bytes, {fmt(R.instructions_devnet_v1[k]?.verify_cu)} CU</td></tr>
             )}
-            <tr><th>Transactions at {fmt(TX.v1)} / {fmt(TX.simd0742)} bytes</th><td>{i.proof_bytes ? `${project(i.proof_bytes, TX.v1)} / ${project(i.proof_bytes, TX.simd0742)}` : "—"} <span className="label">Projection</span></td></tr>
+            <tr><th>Transactions at {fmt(TX.v1)} / {fmt(TX.simd0742)} bytes</th><td>{i.proof_bytes ? `${project(i.proof_bytes, TX.v1)} / ${project(i.proof_bytes, TX.simd0742)}` : "-"} <span className="label">Projection</span></td></tr>
           </tbody>
         </table>
         <Source />
@@ -72,7 +72,7 @@ export function Cost({ step }: { step: string }) {
         <table>
           <tbody>
             <tr><th>Compute units</th><td>{fmt(R.onchain.cu[s.cu])} (LiteSVM)</td></tr>
-            {e && <tr><th>Transactions (localnet)</th><td>{fmt(e.tx_count)} — {s.note}</td></tr>}
+            {e && <tr><th>Transactions (localnet)</th><td>{fmt(e.tx_count)} ({s.note})</td></tr>}
             {e?.total_tx_bytes ? <tr><th>Bytes on the wire</th><td>{fmt(e.total_tx_bytes)}</td></tr> : null}
             {!e && <tr><th>Transactions</th><td>{s.note}</td></tr>}
           </tbody>
@@ -119,7 +119,7 @@ export function Costs() {
                 <td>{fmt(i.prove_ms_native)} ms</td>
                 <td>{fmt(i.prove_ms_wasm)} ms</td>
                 <td>{fmt(R.instructions_devnet_v1?.[k]?.tx_count)}</td>
-                <td>{i.proof_bytes ? project(i.proof_bytes, TX.simd0742) : "—"}</td>
+                <td>{i.proof_bytes ? project(i.proof_bytes, TX.simd0742) : "-"}</td>
               </tr>
             );
           })}

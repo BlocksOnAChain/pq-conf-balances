@@ -33,4 +33,4 @@ ct_aud = (v, r_o) + Poseidon2-keystream(k_a, C_old). C_old is unique per spend b
 
 ## No key from a signature
 
-Today's Confidential Transfers derive ElGamal and AES keys from an Ed25519 signature over a fixed message. PQCB derives nothing from signatures: a future attacker who recovers an Ed25519 key learns nothing about the seed.
+Today's Confidential Transfers derive ElGamal and AES keys from an Ed25519 signature over a fixed message. Post-Quantum Confidential Balances derive nothing from signatures: a future attacker who recovers an Ed25519 key learns nothing about the seed.
