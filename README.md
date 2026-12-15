@@ -2,6 +2,8 @@
 
 **Proposal · devnet demo · not audited.** A research prototype of post-quantum confidential token balances on Solana. This is not official Solana documentation or software, and it is not affiliated with or endorsed by the Solana Foundation. Do not use it with real funds.
 
+**Live demo (Solana devnet): <https://pqcb-demo.vercel.app>** — landing page, `/demo` (real devnet transactions from a burner wallet funded by a small devnet faucet) and `/docs`.
+
 ![Walkthrough: landing page, the interactive demo on localnet, the attack lab, the bill and the docs](docs/walkthrough.gif)
 
 Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every change is proved by a Plonky3 STARK built on the client; amounts reach the recipient and the auditor through ML-KEM-768 + X25519 channels. The flow is the same as Token-2022 Confidential Transfers: configure, deposit, apply, transfer, withdraw.
@@ -14,18 +16,19 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 | Part | Status |
 | --- | --- |
 | Circuits (transfer, apply, withdraw), zero-knowledge proofs | Real |
-| On-chain program: accounts, all instructions, pool cap, rate limit, attack checks | Real (localnet) |
+| On-chain program: accounts, all instructions, pool cap, rate limit, attack checks | Real (localnet and devnet `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd`) |
 | Hybrid ML-KEM + X25519 channels, ratchet, auditor channel, 24-word seed backup | Real |
 | Proving in the browser (WASM in a Web Worker) and in the CLI | Real |
 | Auditor decryption and supply check | Real |
 | On-chain proof verification | **Verification: off-chain attestation (demo only)** — see D-013 |
 | Threshold auditor | **Demo key shares** (2-of-3, one process) |
-| Post-quantum authorities | **Authority: classical keypair (localnet)** |
+| Post-quantum authorities | **Authority: classical keypair (demo)** |
 | Q-day replay | **Simulation** |
-| 4 KB / 8 KB transactions | **Projection** |
-| Devnet deployment | Not done (TODO) — everything runs on `solana-test-validator` |
+| 4 KB transactions | Measured on devnet (v1 transactions); still a **projection** on the local validator |
+| 8 KB transactions | **Projection** |
+| Devnet deployment | Done: program on devnet, site + auditor/attestor + faucet on Vercel. The forged-balance scene stays localnet-only (the test build is not deployed) |
 
-Every number shown by the site and the docs is read from [`bench/results.json`](bench/results.json), which the benchmarks and localnet runs write.
+Every number shown by the site and the docs is read from [`bench/results.json`](bench/results.json), which the benchmarks and the localnet and devnet runs write.
 
 ## Prerequisites
 
@@ -54,6 +57,27 @@ Open <http://127.0.0.1:3000/demo> and step through the scenes: create a burner w
 
 Measured on a fresh `git clone` (`node scripts/fresh-clone-check.mjs`, Apple Silicon, pnpm store and cargo registry already downloaded): install 2.8 s, `build:program` 6.7 s, `-r build` 10.4 s, `build:site` 5.9 s. A machine with empty caches also has to download the Rust crates and npm packages first, so the first build takes longer.
 
+## Devnet
+
+The hosted demo runs on Solana devnet. Mainnet is refused by the SDK, the CLI and the service (genesis-hash check).
+
+- Program `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd`, built for SBPF v3 (`pnpm build:program:devnet`; devnet rejects the default v0 build) and deployed with `node scripts/deploy-devnet.mjs` (D-021).
+- Site and service: Vercel, configured by `vercel.json`. The build needs no Rust (the WASM prover is committed). `/api/*` is one Node function (`api/index.ts`).
+- Faucet: each burner wallet gets 0.25 devnet SOL, at most 3 payouts per IP per 24 h and 4 payouts per hour overall; the last scene returns the leftover SOL (D-023).
+
+Vercel environment variables (production):
+
+| Variable | Kind | What |
+| --- | --- | --- |
+| `NEXT_PUBLIC_PQCB_RPC` | build, public | Devnet RPC URL used by the browser (the only key allowed in the bundle) |
+| `PQCB_RPC` | secret | Devnet RPC URL used by the service |
+| `PQCB_CLUSTER`, `PQCB_PROGRAM_ID` | plain | `devnet`, program id |
+| `PQCB_ATTESTOR_KEY`, `PQCB_AUDITOR_SHARES` | secret | Demo attestor key and 2-of-3 auditor shares |
+| `PQCB_FAUCET_KEYPAIR`, `PQCB_FAUCET_IP_SALT` | secret | Faucet wallet, salt for the hashed IP in the rate-limit memo |
+| `PQCB_FAUCET_LAMPORTS`, `PQCB_FAUCET_PER_IP_PER_DAY`, `PQCB_FAUCET_GLOBAL_PER_HOUR` | plain | Faucet terms |
+
+The CLI against devnet: `PQCB_RPC=<devnet rpc> PQCB_FUNDER=<keypair.json> [PQCB_TX_VERSION=1] pnpm pqcb demo e2e` (also `attacks`; `forge` is localnet-only).
+
 ## More to try
 
 ```bash
@@ -75,8 +99,8 @@ The CLI reference is at `/docs/reference/cli/`.
 | `programs/pqcb/` | Native Solana program; `tests/flow.rs` runs the full flow and attack lab in LiteSVM |
 | `clients/rust/` | Rust client: instruction builders and native proving; `examples/` are the docs' Rust tabs |
 | `sdk/` | `@pqcb/sdk` TypeScript client on `@solana/kit` |
-| `cli/` | `pqcb` CLI (localnet only) |
-| `services/auditor/` | Auditor + attestor HTTP service (`/reconcile`, `/transfers`, `/attest`) |
+| `cli/` | `pqcb` CLI (localnet or devnet) |
+| `services/auditor/` | Auditor + attestor + faucet service (`/reconcile`, `/transfers`, `/attest`, `/faucet`); local server and the Vercel function `api/index.ts` share `src/service.ts` |
 | `apps/web/` | Landing page, `/demo`, `/lab` (Next.js static export) |
 | `apps/docs/` | Docs site at `/docs`; `examples/` hold the tested TypeScript and CLI tabs |
 | `bench/` | `results.json` (the only source of displayed numbers) and the Token-2022 baseline script |
@@ -92,23 +116,23 @@ The CLI reference is at `/docs/reference/cli/`.
 | `pnpm pqcb demo e2e \| attacks \| forge` | End to end on localnet |
 | `pnpm --filter @pqcb/docs test:examples:localnet` | Docs TypeScript and CLI examples on localnet |
 | `pnpm --filter @pqcb/web test:browser` | Browser proving (`/lab`), recipient and auditor decrypt |
-| `pnpm --filter @pqcb/web test:demo` | Every `/demo` scene against localnet |
+| `pnpm --filter @pqcb/web test:demo` | Every `/demo` scene against localnet; with `PQCB_SITE_URL=<url>` against a deployed devnet site |
 | `pnpm --filter @pqcb/web test:landing` | Lighthouse, 375 px, numbers bound to results.json |
 | `pnpm --filter @pqcb/docs test:site` | Every docs page, tabs, diagrams, links |
 
-CI (`.github/workflows/ci.yml`) runs these jobs on a local validator only.
+CI (`.github/workflows/ci.yml`) runs these jobs on a local validator only; the devnet runs are manual.
 
 ## Known limitations
 
 The full list is at `/docs/security/known-limitations/`. The main ones:
 
 1. No on-chain STARK verifier yet: proofs are checked by a trusted off-chain attestor. The pool cap and rate limit still bound what can leave the vault. The verifier's compute cost on Solana is unmeasured.
-2. Proofs are tens of kilobytes, so each proof-bearing operation needs dozens of 1,232-byte transactions on this validator.
+2. Proofs are tens of kilobytes, so each proof-bearing operation needs dozens of 1,232-byte transactions on the local validator, or about 20 v1 (4,096-byte) transactions on devnet.
 3. Security is 128-bit under the ethSTARK conjecture; proven security is lower.
 4. The in-circuit auditor cipher and the hybrid KEM combiner have not had external review.
 5. Authorities are classical keypairs; fee payers are Ed25519.
 6. Senders, recipients, deposit and withdrawal amounts are public.
-7. The Token-2022 comparison is only partly measured on this validator (see PROGRESS.md, Blockers).
+7. The Token-2022 comparison is only partly measured: on the local validator only configure works, and on devnet even configure fails with the tested spl-token CLIs (see PROGRESS.md and D-024).
 
 ## Security
 

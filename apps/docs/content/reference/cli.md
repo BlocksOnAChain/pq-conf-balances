@@ -1,6 +1,6 @@
 # CLI
 
-`pqcb` runs against a local validator only; it refuses non-loopback RPC URLs. Run it from the repository root with `pnpm pqcb …`. Proving runs locally (the WASM core in Node).
+`pqcb` runs against a local validator (default `http://127.0.0.1:8899`) or Solana devnet. Set `PQCB_RPC` to choose; any non-loopback URL must answer with devnet's genesis hash, and mainnet is refused. On devnet, `PQCB_FUNDER` names a keypair file that funds each burner (1 SOL by default, swept back at the end) and `PQCB_TX_VERSION=1` switches to 4,096-byte v1 transactions. Run it from the repository root with `pnpm pqcb …`. Proving runs locally (the WASM core in Node).
 
 | Command | Does |
 | --- | --- |
@@ -15,10 +15,10 @@
 | `pqcb account close <name>` | Withdraw everything with r' = 0, then CloseAccount |
 | `pqcb demo e2e` | Scripted end-to-end flow; writes measured numbers to `bench/results.json` |
 | `pqcb demo attacks` | The five attack-lab cases; each must be rejected |
-| `pqcb demo forge` | Test-only build: a forged balance must be flagged by the auditor |
+| `pqcb demo forge` | Test-only build: a forged balance must be flagged by the auditor (localnet only: the test build is not deployed to devnet) |
 | `pqcb reconcile` | Supply check for the demo pool |
 
-State lives in `.pqcb/` (git-ignored): `cli.json` for the CLI pool and named accounts, `wallets-cli.json` for seeds and openings, `localnet.json` for the demo's attestor key and auditor shares. These are localnet throwaway keys.
+State lives in `.pqcb/` (git-ignored): `cli.json` (`cli-devnet.json` on devnet) for the CLI pool and named accounts, `wallets-cli.json` (`wallets-cli-devnet.json`) for seeds and openings, `localnet.json` / `devnet.json` for the demo's attestor key and auditor shares. These are throwaway demo keys.
 
 ## Amounts
 
