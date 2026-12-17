@@ -1,11 +1,11 @@
 /**
- * Vercel function: the pqcb auditor + attestor + devnet faucet service at /api/* (vercel.json
+ * Vercel function: the pqcb auditor (supply check) + devnet faucet service at /api/* (vercel.json
  * rewrites every /api/... path here). Logic: services/auditor/src/service.ts.
  * Proposal · devnet demo · not audited. Devnet only; the service checks the RPC's genesis hash.
  *
  * Environment (Vercel project settings; secrets are "sensitive" variables, never in git):
  *   PQCB_CLUSTER=devnet, PQCB_RPC (server-side Helius URL), PQCB_PROGRAM_ID,
- *   PQCB_ATTESTOR_KEY, PQCB_AUDITOR_SHARES, PQCB_FAUCET_KEYPAIR, PQCB_FAUCET_LAMPORTS,
+ *   PQCB_VERIFIER_ID, PQCB_AUDITOR_SHARES, PQCB_FAUCET_KEYPAIR, PQCB_FAUCET_LAMPORTS,
  *   PQCB_FAUCET_IP_SALT, PQCB_FAUCET_PER_IP_PER_DAY, PQCB_FAUCET_GLOBAL_PER_HOUR
  */
 import { configFromEnv, createService, toJson } from "@pqcb/auditor/service";

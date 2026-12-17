@@ -5,7 +5,6 @@ import { generateKeyPairSigner, type Address, type KeyPairSigner } from "@solana
 import {
   ATTACKS,
   createAuditor,
-  createLocalAttestor,
   createPqcbClient,
   createTestMint,
   fundTokens,
@@ -20,7 +19,7 @@ import {
   type Reconciliation,
 } from "@pqcb/sdk";
 import { fileStore, loadNodeCore } from "@pqcb/sdk/node";
-import { airdrop, auditorSeed, currentCluster, explorerTx, FORGE_PROGRAM_ID, newSecretHex, PROGRAM_ID, readState, REPO, rpcLabel, rpcs, signerFromHex, sweepBack, txVersion, writeState, type DemoState } from "./env.js";
+import { airdrop, auditorSeed, currentCluster, explorerTx, FORGE_PROGRAM_ID, newSecretHex, PROGRAM_ID, readState, REPO, rpcLabel, rpcs, signerFromHex, sweepBack, txVersion, VERIFIER_ID, writeState, type DemoState } from "./env.js";
 
 const fmt = (n: bigint | number) => n.toLocaleString("en-US");
 const log = (s = "") => console.log(s);
@@ -33,6 +32,7 @@ interface Row {
   proofBytes: number;
   proveMs: number;
   signature: string;
+  verify?: { txCount: number; maxComputeUnits: number; folded: boolean; cranks: number; chunkBytes: number; programComputeUnits: number | null };
 }
 
 export interface Setup {
@@ -53,11 +53,11 @@ export async function setup(opts: { programId?: Address; rateLimitBps?: number; 
   const { rpc, rpcSubscriptions } = rpcs();
   const programId = opts.programId ?? PROGRAM_ID();
   const prev = readState();
-  // Keep the attestor and auditor keys across runs so a running auditor service stays valid.
+  // Keep the auditor keys across runs so a running auditor service stays valid.
   const state: DemoState = {
     programId,
     payer: newSecretHex(),
-    attestor: prev?.attestor ?? newSecretHex(),
+    verifier: VERIFIER_ID(),
     auditorShares: prev?.auditorShares ?? (() => {
       const s = core.splitShares(core.newSeed());
       return [0, 1, 2].map((i) => toHex(s.slice(33 * i, 33 * i + 33)));
@@ -66,14 +66,13 @@ export async function setup(opts: { programId?: Address; rateLimitBps?: number; 
   const payer = await signerFromHex(state.payer);
   const funded = await airdrop(rpc, rpcSubscriptions, payer.address, 100);
   const audSeed = auditorSeed(core, state.auditorShares);
-  const attestor = await createLocalAttestor(core, programId, Uint8Array.from(Buffer.from(state.attestor, "hex")));
   const client = createPqcbClient({
     rpc,
     rpcSubscriptions,
     programId,
     core,
     payer,
-    attestor,
+    verifierProgram: VERIFIER_ID(),
     txVersion: txVersion(),
     store: fileStore(path.join(REPO, `.pqcb/wallets-${currentCluster()}-${opts.label ?? "demo"}.json`)),
     auditorPublicKey: core.viewPublicKey(audSeed),
@@ -139,9 +138,10 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
   const alice = await persona(s, "Alice", 5_000_000n);
   const bob = await persona(s, "Bob", 0n);
   const rows: Row[] = [];
-  const row = (step: string, r: { txCount: number; computeUnits: number; proofBytes: number; proveMs: number; signature: string; txBytes?: number }) => {
-    rows.push({ step, ...r, signature: r.signature });
+  const row = (step: string, r: { txCount: number; computeUnits: number; proofBytes: number; proveMs: number; signature: string; txBytes?: number; verify?: Row["verify"] }) => {
+    rows.push({ step, txCount: r.txCount, computeUnits: r.computeUnits, proofBytes: r.proofBytes, proveMs: r.proveMs, signature: r.signature, txBytes: r.txBytes, verify: r.verify });
     log(`  ✓ ${step}: ${r.txCount} txs${r.txBytes ? ` (${fmt(r.txBytes)} B)` : ""}, ${fmt(r.computeUnits)} CU${r.proofBytes ? `, proof ${fmt(r.proofBytes)} B, proved in ${fmt(Math.round(r.proveMs))} ms` : ""}`);
+    if (r.verify) log(`    verified on-chain: max ${fmt(r.verify.maxComputeUnits)} CU per transaction, pqcb instruction ${r.verify.programComputeUnits === null ? "?" : fmt(r.verify.programComputeUnits)} CU, ${r.verify.folded ? "state change in the last verification transaction" : `state change in its own transaction, ${r.verify.cranks} cranks`}`);
     log(`    ${explorerTx(r.signature)}`);
   };
   row("configure", { txCount: alice.configure.txCount, computeUnits: alice.configure.computeUnits, proofBytes: 0, proveMs: 0, signature: alice.configure.signature });
@@ -192,13 +192,21 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
     const res = JSON.parse(readFileSync(resultsPath, "utf8")) as Record<string, unknown>;
     const cl = currentCluster();
     const v1 = txVersion() === 1;
-    const stepRows = rows.map((r) => ({ step: r.step, tx_count: r.txCount, total_tx_bytes: r.txBytes ?? null, compute_units: r.computeUnits, proof_bytes: r.proofBytes, prove_ms_wasm_node: Math.round(r.proveMs) }));
-    // SPEC schema fields per instruction (cu = the instruction's own transaction, which carries
-    // the attestation check — not a Plonky3 verifier, D-013).
+    const stepRows = rows.map((r) => ({
+      step: r.step,
+      tx_count: r.txCount,
+      total_tx_bytes: r.txBytes ?? null,
+      compute_units: r.computeUnits,
+      proof_bytes: r.proofBytes,
+      prove_ms_wasm_node: Math.round(r.proveMs),
+      ...(r.verify ? { verify_max_cu_per_tx: r.verify.maxComputeUnits, pqcb_instruction_cu: r.verify.programComputeUnits, state_change_folded_into_last_verify_tx: r.verify.folded, cranks: r.verify.cranks, chunk_bytes: r.verify.chunkBytes } : {}),
+    }));
+    // SPEC schema fields per instruction. verify_cu = the largest CU of one transaction of the
+    // on-chain streaming verifier (D-032); the proof is verified across tx_count transactions.
     const perIns = (prev: Record<string, Record<string, unknown>>) => {
       const ins = { ...prev };
       const put = (k: string, r: Row, extraTx = 0, extraBytes = 0) => {
-        ins[k] = { ...(ins[k] ?? {}), tx_count: r.txCount - extraTx, total_tx_bytes: (r.txBytes ?? 0) - extraBytes, verify_cu: r.computeUnits, verify_cu_note: "attestation check (D-013)", cluster: cl, tx_format: v1 ? "v1 (4,096 B)" : "legacy (1,232 B)" };
+        ins[k] = { ...(ins[k] ?? {}), tx_count: r.txCount - extraTx, total_tx_bytes: (r.txBytes ?? 0) - extraBytes, verify_cu: r.verify?.maxComputeUnits ?? r.computeUnits, verify_cu_note: "max CU of one transaction of the on-chain streaming verifier (D-032)", folded: r.verify?.folded ?? null, cluster: cl, tx_format: v1 ? "v1 (4,096 B)" : "legacy (1,232 B)" };
       };
       put("apply", rows.find((r) => r.step === "apply (note)")!);
       put("withdraw", rows.find((r) => r.step === "withdraw")!);
@@ -206,15 +214,20 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
       return ins;
     };
     if (cl === "localnet") {
-      res.e2e_localnet = {
+      // v1 needs a newer local validator than the kit's 3.1.14 (Agave 4.4.2 in .localenv, D-032):
+      // those runs go to their own keys so the default localnet numbers stay legacy.
+      const agave = (await s.client.sender.rpc.getVersion().send())["solana-core"];
+      const sfx = v1 ? "_v1" : "";
+      res[`e2e_localnet${sfx}`] = {
         generated_at: new Date().toISOString(),
-        source: "pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave 3.1.14), legacy 1,232-byte txs, WASM prover in Node",
+        source: `pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave ${agave}), ${v1 ? "v1 4,096-byte" : "legacy 1,232-byte"} txs, WASM prover in Node`,
         verification: VERIFICATION_LABEL,
         steps: stepRows,
         transfer_channel_open_tx_count: tr.channelTxCount,
         reconcile_ok: rec.ok,
       };
-      res.instructions = perIns((res.instructions ?? {}) as Record<string, Record<string, unknown>>);
+      if (v1) res.instructions_localnet_v1 = perIns({});
+      else res.instructions = perIns((res.instructions ?? {}) as Record<string, Record<string, unknown>>);
     } else {
       const key = v1 ? "e2e_devnet_v1" : "e2e_devnet";
       res[key] = {

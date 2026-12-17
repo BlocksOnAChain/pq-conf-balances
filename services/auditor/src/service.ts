@@ -1,14 +1,13 @@
 /**
- * pqcb auditor + attestor + faucet service, independent of the HTTP host. Used by the local Node
+ * pqcb auditor (supply check) + faucet service, independent of the HTTP host. Used by the local Node
  * server (services/auditor/src/index.ts) and by the Vercel function (api/index.ts).
  * Proposal · devnet demo · not audited.
  *
  *   GET  /health
- *   GET  /config                 cluster, program id, auditor public key, attestor address, faucet terms
+ *   GET  /config                 cluster, program id, verifier program id, auditor public key, faucet terms
  *   GET  /reconcile?mint=<cfg>   supply check: { vault, rebuiltTotal, ok, flagged, accounts }
  *   GET  /transfers?mint=<cfg>   auditor-decrypted transfer amounts
- *   POST /attest                 { kind, proof, pubs } (base64) → Ed25519 attestation
- *                                ("Verification: off-chain attestation (demo only)", D-013)
+ *   (no /attest: proofs are verified on-chain by the streaming verifier program, D-032)
  *   POST /faucet                 { address } → a fixed amount of devnet SOL for a demo burner (devnet only)
  *
  * Faucet rate limits are kept on-chain, so they hold across stateless function instances: every
@@ -36,16 +35,13 @@ import {
 } from "@solana/kit";
 import {
   createAuditor,
-  createLocalAttestor,
   detectCluster,
-  fromB64,
   fromHex,
   toB64,
   PQCB_BADGE,
   VERIFICATION_LABEL,
   type Cluster,
   type PqcbCore,
-  type ProofKind,
 } from "@pqcb/sdk";
 
 export interface FaucetConfig {
@@ -66,8 +62,8 @@ export interface ServiceConfig {
   cluster: Cluster;
   rpcUrl: string;
   programId: Address;
-  /** 32-byte Ed25519 secret of the attestor, hex. */
-  attestorHex: string;
+  /** The streaming verifier program the mint accepts (published in /config for clients; D-032). */
+  verifierId: Address;
   /** The three 2-of-3 auditor key shares, hex (demo: one process holds all three). */
   auditorShares: string[];
   mintConfig?: Address;
@@ -115,7 +111,7 @@ function transferIx(from: KeyPairSigner, to: Address, lamports: bigint) {
 export function createService(cfg: ServiceConfig, core: PqcbCore) {
   const rpc = createSolanaRpc(cfg.rpcUrl);
   const seed = core.combineShares(fromHex(cfg.auditorShares[0]!), fromHex(cfg.auditorShares[1]!));
-  let ready: Promise<{ attestor: Awaited<ReturnType<typeof createLocalAttestor>>; faucet: KeyPairSigner | null }> | null = null;
+  let ready: Promise<{ faucet: KeyPairSigner | null }> | null = null;
   const auditor = createAuditor({ rpc, programId: cfg.programId, core, seed });
   const inFlight = new Set<string>();
 
@@ -123,9 +119,8 @@ export function createService(cfg: ServiceConfig, core: PqcbCore) {
     ready ??= (async () => {
       const c = await detectCluster(cfg.rpcUrl); // refuses mainnet and unknown clusters
       if (c !== cfg.cluster) throw new Error(`service configured for ${cfg.cluster} but the RPC is ${c}`);
-      const attestor = await createLocalAttestor(core, cfg.programId, fromHex(cfg.attestorHex));
       const faucet = cfg.faucet && cfg.cluster === "devnet" ? await createKeyPairSignerFromBytes(cfg.faucet.keypair) : null;
-      return { attestor, faucet };
+      return { faucet };
     })().catch((e) => {
       ready = null;
       throw e;
@@ -190,7 +185,7 @@ export function createService(cfg: ServiceConfig, core: PqcbCore) {
   }
 
   async function handle(req: ServiceRequest): Promise<ServiceResponse> {
-    const { attestor, faucet } = await init();
+    const { faucet } = await init();
     const p = req.path.replace(/\/+$/, "") || "/";
     if (p === "/health") return { status: 200, body: { ok: true, badge: PQCB_BADGE, cluster: cfg.cluster } };
     if (p === "/config")
@@ -203,7 +198,7 @@ export function createService(cfg: ServiceConfig, core: PqcbCore) {
           programId: cfg.programId,
           mintConfig: cfg.mintConfig ?? null,
           auditorPublicKey: toB64(auditor.publicKey),
-          attestor: attestor.address,
+          verifier: cfg.verifierId,
           keyShares: "2-of-3 demo key shares (one process holds all three)",
           faucet:
             faucet && cfg.faucet
@@ -222,13 +217,6 @@ export function createService(cfg: ServiceConfig, core: PqcbCore) {
       const program = req.query.get("program");
       if (program && program !== cfg.programId) return { status: 400, body: { error: `this service audits program ${cfg.programId} only` } };
       return { status: 200, body: p === "/reconcile" ? await auditor.reconcileSupply({ mint }) : await auditor.decryptTransfers({ mint }) };
-    }
-    if (p === "/attest" && req.method === "POST") {
-      if (!req.body || req.body.length > 512 * 1024) return { status: 413, body: { ok: false, error: "body missing or too large" } };
-      const b = JSON.parse(req.body) as { kind: ProofKind; proof: string; pubs: string };
-      if (!["transfer", "apply", "withdraw"].includes(b.kind)) return { status: 400, body: { ok: false, error: "bad kind" } };
-      const r = await attestor.handle(b.kind, fromB64(b.proof), fromB64(b.pubs));
-      return { status: r.ok ? 200 : 422, body: r };
     }
     if (p === "/faucet" && req.method === "POST") {
       if (!faucet || !cfg.faucet) return { status: 404, body: { ok: false, error: "no faucet on this cluster (localnet: use airdrop)" } };
@@ -255,7 +243,7 @@ export function configFromEnv(env: Record<string, string | undefined>): ServiceC
     cluster,
     rpcUrl: need("PQCB_RPC"),
     programId: address(need("PQCB_PROGRAM_ID")),
-    attestorHex: need("PQCB_ATTESTOR_KEY"),
+    verifierId: address(need("PQCB_VERIFIER_ID")),
     auditorShares: need("PQCB_AUDITOR_SHARES").split(","),
     faucet: faucetKey
       ? {

@@ -65,6 +65,15 @@ export function programIdFromKeypair(file: string): Address {
 
 export const PROGRAM_ID = (): Address =>
   (process.env.PQCB_PROGRAM_ID as Address) ?? (currentCluster() === "devnet" ? DEVNET_PROGRAM_ID : programIdFromKeypair(path.join(REPO, "target/deploy/pqcb_program-keypair.json")));
+/**
+ * The streaming verifier program (D-032). Localnet: target/deploy-verifier (pnpm build:program).
+ * Devnet: not deployed yet (step 3); set PQCB_VERIFIER_ID once it is.
+ */
+export const VERIFIER_ID = (): Address => {
+  if (process.env.PQCB_VERIFIER_ID) return process.env.PQCB_VERIFIER_ID as Address;
+  if (currentCluster() === "devnet") throw new Error("set PQCB_VERIFIER_ID: the streaming verifier is not deployed to devnet yet (D-032)");
+  return programIdFromKeypair(path.join(REPO, "target/deploy-verifier/pqcb_stream_verifier-keypair.json"));
+};
 /** The test-only build (feature "test-forge") is never deployed to devnet. */
 export const FORGE_PROGRAM_ID = (): Address => {
   if (currentCluster() !== "localnet") throw new Error("pqcb demo forge is localnet-only: the test-forge build is not deployed to devnet");
@@ -79,7 +88,6 @@ export function rpcs() {
 export interface DemoState {
   programId: string;
   payer: string; // hex private key bytes
-  attestor: string;
   auditorShares: string[]; // 3 × 33-byte shares, hex
   underlyingMint?: string;
   mintConfig?: string;
