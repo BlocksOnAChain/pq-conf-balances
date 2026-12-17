@@ -3,8 +3,9 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Badge } from "@/components/Badge";
 import { SiteHeader } from "@/components/site";
 import { Button, Label, LockIcon } from "@/components/ui";
-import { LABEL_KEY, SCENES, explainError, sceneTitle } from "@/components/demo/scenes";
-import { type Busy, type RunFn } from "@/components/demo/kit";
+import { SCENES, explainError, sceneTitle } from "@/components/demo/scenes";
+import { Micro, REF, StepChromeContext, type Busy, type RunFn } from "@/components/demo/kit";
+import { StatePanel } from "@/components/demo/state-panel";
 import { explorerTx, getSession, type DemoSession } from "@/lib/demo/session";
 import { LAST_STEP, flowComplete, frontier, isExplainer, landingStep, lockReason, progressCount, stepDone } from "@/lib/demo/flow";
 import { BUILD_CLUSTER, CLUSTER_LABEL } from "@/lib/cluster";
@@ -35,24 +36,10 @@ function useSession(): DemoSession | null {
 
 type StepState = "done" | "current" | "open" | "locked";
 
-function StepMarker({ state, id }: { state: StepState; id: number }) {
-  if (state === "done")
-    return (
-      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ok/15 text-[12px] text-ok" aria-hidden>
-        ✓
-      </span>
-    );
-  if (state === "locked")
-    return (
-      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/10 text-subtle" aria-hidden>
-        <LockIcon className="h-3 w-3" />
-      </span>
-    );
-  return (
-    <span aria-hidden className={`grid h-6 w-6 shrink-0 place-items-center rounded-full font-mono text-[11px] ${state === "current" ? "bg-accent-strong font-semibold text-white" : "border border-white/20 text-muted"}`}>
-      {id}
-    </span>
-  );
+function StepIcon({ state }: { state: StepState }) {
+  if (state === "done") return <span aria-hidden className="text-ok">✓</span>;
+  if (state === "locked") return <LockIcon className="h-3 w-3" />;
+  return null;
 }
 
 export default function Demo() {
@@ -88,14 +75,6 @@ export default function Demo() {
   useEffect(() => {
     if (s && scene === LAST_STEP && frontier(s) === LAST_STEP) s.mark(`read:${LAST_STEP}`);
   }, [s, scene, s?.version]);
-
-  // Small screens: keep the current step visible in the scrollable stepper row.
-  useEffect(() => {
-    if (scene === null || window.innerWidth >= 1024) return;
-    const el = document.querySelector<HTMLElement>(`[data-testid=scene-${scene}]`);
-    const row = el?.closest("ol");
-    if (el && row) row.scrollTo({ left: el.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft - row.clientWidth / 2 + el.clientWidth / 2 });
-  }, [scene]);
 
   const go = (id: number) => {
     if (!s || busy || lockReason(s, id)) return;
@@ -148,38 +127,169 @@ export default function Demo() {
     go(nextId);
   };
 
+  const nextLocked = s && front !== null && front < LAST_STEP ? front + 1 : null;
+
+  const head = (
+    <div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Micro>
+          Step {cur} of {LAST_STEP}
+          {isExplainer(cur) ? " · explainer" : ""}
+        </Micro>
+        <Label kind={S.kind} />
+      </div>
+      <h1 className="mt-3 text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-[2rem]">{sceneTitle(cur)}</h1>
+    </div>
+  );
+
+  const banners = (
+    <>
+      {notice && (
+        <div role="status" className="flex items-start justify-between gap-3 rounded-lg border border-accent/30 bg-accent/[0.05] px-4 py-3 text-sm text-fg" data-testid="notice">
+          <span>{notice}</span>
+          <button className="shrink-0 text-xs text-muted hover:text-fg" onClick={() => setNotice(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      {reviewing && !complete && front !== null && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-white/[0.02] px-4 py-2.5 text-sm text-muted" data-testid="review-note">
+          <span>Reviewing a completed step. Outcomes are shown as recorded.</span>
+          <button className="text-sm font-medium text-accent hover:underline" disabled={!!busy} onClick={() => go(front)}>
+            Go to the current step: {sceneTitle(front)} →
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  // Back is quiet; Continue is the pill primary only once this step is complete.
+  const nav = (
+    <div className="flex flex-col-reverse gap-3 border-t border-white/[0.06] pt-6 sm:flex-row sm:items-center sm:justify-between">
+      <button
+        className="inline-flex items-center gap-1.5 self-start rounded-full border border-white/10 px-4 py-2 text-sm text-muted transition hover:border-white/25 hover:text-fg disabled:opacity-40 sm:self-auto"
+        disabled={cur === 0 || !!busy}
+        onClick={() => go(cur - 1)}
+      >
+        ← Back
+      </button>
+      {nextId !== null && (
+        <div className="flex flex-col items-start gap-1.5 sm:items-end">
+          <button
+            data-testid="continue"
+            disabled={!!continueReason || !!busy}
+            onClick={advance}
+            className="inline-flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_30px_-10px_rgba(66,99,235,0.8)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:border disabled:border-white/10 disabled:bg-transparent disabled:text-subtle disabled:shadow-none"
+          >
+            {continueReason && <LockIcon />}
+            Continue to {sceneTitle(nextId)} <span aria-hidden>→</span>
+          </button>
+          {continueReason && <span className="text-xs text-subtle">{continueReason}</span>}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <>
       <SiteHeader current="demo" />
-      <div className="mx-auto max-w-6xl px-5 pb-20 pt-8">
-        {/* Demo header: what this is, the required labels, progress and restart */}
-        <div className="flex flex-col gap-5 border-b border-white/[0.08] pb-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">Interactive demo</p>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-              A guided run of the proposal on {CLUSTER_LABEL}. Steps unlock in order; completed steps can be reopened to review them. Once the flow is complete, every step is open.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2 text-xs">
-              <Badge />
-              <span className="rounded-full border border-warn/40 px-2.5 py-0.5 text-warn">Verification: off-chain attestation (demo only)</span>
-              <span className="rounded-full border border-warn/40 px-2.5 py-0.5 text-warn">{AUTHORITY_LABEL}</span>
-              <span className="rounded-full border border-warn/40 px-2.5 py-0.5 text-warn">Demo key shares</span>
+      <div className="mx-auto max-w-6xl px-5 pb-24 pt-8 sm:pt-12">
+        {/* Hero: what the demo does and what it runs on. The required badge is in the nav (and here below lg, where the nav hides it). */}
+        <section className="border-b border-white/[0.08] pb-8">
+          <Badge className="mb-5 lg:hidden" />
+          <Micro className="text-accent">Interactive demo · {CLUSTER_LABEL}</Micro>
+          <h2 className="mt-3 max-w-4xl text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-[2.75rem]">
+            Send a hidden-amount transfer, then try to <span className="text-accent">break</span> it.
+          </h2>
+          <p className="mt-4 max-w-3xl text-base leading-7 text-muted sm:text-[17px]">
+            Nine steps, run in order: set up a pool, prove a confidential transfer in this browser, see what each party can read, and send five attack transactions the program must reject.
+          </p>
+          <p className="mt-4 font-mono text-[12px] text-subtle">
+            {CLUSTER_LABEL} · demo keys stay in this browser · proofs generated in a Web Worker
+          </p>
+          <div className="mt-6 flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-surface/60 px-4 py-3 sm:flex-row sm:items-center sm:gap-4" data-testid="assumptions">
+            <Micro className="shrink-0">Demo assumptions</Micro>
+            <div className="flex flex-wrap gap-2 text-xs text-fg/85">
+              {["Verification: off-chain attestation (demo only)", AUTHORITY_LABEL, "Demo key shares"].map((t) => (
+                <span key={t} className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] px-2.5 py-0.5">
+                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-warn" />
+                  {t}
+                </span>
+              ))}
             </div>
+            <a href={REF.docsStatus.href} className="text-xs text-muted underline decoration-white/20 underline-offset-[3px] hover:text-fg sm:ml-auto">
+              What these replace
+            </a>
           </div>
-          <div className="flex shrink-0 items-center gap-4" data-testid="progress">
-            <span className="font-mono text-xs text-muted">
-              {complete ? "Flow complete" : `${prog.done} of ${prog.total} steps complete`}
-            </span>
+        </section>
+
+        {/* Stepper: nine numbered segments with a progress counter and restart */}
+        <div className="mt-8">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-baseline gap-3" data-testid="progress">
+              <span className="text-sm font-semibold text-fg">{complete ? "Flow complete" : "Progress"}</span>
+              <span className="font-mono text-xs text-subtle">
+                {prog.done} / {prog.total}
+                {complete ? "" : " steps complete"}
+              </span>
+            </div>
             {started && (
-              <Button testid="restart" variant="secondary" disabled={!!busy || restarting} onClick={() => setConfirmRestart(true)}>
+              <button
+                data-testid="restart"
+                disabled={!!busy || restarting}
+                onClick={() => setConfirmRestart(true)}
+                className="rounded-full border border-white/10 px-3.5 py-1.5 text-xs font-medium text-muted transition hover:border-white/25 hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
+              >
                 Restart demo
-              </Button>
+              </button>
             )}
           </div>
+          <nav aria-label="Steps">
+            <ol className="grid grid-cols-9 gap-1 sm:gap-1.5">
+              {SCENES.map((x) => {
+                const st = state(x.id);
+                const why = s ? lockReason(s, x.id) : null;
+                const doneStep = !!s && stepDone(s, x.id);
+                const bar = st === "current" ? "bg-accent" : doneStep ? "bg-accent/45" : st === "locked" ? "bg-white/[0.08]" : "bg-white/25";
+                return (
+                  <li key={x.id} className="min-w-0">
+                    <button
+                      onClick={() => go(x.id)}
+                      data-testid={`scene-${x.id}`}
+                      disabled={st === "locked" || !!busy}
+                      aria-current={st === "current" ? "step" : undefined}
+                      title={why ?? sceneTitle(x.id)}
+                      className="group block w-full min-w-0 text-left disabled:cursor-not-allowed"
+                    >
+                      <span aria-hidden className={`block h-[3px] rounded-full transition-colors ${bar}`} />
+                      <span
+                        className={`mt-2 flex items-center gap-1.5 text-[12px] leading-4 ${st === "current" ? "text-fg" : st === "locked" ? "text-subtle/70" : "text-muted group-hover:text-fg"}`}
+                      >
+                        <span className="font-mono text-[11px]">{String(x.id).padStart(2, "0")}</span>
+                        <span className="hidden min-w-0 truncate lg:inline">{sceneTitle(x.id)}</span>
+                        <span className="sr-only lg:hidden">{sceneTitle(x.id)}</span>
+                        <span className="sr-only">{st === "locked" ? " (locked)" : doneStep ? " (completed)" : ""}</span>
+                        {doneStep && st !== "current" && (
+                          <span className="hidden shrink-0 sm:inline">
+                            <StepIcon state="done" />
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+          {s && nextLocked !== null && (
+            <p className="mt-3 flex items-center gap-1.5 text-xs text-subtle" data-testid="lock-hint">
+              <LockIcon className="h-3 w-3" /> Steps unlock in order. {sceneTitle(nextLocked)} unlocks once {sceneTitle(front!)} is complete.
+            </p>
+          )}
         </div>
 
         {confirmRestart && (
-          <div role="alertdialog" aria-labelledby="restart-h" aria-describedby="restart-d" className="mt-4 rounded-lg border border-warn/40 bg-warn/[0.05] p-4" data-testid="restart-dialog">
+          <div role="alertdialog" aria-labelledby="restart-h" aria-describedby="restart-d" className="mt-6 rounded-xl border border-warn/30 bg-warn/[0.04] p-5" data-testid="restart-dialog">
             <h2 id="restart-h" className="text-sm font-semibold text-fg">
               Restart the demo?
             </h2>
@@ -187,7 +297,7 @@ export default function Demo() {
               This forgets the session keypair, the three demo accounts, all progress and recorded outcomes, and returns to step 0 with every other step locked.
               {BUILD_CLUSTER === "devnet" && s?.payer && !s.done("returned") ? " The session keypair's leftover devnet SOL is returned to the faucet first." : ""}
             </p>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-4 flex gap-2">
               <Button testid="restart-confirm" variant="danger" disabled={restarting} onClick={restart}>
                 {restarting ? "Restarting…" : "Restart"}
               </Button>
@@ -198,124 +308,50 @@ export default function Demo() {
           </div>
         )}
 
-        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
-          {/* Stepper: vertical on large screens, a scrollable row on small ones */}
-          <nav aria-label="Steps" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-            <ol className="-mx-5 flex gap-1 overflow-x-auto px-5 pb-2 lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0 lg:pb-0">
-              {SCENES.map((x) => {
-                const st = state(x.id);
-                const why = s ? lockReason(s, x.id) : null;
-                const sub = st === "locked" ? why : x.id === front ? "Current step" : st === "done" || (s && stepDone(s, x.id)) ? "Completed" : isExplainer(x.id) ? "Explainer" : "";
-                return (
-                  <li key={x.id} className="shrink-0">
-                    <button
-                      onClick={() => go(x.id)}
-                      data-testid={`scene-${x.id}`}
-                      disabled={st === "locked" || !!busy}
-                      aria-current={st === "current" ? "step" : undefined}
-                      title={why ?? undefined}
-                      className={`flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed ${
-                        st === "current" ? "bg-white/[0.06] text-fg" : st === "locked" ? "text-subtle" : "text-muted hover:bg-white/[0.04] hover:text-fg"
-                      }`}
-                    >
-                      <StepMarker state={st} id={x.id} />
-                      <span className="min-w-0">
-                        <span className="block whitespace-nowrap font-medium">{sceneTitle(x.id)}</span>
-                        <span className="hidden text-[11px] leading-4 text-subtle lg:block">{sub}</span>
-                      </span>
-                    </button>
+        <main className="mt-8 min-w-0">
+          {scene === null || !s ? (
+            <p className="text-sm text-muted">Loading the demo session…</p>
+          ) : (
+            <StepChromeContext.Provider value={{ head, banners, nav, aside: <StatePanel s={s} step={cur} /> }}>
+              <S.C s={s} run={run} busy={busy} err={err} requestRestart={() => setConfirmRestart(true)} />
+            </StepChromeContext.Provider>
+          )}
+        </main>
+
+        {/* Calm footer: what the labels mean, and the session's transaction log */}
+        <div className="mt-12 flex flex-col gap-6 border-t border-white/[0.08] pt-6">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px] leading-6 text-subtle">
+            <Label kind="onchain" /> sends or reads transactions on {CLUSTER_LABEL}. <Label kind="measured" /> comes from bench/results.json. <Label kind="simulation" /> and{" "}
+            <Label kind="projection" /> are illustrative and not measured.
+          </p>
+
+          {s && s.txs.length > 0 && (
+            <details className="group rounded-2xl border border-white/[0.08] bg-surface">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4">
+                <span className="flex items-baseline gap-3">
+                  <span className="text-sm font-semibold">Session log</span>
+                  <span className="font-mono text-[11px] text-subtle">{s.txs.length} recorded actions</span>
+                </span>
+                <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full border border-white/10 text-sm text-muted transition-transform group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <ul className="max-h-72 divide-y divide-white/[0.06] overflow-auto border-t border-white/[0.06] text-xs">
+                {s.txs.map((t) => (
+                  <li key={t.signature + t.at} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2">
+                    <span className="text-fg/90">{t.label}</span>
+                    <span className="flex items-center gap-3">
+                      {t.cu !== undefined && <span className="font-mono text-subtle">{t.cu.toLocaleString()} CU</span>}
+                      <a className="font-mono text-accent underline decoration-accent/40 underline-offset-2" href={explorerTx(t.signature, s.cfg.rpcUrl)} target="_blank" rel="noreferrer">
+                        {t.signature.slice(0, 16)}… ↗
+                      </a>
+                    </span>
                   </li>
-                );
-              })}
-            </ol>
-          </nav>
-
-          <main className="min-w-0">
-            {scene === null || !s ? (
-              <p className="text-sm text-muted">Loading the demo session…</p>
-            ) : (
-              <>
-                <div className="mb-8">
-                  <p className="font-mono text-xs text-subtle">
-                    Step {cur} of {LAST_STEP}
-                    {isExplainer(cur) ? " · explainer" : ""}
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-3">
-                    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{sceneTitle(cur)}</h1>
-                    <Label kind={S.kind} />
-                  </div>
-                </div>
-                {notice && (
-                  <div role="status" className="mb-6 flex items-start justify-between gap-3 rounded-md border border-accent/40 bg-accent/[0.06] px-4 py-3 text-sm text-fg" data-testid="notice">
-                    <span>{notice}</span>
-                    <button className="text-xs text-muted hover:text-fg" onClick={() => setNotice(null)}>
-                      Dismiss
-                    </button>
-                  </div>
-                )}
-                {reviewing && !complete && front !== null && (
-                  <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.1] bg-white/[0.02] px-4 py-2.5 text-sm text-muted" data-testid="review-note">
-                    <span>Reviewing a completed step. Outcomes are shown as recorded.</span>
-                    <button className="text-sm font-medium text-accent hover:underline" disabled={!!busy} onClick={() => go(front)}>
-                      Go to the current step: {sceneTitle(front)} →
-                    </button>
-                  </div>
-                )}
-
-                <S.C s={s} run={run} busy={busy} err={err} requestRestart={() => setConfirmRestart(true)} />
-
-                {/* Previous / continue. Continue is enabled only once this step is complete. */}
-                <div className="mt-12 flex flex-col-reverse gap-3 border-t border-white/[0.08] pt-6 sm:flex-row sm:items-start sm:justify-between">
-                  <button className="self-start rounded-md px-3 py-2 text-sm text-muted hover:text-fg disabled:opacity-40" disabled={cur === 0 || !!busy} onClick={() => go(cur - 1)}>
-                    ← {cur > 0 ? sceneTitle(cur - 1) : "Previous"}
-                  </button>
-                  {nextId !== null && (
-                    <div className="flex flex-col items-start gap-1.5 sm:items-end">
-                      <button
-                        data-testid="continue"
-                        disabled={!!continueReason || !!busy}
-                        onClick={advance}
-                        className="inline-flex items-center gap-2 rounded-lg bg-accent-strong px-4 py-2 text-sm font-semibold text-white shadow-[0_6px_24px_-10px_rgba(66,99,235,0.9)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:border disabled:border-white/10 disabled:bg-transparent disabled:text-subtle disabled:shadow-none"
-                      >
-                        {continueReason && <LockIcon />}
-                        Continue to {sceneTitle(nextId)} →
-                      </button>
-                      {continueReason && <span className="text-xs text-subtle">{continueReason}</span>}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </main>
+                ))}
+              </ul>
+            </details>
+          )}
         </div>
-
-        <p className="mt-10 text-xs leading-5 text-subtle">{LABEL_KEY}</p>
-
-        {s && s.txs.length > 0 && (
-          <details className="group mt-6 rounded-lg border border-white/[0.08] bg-surface">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-semibold">
-              <span>
-                Transactions in this session <span className="ml-1 font-mono text-xs font-normal text-subtle">{s.txs.length}</span>
-              </span>
-              <span aria-hidden className="text-muted transition-transform group-open:rotate-90">
-                ›
-              </span>
-            </summary>
-            <ul className="max-h-72 divide-y divide-white/[0.06] overflow-auto border-t border-white/[0.08] text-xs">
-              {s.txs.map((t) => (
-                <li key={t.signature + t.at} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2">
-                  <span className="text-fg/90">{t.label}</span>
-                  <span className="flex items-center gap-3">
-                    {t.cu !== undefined && <span className="font-mono text-subtle">{t.cu.toLocaleString()} CU</span>}
-                    <a className="font-mono text-accent underline decoration-accent/40 underline-offset-2" href={explorerTx(t.signature, s.cfg.rpcUrl)} target="_blank" rel="noreferrer">
-                      {t.signature.slice(0, 16)}… ↗
-                    </a>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
       </div>
     </>
   );

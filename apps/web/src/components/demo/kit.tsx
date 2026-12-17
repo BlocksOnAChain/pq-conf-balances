@@ -1,8 +1,9 @@
 "use client";
-/* Building blocks shared by the demo steps (D-028): the step lead, references, actions with an
-   inline status, truncated addresses with copy and explorer links, and a collapsible technical
-   details panel. */
-import { useEffect, useState, type ReactNode } from "react";
+/* Building blocks shared by the demo steps (D-028, layout D-029): the step card (key message,
+   actions as a numbered checklist, provenance note, basis and references in its footer), the
+   exhibit and technical disclosure below it, actions with an inline status, truncated addresses
+   with copy and explorer links, and stat tiles for measured values. */
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { LockIcon, Mono, short } from "@/components/ui";
 import { DESIGN_DOC, DOCS, RESEARCH_PAPER } from "@/components/site";
 import { explorerAddress, explorerTx, type DemoSession } from "@/lib/demo/session";
@@ -50,13 +51,13 @@ export const REF = {
 
 export function Refs({ items }: { items: Ref[] }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5 text-[13px]" data-testid="refs">
-      <span className="text-xs font-medium uppercase tracking-[0.12em] text-subtle">References</span>
+    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[13px]" data-testid="refs">
+      <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-subtle">Sources</span>
       {items.map((r) => (
         <a
           key={r.href}
           href={r.href}
-          className="text-accent underline decoration-accent/30 underline-offset-[3px] hover:decoration-accent"
+          className="text-muted underline decoration-white/20 underline-offset-[3px] hover:text-fg hover:decoration-accent"
           {...(r.source === "standard" ? { target: "_blank", rel: "noreferrer" } : {})}
         >
           {r.label}
@@ -67,31 +68,105 @@ export function Refs({ items }: { items: Ref[] }) {
   );
 }
 
-/* ------------------------------------------------------------------ step lead */
+/* ------------------------------------------------------------------ step layout */
+
+/** Pieces the page owns and every step shows: heading, notices, navigation and the state panel. */
+export interface StepChrome {
+  head: ReactNode;
+  banners: ReactNode;
+  nav: ReactNode;
+  aside: ReactNode;
+}
+export const StepChromeContext = createContext<StepChrome>({ head: null, banners: null, nav: null, aside: null });
+
+/** Small uppercase monospace label. */
+export function Micro({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-subtle ${className}`}>{children}</div>;
+}
 
 /**
- * The key message of a step, shown first. `basis` says whether the step shows this project's
- * proposal or a deployed standard, so readers know what they are looking at.
+ * One step: a card with the key message first, the step's actions as a numbered checklist, a
+ * one-line provenance note and, in its footer, the basis (proposal, standard or simulation) and
+ * references. The exhibit (tables, views, scoreboard) and the technical disclosure follow it; the
+ * session state panel sits beside it on large screens.
  */
-export function Lead({ children, points, basis, refs }: { children: ReactNode; points?: ReactNode[]; basis: ReactNode; refs: Ref[] }) {
+export function Step({
+  lead,
+  points,
+  provenance,
+  basis,
+  refs,
+  actions,
+  exhibit,
+  details,
+}: {
+  lead: ReactNode;
+  points?: ReactNode[];
+  provenance?: ReactNode;
+  basis: ReactNode;
+  refs: Ref[];
+  actions?: ReactNode;
+  exhibit?: ReactNode;
+  details?: ReactNode;
+}) {
+  const c = useContext(StepChromeContext);
   return (
-    <div className="space-y-5">
-      <div className="max-w-3xl text-[15px] leading-7 text-fg/90">{children}</div>
-      {points && points.length > 0 && (
-        <ul className="max-w-3xl space-y-2 text-sm leading-6 text-muted">
-          {points.map((p, i) => (
-            <li key={i} className="grid grid-cols-[0.875rem_1fr] gap-2">
-              <span aria-hidden className="mt-[9px] h-1 w-1 rounded-full bg-accent" />
-              <span>{p}</span>
-            </li>
-          ))}
-        </ul>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+      <article className="min-w-0 rounded-2xl border border-white/[0.08] bg-surface lg:col-start-1 lg:row-start-1">
+        <div className="space-y-6 p-5 sm:p-8">
+          {c.head}
+          {c.banners}
+          <div className="max-w-[44rem] text-base leading-7 text-fg/90">{lead}</div>
+          {points && points.length > 0 && (
+            <ul className="max-w-[44rem] space-y-2 text-[14.5px] leading-6 text-muted">
+              {points.map((p, i) => (
+                <li key={i} className="grid grid-cols-[0.875rem_1fr] gap-2">
+                  <span aria-hidden className="mt-[10px] h-1 w-1 rounded-full bg-white/40" />
+                  <span>{p}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {actions && <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-ink/40">{actions}</div>}
+          {provenance && (
+            <p className="flex items-start gap-2.5 rounded-lg bg-white/[0.03] px-3.5 py-2.5 text-[13px] leading-5 text-muted" data-testid="provenance">
+              <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+              <span>{provenance}</span>
+            </p>
+          )}
+          {c.nav}
+        </div>
+        <footer className="space-y-2 border-t border-white/[0.06] px-5 py-4 sm:px-8">
+          <p className="text-[12.5px] leading-5 text-subtle">
+            <span className="mr-1.5 font-mono text-[10.5px] uppercase tracking-[0.14em]">Basis</span>
+            {basis}
+          </p>
+          <Refs items={refs} />
+        </footer>
+      </article>
+      {c.aside && <aside className="order-last min-w-0 lg:order-none lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">{c.aside}</aside>}
+      {(exhibit || details) && (
+        <div className="min-w-0 space-y-6 lg:col-start-1">
+          {exhibit}
+          {details}
+        </div>
       )}
-      <p className="max-w-3xl text-xs leading-5 text-subtle">
-        <span className="font-medium text-muted">Basis.</span> {basis}
-      </p>
-      <Refs items={refs} />
     </div>
+  );
+}
+
+/** A titled exhibit panel below the step card. */
+export function Panel({ title, aside, children, className = "", testid }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string; testid?: string }) {
+  return (
+    <section className={`overflow-hidden rounded-2xl border border-white/[0.08] bg-surface ${className}`} data-testid={testid}>
+      {(title || aside) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
+          {title && <h2 className="text-sm font-semibold text-fg">{title}</h2>}
+          {aside}
+        </div>
+      )}
+      {children}
+    </section>
   );
 }
 
@@ -152,17 +227,20 @@ export function KV({ rows }: { rows: [ReactNode, ReactNode][] }) {
   );
 }
 
-/** Collapsible technical details: addresses, hashes, sizes, compute units. */
-export function Details({ children, title = "Technical details", testid }: { children: ReactNode; title?: string; testid?: string }) {
+/** The step's technical disclosure: addresses, hashes, ciphertexts and transaction lists, with a count. */
+export function Details({ children, title = "Accounts, transactions and raw values", meta, testid }: { children: ReactNode; title?: string; meta?: ReactNode; testid?: string }) {
   return (
-    <details className="group rounded-lg border border-white/[0.08] bg-ink/40" data-testid={testid}>
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[13px] font-medium text-muted hover:text-fg">
-        <span>{title}</span>
-        <span aria-hidden className="text-subtle transition-transform group-open:rotate-90">
-          ›
+    <details className="group rounded-2xl border border-white/[0.08] bg-surface" data-testid={testid}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 hover:bg-white/[0.02]">
+        <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="text-sm font-semibold text-fg">{title}</span>
+          {meta && <span className="font-mono text-[11px] text-subtle">{meta}</span>}
+        </span>
+        <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/10 text-sm text-muted transition-transform group-open:rotate-45">
+          +
         </span>
       </summary>
-      <div className="space-y-4 border-t border-white/[0.08] px-4 py-4">{children}</div>
+      <div className="space-y-4 border-t border-white/[0.06] px-5 py-5">{children}</div>
     </details>
   );
 }
@@ -262,27 +340,23 @@ export function Action({
 }) {
   const marker =
     state === "done" || state === "rerun" ? (
-      <span className="grid h-6 w-6 place-items-center rounded-full bg-ok/15 text-xs text-ok" aria-label="Done">
+      <span className="grid h-6 w-6 place-items-center rounded-full bg-ok/15 text-xs text-ok" role="img" aria-label="Done">
         ✓
       </span>
     ) : state === "locked" ? (
-      <span className="grid h-6 w-6 place-items-center rounded-full border border-white/12 text-subtle" aria-label="Locked">
+      <span className="grid h-6 w-6 place-items-center rounded-full border border-white/12 text-subtle" role="img" aria-label="Locked">
         <LockIcon className="h-3 w-3" />
       </span>
     ) : (
       <span className={`grid h-6 w-6 place-items-center rounded-full font-mono text-[11px] font-semibold ${state === "running" || state === "next" ? "bg-accent-strong text-white" : "border border-white/15 text-subtle"}`}>{n}</span>
     );
   return (
-    <section
-      data-testid={testid}
-      data-state={state}
-      className={`grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-4 border-l-2 py-5 pl-4 pr-1 sm:pl-5 ${state === "next" || state === "running" ? "border-accent" : state === "done" || state === "rerun" ? "border-ok/40" : "border-white/[0.08]"}`}
-    >
+    <section data-testid={testid} data-state={state} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3.5 px-4 py-4 sm:px-5">
       <div className="pt-px">{marker}</div>
       <div className="min-w-0 space-y-3">
         <div>
-          <h3 className={`text-[15px] font-semibold leading-6 ${state === "locked" ? "text-muted" : "text-fg"}`}>{title}</h3>
-          {description && <div className="mt-1 max-w-3xl text-sm leading-6 text-muted">{description}</div>}
+          <h2 className={`text-[15px] font-semibold leading-6 ${state === "locked" ? "text-muted" : "text-fg"}`}>{title}</h2>
+          {description && <div className={`mt-1 text-sm leading-6 ${state === "done" ? "text-subtle" : "text-muted"}`}>{description}</div>}
         </div>
         {state === "locked" && reason && (
           <p className="flex items-center gap-1.5 text-xs text-subtle">
@@ -302,15 +376,16 @@ export function Action({
   );
 }
 
-/** A compact row of measured values for an outcome. */
-export function Metrics({ items }: { items: { label: string; value: ReactNode; sub?: ReactNode }[] }) {
+/** Stat tiles: a micro-label, a large numeral and an optional caption. */
+export function Metrics({ items, cols = 4 }: { items: { label: string; value: ReactNode; sub?: ReactNode }[]; cols?: 2 | 3 | 4 }) {
+  const grid = cols === 4 ? "sm:grid-cols-4" : cols === 3 ? "sm:grid-cols-3" : "";
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+    <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.06] ${grid}`}>
       {items.map((m) => (
-        <div key={m.label} className="min-w-0">
-          <dt className="text-[11px] font-medium uppercase tracking-[0.1em] text-subtle">{m.label}</dt>
-          <dd className="mt-1 font-mono text-[15px] text-fg">{m.value}</dd>
-          {m.sub && <dd className="mt-0.5 text-[11px] leading-4 text-subtle">{m.sub}</dd>}
+        <div key={m.label} className="min-w-0 bg-ink/80 px-4 py-3.5">
+          <dt className="font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-subtle">{m.label}</dt>
+          <dd className="mt-1.5 font-mono text-xl leading-7 text-fg sm:text-2xl">{m.value}</dd>
+          {m.sub && <dd className="mt-1 text-[11px] leading-4 text-subtle">{m.sub}</dd>}
         </div>
       ))}
     </dl>
@@ -343,10 +418,10 @@ export function WriteMetrics({ r, s }: { r: WriteOutcome; s: DemoSession }) {
     <div className="space-y-3">
       <Metrics
         items={[
-          ...(r.proofBytes ? [{ label: "Proof", value: `${fmt(r.proofBytes)} B` }] : []),
+          ...(r.proofBytes ? [{ label: "Proof", value: fmt(r.proofBytes), sub: "bytes" }] : []),
           { label: "Transactions", value: fmt(r.txCount), sub: r.txBytes ? `${fmt(r.txBytes)} bytes in total` : undefined },
           { label: "Compute units", value: fmt(r.computeUnits), sub: "final instruction, from transaction metadata" },
-          ...(r.proveMs ? [{ label: "Prove time", value: `${fmt(r.proveMs)} ms`, sub: "this browser, Web Worker" }] : []),
+          ...(r.proveMs ? [{ label: "Prove time", value: fmt(r.proveMs), sub: "ms, this browser, Web Worker" }] : []),
         ]}
       />
       <p className="text-xs text-subtle">
