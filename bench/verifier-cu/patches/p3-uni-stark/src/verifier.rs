@@ -78,6 +78,32 @@ pub fn recompose_quotient_from_chunks<SC>(
 where
     SC: StarkGenericConfig,
 {
+    // exp/pq-options (`--cfg p3_hoist_zv`): Z_j(zeta) does not depend on i, so evaluate it once
+    // per chunk domain instead of once per (i, j) pair. Same products, same result.
+    #[cfg(p3_hoist_zv)]
+    let zps = {
+        let zv: Vec<SC::Challenge> = quotient_chunks_domains
+            .iter()
+            .map(|d| d.vanishing_poly_at_point(zeta))
+            .collect();
+        quotient_chunks_domains
+            .iter()
+            .enumerate()
+            .map(|(i, domain)| {
+                quotient_chunks_domains
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, _)| *j != i)
+                    .map(|(j, other_domain)| {
+                        zv[j] * other_domain
+                            .vanishing_poly_at_point(domain.first_point())
+                            .inverse()
+                    })
+                    .product::<SC::Challenge>()
+            })
+            .collect_vec()
+    };
+    #[cfg(not(p3_hoist_zv))]
     let zps = quotient_chunks_domains
         .iter()
         .enumerate()

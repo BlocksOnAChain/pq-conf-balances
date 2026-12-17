@@ -4,7 +4,7 @@
 # untouched. Not deployed anywhere.
 [workspace]
 resolver = "2"
-members = ["program", "harness"]
+members = ["program", "harness", "harness-x"]
 
 [profile.release]
 opt-level = 3
@@ -15,3 +15,7 @@ lto = "thin"
 [patch.crates-io]
 p3-util = { path = "patches/p3-util" }
 p3-uni-stark = { path = "patches/p3-uni-stark" }
+# exp/pq-options: Keccak256Hash via sol_keccak256 only when built with --cfg p3_keccak_syscall.
+p3-keccak = { path = "patches/p3-keccak" }
+# exp/pq-options: zero-skipping columnwise_dot_product only with --cfg p3_sparse_dot.
+p3-matrix = { path = "patches/p3-matrix" }

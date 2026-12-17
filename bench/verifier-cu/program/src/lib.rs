@@ -138,7 +138,39 @@ pub type Val = BabyBear;
 pub type Challenge = BinomialExtensionField<Val, 4>;
 pub type Dft = Radix2DitParallel<Val>;
 pub type ByteHash = SolKeccak256;
+#[cfg(not(feature = "fast-leaf"))]
 pub type FieldHash = SerializingHasher<ByteHash>;
+#[cfg(feature = "fast-leaf")]
+pub type FieldHash = FastFieldHash;
+
+/// exp/pq-options: same bytes as `SerializingHasher<ByteHash>` (each BabyBear element as
+/// `into_bytes()`, i.e. its unique u32 in little-endian), but written 4 bytes at a time into a
+/// pre-sized buffer instead of collected byte by byte. Identical digests.
+#[derive(Copy, Clone, Debug)]
+pub struct FastFieldHash {
+    inner: ByteHash,
+}
+
+impl FastFieldHash {
+    pub fn new(inner: ByteHash) -> Self {
+        Self { inner }
+    }
+}
+
+impl CryptographicHasher<Val, [u8; 32]> for FastFieldHash {
+    fn hash_iter<I>(&self, input: I) -> [u8; 32]
+    where
+        I: IntoIterator<Item = Val>,
+    {
+        use p3_field::RawDataSerializable;
+        let it = input.into_iter();
+        let mut buf: Vec<u8> = Vec::with_capacity(4 * it.size_hint().0);
+        for e in it {
+            buf.extend_from_slice(&e.into_bytes());
+        }
+        self.inner.hash_slice(&buf)
+    }
+}
 pub type Compress = CompressionFunctionFromHasher<ByteHash, 2, 32>;
 pub type ValMmcs = MerkleTreeHidingMmcs<
     Val,
@@ -200,6 +232,15 @@ pub const MODE_PROBE_ALLOC: u8 = 6;
 /// Variant (D-028): like MODE_PLAIN but via `verify_with_log_quotient_chunks` with the AIR's
 /// quotient-chunk count given in data[1] (precomputed off-chain), skipping symbolic AIR evaluation.
 pub const MODE_PRECOMPUTED_DEGREE: u8 = 7;
+/// Experiment (exp/pq-options): like MODE_PRECOMPUTED_DEGREE, but the proof parameters come from
+/// the instruction data instead of DEFAULT_PARAMS: data = [8, log_q, log_blowup, grinding_bits,
+/// max_log_arity, log_final_poly_len, target_bits]. Hash stays Keccak-256 (syscall), cap 0.
+pub const MODE_PARAMS: u8 = 8;
+/// Experiment: parse the account and postcard-deserialize the proof, then stop (no verify).
+pub const MODE_DESER_ONLY: u8 = 9;
+/// Experiment: N chained Keccak-256 syscalls over 32 bytes (h = keccak(h)), N = u16 LE in
+/// data[1..3]. The core of a Winternitz (WOTS) hash-chain signature check.
+pub const MODE_HASH_CHAIN: u8 = 10;
 
 pub fn kind_from_u8(k: u8) -> Option<Kind> {
     match k {
@@ -290,13 +331,30 @@ fn maybe_scratch(accounts: &[AccountInfo]) -> ProgramResult {
 }
 
 fn process_plain(accounts: &[AccountInfo], logq: Option<usize>) -> ProgramResult {
+    process_plain_with(accounts, logq, &DEFAULT_PARAMS)
+}
+
+fn params_from(data: &[u8]) -> Result<ProofParams, ProgramError> {
+    let g = |i: usize| data.get(i).copied().map(|b| b as usize).ok_or(ProgramError::InvalidInstructionData);
+    Ok(ProofParams {
+        log_blowup: g(2)?,
+        grinding_bits: g(3)?,
+        max_log_arity: g(4)?,
+        log_final_poly_len: g(5)?,
+        cap_height: 0,
+        hash: pqcb_circuits::params::MerkleHash::Keccak256,
+        target_bits: g(6)?,
+    })
+}
+
+fn process_plain_with(accounts: &[AccountInfo], logq: Option<usize>, params: &ProofParams) -> ProgramResult {
     maybe_scratch(accounts)?;
     let acc = accounts.first().ok_or(ProgramError::NotEnoughAccountKeys)?;
     let d = acc.try_borrow_data()?;
     let (kind, pubs, proof_bytes) = parse(&d)?;
     let air = AnyAir::new(kind);
     let domain = pqcb_circuits::config::domain(kind);
-    let config = make(&DEFAULT_PARAMS, &domain, SolKeccak256 { stats: 0 });
+    let config = make(params, &domain, SolKeccak256 { stats: 0 });
     let proof: Proof<Config> = postcard::from_bytes(proof_bytes).map_err(|_| ProgramError::Custom(2))?;
     let res = match logq {
         None => dispatch_air!(&air, |a| p3_uni_stark::verify(&config, a, &proof, &pubs)),
@@ -320,6 +378,31 @@ pub fn process(_program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> P
     let mode = *data.first().ok_or(ProgramError::InvalidInstructionData)?;
     if mode == MODE_PLAIN {
         return process_plain(accounts, None);
+    }
+    if mode == MODE_HASH_CHAIN {
+        let n = u16::from_le_bytes([*data.get(1).unwrap_or(&0), *data.get(2).unwrap_or(&0)]);
+        let mut h = [7u8; 32];
+        for _ in 0..n {
+            h = solana_program::keccak::hashv(&[&h]).to_bytes();
+        }
+        msg!("vcu ok=true h0={}", h[0]);
+        return Ok(());
+    }
+    if mode == MODE_DESER_ONLY {
+        maybe_scratch(accounts)?;
+        let acc = accounts.first().ok_or(ProgramError::NotEnoughAccountKeys)?;
+        let d = acc.try_borrow_data()?;
+        let (_kind, _pubs, proof_bytes) = parse(&d)?;
+        let proof: Proof<Config> = postcard::from_bytes(proof_bytes).map_err(|_| ProgramError::Custom(2))?;
+        drop(proof);
+        heap_report();
+        msg!("vcu ok=true");
+        return Ok(());
+    }
+    if mode == MODE_PARAMS {
+        let logq = *data.get(1).ok_or(ProgramError::InvalidInstructionData)? as usize;
+        let params = params_from(data)?;
+        return process_plain_with(accounts, Some(logq), &params);
     }
     if mode == MODE_PRECOMPUTED_DEGREE {
         let logq = *data.get(1).ok_or(ProgramError::InvalidInstructionData)? as usize;
