@@ -274,12 +274,14 @@ pub fn simulate(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], grid: Gr
         let b = *budgets.get(k).or(budgets.last()).unwrap();
         steps.push(schedule(h, b as u64, 255, |_, _| Ok(())).0);
     }
+    // Cranks are step-only transactions, so they get the largest budget of the plan. A schedule
+    // that stalls before Verified (a unit that fits no budget) reports usize::MAX.
+    let crank_budget = *budgets.iter().max().unwrap();
     let mut cranks = 0;
     while h[O_STATUS] == ST_OPEN {
-        let b = *budgets.last().unwrap();
-        let ran = schedule(h, b as u64, 255, |_, _| Ok(())).0;
+        let ran = schedule(h, crank_budget as u64, 255, |_, _| Ok(())).0;
         if ran.is_empty() {
-            break;
+            return (steps, usize::MAX);
         }
         steps.push(ran);
         cranks += 1;
@@ -359,7 +361,7 @@ pub fn plan(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], base: Grid, 
             let mut budgets = alloc::vec![budget; o.len()];
             *budgets.last_mut().unwrap() = budget_last;
             let (_, cranks) = simulate(kind, n_pubs, layout, table, grid, &o, &budgets);
-            if best.as_ref().is_none_or(|p| cranks < p.cranks) {
+            if cranks != usize::MAX && best.as_ref().is_none_or(|p| cranks < p.cranks) {
                 best = Some(Plan { grid, order: o, cranks });
             }
             if cranks == 0 {
