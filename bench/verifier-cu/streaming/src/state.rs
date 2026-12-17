@@ -4,7 +4,7 @@
 //! ```text
 //!   0    magic [8] "PQCBVS01"
 //!   8    status u8          1 Open, 2 Verified, 3 Rejected
-//!   9    kind u8            2 = withdraw (the only kind this prototype verifies)
+//!   9    kind u8            0 transfer, 1 apply, 2 withdraw (pqcb buffer_kind values)
 //!   10   nb u8              input batches in the section table
 //!   11   nr u8              commit-phase rounds in the section table
 //!   12   qpf u8             queries per fold unit
@@ -22,11 +22,11 @@
 //!   104  chunk bitmap [32]  bit per chunk (max 256); a chunk is written at most once
 //!   136  section table [u32; 17] (max 16 sections + end)
 //!   204  reserved
-//!   208  pubs [u32; 64]     public values (canonical BabyBear), as withdraw.rs builds them
-//!   464  tout_len u32, 468 tout [4096]   T's outputs (postcard)
-//!   4608 ro    [32 queries][4 heights] Challenge (4 x u32)
-//!   6656 folded [8 rounds][32 queries] Challenge
-//!   10752 proof bytes [proof_len]
+//!   208  pubs [u32; 128]    public values (canonical BabyBear), as the pqcb program builds them
+//!   720  tout_len u32, 724 tout [6144]   T's outputs (postcard)
+//!   6868 reserved, 6880 ro [32 queries][4 heights] Challenge (4 x u32)
+//!   8928 folded [8 rounds][32 queries] Challenge
+//!   13024 proof bytes [proof_len]
 //! ```
 
 use p3_field::{BasedVectorSpace, PrimeCharacteristicRing, PrimeField32};
@@ -37,6 +37,8 @@ pub const MAGIC: [u8; 8] = *b"PQCBVS01";
 pub const ST_OPEN: u8 = 1;
 pub const ST_VERIFIED: u8 = 2;
 pub const ST_REJECTED: u8 = 3;
+pub const KIND_TRANSFER: u8 = 0;
+pub const KIND_APPLY: u8 = 1;
 pub const KIND_WITHDRAW: u8 = 2;
 
 pub const O_STATUS: usize = 8;
@@ -57,16 +59,16 @@ pub const O_FIRST: usize = 100;
 pub const O_BITMAP: usize = 104;
 pub const O_TABLE: usize = 136;
 pub const O_PUBS: usize = 208;
-pub const O_TOUT_LEN: usize = 464;
-pub const O_TOUT: usize = 468;
-pub const TOUT_CAP: usize = 4096;
-pub const O_RO: usize = 4608;
-pub const O_FOLDED: usize = 6656;
-pub const DATA_OFF: usize = 10752;
+pub const O_TOUT_LEN: usize = 720;
+pub const O_TOUT: usize = 724;
+pub const TOUT_CAP: usize = 6144;
+pub const O_RO: usize = 6880;
+pub const O_FOLDED: usize = 8928;
+pub const DATA_OFF: usize = 13024;
 
 pub const MAX_CHUNKS: usize = 256;
 pub const MAX_SECTIONS: usize = 16;
-pub const MAX_PUBS: usize = 64;
+pub const MAX_PUBS: usize = 128;
 pub const MAX_NQ: usize = 32;
 pub const MAX_H: usize = 4;
 pub const MAX_NB: usize = 4;
@@ -86,6 +88,7 @@ const _: () = assert!(O_TOUT + TOUT_CAP <= O_RO);
 const _: () = assert!(O_RO + MAX_NQ * MAX_H * 16 <= O_FOLDED);
 const _: () = assert!(O_FOLDED + MAX_NR * MAX_NQ * 16 <= DATA_OFF);
 const _: () = assert!(O_TABLE + 4 * (MAX_SECTIONS + 1) <= O_PUBS);
+const _: () = assert!(O_PUBS + 4 * MAX_PUBS <= O_TOUT_LEN);
 
 pub fn rd_u16(d: &[u8], o: usize) -> u16 {
     u16::from_le_bytes([d[o], d[o + 1]])

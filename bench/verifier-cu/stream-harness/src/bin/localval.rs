@@ -10,7 +10,7 @@ use base64::Engine;
 use pqcb_stream_verifier::processor::{IX_INIT, IX_WRITE_STEP};
 use pqcb_stream_verifier::sections;
 use pqcb_stream_verifier::state::*;
-use pqcb_stream_verifier::testkit::{init_payload, plan_order, step_payload, withdraw_proof, Rng, BUDGET, QPF};
+use pqcb_stream_verifier::testkit::{init_payload, plan_order, step_payload, proof_of, Rng, BUDGET, QPF};
 use serde_json::{json, Value};
 use solana_address::Address;
 use solana_instruction::{AccountMeta, Instruction};
@@ -131,7 +131,7 @@ fn main() {
     };
     let mut runs = vec![];
     for pi in 0..n {
-        let (proof, pubs) = withdraw_proof(&mut rng);
+        let (proof, pubs) = proof_of(std::env::var("SV_KIND").ok().and_then(|v| v.parse().ok()).unwrap_or(2), &mut rng);
         let session = Keypair::new();
         let bh = blockhash();
         // Largest legacy chunk.

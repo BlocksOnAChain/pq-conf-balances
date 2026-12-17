@@ -8,6 +8,8 @@ use alloc::vec::Vec;
 use p3_field::{PrimeCharacteristicRing, PrimeField32};
 use pqcb_circuits::common::{Digest, Rand};
 use pqcb_circuits::params::DEFAULT_PARAMS;
+use pqcb_circuits::apply::{self, ApplyWitness, Note};
+use pqcb_circuits::transfer::{self, TransferWitness};
 use pqcb_circuits::withdraw::{self, WithdrawWitness};
 use pqcb_circuits::{prove_kind, verify_kind, Kind, F};
 
@@ -41,6 +43,10 @@ impl Rng {
 /// A real withdraw proof (D-011 default parameters) from the kit's prover, and its public values.
 pub fn withdraw_proof(rng: &mut Rng) -> (Vec<u8>, Vec<F>) {
     let ctx: Digest = rng.rand();
+    withdraw_proof_ctx(rng, ctx)
+}
+
+fn withdraw_proof_ctx(rng: &mut Rng, ctx: Digest) -> (Vec<u8>, Vec<F>) {
     let b = 1_000_000 + rng.below(1_000_000) as u64;
     let v = 1 + rng.below(b as usize) as u64;
     let w = WithdrawWitness { sk: rng.rand(), b, r: rng.rand(), v, r_new: rng.rand() };
@@ -53,10 +59,63 @@ pub fn withdraw_proof(rng: &mut Rng) -> (Vec<u8>, Vec<F>) {
     (proof, pubs)
 }
 
+/// Session kind byte from the number of public values (withdraw 36, transfer 60, apply 100;
+/// the test helpers below use it so one code path serves the three circuits).
+pub fn kind_of_pubs(n: usize) -> u8 {
+    match n {
+        n if n == transfer::N_PUB => KIND_TRANSFER,
+        n if n == apply::N_PUB => KIND_APPLY,
+        _ => KIND_WITHDRAW,
+    }
+}
+
+fn seed_of(rng: &mut Rng) -> [u8; 32] {
+    let mut seed = [0u8; 32];
+    for (i, s) in seed.iter_mut().enumerate() {
+        *s = (rng.next() >> (i % 8)) as u8;
+    }
+    seed
+}
+
+/// A real proof of `kind` (D-011 default parameters) from the kit's prover, and its public
+/// values. Witnesses are random but honest; apply mixes openable notes, a skipped note and a
+/// deposit, like the circuit tests.
+pub fn proof_of(kind: u8, rng: &mut Rng) -> (Vec<u8>, Vec<F>) {
+    let ctx: Digest = rng.rand();
+    match kind {
+        KIND_TRANSFER => {
+            let b = 1_000_000 + rng.below(1_000_000) as u64;
+            let v = 1 + rng.below(b as usize) as u64;
+            let w = TransferWitness { sk: rng.rand(), b, r: rng.rand(), v, r_new: rng.rand(), r_o: rng.rand(), k_a: rng.rand() };
+            let (trace, pubs) = transfer::honest_trace(&transfer::machine(), &w, ctx);
+            (prove_kind(Kind::Transfer, &DEFAULT_PARAMS, trace, &pubs, seed_of(rng)), pubs)
+        }
+        KIND_APPLY => {
+            let n = 1 + rng.below(8);
+            let notes = (0..n)
+                .map(|i| {
+                    let r = rng.rand();
+                    if i == 1 {
+                        (pqcb_circuits::common::commit_note(rng.next() % 1000, &r), None)
+                    } else {
+                        let v = 1 + rng.below(100_000) as u64;
+                        (pqcb_circuits::common::commit_note(v, &r), Some(Note { v, r }))
+                    }
+                })
+                .collect();
+            let w = ApplyWitness { sk: rng.rand(), b: rng.below(1_000_000) as u64, r: rng.rand(), r_new: rng.rand(), notes, deposit: rng.below(5_000) as u64 };
+            let (trace, pubs) = apply::honest_trace(&apply::machine(), &w, ctx);
+            (prove_kind(Kind::Apply, &DEFAULT_PARAMS, trace, &pubs, seed_of(rng)), pubs)
+        }
+        _ => withdraw_proof_ctx(rng, ctx),
+    }
+}
+
 /// The reference: exactly what the kit runs (`pqcb_circuits::verify_kind`, i.e.
-/// `postcard::from_bytes` + `p3_uni_stark::verify`).
+/// `postcard::from_bytes` + `p3_uni_stark::verify`), for the kind implied by `pubs.len()`.
 pub fn reference(proof: &[u8], pubs: &[F]) -> bool {
-    verify_kind(Kind::Withdraw, &DEFAULT_PARAMS, proof, pubs).is_ok()
+    let k = crate::processor::circuit_kind(kind_of_pubs(pubs.len())).unwrap();
+    verify_kind(k, &DEFAULT_PARAMS, proof, pubs).is_ok()
 }
 
 pub const CHUNK: usize = 3_800;
@@ -65,7 +124,7 @@ pub const QPF: u8 = 6;
 /// Init instruction payload (after the tag byte).
 pub fn init_payload(proof: &[u8], pubs: &[F], layout: Layout, table: &[u32], grid: Grid, qpf: u8) -> Vec<u8> {
     let mut d = Vec::new();
-    d.push(KIND_WITHDRAW);
+    d.push(kind_of_pubs(pubs.len()));
     d.extend_from_slice(&(grid.cs as u32).to_le_bytes());
     d.extend_from_slice(&(grid.first as u32).to_le_bytes());
     d.extend_from_slice(&(proof.len() as u32).to_le_bytes());
@@ -145,7 +204,7 @@ pub fn run_native_with(
         return (Outcome::InitRefused, Vec::new(), 0);
     }
     let ranges = grid.ranges();
-    let cfg = crate::processor::cfg();
+    let cfg = crate::processor::cfg_for(kind_of_pubs(pubs.len()));
     let mut reps = Vec::new();
     for &i in order {
         let (a, b) = ranges[i];

@@ -3,7 +3,19 @@
 //!   flow  [n]   : full uploads under real limits (1.4M CU, 256 KiB heap), several chunk orders
 use pqcb_stream_harness::*;
 use pqcb_stream_verifier::state::*;
-use pqcb_stream_verifier::testkit::{chunk_ranges, plan_order, uniform, withdraw_proof, Rng, BUDGET, CHUNK, QPF};
+use pqcb_stream_verifier::testkit::{chunk_ranges, plan_order, proof_of, uniform, Rng, BUDGET, CHUNK, QPF};
+
+/// SV_KIND: 0 transfer, 1 apply, 2 withdraw (default). Output files get a suffix for 0 and 1.
+fn kind() -> u8 {
+    std::env::var("SV_KIND").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
+}
+fn out_name(base: &str) -> String {
+    match kind() {
+        0 => base.replace(".json", "-transfer.json"),
+        1 => base.replace(".json", "-apply.json"),
+        _ => base.to_string(),
+    }
+}
 use serde_json::json;
 use solana_signer::Signer;
 
@@ -17,7 +29,7 @@ fn main() {
         "units" => {
             let mut rows = vec![];
             for pi in 0..n {
-                let (proof, pubs) = withdraw_proof(&mut rng);
+                let (proof, pubs) = proof_of(kind(), &mut rng);
                 let mut env = Env::with_budget_override(Some(10_000_000));
                 let auth = env.new_signer();
                 let session = solana_keypair::Keypair::new();
@@ -45,12 +57,12 @@ fn main() {
                 rows.push(json!({"proof": pi, "proof_bytes": proof.len(), "section_table": tbl, "write_only_cu": write_cu}));
             }
             let out = json!({"what": "streaming verifier, one unit per transaction, CU cap raised to 10M (measurement only), devnet feature set, SBPF v3", "qpf": qpf, "rows": rows});
-            std::fs::write(root().join("exp-results/streaming-units.json"), serde_json::to_string_pretty(&out).unwrap()).unwrap();
+            std::fs::write(root().join("exp-results").join(out_name("streaming-units.json")), serde_json::to_string_pretty(&out).unwrap()).unwrap();
         }
         "profile" => {
             // profile <unit-name>: histogram of that unit's transaction (CU cap 10M).
             let target = args.get(2).cloned().unwrap_or("M2".into());
-            let (proof, pubs) = withdraw_proof(&mut rng);
+            let (proof, pubs) = proof_of(kind(), &mut rng);
             let prof = std::sync::Arc::new(Profiler::default());
             let mut env = Env::build(Some(10_000_000), Some(prof.clone()));
             let auth = env.new_signer();
@@ -73,7 +85,7 @@ fn main() {
                     for (pc, c) in h.iter().enumerate() {
                         if *c > 0 { s.push_str(&format!("{pc} {c}\n")); }
                     }
-                    let path = root().join(format!("exp-results/streaming-profile-{target}.hist"));
+                    let path = root().join(format!("exp-results/streaming-profile-{}{target}.hist", ["transfer-", "apply-", ""][kind() as usize]));
                     std::fs::write(&path, s).unwrap();
                     eprintln!("unit {target} cu {} -> {}", o.cu, path.display());
                     break;
@@ -86,7 +98,7 @@ fn main() {
             let mut flows = vec![];
             let mut summary: std::collections::BTreeMap<String, Vec<usize>> = Default::default();
             for pi in 0..n {
-                let (proof, pubs) = withdraw_proof(&mut rng);
+                let (proof, pubs) = proof_of(kind(), &mut rng);
                 let g0 = uniform(proof.len(), CHUNK);
                 let nchunks = g0.n_chunks();
                 let gmax = Env::new().max_grid(&proof, &pubs, qpf);
@@ -134,7 +146,7 @@ fn main() {
                 eprintln!("{k:16} txs min {} max {} (n={})", v.iter().min().unwrap(), v.iter().max().unwrap(), v.len());
             }
             let out = json!({"what": "streaming verifier full flows, real limits (v1 tx: 1.4M CU, 256 KiB heap), devnet feature set, SBPF v3, LiteSVM 0.18.4", "chunk_bytes": CHUNK, "qpf": qpf, "budget": budget, "summary_txs": summary, "flows": flows});
-            let name = std::env::var("SV_OUT").unwrap_or("streaming-flows.json".into());
+            let name = std::env::var("SV_OUT").unwrap_or(out_name("streaming-flows.json"));
             std::fs::write(root().join("exp-results").join(name), serde_json::to_string_pretty(&out).unwrap()).unwrap();
         }
         _ => panic!("unknown command"),
