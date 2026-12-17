@@ -8,14 +8,14 @@
 
 | Import | Contents |
 | --- | --- |
-| `@pqcb/sdk` | `createPqcbClient`, `createAuditor`, instruction builders, account decoders, `parseEvents`, attestor clients, attack-lab helpers, constants |
+| `@pqcb/sdk` | `createPqcbClient`, `createAuditor`, instruction builders, account decoders, `parseEvents`, verify-session helpers (`stream.ts`), attack-lab helpers, constants |
 | `@pqcb/sdk/node` | `loadNodeCore()` (WASM core for Node), `fileStore(path)` |
 | `@pqcb/sdk/wasm/web` | The browser WASM build used by the Web Worker prover |
 
 ## Client
 
 ```ts
-const client = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer, attestor, store?, prover?, auditorPublicKey? });
+const client = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer, verifierProgram, store?, prover?, auditorPublicKey? });
 ```
 
 | Method | Returns |
@@ -31,7 +31,7 @@ const client = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer,
 | `pendingNotes(account)` | decrypted pending notes |
 | `freeze({ freezeAuthority, mintConfig, account, freeze })` | `{ signature, computeUnits }` |
 
-A write result is `{ signature, signatures, proofBytes, txCount, txBytes, computeUnits, proveMs }`: every write reports its measured values. Failed sends throw `PqcbTxError` with `errorName` (see [Errors](/docs/reference/errors/)).
+A write result is `{ signature, signatures, proofBytes, txCount, txBytes, computeUnits, proveMs }`, plus `verify` (verifier transaction count, largest CU, whether the state change was folded into the last one) for proof-bearing writes: every write reports its measured values. Failed sends throw `PqcbTxError` with `errorName` (see [Errors](/docs/reference/errors/)).
 
 ## Auditor
 

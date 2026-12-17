@@ -19,9 +19,9 @@ Before the first transfer to a recipient, the SDK opens a **channel**: an ML-KEM
 | 0 | mint_config | | | |
 | 1 | sender account | ✓ | | C ← C_new |
 | 2 | recipient account | ✓ | | P ← keccak(P ‖ cm), pending_count += 1 |
-| 3 | proof buffer | ✓ | | Kind TRANSFER |
-| 4 | payer | ✓ | | Receives the buffer rent |
-| 5 | instructions sysvar | | | |
+| 3 | verify session | ✓ | | Owned by `MintConfig.verifier`, Verified for kind TRANSFER and these public values; consumed (closed) here |
+| 4 | session authority | ✓ | ✓ | Must match the session's authority; receives the session rent |
+| 5 | verifier program | | | Must equal `MintConfig.verifier` |
 
 Data: `c_old [32] | c_new [32] | cm [32] | ct_aud [48] | recipient [32] | payload_len u16 | payload`. The payload is the sealed note (60 bytes). No owner signature is needed: the proof of knowledge of sk is the authorisation.
 
@@ -29,7 +29,7 @@ Data: `c_old [32] | c_new [32] | cm [32] | ct_aud [48] | recipient [32] | payloa
 
 {{tabs:transfer}}
 
-`onProgress` reports `prove`, `attest`, `upload` (with each chunk's signature), `submit` and `done`. Proving runs in a Web Worker in the browser and never leaves the device.
+The proof is verified on-chain in a verify session before the transfer runs (see [Proof system](/docs/concepts/proof-system/)); when it fits, `Transfer` rides in the same transaction as the last proof chunk. `onProgress` reports `prepare`, `prove`, `upload` (with each verifier transaction's signature), `submit` and `done`. Proving runs in a Web Worker in the browser and never leaves the device.
 
 ## On-chain vs private
 
@@ -47,7 +47,7 @@ The first transfer to a new recipient also sends the channel-opening transaction
 
 | Error | When |
 | --- | --- |
-| `InvalidAccount` | Sender and recipient are the same account |
+| `InvalidAccount` | Sender and recipient are the same account; or the verifier program is not `MintConfig.verifier`, or the session is not owned by it |
 | `AccountFrozen` | Either account is frozen |
 | `NotApproved` | Either account is not approved (pools with `requires_approval`) |
 | `ConfidentialCreditsDisabled` | The recipient disabled incoming confidential transfers |
@@ -56,8 +56,8 @@ The first transfer to a new recipient also sends the channel-opening transaction
 | `WrongRecipient` | The proof was made for a different recipient |
 | `PendingFull` | The recipient already has 8 pending notes |
 | `InvalidCommitment` | A commitment or ciphertext word is not canonical |
-| `BufferIncomplete` | The proof buffer is not fully written |
-| `ProofInvalid` | The attestation does not match the proof and public inputs |
+| `Unauthorized` | The session authority did not sign |
+| `ProofInvalid` | The session is not Verified, or was verified for another kind, other public values or another authority |
 
 Replay, redirect and tampered-proof attempts are part of the [attack lab](/demo?scene=7).
 

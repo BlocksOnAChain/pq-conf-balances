@@ -22,7 +22,7 @@
 | `pqcb demo forge` | Test-only build: a forged balance must be flagged by the auditor (localnet only: the test build is not deployed to devnet) |
 | `pqcb reconcile` | Supply check for the demo pool |
 
-State lives in `.pqcb/` (git-ignored): `cli.json` (`cli-devnet.json` on devnet) for the CLI pool and named accounts, `wallets-cli.json` (`wallets-cli-devnet.json`) for seeds and openings, `localnet.json` / `devnet.json` for the demo's attestor key and auditor shares. These keys exist only for the demo and hold nothing of value.
+State lives in `.pqcb/` (git-ignored): `cli.json` (`cli-devnet.json` on devnet) for the CLI pool and named accounts, `wallets-cli.json` (`wallets-cli-devnet.json`) for seeds and openings, `localnet.json` / `devnet.json` for the demo's verifier program id and auditor shares. These keys exist only for the demo and hold nothing of value.
 
 ## Amounts
 

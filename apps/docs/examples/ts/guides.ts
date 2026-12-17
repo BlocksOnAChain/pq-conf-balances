@@ -47,7 +47,7 @@ export async function applyPending({ client }: Ctx, account: AccountHandle) {
   const notes = await client.pendingNotes(account); // decrypted locally from on-chain events
   const r = await client.applyPending({
     account,
-    onProgress: (stage, pct) => console.log(stage, pct), // prove → attest → upload → submit
+    onProgress: (stage, pct) => console.log(stage, pct), // prepare → prove → upload (verify on-chain) → submit
   });
   console.log(`credited ${r.credited}, proof ${r.proofBytes} B, ${r.txCount} txs, ${r.computeUnits} CU`);
   // docs:apply:end

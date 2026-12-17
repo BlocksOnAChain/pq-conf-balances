@@ -27,8 +27,8 @@ function Source() {
     <p className="source">
       Source: <code>bench/results.json</code> · generated {R.generated_at} · commit <code>{R.commit}</code> · cluster {R.cluster}
       {R.e2e_localnet ? ` · localnet e2e ${R.e2e_localnet.generated_at}` : ""}
-      {R.e2e_devnet_v1 ? ` · devnet e2e ${R.e2e_devnet_v1.generated_at} (program ${R.e2e_devnet_v1.program_id})` : ""}. Compute units are for the final instruction and cover the{" "}
-      <strong>off-chain attestation check</strong> (Verification: off-chain attestation, demo only), not an on-chain STARK verifier.
+      {R.e2e_devnet_v1 ? ` · devnet e2e ${R.e2e_devnet_v1.generated_at} (program ${R.e2e_devnet_v1.program_id})` : ""}. Localnet compute units of proof-bearing instructions are the largest CU of one transaction of the{" "}
+      <strong>on-chain streaming verifier</strong> (Verification: on-chain Plonky3 verifier (split across transactions)). Devnet rows were measured before on-chain verification and cover the earlier off-chain attestation check.
     </p>
   );
 }
@@ -49,9 +49,9 @@ export function Cost({ step }: { step: string }) {
         <table>
           <tbody>
             <tr><th>Proof size</th><td>{fmt(i.proof_bytes)} bytes</td></tr>
-            <tr><th>Transactions (1,232-byte legacy)</th><td>{fmt(i.tx_count)} (buffer create + init, chunk writes, final instruction)</td></tr>
+            <tr><th>Transactions (1,232-byte legacy)</th><td>{fmt(i.tx_count)} (verify session create + Init, one WriteStep per chunk; the instruction rides in the last one when it fits)</td></tr>
             <tr><th>Bytes on the wire</th><td>{fmt(i.total_tx_bytes)}</td></tr>
-            <tr><th>Compute units (final instruction)</th><td>{fmt(i.verify_cu)}</td></tr>
+            <tr><th>Compute units (largest verifier transaction)</th><td>{fmt(i.verify_cu)}</td></tr>
             <tr><th>Chunk write</th><td>{fmt(R.onchain.cu.WriteProofChunk)} CU each, {fmt(R.onchain.chunk_bytes)} bytes of proof per transaction</td></tr>
             <tr><th>Prove time</th><td>{fmt(i.prove_ms_native)} ms native · {fmt(i.prove_ms_wasm)} ms in the browser (WASM, one thread)</td></tr>
             {R.instructions_devnet_v1?.[k] && (

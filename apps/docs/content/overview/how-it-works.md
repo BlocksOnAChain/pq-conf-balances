@@ -25,18 +25,19 @@ flowchart LR
 sequenceDiagram
   participant S as Sender wallet
   participant P as Prover (WASM worker)
-  participant A as Attestor (demo fallback)
+  participant V as Verifier program
   participant Prog as pqcb program
   participant R as Recipient wallet
   participant Au as Auditor
   S->>P: sk, (b, r), v, r', r_o, k_a, ctx
   P-->>S: proof, public inputs (C_old, C_new, K, cm, A, ct_aud, ctx)
-  S->>Prog: create + init proof buffer, write chunks
-  S->>A: proof + public inputs
-  A-->>S: Ed25519 signature over keccak(proof) and public inputs
-  S->>Prog: [Ed25519 ix, Transfer(C_old, C_new, cm, ct_aud, recipient, sealed note)]
+  S->>V: create verify session, Init (proof hash, public inputs, chunk 0)
+  S->>V: WriteStep per chunk, each runs the verification steps that are ready
+  V->>V: all checks pass: session Verified
+  S->>Prog: Transfer(C_old, C_new, cm, ct_aud, recipient, sealed note), in the last chunk's transaction when it fits
   Prog->>Prog: checks: frozen, approval, epoch, C_old == C, recipient binding, pending < 8
-  Prog->>Prog: rebuild public inputs from its own state, check attestation
+  Prog->>Prog: rebuild public inputs from its own state, check the session is Verified for them
+  Prog->>V: Consume (closes the session, single use)
   Prog-->>R: event Transferred (cm, pending index, sealed note)
   Prog-->>Au: event Transferred (ct_aud)
   R->>R: ratchet channel key, open note (v, r_o), check H(v, r_o) == cm

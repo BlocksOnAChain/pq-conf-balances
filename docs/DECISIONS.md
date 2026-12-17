@@ -695,3 +695,62 @@ measurement files under `bench/verifier-cu/exp-results/`.
   Also not done:
   - blowup 128;
   - the transfer and apply circuits.
+
+## D-032 — On-chain STARK verification replaces the attestation (exp/onchain-verify, step 2)
+
+Supersedes D-013 on this branch. The pqcb program no longer trusts an attestor key: every
+transfer, apply and withdraw proof is verified on-chain by the streaming Plonky3 verifier of
+D-031, now extended to all three circuits. Localnet / LiteSVM only; nothing is deployed to
+devnet (the devnet keys in bench/results.json still describe the attestation build on main).
+
+- **Two programs.** `bench/verifier-cu/streaming` builds the verifier program
+  (`scripts/build-verifier.sh`: SBPF v0 into `target/deploy-verifier` for localnet, `--arch v3`
+  with platform-tools v1.54 into `target/deploy-verifier-devnet` from `build:program:devnet`).
+  `scripts/localnet.sh` preloads it. The client opens a session account owned by the verifier,
+  sends Init (chunk 0, proof hash, section table, public values) and WriteStep transactions;
+  each step writes one chunk and runs the verification units that are ready within its CU
+  budget. The session becomes Verified only when every `p3_uni_stark::verify` check passed.
+- **pqcb consumes the session.** `verifier::consume_session` (programs/pqcb/src/verifier/mod.rs)
+  checks: verifier program == `MintConfig.verifier` and executable, session owned by it,
+  status Verified, same circuit kind, same public values (built from on-chain state exactly as
+  before), session authority == the transaction signer. Then it CPIs Consume, which closes the
+  session, so a session is single use. All earlier checks (stale commitment, cap, rate limit,
+  freeze, pending chain, recipient/mint binding) are unchanged and run first. The public values
+  include the ctx digest, which binds the program id, so a session verified for one program
+  cannot be consumed by another.
+- **Trust.** `MintConfig.attestor` became `MintConfig.verifier` (same 32 bytes in
+  InitializeMint). The issuer chooses the verifier program at mint creation; a production
+  build would hardcode it. The verifier is a port of Plonky3 0.8.0 with the semantics-preserving
+  patches listed in D-030/D-031; it is not audited.
+- **Folding.** The SDK plans the upload (`sdk/src/stream.ts`, a port of `testkit::plan`,
+  checked against a Rust fixture) and, when the plan allows it, puts the pqcb instruction in
+  the same transaction as the last chunk ("folded"). The last chunk is the grid's short chunk,
+  sized to leave room for the pqcb instruction.
+- **Label (deviation from SPEC §10).** SPEC fallback 1 is "split across 2 transactions"; the
+  measured cost (D-030) needs many. The label is "Verification: on-chain Plonky3 verifier
+  (split across transactions)" (`VERIFICATION_LABEL`), and the old "off-chain attestation"
+  label is gone from the UI.
+- **Interfaces.** Removed: the attestor service endpoint `/attest`, `attestationMessage` (WASM),
+  the Ed25519 / instructions-sysvar path, `sdk/src/attestor.ts`. Added: WASM `proofSections`
+  (from the new `circuits::sections`, cross-checked against the verifier's decoder), SDK
+  `verifyAndSubmit`, `verifierProgram` config. Proof format and prover unchanged.
+- **Validators.** The kit's Agave 3.1.14 cannot load SBPF v3 or accept v1 transactions, so the
+  default localnet runs the v0 build with legacy 1,232-byte transactions (`e2e_localnet`). The
+  v3 build with v1 4,096-byte transactions was run on an in-kit Agave 4.4.2
+  solana-test-validator (`e2e_localnet_v1`, `instructions_localnet_v1`). LiteSVM numbers for v3
+  are in `bench/verifier-cu/exp-results/streaming-flows-*.json`.
+- **Numbers** (bench/results.json, written by `pqcb demo e2e` and programs/pqcb/tests/flow.rs):
+  see `e2e_localnet`, `e2e_localnet_v1`, `instructions`, `instructions_localnet_v1`, `onchain`.
+
+## D-033 — Planner stall bug, localnet ports (step 2 tooling)
+
+- **Planner bug found in the localnet e2e.** `testkit::simulate` (and its TS port) counted a
+  schedule that stalls before Verified (a unit that fits no remaining budget) as "0 cranks".
+  The apply proof's tail section sits in the last chunk, so a folded plan that sent that chunk
+  last could never run T: the session stayed Open and the pqcb instruction failed with
+  ProofInvalid (the program behaved correctly). Fix: cranks get the plan's largest budget, a
+  stall returns `usize::MAX` / `Infinity`, and the planner never picks such a plan. Regression
+  test in `sdk/test/stream.test.mjs`; the fixture was regenerated.
+- **Ports.** Another local validator used 8899 during this work, so `scripts/localnet.sh` now
+  honours `RPC_PORT`, `FAUCET_PORT`, `GOSSIP_PORT`, `DYNAMIC_PORT_RANGE` (defaults unchanged), and
+  `apps/docs/examples/ts/setup.ts` honours `PQCB_RPC` / `PQCB_WS` like the CLI.

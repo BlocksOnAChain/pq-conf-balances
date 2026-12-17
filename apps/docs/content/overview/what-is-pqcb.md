@@ -21,7 +21,7 @@ It keeps the account model and the five-step flow of Token-2022 Confidential Tra
 
 - It hides **amounts and balances**, not who sends to whom. Sender and recipient accounts are public, as in Token-2022.
 - It is **not audited**, not deployed to mainnet, and not official Solana documentation. See [Status](/docs/security/status/).
-- In the demo (localnet and devnet), proofs are checked by an **off-chain attestation** (Verification: off-chain attestation, demo only). See [Known limitations](/docs/security/known-limitations/).
+- Proofs are checked by an **unaudited on-chain verifier program**, split across transactions (Verification: on-chain Plonky3 verifier (split across transactions)). See [Known limitations](/docs/security/known-limitations/).
 
 ## Where to go next
 
