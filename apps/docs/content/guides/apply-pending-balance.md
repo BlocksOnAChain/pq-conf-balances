@@ -12,14 +12,13 @@ The proof shows: knowledge of sk with H(sk) = K; C_old = H(b, r); each note the 
 | --- | --- | --- | --- | --- |
 | 0 | mint_config | | | |
 | 1 | account | ✓ | | |
-| 2 | proof buffer | ✓ | | Kind APPLY; closed, rent back to its payer |
-| 3 | payer | ✓ | | Receives the buffer rent |
-| 4 | instructions sysvar | | | For the attestation check |
+| 2 | verify session | ✓ | | Owned by `MintConfig.verifier`, Verified for kind APPLY and these public values; consumed (closed) here |
+| 3 | session authority | ✓ | ✓ | Must match the session's authority; receives the session rent |
+| 4 | verifier program | | | Must equal `MintConfig.verifier` |
 
 Data: `c_old [32] | c_new [32] | n u8 | cm_1..cm_n [n × 32]`.
 
-> [!FALLBACK]
-> In the demo (localnet and devnet) the instruction must follow an Ed25519 instruction carrying the attestor's signature (Verification: off-chain attestation, demo only).
+The proof is verified on-chain in the verify session first (Verification: on-chain Plonky3 verifier (split across transactions)); see [Proof system](/docs/concepts/proof-system/).
 
 ## Code
 
@@ -43,8 +42,9 @@ Data: `c_old [32] | c_new [32] | n u8 | cm_1..cm_n [n × 32]`.
 | `StaleCommitment` | c_old is not the current C (another update landed first) |
 | `InvalidInstruction` | n does not equal the pending count, or n > 8 |
 | `InvalidCommitment` | The cm list does not reproduce P, or a value is not canonical |
-| `BufferIncomplete` | The proof buffer is not fully written |
-| `ProofInvalid` | The attestation does not match the proof and public inputs |
+| `InvalidAccount` | The verifier program is not `MintConfig.verifier`, or the session is not owned by it |
+| `Unauthorized` | The session authority did not sign |
+| `ProofInvalid` | The session is not Verified, or was verified for another kind, other public values or another authority |
 
 ## Next step
 

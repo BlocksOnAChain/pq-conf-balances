@@ -15,13 +15,13 @@
 | Property | Rests on |
 | --- | --- |
 | Amounts hidden | Poseidon2 commitments with random r; ML-KEM-768 **or** X25519 (hybrid); AES-256-GCM |
-| No inflation | STARK soundness (Keccak-256 and Poseidon2), 64-bit range checks; the W ≤ D cap holds unconditionally |
+| No inflation | STARK soundness (Keccak-256 and Poseidon2), 64-bit range checks, a correct verifier program at `MintConfig.verifier`; the W ≤ D cap holds unconditionally |
 | Only the owner spends | Poseidon2 preimage resistance (K = H(sk)) |
 | Auditor sees true amounts | The transfer proof binds ct_aud to cm; auditor key shares are held honestly |
 | Program integrity | Program authority; on localnet a classical keypair |
+| Proof verification | The verifier program named in `MintConfig.verifier`, set at `InitializeMint` (a production deployment should fix it in the program; not done here). It is an unaudited port of the Plonky3 0.8.0 verifier with patches that do not change verification semantics; on devnet it needs an SBPF v3 build and v1 transactions and is not deployed yet. See [Known limitations](/docs/security/known-limitations/) |
 
 ## Out of scope
 
 - Hiding the sender or recipient (see the research paper's shielded-pool discussion).
 - The security of Solana consensus itself.
-- The **demo's trusted attestor**: on localnet an attestor signs that proofs verify. It could approve false state transitions; the cap and rate limit still bound what leaves the vault. See [Known limitations](/docs/security/known-limitations/).

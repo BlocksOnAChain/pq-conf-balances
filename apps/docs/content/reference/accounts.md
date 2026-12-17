@@ -21,7 +21,7 @@ Layouts are in `programs/pqcb/src/state.rs`; the SDK decoders are `decodeMintCon
 | requires_approval | u8 | New accounts need ApproveAccount |
 | bump | u8 | |
 | authority | Pubkey | Can UpdateMint and ApproveAccount |
-| attestor | Pubkey | Ed25519 key of the attestation service (localnet fallback) |
+| verifier | Pubkey | Program id of the streaming verifier whose Verified sessions the pool accepts; set at InitializeMint |
 | vault_bump | u8 | |
 | decimals | u8 | Of the underlying mint |
 
@@ -45,4 +45,4 @@ Layouts are in `programs/pqcb/src/state.rs`; the SDK decoders are `decodeMintCon
 
 ## Proof buffer (`"pqcbPBUF"`)
 
-Header (49 bytes): discriminator · payer Pubkey · kind u8 · expected_len u32 · written_len u32, followed by the data.
+Header (49 bytes): discriminator · payer Pubkey · kind u8 · expected_len u32 · written_len u32, followed by the data. Used for viewing keys and channel payloads; proofs go into verify sessions owned by the verifier program (`"PQCBVS01"`, layout in `bench/verifier-cu/streaming/src/state.rs`).

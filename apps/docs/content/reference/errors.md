@@ -7,8 +7,8 @@
 | Name | Meaning |
 | --- | --- |
 | `StaleCommitment` | The instruction's c_old is not the account's current C: a replay, or another update landed first. Re-read and re-prove. |
-| `ProofInvalid` | The attestation does not cover this proof and these public inputs (localnet fallback). |
-| `BufferIncomplete` | The proof buffer has fewer bytes written than declared. |
+| `ProofInvalid` | The verify session is not Verified, or was verified for another circuit kind, other public values or another authority. |
+| `BufferIncomplete` | A buffer (viewing keys or channel payload) has fewer bytes written than declared. |
 | `WrongMint` | An account belongs to a different pool or mint. |
 | `WrongRecipient` | The proof was made for a different recipient (or destination). |
 | `CapExceeded` | A withdrawal would make W exceed D. |

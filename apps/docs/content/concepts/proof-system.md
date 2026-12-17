@@ -22,13 +22,15 @@ Amounts are four 16-bit limbs; subtraction uses a borrow chain whose final borro
 
 ## Verification on Solana
 
-The target is the Plonky3 verifier compiled for the Solana runtime, in one transaction or split across two using the proof buffer. That port has not been built, and its compute cost is **unmeasured**. The demo (localnet and devnet) therefore uses the SPEC's last fallback: **Verification: off-chain attestation (demo only)**. An attestor runs the full verifier and signs
+**Verification: on-chain Plonky3 verifier (split across transactions).** A second program, the streaming verifier (`bench/verifier-cu/streaming`, built by `scripts/build-verifier.sh`), runs the Plonky3 0.8.0 verifier logic on-chain. A proof does not fit one transaction, so the verifier works on a **verify session**, an account the client creates with the verifier as owner:
 
-```
-keccak("pqcb/attest/v1" ‖ program ‖ kind ‖ keccak(proof) ‖ public inputs)
-```
+1. `Init` records the circuit kind, the proof's Keccak hash, its section table and the public values, and can carry the first proof chunk.
+2. Each `WriteStep` transaction writes one chunk and runs the verification units that are ready, within a compute budget. One unit checks that the uploaded bytes hash to the declared proof hash.
+3. When every unit passes, the session status becomes Verified; a failed check sets it to Rejected.
 
-and the program checks that signature with the Ed25519 precompile, hashing the uploaded proof buffer itself and building the public inputs from its own state.
+`Transfer`, `ApplyPendingBalance` and `Withdraw` then take the session, its authority (signer) and the verifier program. The pqcb program builds the public values from its own state, requires the verifier to be `MintConfig.verifier`, the session to be owned by it, Verified, of the right kind, with exactly those public values and that authority, and calls the verifier's `Consume`, which closes the session (single use). When it fits, the pqcb instruction rides in the same transaction as the last proof chunk. Because `ctx` includes the program id, a session verified for one program cannot be consumed by another.
+
+The verifier is not audited; see [Known limitations](/docs/security/known-limitations/).
 
 ## Measured
 

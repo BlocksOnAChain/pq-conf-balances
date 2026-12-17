@@ -13,9 +13,9 @@ Two limits are checked **before** the proof is examined, so they hold even again
 | --- | --- | --- | --- | --- |
 | 0 | mint_config | ✓ | | W += v; rate-limit window |
 | 1 | account | ✓ | | C ← C_new |
-| 2 | proof buffer | ✓ | | Kind WITHDRAW |
-| 3 | payer | ✓ | | Receives the buffer rent |
-| 4 | instructions sysvar | | | |
+| 2 | verify session | ✓ | | Owned by `MintConfig.verifier`, Verified for kind WITHDRAW and these public values; consumed (closed) here |
+| 3 | session authority | ✓ | ✓ | Must match the session's authority; receives the session rent |
+| 4 | verifier program | | | Must equal `MintConfig.verifier` |
 | 5 | vault | ✓ | | |
 | 6 | vault authority | | | PDA `["vault", mint_config]` |
 | 7 | destination | ✓ | | Token account bound in the proof |
@@ -43,13 +43,14 @@ Data: `c_old [32] | c_new [32] | amount u64`.
 | Error | When |
 | --- | --- |
 | `WrongMint` | Vault or underlying mint do not match the pool |
-| `InvalidAccount` | Wrong vault authority |
+| `InvalidAccount` | Wrong vault authority; the verifier program is not `MintConfig.verifier`, or the session is not owned by it |
 | `AccountFrozen` | The account is frozen |
 | `StaleCommitment` | c_old is not the current C |
 | `CapExceeded` | W + v > D |
 | `RateLimited` | More than the hourly share of the pool |
 | `InvalidCommitment` | c_new is not canonical |
-| `BufferIncomplete` / `ProofInvalid` | Proof buffer incomplete, or attestation mismatch |
+| `Unauthorized` | The session authority did not sign |
+| `ProofInvalid` | The session is not Verified, or was verified for another kind, other public values or another authority |
 
 ## Next step
 

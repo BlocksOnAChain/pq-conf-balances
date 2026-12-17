@@ -9,10 +9,10 @@ How an issuer runs a pool: auditor epochs, freeze, rate limit and the supply che
 | Authority | A keypair (target: a Falcon-512 Squads smart account with a 7-day timelock) | UpdateMint (auditor epoch and key, rate limit), ApproveAccount |
 | Freeze authority | A keypair (same target) | Freeze, Thaw |
 | Auditor | Auditor seed, split 2-of-3 | Decrypt transfer amounts; run the supply check |
-| Attestor (demo fallback) | An Ed25519 key | Sign that a proof verified off-chain |
+| Verifier program | Its program id, stored in `MintConfig.verifier` at `InitializeMint` (`UpdateMint` cannot change it) | Verifies proofs on-chain; transfer, apply and withdraw accept only its Verified sessions |
 
 > [!FALLBACK]
-> In the demo (localnet and devnet) all authorities are plain keypairs: **Authority: classical keypair (demo)**. The attestor exists only because the on-chain verifier is not built yet (Verification: off-chain attestation, demo only).
+> In the demo (localnet and devnet) all authorities are plain keypairs: **Authority: classical keypair (demo)**.
 
 ## Auditor epochs
 
