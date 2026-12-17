@@ -577,27 +577,18 @@ pub fn unit_m(cfg: &Cfg, t: &TOut, b: usize, opening: &InputOpening, ro: &mut [C
         .verify_multi_batch(&batch.commit, &batch_dims, &reduced_indices, &opening.opened_values, &opening.opening_proof)
         .map_err(|_| Reject(code::INPUT_MERKLE))?;
 
-    // Denominators z - x for this batch, query-major as in the reference.
-    let mut denominators = Vec::new();
-    for &index in indices {
-        for m in &batch.mats {
-            let log_height = m.log_domain + params.log_blowup;
-            let bits_reduced = t.log_global_max_height - log_height;
-            let rev_reduced_index = reverse_bits_len(index >> bits_reduced, log_height);
-            let x = Val::GENERATOR * Val::two_adic_generator(log_height).exp_u64(rev_reduced_index as u64);
-            for p in &m.points {
-                let denominator = p.z - x;
-                if denominator.is_zero() {
-                    return rej(code::OPENING_POINT_IS_QUERY_POINT);
-                }
-                denominators.push(denominator);
-            }
-        }
-    }
-    let inv = batch_multiplicative_inverse(&denominators);
+    // Reduced-opening terms. The reference adds, for every (query, matrix, point),
+    //     (sum_at_z - sum_at_x) * 1/(z - x)
+    // where x depends only on (query, log_height). Terms with the same (log_height, z) share the
+    // factor 1/(z - x), so they are summed first and multiplied once:
+    //     sum_m (a_m - b_m) * c  =  (sum_m (a_m - b_m)) * c        (exact field arithmetic)
+    // giving the same field element. The zero-denominator check covers the same values.
+    let nq = indices.len();
     let alpha_powers: Vec<Challenge> = t.fri_alpha.powers().collect_n(t.alpha_pow_len);
-    let mut k = 0;
-    for q in 0..indices.len() {
+    // groups[q] = [(h index, z, accumulated sum_at_z - sum_at_x)]
+    let mut groups: Vec<Vec<(usize, Challenge, Challenge)>> = Vec::with_capacity(nq);
+    for q in 0..nq {
+        let mut g: Vec<(usize, Challenge, Challenge)> = Vec::new();
         for (mat_opening, m) in opening.opened_values[q].iter().zip(&batch.mats) {
             let log_height = m.log_domain + params.log_blowup;
             let h = t.heights_desc.iter().position(|&x| x == log_height).expect("height listed by T");
@@ -605,14 +596,39 @@ pub fn unit_m(cfg: &Cfg, t: &TOut, b: usize, opening: &InputOpening, ro: &mut [C
                 if mat_opening.len() != p.n_values {
                     return rej(code::POINT_EVAL_COUNT);
                 }
-                let quotient = inv[k];
-                k += 1;
                 let sum_at_x: Challenge = dot_product(
                     alpha_powers[p.offset..p.offset + mat_opening.len()].iter().copied(),
                     mat_opening.iter().copied(),
                 );
-                ro[q * nh + h] += (p.sum_at_z - sum_at_x) * quotient;
+                let term = p.sum_at_z - sum_at_x;
+                match g.iter_mut().find(|(gh, gz, _)| *gh == h && *gz == p.z) {
+                    Some(e) => e.2 += term,
+                    None => g.push((h, p.z, term)),
+                }
             }
+        }
+        groups.push(g);
+    }
+    let mut denominators = Vec::new();
+    for (q, g) in groups.iter().enumerate() {
+        for (h, z, _) in g {
+            let log_height = t.heights_desc[*h];
+            let bits_reduced = t.log_global_max_height - log_height;
+            let rev_reduced_index = reverse_bits_len(indices[q] >> bits_reduced, log_height);
+            let x = Val::GENERATOR * Val::two_adic_generator(log_height).exp_u64(rev_reduced_index as u64);
+            let denominator = *z - x;
+            if denominator.is_zero() {
+                return rej(code::OPENING_POINT_IS_QUERY_POINT);
+            }
+            denominators.push(denominator);
+        }
+    }
+    let inv = batch_multiplicative_inverse(&denominators);
+    let mut k = 0;
+    for (q, g) in groups.iter().enumerate() {
+        for (h, _, acc) in g {
+            ro[q * nh + h] += *acc * inv[k];
+            k += 1;
         }
     }
     Ok(())

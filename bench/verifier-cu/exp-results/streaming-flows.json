@@ -1,0 +1,1884 @@
+{
+  "what": "streaming verifier full flows, real limits (v1 tx: 1.4M CU, 256 KiB heap), devnet feature set, SBPF v3, LiteSVM 0.18.4",
+  "chunk_bytes": 3800,
+  "qpf": 6,
+  "budget": 1380000,
+  "summary_txs": {
+    "head-tail-first": [
+      18
+    ],
+    "in-order": [
+      22
+    ],
+    "random": [
+      19,
+      21,
+      20,
+      19,
+      19
+    ],
+    "reverse": [
+      22
+    ]
+  },
+  "flows": [
+    {
+      "proof": 0,
+      "proof_bytes": 59836,
+      "order_name": "in-order",
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "txs": 22,
+      "cranks": 5,
+      "verified": true,
+      "all_ok": true,
+      "max_cu": 1184478,
+      "max_heap_peak": 115712,
+      "max_tx_bytes": 4030,
+      "total_cu": 6431800,
+      "litesvm_wall_ms": 20,
+      "per_tx": [
+        {
+          "label": "init",
+          "ok": true,
+          "cu": 3471,
+          "bytes": 597,
+          "heap_peak": null,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk0",
+          "ok": true,
+          "cu": 6972,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk1",
+          "ok": true,
+          "cu": 7032,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk2",
+          "ok": true,
+          "cu": 7046,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk3",
+          "ok": true,
+          "cu": 7060,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk4",
+          "ok": true,
+          "cu": 7074,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk5",
+          "ok": true,
+          "cu": 7088,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk6",
+          "ok": true,
+          "cu": 7102,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk7",
+          "ok": true,
+          "cu": 7116,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk8",
+          "ok": true,
+          "cu": 7130,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk9",
+          "ok": true,
+          "cu": 7144,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk10",
+          "ok": true,
+          "cu": 7158,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk11",
+          "ok": true,
+          "cu": 7172,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk12",
+          "ok": true,
+          "cu": 7186,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk13",
+          "ok": true,
+          "cu": 7200,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk14",
+          "ok": true,
+          "cu": 7214,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk15",
+          "ok": true,
+          "cu": 1122012,
+          "bytes": 3066,
+          "heap_peak": 90432,
+          "units": [
+            "T",
+            "H"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1171080,
+          "bytes": 230,
+          "heap_peak": 58832,
+          "units": [
+            "M0",
+            "M1"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1184478,
+          "bytes": 230,
+          "heap_peak": 115712,
+          "units": [
+            "M2"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1106994,
+          "bytes": 230,
+          "heap_peak": 50944,
+          "units": [
+            "C",
+            "F0"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1162662,
+          "bytes": 230,
+          "heap_peak": 28624,
+          "units": [
+            "F1",
+            "F2",
+            "F3"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 574409,
+          "bytes": 230,
+          "heap_peak": 56336,
+          "units": [
+            "P0",
+            "P1"
+          ],
+          "err": null
+        }
+      ]
+    },
+    {
+      "proof": 0,
+      "proof_bytes": 59836,
+      "order_name": "head-tail-first",
+      "order": [
+        0,
+        15,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "txs": 18,
+      "cranks": 1,
+      "verified": true,
+      "all_ok": true,
+      "max_cu": 1232682,
+      "max_heap_peak": 115712,
+      "max_tx_bytes": 4030,
+      "total_cu": 6429763,
+      "litesvm_wall_ms": 19,
+      "per_tx": [
+        {
+          "label": "init",
+          "ok": true,
+          "cu": 3471,
+          "bytes": 597,
+          "heap_peak": null,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk0",
+          "ok": true,
+          "cu": 6972,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk15",
+          "ok": true,
+          "cu": 6967,
+          "bytes": 3066,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk1",
+          "ok": true,
+          "cu": 1087910,
+          "bytes": 4030,
+          "heap_peak": 90432,
+          "units": [
+            "T"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk2",
+          "ok": true,
+          "cu": 708615,
+          "bytes": 4030,
+          "heap_peak": 35168,
+          "units": [
+            "C"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk3",
+          "ok": true,
+          "cu": 440357,
+          "bytes": 4030,
+          "heap_peak": 45440,
+          "units": [
+            "M0"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk4",
+          "ok": true,
+          "cu": 6348,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk5",
+          "ok": true,
+          "cu": 6374,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk6",
+          "ok": true,
+          "cu": 770352,
+          "bytes": 4030,
+          "heap_peak": 55104,
+          "units": [
+            "M1"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk7",
+          "ok": true,
+          "cu": 6096,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk8",
+          "ok": true,
+          "cu": 6124,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk9",
+          "ok": true,
+          "cu": 6152,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk10",
+          "ok": true,
+          "cu": 6180,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk11",
+          "ok": true,
+          "cu": 6206,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk12",
+          "ok": true,
+          "cu": 1184247,
+          "bytes": 4030,
+          "heap_peak": 115712,
+          "units": [
+            "M2"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk13",
+          "ok": true,
+          "cu": 6154,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk14",
+          "ok": true,
+          "cu": 1232682,
+          "bytes": 4030,
+          "heap_peak": 28624,
+          "units": [
+            "F0",
+            "F1",
+            "F2"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 938556,
+          "bytes": 230,
+          "heap_peak": 60144,
+          "units": [
+            "F3",
+            "P0",
+            "P1",
+            "H"
+          ],
+          "err": null
+        }
+      ]
+    },
+    {
+      "proof": 0,
+      "proof_bytes": 59836,
+      "order_name": "reverse",
+      "order": [
+        15,
+        14,
+        13,
+        12,
+        11,
+        10,
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "txs": 22,
+      "cranks": 5,
+      "verified": true,
+      "all_ok": true,
+      "max_cu": 1184478,
+      "max_heap_peak": 115712,
+      "max_tx_bytes": 4030,
+      "total_cu": 6429296,
+      "litesvm_wall_ms": 20,
+      "per_tx": [
+        {
+          "label": "init",
+          "ok": true,
+          "cu": 3471,
+          "bytes": 597,
+          "heap_peak": null,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk15",
+          "ok": true,
+          "cu": 6941,
+          "bytes": 3066,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk14",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk13",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk12",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk11",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk10",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk9",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk8",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk7",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk6",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk5",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk4",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk3",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk2",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk1",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk0",
+          "ok": true,
+          "cu": 1122017,
+          "bytes": 4030,
+          "heap_peak": 90432,
+          "units": [
+            "T",
+            "H"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1171080,
+          "bytes": 230,
+          "heap_peak": 58832,
+          "units": [
+            "M0",
+            "M1"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1184478,
+          "bytes": 230,
+          "heap_peak": 115712,
+          "units": [
+            "M2"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1106994,
+          "bytes": 230,
+          "heap_peak": 50944,
+          "units": [
+            "C",
+            "F0"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1162662,
+          "bytes": 230,
+          "heap_peak": 28624,
+          "units": [
+            "F1",
+            "F2",
+            "F3"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 574409,
+          "bytes": 230,
+          "heap_peak": 56336,
+          "units": [
+            "P0",
+            "P1"
+          ],
+          "err": null
+        }
+      ]
+    },
+    {
+      "proof": 0,
+      "proof_bytes": 59836,
+      "order_name": "random0",
+      "order": [
+        11,
+        1,
+        15,
+        0,
+        10,
+        2,
+        14,
+        6,
+        13,
+        5,
+        9,
+        12,
+        3,
+        7,
+        4,
+        8
+      ],
+      "txs": 19,
+      "cranks": 2,
+      "verified": true,
+      "all_ok": true,
+      "max_cu": 1232073,
+      "max_heap_peak": 115712,
+      "max_tx_bytes": 4030,
+      "total_cu": 6441915,
+      "litesvm_wall_ms": 19,
+      "per_tx": [
+        {
+          "label": "init",
+          "ok": true,
+          "cu": 3471,
+          "bytes": 597,
+          "heap_peak": null,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk11",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk1",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk15",
+          "ok": true,
+          "cu": 6941,
+          "bytes": 3066,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk0",
+          "ok": true,
+          "cu": 1087910,
+          "bytes": 4030,
+          "heap_peak": 90432,
+          "units": [
+            "T"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk10",
+          "ok": true,
+          "cu": 708577,
+          "bytes": 4030,
+          "heap_peak": 35168,
+          "units": [
+            "C"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk2",
+          "ok": true,
+          "cu": 6592,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk14",
+          "ok": true,
+          "cu": 6592,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk6",
+          "ok": true,
+          "cu": 6606,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk13",
+          "ok": true,
+          "cu": 6606,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk5",
+          "ok": true,
+          "cu": 6606,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk9",
+          "ok": true,
+          "cu": 6606,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk12",
+          "ok": true,
+          "cu": 6606,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk3",
+          "ok": true,
+          "cu": 440371,
+          "bytes": 4030,
+          "heap_peak": 45440,
+          "units": [
+            "M0"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk7",
+          "ok": true,
+          "cu": 6348,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk4",
+          "ok": true,
+          "cu": 770380,
+          "bytes": 4030,
+          "heap_peak": 55104,
+          "units": [
+            "M1"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk8",
+          "ok": true,
+          "cu": 1218018,
+          "bytes": 4030,
+          "heap_peak": 115712,
+          "units": [
+            "M2",
+            "H"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1232073,
+          "bytes": 230,
+          "heap_peak": 28624,
+          "units": [
+            "F0",
+            "F1",
+            "F2"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 907720,
+          "bytes": 230,
+          "heap_peak": 60144,
+          "units": [
+            "F3",
+            "P0",
+            "P1"
+          ],
+          "err": null
+        }
+      ]
+    },
+    {
+      "proof": 0,
+      "proof_bytes": 59836,
+      "order_name": "random1",
+      "order": [
+        1,
+        7,
+        4,
+        12,
+        13,
+        3,
+        11,
+        5,
+        6,
+        2,
+        14,
+        15,
+        9,
+        8,
+        0,
+        10
+      ],
+      "txs": 21,
+      "cranks": 4,
+      "verified": true,
+      "all_ok": true,
+      "max_cu": 1204789,
+      "max_heap_peak": 115712,
+      "max_tx_bytes": 4030,
+      "total_cu": 6422196,
+      "litesvm_wall_ms": 19,
+      "per_tx": [
+        {
+          "label": "init",
+          "ok": true,
+          "cu": 3471,
+          "bytes": 597,
+          "heap_peak": null,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk1",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk7",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk4",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk12",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk13",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk3",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk11",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk5",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk6",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk2",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk14",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk15",
+          "ok": true,
+          "cu": 6941,
+          "bytes": 3066,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk9",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk8",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk0",
+          "ok": true,
+          "cu": 1088154,
+          "bytes": 4030,
+          "heap_peak": 90432,
+          "units": [
+            "T"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk10",
+          "ok": true,
+          "cu": 1204789,
+          "bytes": 4030,
+          "heap_peak": 58832,
+          "units": [
+            "M0",
+            "M1",
+            "H"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1184478,
+          "bytes": 230,
+          "heap_peak": 115712,
+          "units": [
+            "M2"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1106994,
+          "bytes": 230,
+          "heap_peak": 50944,
+          "units": [
+            "C",
+            "F0"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1162662,
+          "bytes": 230,
+          "heap_peak": 28624,
+          "units": [
+            "F1",
+            "F2",
+            "F3"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 574409,
+          "bytes": 230,
+          "heap_peak": 56336,
+          "units": [
+            "P0",
+            "P1"
+          ],
+          "err": null
+        }
+      ]
+    },
+    {
+      "proof": 0,
+      "proof_bytes": 59836,
+      "order_name": "random2",
+      "order": [
+        7,
+        10,
+        14,
+        8,
+        3,
+        11,
+        2,
+        12,
+        1,
+        13,
+        4,
+        5,
+        0,
+        15,
+        9,
+        6
+      ],
+      "txs": 20,
+      "cranks": 3,
+      "verified": true,
+      "all_ok": true,
+      "max_cu": 1232073,
+      "max_heap_peak": 115712,
+      "max_tx_bytes": 4030,
+      "total_cu": 6417352,
+      "litesvm_wall_ms": 20,
+      "per_tx": [
+        {
+          "label": "init",
+          "ok": true,
+          "cu": 3471,
+          "bytes": 597,
+          "heap_peak": null,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk7",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk10",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk14",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk8",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk3",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk11",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk2",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk12",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk1",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk13",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk4",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk5",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk0",
+          "ok": true,
+          "cu": 7088,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk15",
+          "ok": true,
+          "cu": 1088025,
+          "bytes": 3066,
+          "heap_peak": 90432,
+          "units": [
+            "T"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk9",
+          "ok": true,
+          "cu": 1108036,
+          "bytes": 4030,
+          "heap_peak": 68704,
+          "units": [
+            "C",
+            "M0"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk6",
+          "ok": true,
+          "cu": 803375,
+          "bytes": 4030,
+          "heap_peak": 55104,
+          "units": [
+            "M1",
+            "H"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1184212,
+          "bytes": 230,
+          "heap_peak": 115712,
+          "units": [
+            "M2"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1232073,
+          "bytes": 230,
+          "heap_peak": 28624,
+          "units": [
+            "F0",
+            "F1",
+            "F2"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 907720,
+          "bytes": 230,
+          "heap_peak": 60144,
+          "units": [
+            "F3",
+            "P0",
+            "P1"
+          ],
+          "err": null
+        }
+      ]
+    },
+    {
+      "proof": 0,
+      "proof_bytes": 59836,
+      "order_name": "random3",
+      "order": [
+        12,
+        15,
+        6,
+        2,
+        9,
+        13,
+        10,
+        0,
+        14,
+        11,
+        3,
+        1,
+        7,
+        4,
+        8,
+        5
+      ],
+      "txs": 19,
+      "cranks": 2,
+      "verified": true,
+      "all_ok": true,
+      "max_cu": 1201697,
+      "max_heap_peak": 115712,
+      "max_tx_bytes": 4030,
+      "total_cu": 6405639,
+      "litesvm_wall_ms": 19,
+      "per_tx": [
+        {
+          "label": "init",
+          "ok": true,
+          "cu": 3471,
+          "bytes": 597,
+          "heap_peak": null,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk12",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk15",
+          "ok": true,
+          "cu": 6941,
+          "bytes": 3066,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk6",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk2",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk9",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk13",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk10",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk0",
+          "ok": true,
+          "cu": 6972,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk14",
+          "ok": true,
+          "cu": 6972,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk11",
+          "ok": true,
+          "cu": 6972,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk3",
+          "ok": true,
+          "cu": 6972,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk1",
+          "ok": true,
+          "cu": 1087990,
+          "bytes": 4030,
+          "heap_peak": 90432,
+          "units": [
+            "T"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk7",
+          "ok": true,
+          "cu": 1108012,
+          "bytes": 4030,
+          "heap_peak": 68704,
+          "units": [
+            "C",
+            "M0"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk4",
+          "ok": true,
+          "cu": 6376,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk8",
+          "ok": true,
+          "cu": 1184517,
+          "bytes": 4030,
+          "heap_peak": 115712,
+          "units": [
+            "M2"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk5",
+          "ok": true,
+          "cu": 1201697,
+          "bytes": 4030,
+          "heap_peak": 64112,
+          "units": [
+            "M1",
+            "F0",
+            "H"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1162662,
+          "bytes": 230,
+          "heap_peak": 28624,
+          "units": [
+            "F1",
+            "F2",
+            "F3"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 574409,
+          "bytes": 230,
+          "heap_peak": 56336,
+          "units": [
+            "P0",
+            "P1"
+          ],
+          "err": null
+        }
+      ]
+    },
+    {
+      "proof": 0,
+      "proof_bytes": 59836,
+      "order_name": "random4",
+      "order": [
+        15,
+        7,
+        4,
+        6,
+        11,
+        13,
+        1,
+        0,
+        12,
+        9,
+        8,
+        2,
+        5,
+        14,
+        10,
+        3
+      ],
+      "txs": 19,
+      "cranks": 2,
+      "verified": true,
+      "all_ok": true,
+      "max_cu": 1232073,
+      "max_heap_peak": 115712,
+      "max_tx_bytes": 4030,
+      "total_cu": 6411730,
+      "litesvm_wall_ms": 20,
+      "per_tx": [
+        {
+          "label": "init",
+          "ok": true,
+          "cu": 3471,
+          "bytes": 597,
+          "heap_peak": null,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk15",
+          "ok": true,
+          "cu": 6941,
+          "bytes": 3066,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk7",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk4",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk6",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk11",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk13",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk1",
+          "ok": true,
+          "cu": 6946,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk0",
+          "ok": true,
+          "cu": 1087938,
+          "bytes": 4030,
+          "heap_peak": 90432,
+          "units": [
+            "T"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk12",
+          "ok": true,
+          "cu": 708633,
+          "bytes": 4030,
+          "heap_peak": 35168,
+          "units": [
+            "C"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk9",
+          "ok": true,
+          "cu": 6594,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk8",
+          "ok": true,
+          "cu": 6622,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk2",
+          "ok": true,
+          "cu": 6648,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk5",
+          "ok": true,
+          "cu": 6648,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk14",
+          "ok": true,
+          "cu": 6648,
+          "bytes": 4030,
+          "heap_peak": 4576,
+          "units": [],
+          "err": null
+        },
+        {
+          "label": "chunk10",
+          "ok": true,
+          "cu": 1185030,
+          "bytes": 4030,
+          "heap_peak": 115712,
+          "units": [
+            "M2"
+          ],
+          "err": null
+        },
+        {
+          "label": "chunk3",
+          "ok": true,
+          "cu": 1205088,
+          "bytes": 4030,
+          "heap_peak": 58832,
+          "units": [
+            "M0",
+            "M1",
+            "H"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 1232073,
+          "bytes": 230,
+          "heap_peak": 28624,
+          "units": [
+            "F0",
+            "F1",
+            "F2"
+          ],
+          "err": null
+        },
+        {
+          "label": "crank",
+          "ok": true,
+          "cu": 907720,
+          "bytes": 230,
+          "heap_peak": 60144,
+          "units": [
+            "F3",
+            "P0",
+            "P1"
+          ],
+          "err": null
+        }
+      ]
+    }
+  ]
+}

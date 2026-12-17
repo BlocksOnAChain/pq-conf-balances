@@ -1,0 +1,320 @@
+//! LiteSVM environment for the streaming verifier program (SBPF v3 .so), devnet feature set.
+//! Measurement and tests only. Proposal · devnet demo · not audited.
+
+use std::collections::HashMap;
+
+use agave_feature_set::FeatureSet;
+use litesvm::LiteSVM;
+use pqcb_circuits::F;
+use pqcb_stream_verifier::processor::{IX_CLOSE, IX_CONSUME, IX_INIT, IX_WRITE_STEP};
+use pqcb_stream_verifier::sections::{self, Layout};
+use pqcb_stream_verifier::state::*;
+use pqcb_stream_verifier::testkit::{chunk_ranges, init_payload, step_payload};
+use solana_account::Account;
+use solana_address::Address;
+use solana_instruction::{AccountMeta, Instruction};
+use solana_keypair::Keypair;
+use solana_message::v1::{Message as V1Message, TransactionConfig};
+use solana_message::VersionedMessage;
+use solana_signer::Signer;
+use solana_transaction::versioned::VersionedTransaction;
+
+pub const CU_LIMIT: u32 = 1_400_000;
+pub const HEAP: u32 = 256 * 1024;
+pub const V1_MAX: usize = 4096;
+/// v1 transactions default this limit to 0 (solana-message 4.6.0 v1/config.rs), so it is set.
+pub const LOADED_DATA_LIMIT: u32 = 1 << 20;
+
+pub fn root() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+pub fn so_path() -> std::path::PathBuf {
+    std::env::var("SV_SO")
+        .map(Into::into)
+        .unwrap_or_else(|_| root().join("target/deploy-sv-v3/pqcb_stream_verifier.so"))
+}
+
+/// Feature set = exactly the features active on devnet in the read-only snapshot
+/// exp-results/devnet-features.json (agave-feature-set 4.3.2 ids).
+pub fn devnet_feature_set() -> (FeatureSet, u64) {
+    let j: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(root().join("exp-results/devnet-features.json")).unwrap()).unwrap();
+    let mut fs = FeatureSet::default();
+    for (id, v) in j["features"].as_object().unwrap() {
+        if v["active"].as_bool().unwrap() {
+            let a: Address = id.parse().unwrap();
+            fs.activate(&a, v["slot"].as_u64().unwrap());
+        }
+    }
+    (fs, j["slot"].as_u64().unwrap())
+}
+
+#[derive(Debug, Clone)]
+pub struct TxOut {
+    pub ok: bool,
+    pub cu: u64,
+    pub size: usize,
+    pub logs: Vec<String>,
+    pub err: Option<String>,
+    pub ran: u32,
+    pub heap_peak: Option<u64>,
+}
+
+impl TxOut {
+    pub fn custom_err(&self) -> Option<u32> {
+        let e = self.err.as_ref()?;
+        e.split("Custom(").nth(1)?.split(')').next()?.parse().ok()
+    }
+}
+
+pub struct Env {
+    pub svm: LiteSVM,
+    pub program: Address,
+    pub payer: Keypair,
+}
+
+impl Env {
+    pub fn new() -> Self {
+        Self::with_budget_override(None)
+    }
+
+    /// `cu_override`: measurement only (raise the per-transaction CU cap to see a unit's raw
+    /// cost). None = real limits from the transaction's own config (1.4M, 256 KiB heap).
+    pub fn with_budget_override(cu_override: Option<u64>) -> Self {
+        Self::build(cu_override, None)
+    }
+
+    /// `prof`: collect an instruction-index histogram of every SBF instruction executed
+    /// (register tracing), for `symbolize.py`. Measurement only.
+    pub fn build(cu_override: Option<u64>, prof: Option<std::sync::Arc<Profiler>>) -> Self {
+        let (fs, _) = devnet_feature_set();
+        let base = if prof.is_some() { LiteSVM::new_debuggable(true) } else { LiteSVM::default() };
+        let mut svm = base
+            .with_feature_set(fs)
+            .with_builtins()
+            .with_lamports(1_000_000u64 * 1_000_000_000)
+            .with_sysvars()
+            .with_feature_accounts()
+            .with_default_programs()
+            .with_sigverify(true)
+            .with_blockhash_check(true);
+        if let Some(cu) = cu_override {
+            let mut cb = solana_compute_budget::compute_budget::ComputeBudget::new_with_defaults(true);
+            cb.compute_unit_limit = cu;
+            cb.heap_size = HEAP;
+            svm = svm.with_compute_budget(cb);
+        }
+        if let Some(p) = prof {
+            svm.set_invocation_inspect_callback(ProfCb(p));
+        }
+        let program = Address::new_unique();
+        svm.add_program(program, &std::fs::read(so_path()).expect("build the .so first (see run-stream.sh)")).unwrap();
+        let payer = Keypair::new();
+        svm.airdrop(&payer.pubkey(), 100_000_000_000_000).unwrap();
+        Env { svm, program, payer }
+    }
+
+    pub fn new_signer(&mut self) -> Keypair {
+        let k = Keypair::new();
+        self.svm.airdrop(&k.pubkey(), 1_000_000_000_000).unwrap();
+        k
+    }
+
+    /// Send a v1 transaction (SIMD-0385 format: compute limit and heap in the message config).
+    pub fn send(&mut self, ixs: &[Instruction], signers: &[&Keypair]) -> TxOut {
+        let cfg = TransactionConfig::empty()
+            .with_compute_unit_limit(CU_LIMIT)
+            .with_heap_size(HEAP)
+            .with_loaded_accounts_data_size_limit(LOADED_DATA_LIMIT);
+        let msg = V1Message::try_compile_with_config(&signers[0].pubkey(), ixs, self.svm.latest_blockhash(), cfg).unwrap();
+        let tx = VersionedTransaction::try_new(VersionedMessage::V1(msg), signers).unwrap();
+        let size = wincode::serialize(&tx).unwrap().len();
+        let r = self.svm.send_transaction(tx);
+        self.svm.expire_blockhash();
+        let (ok, cu, logs, err) = match r {
+            Ok(m) => (true, m.compute_units_consumed, m.logs, None),
+            Err(e) => (false, e.meta.compute_units_consumed, e.meta.logs, Some(format!("{:?}", e.err))),
+        };
+        let mut ran = 0;
+        let mut heap_peak = None;
+        for l in &logs {
+            if let Some(rest) = l.strip_prefix("Program log: sv ") {
+                for tok in rest.split(' ') {
+                    if let Some(v) = tok.strip_prefix("ran=0x") {
+                        ran = u32::from_str_radix(v, 16).unwrap_or(0);
+                    }
+                    if let Some(v) = tok.strip_prefix("heap_peak=") {
+                        heap_peak = v.parse().ok();
+                    }
+                }
+            }
+        }
+        TxOut { ok, cu, size, logs, err, ran, heap_peak }
+    }
+
+    pub fn ix(&self, tag: u8, authority: &Address, session: &Address, auth_writable: bool, rest: &[u8]) -> Instruction {
+        let mut data = vec![tag];
+        data.extend_from_slice(rest);
+        Instruction {
+            program_id: self.program,
+            accounts: vec![
+                if auth_writable { AccountMeta::new(*authority, true) } else { AccountMeta::new_readonly(*authority, true) },
+                AccountMeta::new(*session, false),
+            ],
+            data,
+        }
+    }
+
+    pub fn session_space(proof_len: usize) -> usize {
+        DATA_OFF + proof_len
+    }
+
+    /// Init transaction: SystemProgram.createAccount + Init (one transaction).
+    pub fn init_tx(&mut self, auth: &Keypair, session: &Keypair, proof: &[u8], pubs: &[F], table: Option<(Layout, Vec<u32>)>, chunk: usize, qpf: u8) -> TxOut {
+        let (layout, tbl) = table.unwrap_or_else(|| sections::compute_offsets(proof).unwrap());
+        let space = Self::session_space(proof.len());
+        let lamports = self.svm.minimum_balance_for_rent_exemption(space);
+        let create = solana_system_interface::instruction::create_account(&auth.pubkey(), &session.pubkey(), lamports, space as u64, &self.program);
+        let init = self.ix(IX_INIT, &auth.pubkey(), &session.pubkey(), false, &init_payload(proof, pubs, layout, &tbl, chunk, qpf));
+        self.send(&[create, init], &[auth, session])
+    }
+
+    pub fn write_step(&mut self, auth: &Keypair, session: &Address, offset: usize, max_units: u8, budget: u32, bytes: &[u8]) -> TxOut {
+        let ix = self.ix(IX_WRITE_STEP, &auth.pubkey(), session, false, &step_payload(offset, max_units, budget, bytes));
+        self.send(&[ix], &[auth])
+    }
+
+    pub fn close(&mut self, auth: &Keypair, session: &Address) -> TxOut {
+        let ix = self.ix(IX_CLOSE, &auth.pubkey(), session, true, &[]);
+        self.send(&[ix], &[auth])
+    }
+
+    pub fn consume(&mut self, auth: &Keypair, session: &Address, pubs: &[u32]) -> TxOut {
+        let mut d = vec![KIND_WITHDRAW];
+        d.extend_from_slice(&(pubs.len() as u16).to_le_bytes());
+        for p in pubs {
+            d.extend_from_slice(&p.to_le_bytes());
+        }
+        let ix = self.ix(IX_CONSUME, &auth.pubkey(), session, true, &d);
+        self.send(&[ix], &[auth])
+    }
+
+    pub fn status(&self, session: &Address) -> Option<u8> {
+        self.svm.get_account(session).filter(|a| a.data.len() > O_STATUS && a.lamports > 0).map(|a| a.data[O_STATUS])
+    }
+
+    pub fn account(&self, a: &Address) -> Option<Account> {
+        self.svm.get_account(a)
+    }
+}
+
+impl Default for Env {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// A full upload + verification flow. `order` = chunk indices in landing order. `budget` = the
+/// cu_budget argument of every WriteStep. Cranks (empty WriteSteps) are added until the
+/// session leaves Open or stops progressing.
+#[derive(Debug, Clone, Default)]
+pub struct Flow {
+    pub txs: Vec<(String, TxOut)>,
+    pub final_status: Option<u8>,
+    pub cranks: usize,
+    pub wall_ms: u128,
+}
+
+pub fn run_flow(env: &mut Env, proof: &[u8], pubs: &[F], order: &[usize], chunk: usize, qpf: u8, budget: u32) -> Flow {
+    let t0 = std::time::Instant::now();
+    let auth = env.new_signer();
+    let session = Keypair::new();
+    let mut f = Flow::default();
+    let o = env.init_tx(&auth, &session, proof, pubs, None, chunk, qpf);
+    assert!(o.ok, "init failed: {:?} {:?}", o.err, o.logs);
+    f.txs.push(("init".into(), o));
+    let ranges = chunk_ranges(proof.len(), chunk);
+    for &i in order {
+        let (a, b) = ranges[i];
+        let o = env.write_step(&auth, &session.pubkey(), a, 255, budget, &proof[a..b]);
+        let ok = o.ok;
+        f.txs.push((format!("chunk{i}"), o));
+        if !ok {
+            break;
+        }
+    }
+    while env.status(&session.pubkey()) == Some(ST_OPEN) {
+        let o = env.write_step(&auth, &session.pubkey(), 0, 255, budget, &[]);
+        let progressed = o.ok && o.ran != 0;
+        f.txs.push(("crank".into(), o));
+        f.cranks += 1;
+        if !progressed || f.cranks > 40 {
+            break;
+        }
+    }
+    f.final_status = env.status(&session.pubkey());
+    f.wall_ms = t0.elapsed().as_millis();
+    f
+}
+
+pub fn unit_name(u: u32) -> String {
+    match u {
+        U_T => "T".into(),
+        U_C => "C".into(),
+        U_H => "H".into(),
+        _ if (U_M0..U_F0).contains(&u) => format!("M{}", u - U_M0),
+        _ if (U_F0..U_P0).contains(&u) => format!("F{}", u - U_F0),
+        _ if (U_P0..U_H).contains(&u) => format!("P{}", u - U_P0),
+        _ => format!("?{u}"),
+    }
+}
+
+pub fn units_of(mask: u32) -> Vec<String> {
+    (0..32).filter(|b| mask & (1 << b) != 0).map(unit_name).collect()
+}
+
+pub type Stats = HashMap<String, Vec<u64>>;
+
+/// PC histogram collector (instruction index within .text -> count), toggled by `on`.
+#[derive(Default)]
+pub struct Profiler {
+    pub hist: std::sync::Mutex<Vec<u64>>,
+    pub on: std::sync::atomic::AtomicBool,
+}
+
+pub struct ProfCb(pub std::sync::Arc<Profiler>);
+impl litesvm::InvocationInspectCallback for ProfCb {
+    fn before_invocation(
+        &self,
+        _: &LiteSVM,
+        _: &solana_transaction::sanitized::SanitizedTransaction,
+        _: &[solana_transaction_context::IndexOfAccount],
+        _: &mut solana_program_runtime::invoke_context::InvokeContext,
+        _: bool,
+    ) {
+    }
+    fn after_invocation(
+        &self,
+        _: &LiteSVM,
+        _: &solana_transaction::sanitized::SanitizedTransaction,
+        _: &[solana_transaction_context::IndexOfAccount],
+        ic: &solana_program_runtime::invoke_context::InvokeContext,
+        on: bool,
+    ) {
+        if !on || !self.0.on.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        let prof = self.0.clone();
+        ic.iterate_vm_traces(&|_ctx, _exe, trace| {
+            let mut h = prof.hist.lock().unwrap();
+            for regs in trace.iter() {
+                let pc = regs[11] as usize;
+                if h.len() <= pc {
+                    h.resize(pc + 1, 0);
+                }
+                h[pc] += 1;
+            }
+        });
+    }
+}
