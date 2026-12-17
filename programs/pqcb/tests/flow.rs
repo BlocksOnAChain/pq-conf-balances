@@ -1,12 +1,13 @@
-//! Full flow in LiteSVM with real Plonky3 proofs and the attestation verifier:
-//! configure -> deposit -> apply -> transfer -> apply -> withdraw, CU per instruction,
-//! and the five attack-lab cases. Requires `cargo build-sbf` first (loads target/deploy/*.so).
+//! Full flow in LiteSVM with real Plonky3 proofs verified ON-CHAIN by the streaming verifier
+//! program (D-032): configure -> deposit -> apply -> transfer -> apply -> withdraw, CU per
+//! instruction, the five attack-lab cases, and the verify-session binding checks that replace
+//! the attestation checks. Requires `pnpm build:program` first (loads target/deploy/*.so and
+//! target/deploy-verifier/*.so, SBPF v0 as on the local validator).
 //!
-//! Run: cargo build-sbf --manifest-path programs/pqcb/Cargo.toml && cargo test -p pqcb-program --release
+//! Run: pnpm build:program && cargo test -p pqcb-program --release
 
 use std::collections::BTreeMap;
 
-use ed25519_dalek::{Signer as _, SigningKey};
 use litesvm::LiteSVM;
 use p3_field::PrimeCharacteristicRing;
 use pqcb_circuits::apply::{ApplyWitness, Note};
@@ -14,10 +15,11 @@ use pqcb_circuits::common::*;
 use pqcb_circuits::params::DEFAULT_PARAMS;
 use pqcb_circuits::transfer::TransferWitness;
 use pqcb_circuits::withdraw::WithdrawWitness;
-use pqcb_circuits::{apply, prove_kind, transfer, verify_kind, withdraw, Kind, F};
+use pqcb_circuits::{apply, prove_kind, transfer, withdraw, Kind, F};
 use pqcb_program::error::PqcbError;
 use pqcb_program::instructions::tag;
 use pqcb_program::state::{buffer_kind, ConfidentialAccount, MintConfig, BUF_HDR};
+use pqcb_program::verifier::session;
 use pqcb_program::{util, verifier};
 use solana_account::Account;
 use solana_address::Address;
@@ -38,17 +40,20 @@ fn p3(x: &Address) -> P3 {
 
 const TOKEN: Address = Address::from_str_const("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const SYSTEM: Address = Address::from_str_const("11111111111111111111111111111111");
-const IX_SYSVAR: Address = Address::from_str_const("Sysvar1nstructions1111111111111111111111111");
-const ED25519: Address = Address::from_str_const("Ed25519SigVerify111111111111111111111111111");
+const COMPUTE_BUDGET: Address = Address::from_str_const("ComputeBudget111111111111111111111111111111");
 /// Max bytes of buffer data per legacy (1232-byte) transaction we use for chunk writes.
 const CHUNK: usize = 1000;
+/// Proof bytes per WriteStep in a legacy transaction (with the two compute-budget instructions).
+const SV_CHUNK: usize = 900;
+const SV_BUDGET: u32 = 1_380_000;
+const SV_QPF: u8 = 6;
 
 struct Env {
     svm: LiteSVM,
     program: Address,
     payer: Keypair,
     authority: Keypair,
-    attestor: SigningKey,
+    verifier: Address,
     underlying: Address,
     vault: Address,
     mint_cfg: Address,
@@ -115,6 +120,13 @@ impl Env {
         let program = Keypair::try_from(&program_kp_bytes[..]).unwrap().pubkey();
         svm.add_program_from_file(program, concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/deploy/pqcb_program.so"))
             .unwrap();
+        let vkp: Vec<u8> = serde_json::from_str(
+            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/deploy-verifier/pqcb_stream_verifier-keypair.json")).unwrap(),
+        )
+        .unwrap();
+        let verifier = Keypair::try_from(&vkp[..]).unwrap().pubkey();
+        svm.add_program_from_file(verifier, concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/deploy-verifier/pqcb_stream_verifier.so"))
+            .expect("build the verifier first: pnpm build:program");
         let payer = Keypair::new();
         svm.airdrop(&payer.pubkey(), 1_000_000_000_000).unwrap();
         let authority = Keypair::new();
@@ -131,7 +143,7 @@ impl Env {
             program,
             payer,
             authority,
-            attestor: SigningKey::from_bytes(&[42u8; 32]),
+            verifier,
             underlying,
             vault,
             mint_cfg: a(&mint_cfg),
@@ -181,26 +193,89 @@ impl Env {
         (buf.pubkey(), txs)
     }
 
-    /// The off-chain attestation service: verify the proof with the full Plonky3 verifier, sign.
-    fn attest(&self, kind: Kind, kind_tag: u8, proof: &[u8], pubs: &[u8]) -> Option<Instruction> {
-        let elems: Vec<F> = pubs.chunks(4).map(|w| F::from_u32(u32::from_le_bytes(w.try_into().unwrap()))).collect();
-        verify_kind(kind, &DEFAULT_PARAMS, proof, &elems).ok()?;
-        let msg = verifier::attestation_message(&p3(&self.program), kind_tag, proof, pubs);
-        Some(self.ed25519_ix(&msg))
+    fn cb_ixs() -> [Instruction; 2] {
+        let mut lim = vec![2u8];
+        lim.extend_from_slice(&1_400_000u32.to_le_bytes());
+        let mut heap = vec![1u8];
+        heap.extend_from_slice(&(256u32 * 1024).to_le_bytes());
+        [Instruction { program_id: COMPUTE_BUDGET, accounts: vec![], data: lim }, Instruction { program_id: COMPUTE_BUDGET, accounts: vec![], data: heap }]
     }
 
-    fn ed25519_ix(&self, msg: &[u8; 32]) -> Instruction {
-        let sig = self.attestor.sign(msg).to_bytes();
-        let pk = self.attestor.verifying_key().to_bytes();
-        let mut d = vec![1u8, 0];
-        let (pk_off, sig_off, msg_off) = (16u16, 48u16, 112u16);
-        for v in [sig_off, u16::MAX, pk_off, u16::MAX, msg_off, 32u16, u16::MAX] {
-            d.extend_from_slice(&v.to_le_bytes());
+    fn sv_ix(&self, data: Vec<u8>, session: &Address) -> Instruction {
+        Instruction { program_id: self.verifier, accounts: vec![AccountMeta::new(self.payer.pubkey(), true), AccountMeta::new(*session, false)], data }
+    }
+
+    fn session_status(&self, session: &Address) -> Option<u8> {
+        self.svm.get_account(session).filter(|a| a.data.len() > session::O_STATUS).map(|a| a.data[session::O_STATUS])
+    }
+
+    /// Create + Init a verify session for (kind, proof, pubs), section table from `table_of`
+    /// (normally the proof itself). Uniform grid, no chunk in Init. Returns (session, txs).
+    fn open_session(&mut self, kind: u8, proof: &[u8], pubs: &[u8], table_of: &[u8]) -> (Address, usize) {
+        let (nb, nr, table) = pqcb_circuits::sections::compute_offsets(table_of).expect("section table");
+        let sess = Keypair::new();
+        let space = session::DATA_OFF + proof.len();
+        let lamports = self.svm.minimum_balance_for_rent_exemption(space);
+        let create = solana_system_interface_v3::instruction::create_account(&self.payer.pubkey(), &sess.pubkey(), lamports, space as u64, &self.verifier);
+        let mut d = vec![0u8, kind];
+        d.extend_from_slice(&(SV_CHUNK as u32).to_le_bytes());
+        d.extend_from_slice(&0u32.to_le_bytes());
+        d.extend_from_slice(&0xFFFFu16.to_le_bytes());
+        d.extend_from_slice(&(proof.len() as u32).to_le_bytes());
+        d.extend_from_slice(&solana_program::keccak::hash(proof).to_bytes());
+        d.extend_from_slice(&[nb as u8, nr as u8, SV_QPF]);
+        for t in table {
+            d.extend_from_slice(&t.to_le_bytes());
         }
-        d.extend_from_slice(&pk);
-        d.extend_from_slice(&sig);
-        d.extend_from_slice(msg);
-        Instruction { program_id: ED25519, accounts: vec![], data: d }
+        d.extend_from_slice(&((pubs.len() / 4) as u16).to_le_bytes());
+        d.extend_from_slice(pubs);
+        let init = self.sv_ix(d, &sess.pubkey());
+        self.send(&[create, init], &[&sess]).expect("init session");
+        (sess.pubkey(), 1)
+    }
+
+    /// Land every chunk (in order), then crank until the session leaves Open. Returns (txs, max CU).
+    fn verify_session(&mut self, session: &Address, proof: &[u8]) -> (usize, u64) {
+        let (mut txs, mut max_cu) = (0, 0);
+        let step = |off: usize, bytes: &[u8]| {
+            let mut d = vec![1u8];
+            d.extend_from_slice(&(off as u32).to_le_bytes());
+            d.push(255);
+            d.extend_from_slice(&SV_BUDGET.to_le_bytes());
+            d.extend_from_slice(bytes);
+            d
+        };
+        const OPEN: u8 = 1;
+        for (i, c) in proof.chunks(SV_CHUNK).enumerate() {
+            if self.session_status(session) != Some(OPEN) {
+                break; // Rejected: later writes fail NotOpen
+            }
+            let [a, b] = Self::cb_ixs();
+            let ix = self.sv_ix(step(i * SV_CHUNK, c), session);
+            let cu = self.send(&[a, b, ix], &[]).expect("write step");
+            max_cu = max_cu.max(cu);
+            txs += 1;
+        }
+        for _ in 0..8 {
+            if self.session_status(session) != Some(OPEN) {
+                break;
+            }
+            let [a, b] = Self::cb_ixs();
+            let ix = self.sv_ix(step(0, &[]), session);
+            let cu = self.send(&[a, b, ix], &[]).expect("crank");
+            max_cu = max_cu.max(cu);
+            txs += 1;
+        }
+        let prev = *self.cu.get("VerifierMaxTx").unwrap_or(&0);
+        self.cu.insert("VerifierMaxTx".into(), max_cu.max(prev));
+        (txs, max_cu)
+    }
+
+    /// Upload and verify a proof on-chain: (session, txs).
+    fn verified(&mut self, kind: u8, proof: &[u8], pubs: &[u8], table_of: &[u8]) -> (Address, usize) {
+        let (sess, t0) = self.open_session(kind, proof, pubs, table_of);
+        let (t1, _) = self.verify_session(&sess, proof);
+        (sess, t0 + t1)
     }
 
     fn init_mint(&mut self, bps: u16) {
@@ -209,7 +284,7 @@ impl Env {
         d.extend_from_slice(&1u32.to_le_bytes()); // auditor epoch
         d.extend_from_slice(&[7u8; 32]); // auditor key hash
         d.extend_from_slice(self.authority.pubkey().as_ref()); // freeze authority
-        d.extend_from_slice(&self.attestor.verifying_key().to_bytes());
+        d.extend_from_slice(self.verifier.as_ref()); // MintConfig.verifier (D-032)
         d.extend_from_slice(&[1u8; 96]); // vk hashes
         d.push(0);
         let ix = self.ix(
@@ -310,6 +385,17 @@ impl Env {
     }
 }
 
+/// Which verify session a proof-bearing instruction is sent with.
+#[derive(Clone, Copy)]
+enum Sess {
+    /// Upload and verify `Prepared::proof` on-chain (the honest path).
+    Verify,
+    /// An already prepared session.
+    Given(Address),
+    /// No session at all: a fresh address that holds no account.
+    None,
+}
+
 /// A prepared proof-bearing instruction (so attacks can tamper with pieces).
 struct Prepared {
     proof: Vec<u8>,
@@ -338,21 +424,28 @@ fn prepare_apply(env: &Env, u: &User, notes: &[(Digest, Option<Note>)], r_new: R
     (Prepared { proof, pubs, data: d }, w.new_balance())
 }
 
-fn submit_apply(env: &mut Env, u: &User, pr: &Prepared, attest_ok: bool) -> Result<u64, (Option<u32>, Vec<String>)> {
-    let (buf, txs) = env.upload(buffer_kind::APPLY, &pr.proof);
+fn session_for(env: &mut Env, kind: u8, pr: &Prepared, how: Sess) -> (Address, usize) {
+    match how {
+        Sess::Verify => env.verified(kind, &pr.proof, &pr.pubs, &pr.proof),
+        Sess::Given(a) => (a, 0),
+        Sess::None => (Address::new_unique(), 0),
+    }
+}
+
+fn submit_apply(env: &mut Env, u: &User, pr: &Prepared, how: Sess) -> Result<u64, (Option<u32>, Vec<String>)> {
+    let (sess, txs) = session_for(env, buffer_kind::APPLY, pr, how);
     env.tx_counts.insert("apply".into(), txs + 1);
-    let att = if attest_ok { env.attest(Kind::Apply, buffer_kind::APPLY, &pr.proof, &pr.pubs).expect("attest") } else { env.ed25519_ix(&[0u8; 32]) };
     let ix = env.ix(
         pr.data.clone(),
         vec![
             AccountMeta::new_readonly(env.mint_cfg, false),
             AccountMeta::new(u.acct, false),
-            AccountMeta::new(buf, false),
-            AccountMeta::new(env.payer.pubkey(), false),
-            AccountMeta::new_readonly(IX_SYSVAR, false),
+            AccountMeta::new(sess, false),
+            AccountMeta::new(env.payer.pubkey(), true),
+            AccountMeta::new_readonly(env.verifier, false),
         ],
     );
-    env.send(&[att, ix], &[])
+    env.send(&[ix], &[])
 }
 
 struct TransferOut {
@@ -383,23 +476,25 @@ fn prepare_transfer(env: &Env, from: &User, to: &User, v: u64, seed: u64) -> Tra
     TransferOut { pr: Prepared { proof, pubs: pubs_bytes(&p), data: d }, note: Note { v, r: w.r_o }, cm: pubv.cm, new_b: w.new_balance(), r_new: w.r_new }
 }
 
-fn submit_transfer(env: &mut Env, from: &User, to_acct: Address, pr: &Prepared, attest_ok: bool, proof_override: Option<&[u8]>) -> Result<u64, (Option<u32>, Vec<String>)> {
-    let uploaded = proof_override.unwrap_or(&pr.proof).to_vec();
-    let (buf, txs) = env.upload(buffer_kind::TRANSFER, &uploaded);
-    env.tx_counts.insert("transfer".into(), txs + 1);
-    let att = if attest_ok { env.attest(Kind::Transfer, buffer_kind::TRANSFER, &pr.proof, &pr.pubs).expect("attest") } else { env.ed25519_ix(&[0u8; 32]) };
-    let ix = env.ix(
+fn transfer_ix(env: &Env, from: &User, to_acct: Address, pr: &Prepared, sess: Address, verifier: Address) -> Instruction {
+    env.ix(
         pr.data.clone(),
         vec![
             AccountMeta::new_readonly(env.mint_cfg, false),
             AccountMeta::new(from.acct, false),
             AccountMeta::new(to_acct, false),
-            AccountMeta::new(buf, false),
-            AccountMeta::new(env.payer.pubkey(), false),
-            AccountMeta::new_readonly(IX_SYSVAR, false),
+            AccountMeta::new(sess, false),
+            AccountMeta::new(env.payer.pubkey(), true),
+            AccountMeta::new_readonly(verifier, false),
         ],
-    );
-    env.send(&[att, ix], &[])
+    )
+}
+
+fn submit_transfer(env: &mut Env, from: &User, to_acct: Address, pr: &Prepared, how: Sess) -> Result<u64, (Option<u32>, Vec<String>)> {
+    let (sess, txs) = session_for(env, buffer_kind::TRANSFER, pr, how);
+    env.tx_counts.insert("transfer".into(), txs + 1);
+    let ix = transfer_ix(env, from, to_acct, pr, sess, env.verifier);
+    env.send(&[ix], &[])
 }
 
 fn prepare_withdraw(env: &Env, u: &User, v: u64, r_new: Rand, dest: &Address) -> Prepared {
@@ -415,22 +510,17 @@ fn prepare_withdraw(env: &Env, u: &User, v: u64, r_new: Rand, dest: &Address) ->
     Prepared { proof, pubs: pubs_bytes(&p), data: d }
 }
 
-fn submit_withdraw(env: &mut Env, u: &User, pr: &Prepared, dest: &Address, attest_ok: bool) -> Result<u64, (Option<u32>, Vec<String>)> {
-    let (buf, txs) = env.upload(buffer_kind::WITHDRAW, &pr.proof);
+fn submit_withdraw(env: &mut Env, u: &User, pr: &Prepared, dest: &Address, how: Sess) -> Result<u64, (Option<u32>, Vec<String>)> {
+    let (sess, txs) = session_for(env, buffer_kind::WITHDRAW, pr, how);
     env.tx_counts.insert("withdraw".into(), txs + 1);
-    let att = if attest_ok {
-        env.attest(Kind::Withdraw, buffer_kind::WITHDRAW, &pr.proof, &pr.pubs).unwrap_or_else(|| env.ed25519_ix(&[0u8; 32]))
-    } else {
-        env.ed25519_ix(&[0u8; 32])
-    };
     let ix = env.ix(
         pr.data.clone(),
         vec![
             AccountMeta::new(env.mint_cfg, false),
             AccountMeta::new(u.acct, false),
-            AccountMeta::new(buf, false),
-            AccountMeta::new(env.payer.pubkey(), false),
-            AccountMeta::new_readonly(IX_SYSVAR, false),
+            AccountMeta::new(sess, false),
+            AccountMeta::new(env.payer.pubkey(), true),
+            AccountMeta::new_readonly(env.verifier, false),
             AccountMeta::new(env.vault, false),
             AccountMeta::new_readonly(env.vault_auth, false),
             AccountMeta::new(*dest, false),
@@ -438,7 +528,7 @@ fn submit_withdraw(env: &mut Env, u: &User, pr: &Prepared, dest: &Address, attes
             AccountMeta::new_readonly(TOKEN, false),
         ],
     );
-    env.send(&[att, ix], &[])
+    env.send(&[ix], &[])
 }
 
 fn expect_err(r: Result<u64, (Option<u32>, Vec<String>)>, e: PqcbError) {
@@ -467,7 +557,7 @@ fn full_flow_and_attack_lab() {
     assert_eq!(token_amount(&env.svm, &env.vault), 1_000_000);
     let r1 = rand_elems(11);
     let (pr, nb) = prepare_apply(&env, &alice, &[], r1);
-    let cu = submit_apply(&mut env, &alice, &pr, true).expect("apply deposit");
+    let cu = submit_apply(&mut env, &alice, &pr, Sess::Verify).expect("apply deposit");
     env.cu.insert("ApplyPendingBalance".into(), cu);
     alice.b = nb;
     alice.r = r1;
@@ -475,7 +565,7 @@ fn full_flow_and_attack_lab() {
 
     // Transfer 250,000 to Bob.
     let t1 = prepare_transfer(&env, &alice, &bob, 250_000, 100);
-    let cu = submit_transfer(&mut env, &alice, bob.acct, &t1.pr, true, None).expect("transfer");
+    let cu = submit_transfer(&mut env, &alice, bob.acct, &t1.pr, Sess::Verify).expect("transfer");
     env.cu.insert("Transfer".into(), cu);
 
     alice.b = t1.new_b;
@@ -485,7 +575,7 @@ fn full_flow_and_attack_lab() {
     // Bob applies the note.
     let rb = rand_elems(22);
     let (pr, nb) = prepare_apply(&env, &bob, &[(t1.cm, Some(t1.note.clone()))], rb);
-    submit_apply(&mut env, &bob, &pr, true).expect("bob apply");
+    submit_apply(&mut env, &bob, &pr, Sess::Verify).expect("bob apply");
     bob.b = nb;
     bob.r = rb;
     assert_eq!(bob.b, 250_000);
@@ -494,7 +584,7 @@ fn full_flow_and_attack_lab() {
     // Alice withdraws 40,000 (limit 5% of 1,000,000 = 50,000 per window).
     let rw = rand_elems(33);
     let w1 = prepare_withdraw(&env, &alice, 40_000, rw, &alice.token);
-    let cu = submit_withdraw(&mut env, &alice, &w1, &alice.token.clone(), true).expect("withdraw");
+    let cu = submit_withdraw(&mut env, &alice, &w1, &alice.token.clone(), Sess::Verify).expect("withdraw");
     env.cu.insert("Withdraw".into(), cu);
     alice.b -= 40_000;
     alice.r = rw;
@@ -503,38 +593,74 @@ fn full_flow_and_attack_lab() {
 
     let honest_tx_counts = env.tx_counts.clone();
     // ---------- attack lab ----------
-    // 1. Tampered proof: one flipped byte, attestation for the original -> ProofInvalid.
+    // 1. Tampered proof: one flipped byte. The on-chain verifier rejects the session
+    //    (status Rejected), so the transfer finds no Verified session -> ProofInvalid.
     let t2 = prepare_transfer(&env, &alice, &bob, 1_000, 200);
     let mut bad = t2.pr.proof.clone();
     let mid = bad.len() / 2;
     bad[mid] ^= 1;
-    assert!(env.attest(Kind::Transfer, buffer_kind::TRANSFER, &bad, &t2.pr.pubs).is_none(), "attestor must refuse a tampered proof");
-    expect_err(submit_transfer(&mut env, &alice, bob.acct, &t2.pr, true, Some(&bad)), PqcbError::ProofInvalid);
+    let (bad_sess, _) = env.verified(buffer_kind::TRANSFER, &bad, &t2.pr.pubs, &t2.pr.proof);
+    assert_eq!(env.session_status(&bad_sess), Some(3), "the verifier must reject a tampered proof");
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &t2.pr, Sess::Given(bad_sess)), PqcbError::ProofInvalid);
 
     // 2. Replay the first transfer -> StaleCommitment.
 
-    expect_err(submit_transfer(&mut env, &alice, bob.acct, &t1.pr, true, None), PqcbError::StaleCommitment);
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &t1.pr, Sess::Verify), PqcbError::StaleCommitment);
 
     // 3. Redirect a valid proof for Bob to Carol -> WrongRecipient.
-    expect_err(submit_transfer(&mut env, &alice, carol.acct, &t2.pr, true, None), PqcbError::WrongRecipient);
+    expect_err(submit_transfer(&mut env, &alice, carol.acct, &t2.pr, Sess::None), PqcbError::WrongRecipient);
     //    ...and if the attacker also rewrites the claimed recipient, the proof no longer matches.
     let mut redirected = Prepared { proof: t2.pr.proof.clone(), pubs: t2.pr.pubs.clone(), data: t2.pr.data.clone() };
     let off = 1 + 32 * 3 + 48;
     redirected.data[off..off + 32].copy_from_slice(carol.acct.as_ref());
-    expect_err(submit_transfer(&mut env, &alice, carol.acct, &redirected, true, None), PqcbError::ProofInvalid);
+    //    (the session is Verified for Bob's public values, which no longer match).
+    let (t2_sess, _) = env.verified(buffer_kind::TRANSFER, &t2.pr.proof, &t2.pr.pubs, &t2.pr.proof);
+    expect_err(submit_transfer(&mut env, &alice, carol.acct, &redirected, Sess::Given(t2_sess)), PqcbError::ProofInvalid);
 
-    // 4. Drain beyond deposits (garbage proof, no attestation) -> CapExceeded, before the proof is read.
+    // 4. Drain beyond deposits (garbage proof, no verify session at all) -> CapExceeded, before
+    //    the session is looked at.
     let mut drain = prepare_withdraw(&env, &alice, 10, rand_elems(44), &alice.token);
     drain.data[1 + 64..1 + 72].copy_from_slice(&2_000_000u64.to_le_bytes());
     drain.proof = vec![0u8; 64];
-    expect_err(submit_withdraw(&mut env, &alice, &drain, &alice.token.clone(), false), PqcbError::CapExceeded);
+    expect_err(submit_withdraw(&mut env, &alice, &drain, &alice.token.clone(), Sess::None), PqcbError::CapExceeded);
 
     // 5. Withdraw too fast: a valid proof for 20,000 but only 8,000 left in this window -> RateLimited.
     let fast = prepare_withdraw(&env, &alice, 20_000, rand_elems(55), &alice.token);
-    expect_err(submit_withdraw(&mut env, &alice, &fast, &alice.token.clone(), true), PqcbError::RateLimited);
+    expect_err(submit_withdraw(&mut env, &alice, &fast, &alice.token.clone(), Sess::Verify), PqcbError::RateLimited);
 
     // The legitimate second transfer still works after all of that.
-    let cu = submit_transfer(&mut env, &alice, bob.acct, &t2.pr, true, None).expect("transfer 2");
+    // ---------- verify-session binding (replaces the attestation checks) ----------
+    let t2s = env.verified(buffer_kind::TRANSFER, &t2.pr.proof, &t2.pr.pubs, &t2.pr.proof).0;
+    // Wrong verifier program account (a program that is not MintConfig.verifier) -> InvalidAccount.
+    let ix = transfer_ix(&env, &alice, bob.acct, &t2.pr, t2s, env.program);
+    expect_err(env.send(&[ix], &[]), PqcbError::InvalidAccount);
+    // Session authority must sign: another signer is refused (ProofInvalid).
+    let other = Keypair::new();
+    env.svm.airdrop(&other.pubkey(), 1_000_000_000).unwrap();
+    let mut ix = transfer_ix(&env, &alice, bob.acct, &t2.pr, t2s, env.verifier);
+    ix.accounts[4] = AccountMeta::new(other.pubkey(), true);
+    expect_err(env.send(&[ix], &[&other]), PqcbError::ProofInvalid);
+    // A session of another circuit kind with other public values -> ProofInvalid.
+    let w_other = prepare_withdraw(&env, &alice, 1, rand_elems(66), &alice.token);
+    let ws = env.verified(buffer_kind::WITHDRAW, &w_other.proof, &w_other.pubs, &w_other.proof).0;
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &t2.pr, Sess::Given(ws)), PqcbError::ProofInvalid);
+    // A session still Open (every chunk but the last landed) -> ProofInvalid.
+    let (open_s, _) = env.open_session(buffer_kind::TRANSFER, &t2.pr.proof, &t2.pr.pubs, &t2.pr.proof);
+    let cut = t2.pr.proof.len() - t2.pr.proof.len() % SV_CHUNK;
+    let partial = t2.pr.proof[..cut].to_vec();
+    env.verify_session(&open_s, &partial);
+    assert_eq!(env.session_status(&open_s), Some(1), "a session with a missing chunk stays Open");
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &t2.pr, Sess::Given(open_s)), PqcbError::ProofInvalid);
+    // A session owned by another program (same bytes, wrong owner) -> InvalidAccount.
+    let mut fake = env.svm.get_account(&t2s).unwrap();
+    fake.owner = env.program;
+    let fake_addr = Address::new_unique();
+    env.svm.set_account(fake_addr, fake).unwrap();
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &t2.pr, Sess::Given(fake_addr)), PqcbError::InvalidAccount);
+
+    // The legitimate second transfer works with its Verified session, which it consumes.
+    let cu = submit_transfer(&mut env, &alice, bob.acct, &t2.pr, Sess::Given(t2s)).expect("transfer 2");
+    assert!(env.svm.get_account(&t2s).is_none_or(|a| a.lamports == 0), "the session is consumed (closed)");
     env.cu.insert("Transfer#2".into(), cu);
 
     // Freeze blocks a transfer.
@@ -547,20 +673,21 @@ fn full_flow_and_attack_lab() {
     let cu = env.send(&[ix], &[&auth]).expect("freeze");
     env.cu.insert("Freeze".into(), cu);
     let t3 = prepare_transfer(&env, &alice, &bob, 1, 300);
-    expect_err(submit_transfer(&mut env, &alice, bob.acct, &t3.pr, true, None), PqcbError::AccountFrozen);
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &t3.pr, Sess::None), PqcbError::AccountFrozen);
 
     // Report.
-    let report = serde_json::json!({ "cu_litesvm": env.cu, "tx_count_legacy_1232": honest_tx_counts, "chunk_bytes": CHUNK });
+    let report = serde_json::json!({ "cu_litesvm": env.cu, "tx_count_legacy_1232": honest_tx_counts, "chunk_bytes": SV_CHUNK });
     println!("PQCB_LITESVM_REPORT {}", report);
     // Merge into bench/results.json (the only source of metrics for UI/docs).
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/results.json");
     let mut root: serde_json::Value = std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| serde_json::json!({}));
     root["onchain"] = serde_json::json!({
         "source": "programs/pqcb/tests/flow.rs (LiteSVM 0.18.4, program built with cargo build-sbf)",
-        "verification": "off-chain attestation (demo only): Ed25519 precompile + instructions sysvar",
+        "verification": "on-chain: streaming Plonky3 verifier program (target/deploy-verifier, SBPF v0), session consumed by the pqcb instruction (D-032)",
         "cu": env.cu,
         "tx_count_legacy_1232": honest_tx_counts,
-        "chunk_bytes": CHUNK,
+        "tx_count_note": "uniform grid, chunks in proof order, cranks until Verified, then the pqcb instruction alone (no planner; the SDK's planned counts are in e2e_localnet)",
+        "chunk_bytes": SV_CHUNK,
     });
     std::fs::write(path, serde_json::to_string_pretty(&root).unwrap() + "\n").unwrap();
 }

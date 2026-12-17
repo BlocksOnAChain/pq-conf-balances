@@ -6,23 +6,21 @@
 //!   prover uses. Proving happens on the client only.
 //! - [`pda`]: program-derived addresses.
 //!
-//! Verification on localnet uses the off-chain attestation fallback (SPEC §10, D-013): the
-//! proof-bearing instruction must be preceded by an Ed25519 instruction from the mint's attestor
-//! over [`attestation_message`].
+//! - [`verifier`]: the streaming Plonky3 verifier program's instructions (D-032). A proof is
+//!   uploaded into a verify session, verified on-chain across transactions, and the
+//!   proof-bearing pqcb instruction consumes the Verified session.
 
 // Instruction builders mirror the program's account lists, which are long by nature.
 #![allow(clippy::too_many_arguments)]
 
 pub use pqcb_program::instructions::tag;
 pub use pqcb_program::state::{buffer_kind, ConfidentialAccount, MintConfig, BUF_HDR};
-pub use pqcb_program::verifier::{attestation_message, ctx_digest};
+pub use pqcb_program::verifier::{ctx_digest, session};
 use solana_program::instruction::{AccountMeta, Instruction};
 use solana_program::pubkey::Pubkey;
 
 pub const SYSTEM_PROGRAM: Pubkey = solana_program::pubkey!("11111111111111111111111111111111");
 pub const TOKEN_PROGRAM: Pubkey = solana_program::pubkey!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
-pub const INSTRUCTIONS_SYSVAR: Pubkey = solana_program::pubkey!("Sysvar1nstructions1111111111111111111111111");
-pub const ED25519_PROGRAM: Pubkey = solana_program::pubkey!("Ed25519SigVerify111111111111111111111111111");
 /// Bytes of proof per chunk transaction on 1,232-byte legacy transactions (D-012).
 pub const LEGACY_CHUNK_BYTES: usize = 1000;
 
@@ -56,7 +54,8 @@ pub mod ix {
         pub auditor_epoch: u32,
         pub auditor_key_hash: [u8; 32],
         pub freeze_authority: Pubkey,
-        pub attestor: [u8; 32],
+        /// The streaming verifier program whose Verified sessions the mint accepts (D-032).
+        pub verifier: Pubkey,
         pub vk_hash: [u8; 96],
         pub requires_approval: bool,
     }
@@ -67,7 +66,7 @@ pub mod ix {
         d.extend_from_slice(&a.auditor_epoch.to_le_bytes());
         d.extend_from_slice(&a.auditor_key_hash);
         d.extend_from_slice(a.freeze_authority.as_ref());
-        d.extend_from_slice(&a.attestor);
+        d.extend_from_slice(a.verifier.as_ref());
         d.extend_from_slice(&a.vk_hash);
         d.push(a.requires_approval as u8);
         new(
@@ -153,21 +152,23 @@ pub mod ix {
     }
 
     /// `data` comes from [`crate::prove::Prepared::data`].
-    pub fn apply_pending_balance(program: &Pubkey, mint_config: &Pubkey, account: &Pubkey, buffer: &Pubkey, payer: &Pubkey, data: Vec<u8>) -> Instruction {
+    /// `session`: a verify session Verified for this statement, owned by `verifier` (==
+    /// MintConfig.verifier); `authority` is the session's authority and signs.
+    pub fn apply_pending_balance(program: &Pubkey, mint_config: &Pubkey, account: &Pubkey, session: &Pubkey, authority: &Pubkey, verifier: &Pubkey, data: Vec<u8>) -> Instruction {
         new(
             program,
             data,
             vec![
                 AccountMeta::new_readonly(*mint_config, false),
                 AccountMeta::new(*account, false),
-                AccountMeta::new(*buffer, false),
-                AccountMeta::new(*payer, false),
-                AccountMeta::new_readonly(INSTRUCTIONS_SYSVAR, false),
+                AccountMeta::new(*session, false),
+                AccountMeta::new(*authority, true),
+                AccountMeta::new_readonly(*verifier, false),
             ],
         )
     }
 
-    pub fn transfer(program: &Pubkey, mint_config: &Pubkey, sender: &Pubkey, recipient: &Pubkey, buffer: &Pubkey, payer: &Pubkey, data: Vec<u8>) -> Instruction {
+    pub fn transfer(program: &Pubkey, mint_config: &Pubkey, sender: &Pubkey, recipient: &Pubkey, session: &Pubkey, authority: &Pubkey, verifier: &Pubkey, data: Vec<u8>) -> Instruction {
         new(
             program,
             data,
@@ -175,9 +176,9 @@ pub mod ix {
                 AccountMeta::new_readonly(*mint_config, false),
                 AccountMeta::new(*sender, false),
                 AccountMeta::new(*recipient, false),
-                AccountMeta::new(*buffer, false),
-                AccountMeta::new(*payer, false),
-                AccountMeta::new_readonly(INSTRUCTIONS_SYSVAR, false),
+                AccountMeta::new(*session, false),
+                AccountMeta::new(*authority, true),
+                AccountMeta::new_readonly(*verifier, false),
             ],
         )
     }
@@ -185,8 +186,9 @@ pub mod ix {
     pub struct Withdraw {
         pub mint_config: Pubkey,
         pub account: Pubkey,
-        pub buffer: Pubkey,
-        pub payer: Pubkey,
+        pub session: Pubkey,
+        pub authority: Pubkey,
+        pub verifier: Pubkey,
         pub vault: Pubkey,
         pub vault_authority: Pubkey,
         pub destination: Pubkey,
@@ -200,9 +202,9 @@ pub mod ix {
             vec![
                 AccountMeta::new(a.mint_config, false),
                 AccountMeta::new(a.account, false),
-                AccountMeta::new(a.buffer, false),
-                AccountMeta::new(a.payer, false),
-                AccountMeta::new_readonly(INSTRUCTIONS_SYSVAR, false),
+                AccountMeta::new(a.session, false),
+                AccountMeta::new(a.authority, true),
+                AccountMeta::new_readonly(a.verifier, false),
                 AccountMeta::new(a.vault, false),
                 AccountMeta::new_readonly(a.vault_authority, false),
                 AccountMeta::new(a.destination, false),
@@ -243,18 +245,47 @@ pub mod ix {
     pub fn write_proof_chunks(program: &Pubkey, payer: &Pubkey, buffer: &Pubkey, bytes: &[u8]) -> Vec<Instruction> {
         bytes.chunks(LEGACY_CHUNK_BYTES).enumerate().map(|(i, c)| write_proof_chunk(program, payer, buffer, (i * LEGACY_CHUNK_BYTES) as u32, c)).collect()
     }
+}
 
-    /// Ed25519 precompile instruction carrying the attestor's signature over a 32-byte message.
-    pub fn ed25519(public_key: &[u8; 32], signature: &[u8; 64], message: &[u8; 32]) -> Instruction {
-        let mut d = vec![1u8, 0];
-        let (pk_off, sig_off, msg_off) = (16u16, 48u16, 112u16);
-        for v in [sig_off, u16::MAX, pk_off, u16::MAX, msg_off, 32u16, u16::MAX] {
-            d.extend_from_slice(&v.to_le_bytes());
+pub mod verifier {
+    //! Instructions of the streaming Plonky3 verifier program (bench/verifier-cu/streaming,
+    //! D-031/D-032). Session account = `session::DATA_OFF + proof.len()` bytes, owned by the
+    //! verifier program (System CreateAccount first).
+    use super::*;
+
+    /// Init: binds the session to (kind, proof hash, public values) and the chunk grid. Uniform
+    /// grid (`first_len = 0`, short chunk last); queries per fold unit 6.
+    pub fn init(verifier: &Pubkey, authority: &Pubkey, session: &Pubkey, kind: u8, proof: &[u8], pubs: &[u8], chunk_size: u32) -> Option<Instruction> {
+        let (nb, nr, table) = pqcb_circuits::sections::compute_offsets(proof)?;
+        let mut d = vec![0u8, kind];
+        d.extend_from_slice(&chunk_size.to_le_bytes());
+        d.extend_from_slice(&0u32.to_le_bytes());
+        d.extend_from_slice(&0xFFFFu16.to_le_bytes());
+        d.extend_from_slice(&(proof.len() as u32).to_le_bytes());
+        d.extend_from_slice(&solana_program::keccak::hash(proof).to_bytes());
+        d.extend_from_slice(&[nb as u8, nr as u8, 6]);
+        for t in table {
+            d.extend_from_slice(&t.to_le_bytes());
         }
-        d.extend_from_slice(public_key);
-        d.extend_from_slice(signature);
-        d.extend_from_slice(message);
-        Instruction { program_id: ED25519_PROGRAM, accounts: vec![], data: d }
+        d.extend_from_slice(&((pubs.len() / 4) as u16).to_le_bytes());
+        d.extend_from_slice(pubs);
+        Some(Instruction { program_id: *verifier, accounts: vec![AccountMeta::new(*authority, true), AccountMeta::new(*session, false)], data: d })
+    }
+
+    /// WriteStep: land the chunk at `offset` (empty = crank) and run verification units that
+    /// fit `budget` CU. Send with a 1.4M CU limit and a 256 KiB heap frame.
+    pub fn write_step(verifier: &Pubkey, authority: &Pubkey, session: &Pubkey, offset: u32, bytes: &[u8], budget: u32) -> Instruction {
+        let mut d = vec![1u8];
+        d.extend_from_slice(&offset.to_le_bytes());
+        d.push(255);
+        d.extend_from_slice(&budget.to_le_bytes());
+        d.extend_from_slice(bytes);
+        Instruction { program_id: *verifier, accounts: vec![AccountMeta::new(*authority, true), AccountMeta::new(*session, false)], data: d }
+    }
+
+    /// One WriteStep per `chunk_size` bytes, in proof order (the TypeScript SDK plans a better order).
+    pub fn write_steps(verifier: &Pubkey, authority: &Pubkey, session: &Pubkey, proof: &[u8], chunk_size: usize, budget: u32) -> Vec<Instruction> {
+        proof.chunks(chunk_size).enumerate().map(|(i, c)| write_step(verifier, authority, session, (i * chunk_size) as u32, c, budget)).collect()
     }
 }
 
@@ -363,7 +394,7 @@ pub mod prove {
         (Prepared { proof, pubs: pubs_bytes(&p), data: d }, Opening { b: from.b - v, r: r_new })
     }
 
-    /// Verify a proof locally (what the attestor does before signing).
+    /// Verify a proof locally (a client-side pre-check; the program accepts only on-chain verification).
     pub fn verify(kind_tag: u8, proof: &[u8], pubs: &[u8]) -> Result<(), String> {
         let kind = match kind_tag {
             buffer_kind::TRANSFER => Kind::Transfer,

@@ -5,8 +5,8 @@ use solana_program::pubkey::Pubkey;
 
 fn main() {
     let program = Pubkey::new_unique();
-    let (payer, owner, underlying_mint, buffer, vault, destination) =
-        (Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique());
+    let (payer, owner, underlying_mint, vault, destination) = (Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique());
+    let (sv_program, sess) = (Pubkey::new_unique(), Pubkey::new_unique()); // verifier program, Verified session
     let sk = rand_elems();
     let opening = Opening { b: 750_000, r: rand_elems() };
     // docs:start
@@ -15,7 +15,7 @@ fn main() {
     let (prepared, next) = prove::prepare_withdraw(&program, &underlying_mint, &destination, sk, opening, 40_000);
     let withdraw = ix::withdraw(
         &program,
-        &ix::Withdraw { mint_config, account, buffer, payer, vault, vault_authority, destination, underlying_mint },
+        &ix::Withdraw { mint_config, account, session: sess, authority: payer, verifier: sv_program, vault, vault_authority, destination, underlying_mint },
         prepared.data,
     );
     // docs:end

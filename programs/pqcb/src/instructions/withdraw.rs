@@ -1,7 +1,7 @@
 //! Withdraw: replace C and release tokens from the vault.
 //! data: c_old [32] | c_new [32] | amount u64
-//! accounts: 0 mint_config (w) | 1 account (w) | 2 proof buffer (w) | 3 payer (w)
-//!           | 4 instructions sysvar | 5 vault (w) | 6 vault authority PDA | 7 destination token (w)
+//! accounts: 0 mint_config (w) | 1 account (w) | 2 verify session (w, owner = mint verifier) | 3 session authority (s,w)
+//!           | 4 verifier program | 5 vault (w) | 6 vault authority PDA | 7 destination token (w)
 //!           | 8 underlying mint | 9 token program
 //!
 //! Order of checks: stale commitment, then the unconditional limits (cap W + v <= D, rate limit)
@@ -24,9 +24,9 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     let it = &mut accounts.iter();
     let mint_cfg = next(it)?;
     let acct = next(it)?;
-    let buf = next(it)?;
-    let payer = next(it)?;
-    let ix_sysvar = next(it)?;
+    let sess = next(it)?;
+    let authority = next(it)?;
+    let verifier_prog = next(it)?;
     let vault = next(it)?;
     let vault_auth = next(it)?;
     let dest = next(it)?;
@@ -68,7 +68,6 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     if !canonical(&c_new) {
         return Err(PqcbError::InvalidCommitment.into());
     }
-    let (buf_payer, proof_hash) = buffer_digest(buf, program_id, buffer_kind::WITHDRAW)?;
     let ctx = ctx_digest(program_id, &m.underlying_mint, buffer_kind::WITHDRAW, dest.key, 0);
     // Public values: C_old, C_new, K, v limbs, ctx.
     let mut pubs = Vec::with_capacity(36 * 4);
@@ -77,8 +76,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     pubs.extend_from_slice(&a.k);
     pubs.extend_from_slice(&limbs_bytes(amount));
     pubs.extend_from_slice(&ctx);
-    let msg = attestation_message_from_hash(program_id, buffer_kind::WITHDRAW, &proof_hash, &pubs);
-    check_attestation(ix_sysvar, &m.attestor, &msg)?;
+    consume_session(sess, authority, verifier_prog, &m.verifier, buffer_kind::WITHDRAW, &pubs)?;
 
     a.c = c_new;
     m.withdrawals_total = new_w;
@@ -88,5 +86,5 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     let seeds: &[&[u8]] = &[b"vault", mint_cfg.key.as_ref(), &[m.vault_bump]];
     transfer_checked(token_program, vault, underlying, dest, vault_auth, amount, m.decimals, Some(seeds))?;
     emit(event::WITHDRAWN, &[acct.key.as_ref(), &amount.to_le_bytes(), dest.key.as_ref(), &c_old, &c_new]);
-    close_buffer(buf, payer, &buf_payer)
+    Ok(())
 }
