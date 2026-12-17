@@ -50,13 +50,89 @@ use p3_uni_stark::{
     StarkVerifierTranscript,
 };
 use p3_util::{checked_log_size_sum, log2_strict_usize, reverse_bits_len};
-use pqcb_circuits::withdraw::WithdrawAir;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Cfg, Challenge, Challenger, Com, Config, Domain, Pcs as PcsT, Val, ValMmcs};
 use crate::sections::{CommitProof, Head, InputOpening, InputProof, Rows, Siblings, Tail};
 
 pub type SC = Config;
+
+/// What the units need from an AIR: exactly the bounds `p3_uni_stark::verify` puts on it.
+pub trait VAir: BaseAir<Val> + for<'a> p3_air::Air<p3_uni_stark::VerifierConstraintFolder<'a, SC>> {}
+impl<T: BaseAir<Val> + for<'a> p3_air::Air<p3_uni_stark::VerifierConstraintFolder<'a, SC>>> VAir for T {}
+
+/// The AIR seen by `prepare_opening_claims` with its periodic columns hidden, so that p3 does not
+/// interpolate them (for apply that needs more than the 256 KiB heap). T evaluates the same
+/// columns at zeta itself (`periodic_at`); everything else is delegated unchanged.
+struct NoPeriodic<'a, A>(&'a A);
+impl<A: BaseAir<Val>> BaseAir<Val> for NoPeriodic<'_, A> {
+    fn width(&self) -> usize {
+        self.0.width()
+    }
+    fn preprocessed_trace(&self) -> Option<p3_matrix::dense::RowMajorMatrix<Val>> {
+        self.0.preprocessed_trace()
+    }
+    fn preprocessed_width(&self) -> usize {
+        self.0.preprocessed_width()
+    }
+    fn main_next_row_columns(&self) -> Vec<usize> {
+        self.0.main_next_row_columns()
+    }
+    fn preprocessed_next_row_columns(&self) -> Vec<usize> {
+        self.0.preprocessed_next_row_columns()
+    }
+    fn num_public_values(&self) -> usize {
+        self.0.num_public_values()
+    }
+    fn max_constraint_degree(&self) -> Option<usize> {
+        self.0.max_constraint_degree()
+    }
+}
+impl<'b, A: VAir> p3_air::Air<p3_uni_stark::VerifierConstraintFolder<'b, SC>> for NoPeriodic<'_, A> {
+    fn eval(&self, builder: &mut p3_uni_stark::VerifierConstraintFolder<'b, SC>) {
+        self.0.eval(builder)
+    }
+}
+
+/// The AIR's periodic columns at `zeta` over `domain`, equal to
+/// `domain.evaluate_periodic_columns_at(PeriodicColumns::new(cols, n)?, zeta)` (verifier.rs
+/// `prepare_opening_claims`). Columns as long as the trace (the machine's one-hot selectors) are
+/// evaluated in closed form, sum_i c_i L_i(zeta) over their non-zero entries, with the Lagrange
+/// basis of the coset x_i = s w^i:
+///     L_i(x) = (x^n - s^n) x_i / (n s^n (x - x_i)).
+/// The interpolant of n values on n points is unique, so this is the same field element p3's
+/// barycentric `interpolate_coset` returns; it needs O(non-zeros) memory instead of O(n * cols).
+/// Shorter columns go through p3's own batched evaluation. `zeta` is off the domain (checked by
+/// `prepare_opening_claims` before this runs), so no x - x_i is zero.
+pub fn periodic_at(domain: Domain, cols: &[Vec<Val>], zeta: Challenge) -> Result<Vec<Challenge>, Reject> {
+    use p3_commit::PeriodicColumns;
+    let n = domain.size();
+    PeriodicColumns::new(cols, n).map_err(|_| Reject(code::OPENING_CLAIMS))?;
+    let short: Vec<Vec<Val>> = cols.iter().filter(|c| c.len() != n).cloned().collect();
+    let short_vals = domain.evaluate_periodic_columns_at(PeriodicColumns::new(&short, n).map_err(|_| Reject(code::OPENING_CLAIMS))?, zeta);
+    let s = domain.shift();
+    let sn = s.exp_u64(n as u64);
+    let w = Val::two_adic_generator(log2_strict_usize(n));
+    let factor = (zeta.exp_u64(n as u64) - Challenge::from(sn)) * Challenge::from((Val::from_usize(n) * sn).inverse());
+    let mut out = Vec::with_capacity(cols.len());
+    let mut si = 0;
+    for c in cols {
+        if c.len() != n {
+            out.push(short_vals[si]);
+            si += 1;
+            continue;
+        }
+        let nz: Vec<(Val, Val)> = c.iter().enumerate().filter(|(_, v)| !v.is_zero()).map(|(i, v)| (*v, s * w.exp_u64(i as u64))).collect();
+        let dens: Vec<Challenge> = nz.iter().map(|(_, x)| zeta - Challenge::from(*x)).collect();
+        let inv = batch_multiplicative_inverse(&dens);
+        let mut acc = Challenge::ZERO;
+        for ((v, x), d) in nz.iter().zip(inv) {
+            acc += d * (*v * *x);
+        }
+        out.push(acc * factor);
+    }
+    Ok(out)
+}
 
 /// A proof rejection: which check failed. Codes are stable within this prototype.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,17 +180,17 @@ fn rej<T>(c: u32) -> Result<T, Reject> {
     Err(Reject(c))
 }
 
-/// log2(number of quotient chunks) for the withdraw AIR, which `verify` derives by symbolic
+/// log2(number of quotient chunks) for the pqcb AIRs (transfer, apply, withdraw: the same), which `verify` derives by symbolic
 /// evaluation of the AIR on every call. It depends only on the AIR and the trace height, so it
 /// is pinned here like a verifying-key entry (the D-030 `verify_with_log_quotient_chunks`
 /// variant). The test `logq_constant_matches_symbolic` checks this function equals the symbolic
 /// derivation for every degree the PCS admits (log heights 1..=27): 3, except base height 1.
-pub const WITHDRAW_LOG_QUOTIENT_CHUNKS: usize = 3;
-pub fn withdraw_log_quotient_chunks(degree_bits: usize) -> usize {
+pub const LOG_QUOTIENT_CHUNKS: usize = 3;
+pub fn log_quotient_chunks(degree_bits: usize) -> usize {
     if degree_bits <= 1 {
         0
     } else {
-        WITHDRAW_LOG_QUOTIENT_CHUNKS
+        LOG_QUOTIENT_CHUNKS
     }
 }
 
@@ -320,9 +396,9 @@ fn fri_prefix(
 /// Unit T. Reproduces `verify_inner` (p3-uni-stark 0.8.0 verifier.rs:526-776, patched copy
 /// with line numbers shifted by the visibility comments) up to the constraint check, with
 /// `log_num_quotient_chunks` pinned (D-030), and the transcript part of the opening argument.
-pub fn unit_t(
+pub fn unit_t<A: VAir>(
     cfg: &Cfg,
-    air: &WithdrawAir,
+    air: &A,
     head: &Head,
     tail: &Tail,
     public_values: &[Val],
@@ -336,7 +412,7 @@ pub fn unit_t(
     let ood_pow_witness = tail.ood_pow_witness;
 
     assert!(
-        <WithdrawAir as BaseAir<Val>>::public_boundary_io(air)
+        <A as BaseAir<Val>>::public_boundary_io(air)
             .is_empty(),
         "uni-stark does not support boundary-IO public values"
     );
@@ -352,9 +428,9 @@ pub fn unit_t(
     .map_err(|_| Reject(code::DEGREE_BITS))?;
     let trace_domain = <PcsT as Pcs<Challenge, Challenger>>::natural_domain_for_degree(pcs, degree);
     let (preprocessed_width, preprocessed) =
-        process_preprocessed_trace::<SC, WithdrawAir>(air, opened_values, None).map_err(|_| Reject(code::PREPROCESSED))?;
+        process_preprocessed_trace::<SC, A>(air, opened_values, None).map_err(|_| Reject(code::PREPROCESSED))?;
 
-    let log_num_quotient_chunks = withdraw_log_quotient_chunks(degree_bits);
+    let log_num_quotient_chunks = log_quotient_chunks(degree_bits);
     let (_, num_quotient_chunks) =
         checked_log_size_sum(log_num_quotient_chunks, config.is_zk()).ok_or(Reject(code::QUOTIENT_DOMAIN))?;
     let init_trace_domain =
@@ -374,11 +450,11 @@ pub fn unit_t(
     if (opened_values.random.is_some() != zk) || (commitments.random.is_some() != zk) {
         return rej(code::RANDOMIZATION);
     }
-    let air_width = <WithdrawAir as BaseAir<Val>>::width(air);
-    if public_values.len() != <WithdrawAir as BaseAir<Val>>::num_public_values(air) {
+    let air_width = <A as BaseAir<Val>>::width(air);
+    if public_values.len() != <A as BaseAir<Val>>::num_public_values(air) {
         return rej(code::PUBLIC_VALUES_LEN);
     }
-    if !<WithdrawAir as BaseAir<Val>>::main_next_row_columns(air).is_empty() {
+    if !<A as BaseAir<Val>>::main_next_row_columns(air).is_empty() {
         if opened_values.trace_next.as_ref().is_none_or(|v| v.len() != air_width) {
             return rej(code::TRACE_NEXT);
         }
@@ -402,7 +478,7 @@ pub fn unit_t(
     let mut challenger = config.initialise_challenger();
     let mut transcript = StarkVerifierTranscript::<Challenger, Val, Challenge>::new(
         &mut challenger,
-        StarkShape::new::<Val, WithdrawAir>(
+        StarkShape::new::<Val, A>(
             air,
             preprocessed_width,
             degree_bits,
@@ -419,8 +495,9 @@ pub fn unit_t(
         .ood_phase::<Com>(commitments.quotient_chunks.clone(), commitments.random.clone(), ood_pow_witness)
         .map_err(|_| Reject(code::STARK_TRANSCRIPT))?;
 
-    let prepared = prepare_opening_claims::<SC, WithdrawAir>(
-        air,
+    let hidden = NoPeriodic(air);
+    let prepared = prepare_opening_claims::<SC, NoPeriodic<'_, A>>(
+        &hidden,
         commitments,
         opened_values,
         preprocessed,
@@ -431,7 +508,9 @@ pub fn unit_t(
     );
 
     let checked: Result<_, Reject> = transcript.delegate(|challenger| {
-        let OpeningClaims { periodic_values, mut claims } = prepared.map_err(|_| Reject(code::OPENING_CLAIMS))?;
+        let OpeningClaims { periodic_values: hidden_periodic, mut claims } = prepared.map_err(|_| Reject(code::OPENING_CLAIMS))?;
+        debug_assert!(hidden_periodic.is_empty());
+        let periodic_values = periodic_at(init_trace_domain, &air.periodic_columns(), zeta)?;
         let fri = pcs_prefix(cfg, &mut claims, head, tail, challenger, preprocessed_index, nr_table)?;
         Ok((periodic_values, claims, fri))
     });
@@ -499,13 +578,13 @@ pub fn unit_t(
 }
 
 /// Unit C: the end of `verify_inner` (recompose the quotient at zeta, check the constraints).
-pub fn unit_c(cfg: &Cfg, air: &WithdrawAir, head: &Head, t: &TOut, public_values: &[Val]) -> Result<(), Reject> {
+pub fn unit_c<A: VAir>(cfg: &Cfg, air: &A, head: &Head, t: &TOut, public_values: &[Val]) -> Result<(), Reject> {
     let config = &cfg.config;
     let pcs = config.pcs();
     let opened_values = &head.opened_values;
     let degree = 1usize << t.degree_bits;
     let trace_domain = <PcsT as Pcs<Challenge, Challenger>>::natural_domain_for_degree(pcs, degree);
-    let logq = withdraw_log_quotient_chunks(t.degree_bits);
+    let logq = log_quotient_chunks(t.degree_bits);
     let (_, num_quotient_chunks) = checked_log_size_sum(logq, config.is_zk())
         .ok_or(Reject(code::QUOTIENT_DOMAIN))?;
     let (_, quotient_domain_size) =
@@ -516,7 +595,7 @@ pub fn unit_c(cfg: &Cfg, air: &WithdrawAir, head: &Head, t: &TOut, public_values
     let init_trace_domain =
         <PcsT as Pcs<Challenge, Challenger>>::natural_domain_for_degree(pcs, degree >> config.is_zk());
     let quotient = recompose_quotient_from_chunks::<SC>(&quotient_chunks_domains, &opened_values.quotient_chunks, t.zeta);
-    let air_width = <WithdrawAir as BaseAir<Val>>::width(air);
+    let air_width = <A as BaseAir<Val>>::width(air);
     let zeros;
     let trace_next_slice = match &opened_values.trace_next {
         Some(v) => v.as_slice(),
@@ -525,8 +604,8 @@ pub fn unit_c(cfg: &Cfg, air: &WithdrawAir, head: &Head, t: &TOut, public_values
             &zeros
         }
     };
-    // Withdraw has no preprocessed trace (T enforced preprocessed_width == 0 and no opening).
-    verify_constraints::<SC, WithdrawAir, ()>(
+    // The pqcb AIRs have no preprocessed trace (T enforced preprocessed_width == 0, no opening).
+    verify_constraints::<SC, A, ()>(
         air,
         &opened_values.trace_local,
         trace_next_slice,

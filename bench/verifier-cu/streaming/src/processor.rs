@@ -62,21 +62,93 @@ impl From<SvError> for ProgramError {
 // low can only make a transaction run out of CU and fail atomically (no state change).
 // Bounds = max over 5 proofs in exp-results/streaming-units.json (unit alone in a transaction,
 // including the entrypoint, config construction and account access), plus about 6 %.
-pub const COST_T: u64 = 1_150_000;
-pub const COST_C: u64 = 750_000;
-/// Per input batch (withdraw: 0 = random codewords, 1 = trace, 2 = quotient chunks).
-/// R = reduced-opening terms from the opened rows, M = Merkle multi-opening check.
-pub const COST_R: [u64; MAX_NB] = [205_000, 525_000, 700_000, 700_000];
-pub const COST_M: [u64; MAX_NB] = [350_000, 430_000, 825_000, 825_000];
-/// Per fold unit, per query in it.
-pub const COST_F_BASE: u64 = 175_000;
-pub const COST_F_PER_QUERY: u64 = 36_000;
-pub const COST_P: [u64; MAX_NR] = [360_000, 300_000, 360_000, 360_000, 360_000, 360_000, 360_000, 360_000];
-pub const COST_H: u64 = 70_000;
+pub struct Costs {
+    pub t: u64,
+    pub c: u64,
+    /// Per input batch (0 = random codewords, 1 = trace, 2 = quotient chunks).
+    /// R = reduced-opening terms from the opened rows, M = Merkle multi-opening check.
+    pub r: [u64; MAX_NB],
+    pub m: [u64; MAX_NB],
+    /// Per fold unit, plus per query in it.
+    pub f_base: u64,
+    pub f_per_query: u64,
+    pub p: [u64; MAX_NR],
+    pub h: u64,
+}
 
+/// Indexed by kind (0 transfer, 1 apply, 2 withdraw). Measured maxima: exp-results/
+/// streaming-units{-transfer,-apply,}.json.
+pub const COSTS: [Costs; 3] = [
+    Costs {
+        t: 1_090_000,
+        c: 860_000,
+        r: [215_000, 660_000, 710_000, 710_000],
+        m: [375_000, 495_000, 850_000, 850_000],
+        f_base: 186_000,
+        f_per_query: 40_000,
+        p: [385_000, 325_000, 245_000, 385_000, 385_000, 385_000, 385_000, 385_000],
+        h: 75_000,
+    },
+    Costs {
+        t: 1_340_000,
+        c: 1_030_000,
+        r: [220_000, 665_000, 715_000, 715_000],
+        m: [405_000, 520_000, 875_000, 875_000],
+        f_base: 204_000,
+        f_per_query: 49_000,
+        p: [410_000, 350_000, 275_000, 410_000, 410_000, 410_000, 410_000, 410_000],
+        h: 76_000,
+    },
+    Costs {
+        t: 1_150_000,
+        c: 750_000,
+        r: [205_000, 525_000, 700_000, 700_000],
+        m: [350_000, 430_000, 825_000, 825_000],
+        f_base: 175_000,
+        f_per_query: 36_000,
+        p: [360_000, 300_000, 360_000, 360_000, 360_000, 360_000, 360_000, 360_000],
+        h: 70_000,
+    },
+];
+
+pub fn circuit_kind(kind: u8) -> Option<pqcb_circuits::Kind> {
+    match kind {
+        KIND_TRANSFER => Some(pqcb_circuits::Kind::Transfer),
+        KIND_APPLY => Some(pqcb_circuits::Kind::Apply),
+        KIND_WITHDRAW => Some(pqcb_circuits::Kind::Withdraw),
+        _ => None,
+    }
+}
+
+/// The verifier configuration of `kind` (D-011 parameters, the kind's transcript domain).
+pub fn cfg_for(kind: u8) -> Cfg {
+    let k = circuit_kind(kind).expect("valid kind");
+    make(&pqcb_circuits::params::DEFAULT_PARAMS, &pqcb_circuits::config::domain(k))
+}
+
+/// Withdraw configuration (kept for the step-1 tests).
 pub fn cfg() -> Cfg {
-    let kind = pqcb_circuits::Kind::Withdraw;
-    make(&pqcb_circuits::params::DEFAULT_PARAMS, &pqcb_circuits::config::domain(kind))
+    cfg_for(KIND_WITHDRAW)
+}
+
+/// Run `$body` with `$air` bound to the session kind's AIR.
+macro_rules! with_air {
+    ($kind:expr, $air:ident, $body:expr) => {
+        match $kind {
+            KIND_TRANSFER => {
+                let $air = pqcb_circuits::transfer::TransferAir::default();
+                $body
+            }
+            KIND_APPLY => {
+                let $air = pqcb_circuits::apply::ApplyAir::default();
+                $body
+            }
+            _ => {
+                let $air = pqcb_circuits::withdraw::WithdrawAir::default();
+                $body
+            }
+        }
+    };
 }
 
 fn layout(h: &[u8]) -> Layout {
@@ -151,19 +223,20 @@ pub fn ready(h: &[u8], u: u32) -> bool {
 
 /// Static CU bound of unit `u` (see the constants above).
 pub fn cost(h: &[u8], u: u32) -> u64 {
+    let k = &COSTS[(h[O_KIND] as usize).min(2)];
     match u {
-        U_T => COST_T,
-        U_C => COST_C,
-        U_H => COST_H,
-        _ if (U_R0..U_R0 + MAX_NB as u32).contains(&u) => COST_R[(u - U_R0) as usize],
-        _ if (U_M0..U_M0 + MAX_NB as u32).contains(&u) => COST_M[(u - U_M0) as usize],
+        U_T => k.t,
+        U_C => k.c,
+        U_H => k.h,
+        _ if (U_R0..U_R0 + MAX_NB as u32).contains(&u) => k.r[(u - U_R0) as usize],
+        _ if (U_M0..U_M0 + MAX_NB as u32).contains(&u) => k.m[(u - U_M0) as usize],
         _ if (U_F0..U_F0 + MAX_NF as u32).contains(&u) => {
-            let k = (u - U_F0) as usize;
+            let f = (u - U_F0) as usize;
             let qpf = h[O_QPF] as usize;
-            let nqk = (nq().min((k + 1) * qpf)).saturating_sub(k * qpf);
-            COST_F_BASE + COST_F_PER_QUERY * nqk as u64
+            let nqk = (nq().min((f + 1) * qpf)).saturating_sub(f * qpf);
+            k.f_base + k.f_per_query * nqk as u64
         }
-        _ if (U_P0..U_P0 + MAX_NR as u32).contains(&u) => COST_P[(u - U_P0) as usize],
+        _ if (U_P0..U_P0 + MAX_NR as u32).contains(&u) => k.p[(u - U_P0) as usize],
         _ => u64::MAX,
     }
 }
@@ -181,8 +254,7 @@ pub fn run_unit(cfg: &Cfg, h: &mut [u8], data: &[u8], u: u32) -> Result<(), Reje
         U_T => {
             let head = sections::parse_head(section(h, data, l.head()), l.nb).ok_or(Reject(code::DECODE_HEAD))?;
             let tail = sections::parse_tail(section(h, data, l.tail())).ok_or(Reject(code::DECODE_TAIL))?;
-            let air = pqcb_circuits::withdraw::WithdrawAir::default();
-            let t = units::unit_t(cfg, &air, &head, &tail, &pubs(h), l.nb, l.nr)?;
+            let t = with_air!(h[O_KIND], air, units::unit_t(cfg, &air, &head, &tail, &pubs(h), l.nb, l.nr))?;
             if t.indices.len() > MAX_NQ || t.heights_desc.len() > MAX_H {
                 return Err(Reject(code::FRI_PARAMS));
             }
@@ -197,8 +269,7 @@ pub fn run_unit(cfg: &Cfg, h: &mut [u8], data: &[u8], u: u32) -> Result<(), Reje
         U_C => {
             let head = sections::parse_head(section(h, data, l.head()), l.nb).ok_or(Reject(code::DECODE_HEAD))?;
             let t = load_tout(h);
-            let air = pqcb_circuits::withdraw::WithdrawAir::default();
-            units::unit_c(cfg, &air, &head, &t, &pubs(h))
+            with_air!(h[O_KIND], air, units::unit_c(cfg, &air, &head, &t, &pubs(h)))
         }
         U_H => {
             let len = rd_u32(h, O_LEN) as usize;
@@ -307,7 +378,7 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
     let nb = r.u8()? as usize;
     let nr = r.u8()? as usize;
     let qpf = r.u8()? as usize;
-    if kind != KIND_WITHDRAW || chunk_size == 0 || proof_len == 0 || nb == 0 || nb > MAX_NB || nr == 0 || nr > MAX_NR {
+    if circuit_kind(kind).is_none() || chunk_size == 0 || proof_len == 0 || nb == 0 || nb > MAX_NB || nr == 0 || nr > MAX_NR {
         return Err(SvError::BadInstruction);
     }
     if qpf == 0 || nq().div_ceil(qpf) > MAX_NF || nq() > MAX_NQ {
@@ -416,6 +487,7 @@ pub fn write_step_core(cfg: Option<&Cfg>, acc: &mut [u8], authority: &[u8; 32], 
     let req = required_units(h);
     let mut spent = 0u64;
     let mut owned_cfg = None;
+    let kind = h[O_KIND];
     'outer: loop {
         for &u in &req {
             if rep.ran.len() >= max_units {
@@ -430,7 +502,7 @@ pub fn write_step_core(cfg: Option<&Cfg>, acc: &mut [u8], authority: &[u8; 32], 
             }
             let cfg_ref: &Cfg = match cfg {
                 Some(c) => c,
-                None => owned_cfg.get_or_insert_with(self::cfg),
+                None => owned_cfg.get_or_insert_with(|| cfg_for(kind)),
             };
             spent += c;
             rep.ran.push(u);

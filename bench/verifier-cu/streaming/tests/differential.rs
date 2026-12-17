@@ -51,8 +51,10 @@ fn differential_suite() {
     let n_proofs: usize = std::env::var("SV_PROOFS").ok().and_then(|v| v.parse().ok()).unwrap_or(3);
     let mut counts = (0usize, 0usize, 0usize); // cases, accepted, rejected
     let mut per_field: std::collections::BTreeMap<String, (usize, usize)> = Default::default();
+    let kinds: Vec<u8> = std::env::var("SV_KINDS").unwrap_or("0,1,2".into()).split(',').map(|k| k.trim().parse().unwrap()).collect();
+    for kind in kinds {
     for pi in 0..n_proofs {
-        let (proof, pubs) = withdraw_proof(&mut rng);
+        let (proof, pubs) = proof_of(kind, &mut rng);
         // Valid proof, in order / reversed / random orders.
         assert_eq!(check("valid", &proof, &pubs, &mut counts), Outcome::Verified);
         let mut order = all(&proof);
@@ -113,7 +115,8 @@ fn differential_suite() {
             t.extend((0..ext).map(|i| (i * 31 + 5) as u8));
             check(&format!("extend{ext}"), &t, &pubs, &mut counts);
         }
-        eprintln!("proof {pi}: {} B, fields {}, cases so far {:?}", proof.len(), fields.len(), counts);
+        eprintln!("kind {kind} proof {pi}: {} B, fields {}, cases so far {:?}", proof.len(), fields.len(), counts);
+    }
     }
     for (k, (n, acc)) in &per_field {
         eprintln!("field {k:28} flips {n:4} accepted-by-both {acc}");
