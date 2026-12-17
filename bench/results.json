@@ -38,15 +38,15 @@
     "zero_knowledge": true
   },
   "e2e_localnet": {
-    "generated_at": "2026-12-15T12:34:37.748Z",
+    "generated_at": "2026-12-17T16:44:56.974Z",
     "source": "pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave 3.1.14), legacy 1,232-byte txs, WASM prover in Node",
-    "verification": "Verification: off-chain attestation (demo only)",
+    "verification": "Verification: on-chain Plonky3 verifier (split across transactions)",
     "steps": [
       {
         "step": "configure",
         "tx_count": 8,
         "total_tx_bytes": null,
-        "compute_units": 16285,
+        "compute_units": 13286,
         "proof_bytes": 0,
         "prove_ms_wasm_node": 0
       },
@@ -60,35 +60,55 @@
       },
       {
         "step": "apply (deposit)",
-        "tx_count": 74,
-        "total_tx_bytes": 87420,
-        "compute_units": 40941,
-        "proof_bytes": 71462,
-        "prove_ms_wasm_node": 712
+        "tx_count": 76,
+        "total_tx_bytes": 93272,
+        "compute_units": 297081,
+        "proof_bytes": 72582,
+        "prove_ms_wasm_node": 957,
+        "verify_max_cu_per_tx": 1267888,
+        "pqcb_instruction_cu": 10985,
+        "state_change_folded_into_last_verify_tx": true,
+        "cranks": 0,
+        "chunk_bytes": 966
       },
       {
         "step": "transfer",
         "tx_count": 74,
-        "total_tx_bytes": 85121,
-        "compute_units": 40131,
-        "proof_bytes": 67526,
-        "prove_ms_wasm_node": 444
+        "total_tx_bytes": 88349,
+        "compute_units": 264999,
+        "proof_bytes": 66918,
+        "prove_ms_wasm_node": 724,
+        "verify_max_cu_per_tx": 1129060,
+        "pqcb_instruction_cu": 10937,
+        "state_change_folded_into_last_verify_tx": true,
+        "cranks": 0,
+        "chunk_bytes": 968
       },
       {
         "step": "apply (note)",
-        "tx_count": 76,
-        "total_tx_bytes": 89950,
-        "compute_units": 42266,
-        "proof_bytes": 73542,
-        "prove_ms_wasm_node": 935
+        "tx_count": 75,
+        "total_tx_bytes": 91826,
+        "compute_units": 291762,
+        "proof_bytes": 71366,
+        "prove_ms_wasm_node": 896,
+        "verify_max_cu_per_tx": 1267339,
+        "pqcb_instruction_cu": 11259,
+        "state_change_folded_into_last_verify_tx": true,
+        "cranks": 0,
+        "chunk_bytes": 963
       },
       {
         "step": "withdraw",
-        "tx_count": 59,
-        "total_tx_bytes": 69406,
-        "compute_units": 44301,
-        "proof_bytes": 56411,
-        "prove_ms_wasm_node": 268
+        "tx_count": 62,
+        "total_tx_bytes": 75581,
+        "compute_units": 323508,
+        "proof_bytes": 58651,
+        "prove_ms_wasm_node": 459,
+        "verify_max_cu_per_tx": 1037513,
+        "pqcb_instruction_cu": 22957,
+        "state_change_folded_into_last_verify_tx": true,
+        "cranks": 0,
+        "chunk_bytes": 957
       }
     ],
     "transfer_channel_open_tx_count": 4,
@@ -98,48 +118,51 @@
   "instructions": {
     "apply": {
       "cluster": "localnet",
+      "folded": true,
       "proof_bytes": 73606,
       "proof_bytes_min": 73350,
       "prove_ms_native": 245.3,
       "prove_ms_wasm": 878,
-      "total_tx_bytes": 89950,
+      "total_tx_bytes": 91826,
       "trace_rows": 1024,
       "trace_width": 79,
-      "tx_count": 76,
-      "verify_cu": 42266,
-      "verify_cu_note": "attestation check (D-013)",
-      "verify_ms_native": 2.31,
-      "tx_format": "legacy (1,232 B)"
+      "tx_count": 75,
+      "tx_format": "legacy (1,232 B)",
+      "verify_cu": 1267339,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-032)",
+      "verify_ms_native": 2.31
     },
     "transfer": {
       "cluster": "localnet",
+      "folded": true,
       "proof_bytes": 69222,
       "proof_bytes_min": 66086,
       "prove_ms_native": 181.3,
       "prove_ms_wasm": 421,
-      "total_tx_bytes": 82855,
+      "total_tx_bytes": 86083,
       "trace_rows": 512,
       "trace_width": 79,
       "tx_count": 70,
-      "verify_cu": 40131,
-      "verify_cu_note": "attestation check (D-013)",
-      "verify_ms_native": 1.44,
-      "tx_format": "legacy (1,232 B)"
+      "tx_format": "legacy (1,232 B)",
+      "verify_cu": 1129060,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-032)",
+      "verify_ms_native": 1.44
     },
     "withdraw": {
       "cluster": "localnet",
+      "folded": true,
       "proof_bytes": 59836,
       "proof_bytes_min": 59420,
       "prove_ms_native": 71.3,
       "prove_ms_wasm": 514,
-      "total_tx_bytes": 69406,
+      "total_tx_bytes": 75581,
       "trace_rows": 256,
       "trace_width": 55,
-      "tx_count": 59,
-      "verify_cu": 44301,
-      "verify_cu_note": "attestation check (D-013)",
-      "verify_ms_native": 0.95,
-      "tx_format": "legacy (1,232 B)"
+      "tx_count": 62,
+      "tx_format": "legacy (1,232 B)",
+      "verify_cu": 1037513,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-032)",
+      "verify_ms_native": 0.95
     }
   },
   "landing_lighthouse": {
@@ -162,26 +185,28 @@
     "source": "apps/web/scripts/landing-test.mjs (static export, local server)"
   },
   "onchain": {
-    "chunk_bytes": 1000,
+    "chunk_bytes": 900,
     "cu": {
-      "ApplyPendingBalance": 41309,
-      "ConfigureAccount": 9033,
+      "ApplyPendingBalance": 10929,
+      "ConfigureAccount": 9034,
       "Deposit": 5344,
       "Freeze": 2132,
-      "InitializeMint": 12150,
+      "InitializeMint": 9151,
       "OpenAuditorChannel": 4204,
-      "Transfer": 41421,
-      "Transfer#2": 41325,
-      "Withdraw": 43563,
+      "Transfer": 10895,
+      "Transfer#2": 10901,
+      "VerifierMaxTx": 1269226,
+      "Withdraw": 13783,
       "WriteProofChunk": 762
     },
     "source": "programs/pqcb/tests/flow.rs (LiteSVM 0.18.4, program built with cargo build-sbf)",
     "tx_count_legacy_1232": {
-      "apply": 75,
-      "transfer": 73,
-      "withdraw": 61
+      "apply": 87,
+      "transfer": 82,
+      "withdraw": 74
     },
-    "verification": "off-chain attestation (demo only): Ed25519 precompile + instructions sysvar"
+    "tx_count_note": "uniform grid, chunks in proof order, cranks until Verified, then the pqcb instruction alone (no planner; the SDK's planned counts are in e2e_localnet)",
+    "verification": "on-chain: streaming Plonky3 verifier program (target/deploy-verifier, SBPF v0), session consumed by the pqcb instruction (D-032)"
   },
   "prover_machine": "macos aarch64 (native, release build)",
   "sweep": [
@@ -3068,5 +3093,111 @@
       "streaming-logq.txt",
       "target/deploy-sv-v3/pqcb_stream_verifier.so"
     ]
+  },
+  "e2e_localnet_v1": {
+    "generated_at": "2026-12-17T16:27:56.485Z",
+    "reconcile_ok": true,
+    "source": "pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave 4.4.2), v1 4,096-byte txs, WASM prover in Node",
+    "steps": [
+      {
+        "compute_units": 23622,
+        "proof_bytes": 0,
+        "prove_ms_wasm_node": 0,
+        "step": "configure",
+        "total_tx_bytes": null,
+        "tx_count": 6
+      },
+      {
+        "compute_units": 5233,
+        "proof_bytes": 0,
+        "prove_ms_wasm_node": 0,
+        "step": "deposit",
+        "total_tx_bytes": 486,
+        "tx_count": 1
+      },
+      {
+        "chunk_bytes": 3864,
+        "compute_units": 10805,
+        "cranks": 0,
+        "pqcb_instruction_cu": 10805,
+        "proof_bytes": 73030,
+        "prove_ms_wasm_node": 1520,
+        "state_change_folded_into_last_verify_tx": false,
+        "step": "apply (deposit)",
+        "total_tx_bytes": 78664,
+        "tx_count": 21,
+        "verify_max_cu_per_tx": 1265712
+      },
+      {
+        "chunk_bytes": 3641,
+        "compute_units": 841581,
+        "cranks": 0,
+        "pqcb_instruction_cu": 10799,
+        "proof_bytes": 68742,
+        "prove_ms_wasm_node": 2618,
+        "state_change_folded_into_last_verify_tx": true,
+        "step": "transfer",
+        "total_tx_bytes": 76079,
+        "tx_count": 22,
+        "verify_max_cu_per_tx": 1193335
+      },
+      {
+        "chunk_bytes": 3742,
+        "compute_units": 854479,
+        "cranks": 0,
+        "pqcb_instruction_cu": 11124,
+        "proof_bytes": 70470,
+        "prove_ms_wasm_node": 1717,
+        "state_change_folded_into_last_verify_tx": true,
+        "step": "apply (note)",
+        "total_tx_bytes": 75696,
+        "tx_count": 19,
+        "verify_max_cu_per_tx": 1264837
+      },
+      {
+        "chunk_bytes": 3626,
+        "compute_units": 806551,
+        "cranks": 0,
+        "pqcb_instruction_cu": 13650,
+        "proof_bytes": 57755,
+        "prove_ms_wasm_node": 284,
+        "state_change_folded_into_last_verify_tx": true,
+        "step": "withdraw",
+        "total_tx_bytes": 62167,
+        "tx_count": 16,
+        "verify_max_cu_per_tx": 1094126
+      }
+    ],
+    "transfer_channel_open_tx_count": 3,
+    "verification": "Verification: on-chain Plonky3 verifier (split across transactions)"
+  },
+  "instructions_localnet_v1": {
+    "apply": {
+      "cluster": "localnet",
+      "folded": true,
+      "total_tx_bytes": 75696,
+      "tx_count": 19,
+      "tx_format": "v1 (4,096 B)",
+      "verify_cu": 1264837,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-032)"
+    },
+    "transfer": {
+      "cluster": "localnet",
+      "folded": true,
+      "total_tx_bytes": 73982,
+      "tx_count": 19,
+      "tx_format": "v1 (4,096 B)",
+      "verify_cu": 1193335,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-032)"
+    },
+    "withdraw": {
+      "cluster": "localnet",
+      "folded": true,
+      "total_tx_bytes": 62167,
+      "tx_count": 16,
+      "tx_format": "v1 (4,096 B)",
+      "verify_cu": 1094126,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-032)"
+    }
   }
 }
