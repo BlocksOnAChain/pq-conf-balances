@@ -361,3 +361,13 @@ docs; addresses and raw values sit in "Technical details". Note 9 ("InvalidAccou
 second Apply) reproduced on the deployed pre-fix site and fixed (D-028). Correction: the Token-2022
 sample account holds no transfer (only configure succeeded on localnet); the demo no longer says
 otherwise. Check results are in the commit message and the run report.
+
+## Named program errors (2026-12-17, D-032)
+
+Failed instructions now log `Program log: Error: <Name> (<code>)` before the runtime's
+`custom program error: 0x…`, so explorers name the error. Success-path CU unchanged: the new
+`PQCB_AB_SO` mode of `tests/flow.rs` replays every flow transaction against the previous build
+and found 0 CU differences (798 successful transactions on the v3 build, 788 on v0).
+`cargo test -p pqcb-program --release` 2/2 pass (attack errors also checked for the log line).
+Devnet program upgraded in place (same id and authority; ProgramData extended, then upgraded;
+net 0.0102 SOL); a failing devnet transaction shows `Error: InvalidInstruction (12)`.
