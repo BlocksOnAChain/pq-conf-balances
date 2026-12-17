@@ -1,8 +1,8 @@
 "use client";
-/* Building blocks shared by the demo steps (D-028, layout D-029): the step card (key message,
-   actions as a numbered checklist, provenance note, basis and references in its footer), the
-   exhibit and technical disclosure below it, actions with an inline status, truncated addresses
-   with copy and explorer links, and stat tiles for measured values. */
+/* Building blocks shared by the demo steps (D-028, layout D-029, trimmed D-030): the step card
+   (key message, actions as a numbered checklist, exhibit, one technical disclosure holding raw
+   values, basis and sources, then navigation last), actions with an inline status, truncated
+   addresses with copy and explorer links, and stat tiles for measured values. */
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { LockIcon, Mono, short } from "@/components/ui";
 import { DESIGN_DOC, DOCS, RESEARCH_PAPER } from "@/components/site";
@@ -85,34 +85,38 @@ export function Micro({ children, className = "" }: { children: ReactNode; class
 }
 
 /**
- * One step: a card with the key message first, the step's actions as a numbered checklist, a
- * one-line provenance note and, in its footer, the basis (proposal, standard or simulation) and
- * references. The exhibit (tables, views, scoreboard) and the technical disclosure follow it; the
- * session state panel sits beside it on large screens.
+ * One step (D-030): a single card, top to bottom: heading, key message, points, the step's actions
+ * as a numbered checklist, the exhibit, one "Technical details" disclosure (raw values, basis and
+ * sources) and, last, Back and Continue. The session state panel sits beside it on large screens.
  */
 export function Step({
   lead,
   points,
-  provenance,
   basis,
   refs,
   actions,
   exhibit,
   details,
+  meta,
+  testid,
 }: {
   lead: ReactNode;
   points?: ReactNode[];
-  provenance?: ReactNode;
   basis: ReactNode;
   refs: Ref[];
   actions?: ReactNode;
   exhibit?: ReactNode;
+  /** Step-specific raw values for the technical disclosure. */
   details?: ReactNode;
+  /** Count shown on the disclosure's summary, only when there is something to count. */
+  meta?: ReactNode;
+  /** data-testid of the technical disclosure. */
+  testid?: string;
 }) {
   const c = useContext(StepChromeContext);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
-      <article className="min-w-0 rounded-2xl border border-white/[0.08] bg-surface lg:col-start-1 lg:row-start-1">
+      <article id="step-card" className="min-w-0 scroll-mt-24 rounded-2xl border border-white/[0.08] bg-surface lg:col-start-1 lg:row-start-1">
         <div className="space-y-6 p-5 sm:p-8">
           {c.head}
           {c.banners}
@@ -128,37 +132,29 @@ export function Step({
             </ul>
           )}
           {actions && <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-ink/40">{actions}</div>}
-          {provenance && (
-            <p className="flex items-start gap-2.5 rounded-lg bg-white/[0.03] px-3.5 py-2.5 text-[13px] leading-5 text-muted" data-testid="provenance">
-              <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-              <span>{provenance}</span>
-            </p>
-          )}
+          {exhibit && <div className="min-w-0 space-y-6">{exhibit}</div>}
+          <Details testid={testid} meta={meta}>
+            {details}
+            <div className={`space-y-2 ${details ? "border-t border-white/[0.06] pt-4" : ""}`}>
+              <p className="text-[12.5px] leading-5 text-subtle">
+                <span className="mr-1.5 font-mono text-[10.5px] uppercase tracking-[0.14em]">Basis</span>
+                {basis}
+              </p>
+              <Refs items={refs} />
+            </div>
+          </Details>
           {c.nav}
         </div>
-        <footer className="space-y-2 border-t border-white/[0.06] px-5 py-4 sm:px-8">
-          <p className="text-[12.5px] leading-5 text-subtle">
-            <span className="mr-1.5 font-mono text-[10.5px] uppercase tracking-[0.14em]">Basis</span>
-            {basis}
-          </p>
-          <Refs items={refs} />
-        </footer>
       </article>
-      {c.aside && <aside className="order-last min-w-0 lg:order-none lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">{c.aside}</aside>}
-      {(exhibit || details) && (
-        <div className="min-w-0 space-y-6 lg:col-start-1">
-          {exhibit}
-          {details}
-        </div>
-      )}
+      {c.aside && <aside className="order-last min-w-0 lg:order-none lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:self-start">{c.aside}</aside>}
     </div>
   );
 }
 
-/** A titled exhibit panel below the step card. */
+/** A titled exhibit panel inside the step card. */
 export function Panel({ title, aside, children, className = "", testid }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string; testid?: string }) {
   return (
-    <section className={`overflow-hidden rounded-2xl border border-white/[0.08] bg-surface ${className}`} data-testid={testid}>
+    <section className={`overflow-hidden rounded-xl border border-white/[0.08] bg-ink/30 ${className}`} data-testid={testid}>
       {(title || aside) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
           {title && <h2 className="text-sm font-semibold text-fg">{title}</h2>}
@@ -227,11 +223,11 @@ export function KV({ rows }: { rows: [ReactNode, ReactNode][] }) {
   );
 }
 
-/** The step's technical disclosure: addresses, hashes, ciphertexts and transaction lists, with a count. */
-export function Details({ children, title = "Accounts, transactions and raw values", meta, testid }: { children: ReactNode; title?: string; meta?: ReactNode; testid?: string }) {
+/** The step's one technical disclosure: raw values, transaction lists, basis and sources. */
+export function Details({ children, title = "Technical details", meta, testid }: { children: ReactNode; title?: string; meta?: ReactNode; testid?: string }) {
   return (
-    <details className="group rounded-2xl border border-white/[0.08] bg-surface" data-testid={testid}>
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 hover:bg-white/[0.02]">
+    <details className="group rounded-xl border border-white/[0.08] bg-ink/30" data-testid={testid}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 hover:bg-white/[0.02] sm:px-5">
         <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-sm font-semibold text-fg">{title}</span>
           {meta && <span className="font-mono text-[11px] text-subtle">{meta}</span>}
@@ -240,7 +236,7 @@ export function Details({ children, title = "Accounts, transactions and raw valu
           +
         </span>
       </summary>
-      <div className="space-y-4 border-t border-white/[0.06] px-5 py-5">{children}</div>
+      <div className="space-y-4 border-t border-white/[0.06] px-4 py-5 sm:px-5">{children}</div>
     </details>
   );
 }

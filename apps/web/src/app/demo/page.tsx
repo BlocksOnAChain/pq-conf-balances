@@ -1,12 +1,12 @@
 "use client";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Badge } from "@/components/Badge";
 import { SiteHeader } from "@/components/site";
 import { Button, Label, LockIcon } from "@/components/ui";
 import { SCENES, explainError, sceneTitle } from "@/components/demo/scenes";
 import { Micro, REF, StepChromeContext, type Busy, type RunFn } from "@/components/demo/kit";
 import { StatePanel } from "@/components/demo/state-panel";
-import { explorerTx, getSession, type DemoSession } from "@/lib/demo/session";
+import { getSession, type DemoSession } from "@/lib/demo/session";
 import { LAST_STEP, flowComplete, frontier, isExplainer, landingStep, lockReason, progressCount, stepDone } from "@/lib/demo/flow";
 import { BUILD_CLUSTER, CLUSTER_LABEL } from "@/lib/cluster";
 import { AUTHORITY_LABEL } from "@pqcb/sdk";
@@ -50,8 +50,8 @@ export default function Demo() {
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [restarting, setRestarting] = useState(false);
-  // Review mode: the visitor opened an already completed step while the flow is still in progress.
-  const [reviewing, setReviewing] = useState(false);
+  // Set by go(): after the step changes, scroll its card under the sticky header and focus its title.
+  const moved = useRef(false);
 
   // Initial step: ?scene=N if it is open, else the current step (with a notice when N is locked).
   useEffect(() => {
@@ -66,7 +66,6 @@ export default function Demo() {
         setScene(to);
       } else {
         setScene(q);
-        setReviewing(!flowComplete(s) && stepDone(s, q) && q !== landingStep(s));
       }
     } else setScene(landingStep(s));
   }, [s, scene]);
@@ -78,15 +77,24 @@ export default function Demo() {
 
   const go = (id: number) => {
     if (!s || busy || lockReason(s, id)) return;
+    moved.current = true;
     setScene(id);
-    setReviewing(!flowComplete(s) && stepDone(s, id) && id !== frontier(s));
     setNotice(null);
     setErr(null);
     const u = new URL(window.location.href);
     u.searchParams.set("scene", String(id));
     window.history.replaceState(null, "", u);
-    window.scrollTo({ top: 0 });
   };
+
+  // Keep the reader on the step: its card goes to the top of the viewport (scroll-mt clears the
+  // sticky header) and keyboard focus moves to its title. No smooth scroll under reduced motion.
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("step-card")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    document.getElementById("step-title")?.focus({ preventScroll: true });
+  }, [scene]);
 
   const run: RunFn = async (id, label, fn) => {
     setBusy({ id, label, t0: performance.now() });
@@ -110,7 +118,6 @@ export default function Demo() {
 
   const cur = scene ?? 0;
   const S = SCENES[cur]!;
-  const front = s ? frontier(s) : 0;
   const complete = !!s && flowComplete(s);
   const state = (id: number): StepState => (!s ? "locked" : lockReason(s, id) ? "locked" : id === cur ? "current" : stepDone(s, id) ? "done" : "open");
   const prog = s ? progressCount(s) : { done: 0, total: LAST_STEP + 1 };
@@ -127,18 +134,17 @@ export default function Demo() {
     go(nextId);
   };
 
-  const nextLocked = s && front !== null && front < LAST_STEP ? front + 1 : null;
-
   const head = (
     <div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Micro>
           Step {cur} of {LAST_STEP}
-          {isExplainer(cur) ? " · explainer" : ""}
         </Micro>
         <Label kind={S.kind} />
       </div>
-      <h1 className="mt-3 text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-[2rem]">{sceneTitle(cur)}</h1>
+      <h1 id="step-title" tabIndex={-1} className="mt-3 text-[1.75rem] font-semibold leading-tight tracking-tight outline-none sm:text-[2rem]">
+        {sceneTitle(cur)}
+      </h1>
     </div>
   );
 
@@ -149,14 +155,6 @@ export default function Demo() {
           <span>{notice}</span>
           <button className="shrink-0 text-xs text-muted hover:text-fg" onClick={() => setNotice(null)}>
             Dismiss
-          </button>
-        </div>
-      )}
-      {reviewing && !complete && front !== null && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-white/[0.02] px-4 py-2.5 text-sm text-muted" data-testid="review-note">
-          <span>Reviewing a completed step. Outcomes are shown as recorded.</span>
-          <button className="text-sm font-medium text-accent hover:underline" disabled={!!busy} onClick={() => go(front)}>
-            Go to the current step: {sceneTitle(front)} →
           </button>
         </div>
       )}
@@ -178,13 +176,14 @@ export default function Demo() {
           <button
             data-testid="continue"
             disabled={!!continueReason || !!busy}
+            title={continueReason ?? undefined}
             onClick={advance}
             className="inline-flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_30px_-10px_rgba(66,99,235,0.8)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:border disabled:border-white/10 disabled:bg-transparent disabled:text-subtle disabled:shadow-none"
           >
             {continueReason && <LockIcon />}
             Continue to {sceneTitle(nextId)} <span aria-hidden>→</span>
           </button>
-          {continueReason && <span className="text-xs text-subtle">{continueReason}</span>}
+          {explainerGate && <span className="text-xs text-subtle">{explainerGate}</span>}
         </div>
       )}
     </div>
@@ -258,6 +257,8 @@ export default function Demo() {
                       data-testid={`scene-${x.id}`}
                       disabled={st === "locked" || !!busy}
                       aria-current={st === "current" ? "step" : undefined}
+                      aria-label={`Step ${x.id}: ${sceneTitle(x.id)}${why ? ` (locked: ${why})` : doneStep ? " (completed)" : ""}`}
+                      data-state={st}
                       title={why ?? sceneTitle(x.id)}
                       className="group block w-full min-w-0 text-left disabled:cursor-not-allowed"
                     >
@@ -281,11 +282,6 @@ export default function Demo() {
               })}
             </ol>
           </nav>
-          {s && nextLocked !== null && (
-            <p className="mt-3 flex items-center gap-1.5 text-xs text-subtle" data-testid="lock-hint">
-              <LockIcon className="h-3 w-3" /> Steps unlock in order. {sceneTitle(nextLocked)} unlocks once {sceneTitle(front!)} is complete.
-            </p>
-          )}
         </div>
 
         {confirmRestart && (
@@ -318,40 +314,6 @@ export default function Demo() {
           )}
         </main>
 
-        {/* Calm footer: what the labels mean, and the session's transaction log */}
-        <div className="mt-12 flex flex-col gap-6 border-t border-white/[0.08] pt-6">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px] leading-6 text-subtle">
-            <Label kind="onchain" /> sends or reads transactions on {CLUSTER_LABEL}. <Label kind="measured" /> comes from bench/results.json. <Label kind="simulation" /> and{" "}
-            <Label kind="projection" /> are illustrative and not measured.
-          </p>
-
-          {s && s.txs.length > 0 && (
-            <details className="group rounded-2xl border border-white/[0.08] bg-surface">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4">
-                <span className="flex items-baseline gap-3">
-                  <span className="text-sm font-semibold">Session log</span>
-                  <span className="font-mono text-[11px] text-subtle">{s.txs.length} recorded actions</span>
-                </span>
-                <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full border border-white/10 text-sm text-muted transition-transform group-open:rotate-45">
-                  +
-                </span>
-              </summary>
-              <ul className="max-h-72 divide-y divide-white/[0.06] overflow-auto border-t border-white/[0.06] text-xs">
-                {s.txs.map((t) => (
-                  <li key={t.signature + t.at} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2">
-                    <span className="text-fg/90">{t.label}</span>
-                    <span className="flex items-center gap-3">
-                      {t.cu !== undefined && <span className="font-mono text-subtle">{t.cu.toLocaleString()} CU</span>}
-                      <a className="font-mono text-accent underline decoration-accent/40 underline-offset-2" href={explorerTx(t.signature, s.cfg.rpcUrl)} target="_blank" rel="noreferrer">
-                        {t.signature.slice(0, 16)}… ↗
-                      </a>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </div>
       </div>
     </>
   );
