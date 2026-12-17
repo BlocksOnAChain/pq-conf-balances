@@ -250,14 +250,13 @@ export function Details({ children, title = "Accounts, transactions and raw valu
 const STAGE_TEXT: Record<string, string> = {
   prepare: "Preparing",
   prove: "Proving in a Web Worker",
-  attest: "Requesting attestation (off-chain, demo only)",
-  upload: "Uploading proof",
+  upload: "Uploading and verifying on-chain",
   submit: "Submitting instruction",
   done: "Confirming",
 };
 
 /** Proof-carrying actions report these stages (SDK onProgress). */
-export const PROOF_STAGES = ["prove", "attest", "upload", "submit"] as const;
+export const PROOF_STAGES = ["prove", "upload", "submit"] as const;
 
 /** Inline status for the running action: a stage line, not a page-level bar. */
 export function RunStatus({ busy }: { busy: Busy }) {
@@ -284,7 +283,7 @@ export function RunStatus({ busy }: { busy: Busy }) {
 /** The stages of a proof-carrying action, with the current one marked. */
 export function Stages({ busy, complete }: { busy?: Busy | null; complete?: boolean }) {
   const at = complete ? PROOF_STAGES.length : busy?.stage ? PROOF_STAGES.indexOf(busy.stage as (typeof PROOF_STAGES)[number]) : -1;
-  const label: Record<string, string> = { prove: "Prove (Web Worker)", attest: "Attest (off-chain, demo only)", upload: "Upload proof", submit: "Submit" };
+  const label: Record<string, string> = { prove: "Prove (Web Worker)", upload: "Upload + verify on-chain", submit: "Submit" };
   return (
     <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" aria-label="Stages">
       {PROOF_STAGES.map((k, i) => {
