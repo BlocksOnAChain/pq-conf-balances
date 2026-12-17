@@ -274,13 +274,25 @@ pub struct Flow {
 }
 
 pub fn run_flow(env: &mut Env, proof: &[u8], pubs: &[F], order: &[usize], grid: Grid, qpf: u8, budget: u32) -> Flow {
+    let f = run_flow_with(env, proof, pubs, None, order, grid, qpf, budget);
+    assert!(f.txs[0].1.ok, "init failed: {:?} {:?}", f.txs[0].1.err, f.txs[0].1.logs);
+    f
+}
+
+/// As `run_flow` with an explicit section table; returns after a failed Init instead of
+/// panicking (final_status None).
+#[allow(clippy::too_many_arguments)]
+pub fn run_flow_with(env: &mut Env, proof: &[u8], pubs: &[F], table: Option<(Layout, Vec<u32>)>, order: &[usize], grid: Grid, qpf: u8, budget: u32) -> Flow {
     let t0 = std::time::Instant::now();
     let auth = env.new_signer();
     let session = Keypair::new();
     let mut f = Flow::default();
-    let o = env.init_tx(&auth, &session, proof, pubs, None, grid, qpf);
-    assert!(o.ok, "init failed: {:?} {:?}", o.err, o.logs);
+    let o = env.init_tx(&auth, &session, proof, pubs, table, grid, qpf);
+    let init_ok = o.ok;
     f.txs.push(("init".into(), o));
+    if !init_ok {
+        return f;
+    }
     let ranges = grid.ranges();
     for &i in order {
         let (a, b) = ranges[i];
