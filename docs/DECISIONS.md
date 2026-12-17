@@ -531,3 +531,29 @@ fee-payer check) are unchanged. `test:demo` assertions are unchanged and pass.
   The coloured legend under the steps becomes one calm sentence with the same chips, now also
   explaining Measured. "Transactions in this session" is renamed "Session log" (it lists one entry
   per recorded action, not per transaction).
+
+## D-030 — Demo trim: less text, Continue last, one technical section (2026-12-17)
+On the user's feedback on `/demo` after D-029. Cosmetic: program, SDK, transactions, attacks, step
+locking, restart and recorded outcomes are unchanged; status chips (Devnet/Localnet, Simulation,
+Projection, Recorded sample, Fallback, the badge and the Demo assumptions row) stay visible.
+- **Continue is last.** Each step is one card: heading, key message, points, actions, exhibit, one
+  "Technical details" disclosure, then Back and Continue. Steps 1 and 2 no longer put content below
+  the button.
+- **Scroll and focus.** Changing step scrolls the card under the sticky header (`scroll-mt-24`) and
+  focuses its title (`#step-title`, tabIndex -1); smooth only without prefers-reduced-motion.
+- **One pointer.** The review notice and its "Go to the current step" link are removed; Continue
+  and the stepper remain.
+- **Removed explainers.** Lock-hint line, footer label legend, per-step provenance box, faucet
+  terms (faucet errors still surface through the action error, session.ts `devnet faucet: ...`),
+  "Optional", "Switch between the two states", order-based lock reasons ("... first", "Runs
+  after ..."), placeholders ("Recorded after ...", "Available after ..."). Continue's lock reason is
+  a tooltip, except step 2's "Switch to “A CRQC exists”" gate. Locked stepper segments carry
+  `data-state="locked"` and an aria-label with the reason.
+- **Session state** shows only viewpoints, rows and tiles that have a value; one "No state yet"
+  at the start.
+- **One technical section per step** holding the raw values, then Basis and Sources (all
+  references still linked). The global session log moves into the Cost summary's section.
+- **Tests.** `test:demo` assertions on removed text now check the same behaviour another way:
+  revisit keeps the current step reachable (stepper `data-state`), the devnet funded amount is
+  read from the connect outcome, the cost summary's Projection chip is checked with its disclosure
+  open. New: focus lands on the step title after Continue.
