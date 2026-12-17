@@ -5,7 +5,7 @@
  *
  * Proposal · devnet demo · not audited.
  */
-import { AccountRole, type Address, type Instruction, type Signature, type TransactionSigner } from "@solana/kit";
+import { AccountRole, generateKeyPairSigner, type Address, type Instruction, type Signature, type TransactionSigner } from "@solana/kit";
 import {
   associatedTokenAddress,
   confidentialAccountAddress,
@@ -17,7 +17,6 @@ import {
   type ConfidentialAccount,
   type MintConfig,
 } from "./accounts.js";
-import type { Attestor } from "./attestor.js";
 import { addrBytes, concat, eq, fromB64, fromHex, toHex, u32, words } from "./bytes.js";
 import { ATA_PROGRAM, BUFFER_KIND, LEGACY_CHUNK_BYTES, MAX_PENDING, V1_CHUNK_BYTES, SYSTEM_PROGRAM, TOKEN_PROGRAM, type ProofKind } from "./constants.js";
 import { decodeAmountAndRand, type PqcbCore, type ProofOut } from "./core.js";
@@ -33,11 +32,14 @@ import {
   openChannelIx,
   transferIx,
   withdrawIx,
+  createAccountIx,
+  type SessionArgs,
 } from "./instructions.js";
-import { Sender, type SolanaRpc, type SolanaRpcSubscriptions, type TxVersion } from "./tx.js";
+import { closeSessionIx, Grid, parseSections, plan, QPF, SESSION, sessionSpace, SHORT_LAST, STEP_BUDGET, triggers, verifierInitData, verifierInitIx, writeStepIx, type Plan, type Sections } from "./stream.js";
+import { PqcbTxError, Sender, type SolanaRpc, type SolanaRpcSubscriptions, type TxVersion } from "./tx.js";
 import { AccountHandle, loadAccount, memoryStore, saveAccount, type Store } from "./wallet.js";
 
-export type Stage = "prepare" | "prove" | "attest" | "upload" | "submit" | "done";
+export type Stage = "prepare" | "prove" | "upload" | "verify" | "submit" | "done";
 
 /** Runs a proof. Default: the WASM core in-thread; the web app passes a Web Worker prover. */
 export interface Prover {
@@ -65,9 +67,10 @@ export interface PqcbClientConfig {
   rpcSubscriptions: SolanaRpcSubscriptions;
   programId: Address;
   core: PqcbCore;
-  /** Fee payer for every transaction (and buffer rent). */
+  /** Fee payer for every transaction (and buffer / verify-session rent). */
   payer: TransactionSigner;
-  attestor: Attestor;
+  /** The streaming verifier program (MintConfig.verifier; D-032). */
+  verifierProgram: Address;
   prover?: Prover;
   store?: Store;
   /** Transaction format: "legacy" (1,232 bytes, default) or 1 (v1, 4,096 bytes; devnet, D-021). */
@@ -91,7 +94,14 @@ export interface WriteResult {
   uploadMs: number;
   /** Sum of serialized transaction lengths (legacy transactions, D-015). */
   txBytes: number;
+  /** On-chain verification: transactions that carried proof bytes or verification steps, the
+   *  largest CU of any of them, and whether the pqcb instruction rode in the last one. */
+  verify?: { txCount: number; maxComputeUnits: number; folded: boolean; cranks: number; chunkBytes: number; programComputeUnits: number | null };
 }
+
+/** WriteStep budget of the transaction that also carries the pqcb instruction (the rest of the
+ *  1.4M CU limit is left for it; a pqcb instruction measured 40-46k CU, D-015). */
+export const FINAL_STEP_BUDGET = 1_250_000;
 
 export type Progress = (stage: Stage, pct: number, info?: { signature?: Signature; done?: number; total?: number }) => void;
 
@@ -103,7 +113,8 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
   const store = cfg.store ?? memoryStore();
   const txVersion: TxVersion = cfg.txVersion ?? "legacy";
   const chunk = cfg.chunkBytes ?? (txVersion === 1 ? V1_CHUNK_BYTES : LEGACY_CHUNK_BYTES);
-  const tx = new Sender(rpc, cfg.rpcSubscriptions, cfg.payer, programId, txVersion);
+  const verifier = cfg.verifierProgram;
+  const tx = new Sender(rpc, cfg.rpcSubscriptions, cfg.payer, programId, txVersion, verifier);
   const txCache = new Map<string, { slot: bigint; events: PqcbEvent[] }>();
 
   async function fetchData(a: Address): Promise<Uint8Array | null> {
@@ -145,18 +156,149 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     return h;
   }
 
-  async function attestAndSubmit(kind: ProofKind, out: ProofOut, mainIx: (buffer: Address) => Instruction, onProgress?: Progress) {
-    const proof = out.proof;
-    onProgress?.("attest", 0);
-    const att = await cfg.attestor.attest(kind, proof, out.pubs);
+  /**
+   * Verify a proof on-chain and run the pqcb instruction that consumes it (D-032).
+   * 1 transaction creates the verify session (Init carries the first bytes), then one
+   * WriteStep transaction per chunk; the planned order makes verification finish in the last
+   * one, which also carries `mainIx` when it fits ("folded"). If the verifier rejects the proof
+   * (session Rejected), `mainIx` is still sent so the pqcb program's rejection (ProofInvalid)
+   * is visible; with `landFailures` a failing `mainIx` lands on-chain as a failed transaction.
+   * `sectionsOf` lets a caller supply the section table (used for a tampered proof that no
+   * longer decodes).
+   */
+  async function verifyAndSubmit(kind: ProofKind, proof: Uint8Array, pubs: Uint8Array, mainIx: (v: SessionArgs) => Instruction, opts: { onProgress?: Progress; landFailures?: boolean; sectionsOf?: Uint8Array } = {}) {
+    const onProgress = opts.onProgress;
+    const k = BUFFER_KIND[kind];
+    const sections: Sections = parseSections(core.proofSections(opts.sectionsOf ?? proof));
+    const session = await generateKeyPairSigner();
+    const auth = cfg.payer;
+    const v: SessionArgs = { session: session.address, authority: auth, verifier };
+    const max = tx.maxTxBytes;
+    const len = proof.length;
+    const none = new Uint8Array(0);
+    const space = sessionSpace(len);
+    const lamports = await rpc.getMinimumBalanceForRentExemption(BigInt(space)).send();
+    const hash = core.keccak(proof);
+    const initIxs = (grid: Grid, chunk0: Uint8Array) => [createAccountIx(cfg.payer, session, lamports, space, verifier), verifierInitIx(verifier, auth, session.address, verifierInitData({ kind: k, grid, proofHash: hash, sections, qpf: QPF, pubs, chunk0 }))];
+    // Sizes from real serializations with no chunk bytes: body chunk, Init chunk 0, and the last
+    // chunk next to mainIx. Minus 2: the instruction-data length prefix (compact-u16) grows from
+    // 1 to 2 bytes once the data passes 127 bytes.
+    const room = async (ixs: Instruction[], heavy: boolean) => max - (await tx.measure(ixs, { heavy })) - 2;
+    const cs = await room([writeStepIx(verifier, auth, session.address, 0, none, STEP_BUDGET)], true);
+    const first = Math.max(0, Math.min(len - 1, await room(initIxs(new Grid(0, cs, len, SHORT_LAST), none), false)));
+    const capLast = await room([writeStepIx(verifier, auth, session.address, 0, none, FINAL_STEP_BUDGET), mainIx(v)], true);
+    // Folded plan: shrink the chunk size (same chunk count) so the short chunk fits capLast.
+    let p: Plan | null = null;
+    let folded = false;
+    if (capLast > 0) {
+      const body = len - first;
+      const n = Math.max(1, Math.ceil((body - capLast) / cs) + 1);
+      const csF = n > 1 ? Math.ceil((body - capLast) / (n - 1)) : cs;
+      const g = new Grid(first, csF, len, SHORT_LAST);
+      if (csF <= cs && g.valid() && g.bodyChunks() === n) {
+        const pf = plan(k, sections, g, STEP_BUDGET, FINAL_STEP_BUDGET, capLast);
+        if (pf && pf.cranks === 0) {
+          p = pf;
+          folded = true;
+        }
+      }
+    }
+    if (!p) p = plan(k, sections, new Grid(first, cs, len, SHORT_LAST), STEP_BUDGET, STEP_BUDGET, null);
+    if (!p) throw new Error("pqcb: no upload plan for this proof");
+    const grid = p.grid;
+    const trig = triggers(k, sections, p, STEP_BUDGET, folded ? FINAL_STEP_BUDGET : STEP_BUDGET);
+
     onProgress?.("upload", 0);
     const t0 = performance.now();
-    const up = await tx.upload(BUFFER_KIND[kind], proof, chunk, cfg.concurrency ?? 8, (done, total, signature) => onProgress?.("upload", done / total, { signature, done, total }));
+    const sigs: Signature[] = [];
+    let txBytes = 0;
+    let maxCu = 0;
+    let rejected = false;
+    const total = p.order.length + 1;
+    const record = (r: { signature: Signature; bytes: number; computeUnits: number; logs: string[] }) => {
+      sigs.push(r.signature);
+      txBytes += r.bytes;
+      maxCu = Math.max(maxCu, r.computeUnits);
+      if (r.logs.some((l) => / status=3 /.test(l))) rejected = true;
+      onProgress?.("upload", sigs.length / total, { signature: r.signature, done: sigs.length, total });
+    };
+    const [a0, b0] = grid.bounds(0);
+    record(await tx.send(initIxs(grid, grid.first > 0 ? proof.subarray(a0, b0) : none)));
+    const step = (i: number, budget: number, extra: Instruction[] = [], o: { readCu?: boolean; landFailures?: boolean } = {}) => {
+      const [a, b] = grid.bounds(i);
+      return tx.send([writeStepIx(verifier, auth, session.address, a, proof.subarray(a, b), budget), ...extra], { heavy: true, ...o });
+    };
+    const last = p.order.length - 1;
+    const concurrency = cfg.concurrency ?? 8;
+    let main: Awaited<ReturnType<typeof tx.send>> | null = null;
+    const cleanup = async () => {
+      try {
+        record(await tx.send([closeSessionIx(verifier, auth, session.address)]));
+      } catch {
+        /* already consumed or closed */
+      }
+    };
+    try {
+      // Runs of chunks that start no unit go out in parallel; chunks that do go one at a time.
+      let i = 0;
+      while (i <= last && !rejected) {
+        if (trig[i] || i === last) {
+          if (i === last && folded) {
+            onProgress?.("submit", 0);
+            main = await step(p.order[i]!, FINAL_STEP_BUDGET, [mainIx(v)], { readCu: true, landFailures: opts.landFailures });
+            record(main);
+          } else {
+            record(await step(p.order[i]!, STEP_BUDGET));
+          }
+          i++;
+          continue;
+        }
+        let j = i;
+        while (j < last && !trig[j]) j++;
+        const run = p.order.slice(i, j);
+        let next = 0;
+        const worker = async () => {
+          while (next < run.length) {
+            const c = run[next++]!;
+            record(await step(c, STEP_BUDGET));
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(concurrency, run.length) }, worker));
+        i = j;
+      }
+      // Not folded: crank until Verified (or Rejected), then the pqcb instruction alone.
+      for (let c = 0; !main && !rejected && c < 8; c++) {
+        const st = (await fetchData(session.address))?.[SESSION.O_STATUS];
+        if (st !== SESSION.OPEN) break;
+        record(await tx.send([writeStepIx(verifier, auth, session.address, 0, none, STEP_BUDGET)], { heavy: true }));
+      }
+      if (!main) {
+        onProgress?.("submit", 0);
+        main = await tx.send([mainIx(v)], { readCu: true, landFailures: opts.landFailures });
+        record(main);
+      }
+    } catch (e) {
+      if (e instanceof PqcbTxError && e.signature) sigs.push(e.signature);
+      await cleanup();
+      throw e;
+    }
     const uploadMs = performance.now() - t0;
-    onProgress?.("submit", 0);
-    const main = await tx.send([att, mainIx(up.buffer)], { readCu: true });
+    // CU of the pqcb instruction alone (incl. its Consume CPI), from the runtime's log line.
+    const programCu = (logs: string[]) => {
+      const m = logs.map((l) => new RegExp(`^Program ${programId} consumed (\\d+) of`).exec(l)).find(Boolean);
+      return m ? Number(m[1]) : null;
+    };
     onProgress?.("done", 1, { signature: main.signature });
-    return { signatures: [...up.signatures, main.signature], signature: main.signature, proofBytes: proof.length, txCount: up.signatures.length + 1, computeUnits: main.computeUnits, uploadMs, txBytes: up.txBytes + main.bytes };
+    return {
+      signatures: sigs,
+      signature: main.signature,
+      proofBytes: len,
+      txCount: sigs.length,
+      computeUnits: main.computeUnits,
+      uploadMs,
+      txBytes,
+      verify: { txCount: sigs.length - (folded ? 0 : 1), maxComputeUnits: maxCu, folded, cranks: p.cranks, chunkBytes: grid.cs, programComputeUnits: programCu(main.logs) },
+    };
   }
 
   const client = {
@@ -211,7 +353,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
             auditorEpoch: a.auditorEpoch ?? 1,
             auditorKeyHash: core.keccak(a.auditorPublicKey),
             freezeAuthority: a.freezeAuthority ?? a.authority.address,
-            attestor: cfg.attestor.address,
+            verifier,
             vkHash: vk,
             requiresApproval: a.requiresApproval ?? false,
           }),
@@ -331,7 +473,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const out = await prover.apply({ sk: core.spendKey(h.seed), b: h.balance, r: h.r, rNew, cms, vs, rs, known, deposit: pendingDeposits, ctx });
       const proveMs = performance.now() - t0;
       const cNew = out.pubs.slice(32, 64);
-      const res = await attestAndSubmit("apply", out, (buffer) => applyPendingBalanceIx(programId, h.state.mintConfig, h.address, buffer, cfg.payer.address, account.c, cNew, notes.map((n) => n.cm)), a.onProgress);
+      const res = await verifyAndSubmit("apply", out.proof, out.pubs, (v) => applyPendingBalanceIx(programId, h.state.mintConfig, h.address, v, account.c, cNew, notes.map((n) => n.cm)), { onProgress: a.onProgress });
       const credited = notes.reduce((s, n) => s + (n.opening?.v ?? 0n), 0n) + pendingDeposits;
       h.setOpening(h.balance + credited, rNew);
       await saveAccount(store, h);
@@ -400,7 +542,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const chSigs = ch.signatures;
       a.onProgress?.("prove", 0);
       const prep = await client.prepareTransfer({ from: h, to: a.to, amount: a.amount });
-      const res = await attestAndSubmit("transfer", prep.out, (buffer) => transferIx(programId, { ...prep.args, buffer, payer: cfg.payer.address }), a.onProgress);
+      const res = await verifyAndSubmit("transfer", prep.out.proof, prep.out.pubs, (v) => transferIx(programId, { ...prep.args, ...v }), { onProgress: a.onProgress });
       await client.commitTransfer(h, a.to, prep);
       return { ...res, signatures: [...chSigs, ...res.signatures], txCount: res.txCount + chSigs.length, txBytes: res.txBytes + ch.txBytes, channelTxCount: chSigs.length, channelTxBytes: ch.txBytes, proveMs: prep.proveMs, cm: prep.args.cm };
     },
@@ -435,7 +577,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const h = await handle(a.account);
       a.onProgress?.("prove", 0);
       const prep = await client.prepareWithdraw({ account: h, amount: a.amount, destination: a.destination, zeroRandomness: a.zeroRandomness });
-      const res = await attestAndSubmit("withdraw", prep.out, (buffer) => withdrawIx(programId, { ...prep.args, buffer, payer: cfg.payer.address }), a.onProgress);
+      const res = await verifyAndSubmit("withdraw", prep.out.proof, prep.out.pubs, (v) => withdrawIx(programId, { ...prep.args, ...v }), { onProgress: a.onProgress });
       h.setOpening(h.balance - a.amount, prep.rNew);
       await saveAccount(store, h);
       return { ...res, proveMs: prep.proveMs };
@@ -488,8 +630,9 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       await saveAccount(store, h);
     },
 
-    /** Ask the attestor to verify + sign (returns the Ed25519 precompile instruction). */
-    attest: (kind: ProofKind, proof: Uint8Array, pubs: Uint8Array) => cfg.attestor.attest(kind, proof, pubs),
+    /** Verify a proof on-chain and send the instruction that consumes the session (attack lab, tools). */
+    verifyAndSubmit,
+    verifierProgram: verifier,
     chunkBytes: chunk,
     words,
   };

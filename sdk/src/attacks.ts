@@ -2,7 +2,8 @@
  * Attack lab: five real attacks that the program must reject (SPEC scene 7). Each one sends a
  * real transaction and returns the program's error, so callers can show the rejection.
  *
- *   tampered proof  -> ProofInvalid      (one flipped byte; attestation is for the honest proof)
+ *   tampered proof  -> ProofInvalid      (one flipped byte; the on-chain verifier rejects the
+ *                                         session, so the transfer finds no Verified session)
  *   replay          -> StaleCommitment   (resend a transfer that already landed)
  *   redirect        -> WrongRecipient    (proof for Bob, sent to Carol's account)
  *   drain           -> CapExceeded       (withdraw more than deposits − withdrawals)
@@ -10,8 +11,7 @@
  */
 import type { Address, Signature } from "@solana/kit";
 import type { PqcbClient } from "./client.js";
-import { BUFFER_KIND } from "./constants.js";
-import { closeProofBufferIx, transferIx, withdrawIx } from "./instructions.js";
+import { transferIx, withdrawIx } from "./instructions.js";
 import { PqcbTxError } from "./tx.js";
 import type { AccountHandle } from "./wallet.js";
 
@@ -29,7 +29,7 @@ export interface AttackResult {
   expected: string;
   got: string;
   rejected: boolean;
-  /** Signatures of the setup transactions (proof upload etc.) that did land. */
+  /** Signatures of the setup transactions (proof upload and verification) that did land. */
   signatures: Signature[];
   /** The rejected transaction, landed on-chain as a failed transaction. */
   rejectedSignature?: Signature;
@@ -59,74 +59,53 @@ export interface AttackContext {
 }
 
 /**
- * Run one attack. The rejected transaction leaves its proof buffer open, so afterwards the buffer
- * is closed (CloseProofBuffer) to refund its rent to the payer; on devnet that rent is most of
- * what an attack would otherwise cost.
+ * Run one attack (D-032: every proof goes through the on-chain streaming verifier). Each attack
+ * uploads its proof into a verify session; the session is closed afterwards (rent refunded) if
+ * the rejected instruction left it open.
  */
 export async function runAttack(ctx: AttackContext, attack: AttackName): Promise<AttackResult> {
-  const leftover: Address[] = [];
-  const r = await runAttackInner(ctx, attack, leftover);
-  for (const b of leftover) {
-    try {
-      const sent = await ctx.client.sender.send([closeProofBufferIx(ctx.client.programId, ctx.client.sender.payer, b)]);
-      r.signatures.push(sent.signature);
-    } catch {
-      /* already closed */
-    }
-  }
-  return r;
+  return runAttackInner(ctx, attack);
 }
 
-async function runAttackInner(ctx: AttackContext, attack: AttackName, leftover: Address[]): Promise<AttackResult> {
+async function runAttackInner(ctx: AttackContext, attack: AttackName): Promise<AttackResult> {
   const { client, alice } = ctx;
-  const payer = client.sender.payer.address;
   const pid = client.programId;
+  const land = { landFailures: true };
 
   switch (attack) {
     case "tamperedProof":
       return expectReject(attack, async () => {
         const prep = await client.prepareTransfer({ from: alice, to: ctx.bob, amount: 1n });
-        const att = await client.attest("transfer", prep.out.proof, prep.out.pubs); // honest proof
         const bad = prep.out.proof.slice();
         bad[bad.length >> 1]! ^= 1;
-        const up = await client.sender.upload(BUFFER_KIND.transfer, bad, client.chunkBytes);
-        leftover.push(up.buffer);
-        await client.sender.send([att, transferIx(pid, { ...prep.args, buffer: up.buffer, payer })], { landFailures: true });
-        return { signatures: up.signatures, detail: "tampered proof accepted" };
+        // The honest proof's section table: the verifier itself must find the flipped byte.
+        const r = await client.verifyAndSubmit("transfer", bad, prep.out.pubs, (v) => transferIx(pid, { ...prep.args, ...v }), { ...land, sectionsOf: prep.out.proof });
+        return { signatures: r.signatures, detail: "tampered proof accepted" };
       });
     case "replay":
       return expectReject(attack, async () => {
-        // A real 1-unit transfer lands first; then the identical instruction is sent again.
+        // A real 1-unit transfer lands first; then the same proof and instruction are sent again
+        // (the proof verifies again on-chain; the stale commitment stops it).
         const prep = await client.prepareTransfer({ from: alice, to: ctx.bob, amount: 1n });
-        const att = await client.attest("transfer", prep.out.proof, prep.out.pubs);
-        const up = await client.sender.upload(BUFFER_KIND.transfer, prep.out.proof, client.chunkBytes);
-        await client.sender.send([att, transferIx(pid, { ...prep.args, buffer: up.buffer, payer })]);
+        const ok = await client.verifyAndSubmit("transfer", prep.out.proof, prep.out.pubs, (v) => transferIx(pid, { ...prep.args, ...v }));
         await client.commitTransfer(alice, ctx.bob, prep);
-        const up2 = await client.sender.upload(BUFFER_KIND.transfer, prep.out.proof, client.chunkBytes);
-        leftover.push(up2.buffer);
-        await client.sender.send([att, transferIx(pid, { ...prep.args, buffer: up2.buffer, payer })], { landFailures: true });
-        return { signatures: [...up.signatures, ...up2.signatures], detail: "replay accepted" };
+        const r = await client.verifyAndSubmit("transfer", prep.out.proof, prep.out.pubs, (v) => transferIx(pid, { ...prep.args, ...v }), land);
+        return { signatures: [...ok.signatures, ...r.signatures], detail: "replay accepted" };
       });
     case "redirect":
       return expectReject(attack, async () => {
         const prep = await client.prepareTransfer({ from: alice, to: ctx.bob, amount: 1n });
-        const att = await client.attest("transfer", prep.out.proof, prep.out.pubs);
-        const up = await client.sender.upload(BUFFER_KIND.transfer, prep.out.proof, client.chunkBytes);
-        leftover.push(up.buffer);
         // Same proof and claimed recipient (Bob), but Carol's account is passed in.
-        await client.sender.send([att, transferIx(pid, { ...prep.args, recipient: ctx.carol, claimedRecipient: ctx.bob, buffer: up.buffer, payer })], { landFailures: true });
-        return { signatures: up.signatures, detail: "redirect accepted" };
+        const r = await client.verifyAndSubmit("transfer", prep.out.proof, prep.out.pubs, (v) => transferIx(pid, { ...prep.args, recipient: ctx.carol, claimedRecipient: ctx.bob, ...v }), land);
+        return { signatures: r.signatures, detail: "redirect accepted" };
       });
     case "drain":
       return expectReject(attack, async () => {
         const m = await client.getMint(alice.state.mintConfig);
         const tooMuch = m.depositsTotal - m.withdrawalsTotal + 1n;
         const prep = await client.prepareWithdraw({ account: alice, amount: 1n, destination: ctx.destination });
-        const att = await client.attest("withdraw", prep.out.proof, prep.out.pubs);
-        const up = await client.sender.upload(BUFFER_KIND.withdraw, prep.out.proof, client.chunkBytes);
-        leftover.push(up.buffer);
-        await client.sender.send([att, withdrawIx(pid, { ...prep.args, amount: tooMuch, buffer: up.buffer, payer })], { landFailures: true });
-        return { signatures: up.signatures, detail: "drain accepted" };
+        const r = await client.verifyAndSubmit("withdraw", prep.out.proof, prep.out.pubs, (v) => withdrawIx(pid, { ...prep.args, amount: tooMuch, ...v }), land);
+        return { signatures: r.signatures, detail: "drain accepted" };
       });
     case "tooFast": {
       return expectReject(attack, async () => {
@@ -139,11 +118,8 @@ async function runAttackInner(ctx: AttackContext, attack: AttackName, leftover: 
         if (amount > alice.balance) throw new Error(`tooFast needs a balance above ${amount}`);
         // A valid proof for an amount the account really holds - only the rate limit stops it.
         const prep = await client.prepareWithdraw({ account: alice, amount, destination: ctx.destination });
-        const att = await client.attest("withdraw", prep.out.proof, prep.out.pubs);
-        const up = await client.sender.upload(BUFFER_KIND.withdraw, prep.out.proof, client.chunkBytes);
-        leftover.push(up.buffer);
-        await client.sender.send([att, withdrawIx(pid, { ...prep.args, buffer: up.buffer, payer })], { landFailures: true });
-        return { signatures: up.signatures, detail: `withdrew ${amount} past the limit` };
+        const r = await client.verifyAndSubmit("withdraw", prep.out.proof, prep.out.pubs, (v) => withdrawIx(pid, { ...prep.args, ...v }), land);
+        return { signatures: r.signatures, detail: `withdrew ${amount} past the limit` };
       });
     }
   }

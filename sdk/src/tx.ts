@@ -9,6 +9,7 @@ import {
   sendAndConfirmTransactionFactory,
   setTransactionMessageFeePayerSigner,
   setTransactionMessageComputeUnitLimit,
+  setTransactionMessageHeapSize,
   setTransactionMessageLifetimeUsingBlockhash,
   setTransactionMessageLoadedAccountsDataSizeLimit,
   signTransactionMessageWithSigners,
@@ -23,6 +24,7 @@ import {
 } from "@solana/kit";
 import { ERRORS, type PqcbErrorName } from "./constants.js";
 import { bufferSpace, createAccountIx, initProofBufferIx, writeProofChunkIx } from "./instructions.js";
+import { VERIFIER_ERRORS } from "./stream.js";
 
 export type SolanaRpc = Rpc<SolanaRpcApi>;
 export type SolanaRpcSubscriptions = RpcSubscriptions<SolanaRpcSubscriptionsApi>;
@@ -56,10 +58,13 @@ function customCode(err: unknown): number | null {
   return m ? Number(m[1]) : null;
 }
 
-function describe(err: unknown, programId: Address, logs: string[]): PqcbTxError {
+function describe(err: unknown, programId: Address, logs: string[], verifierId?: Address): PqcbTxError {
   const code = customCode(err);
   // Custom codes only count as pqcb errors if the failing program is pqcb.
   const failedPqcb = logs.some((l) => l.startsWith(`Program ${programId} failed`));
+  // The pqcb program CPIs the verifier (Consume); a verifier failure under it is listed first.
+  const failedVerifier = !!verifierId && logs.some((l) => l.startsWith(`Program ${verifierId} failed`));
+  if (failedVerifier && code !== null && code > 0 && code < VERIFIER_ERRORS.length) return new PqcbTxError(`Verifier${VERIFIER_ERRORS[code]}`, code, logs, err);
   const name = code !== null && failedPqcb && code < ERRORS.length ? ERRORS[code]! : JSON.stringify(err, (_k, v) => (typeof v === "bigint" ? Number(v) : v));
   return new PqcbTxError(name, failedPqcb ? code : null, logs, err);
 }
@@ -74,6 +79,15 @@ export type TxVersion = "legacy" | 1;
 /** v1 transactions budget zero CUs and zero loaded-account bytes unless set (@solana/kit 8.6 docs). */
 export const V1_MAX_CU = 1_400_000;
 export const V1_LOADED_ACCOUNTS_DATA_LIMIT = 64 * 1024 * 1024;
+/** Heap frame requested by verifier transactions ("heavy"): the 256 KiB maximum. */
+export const HEAVY_HEAP = 256 * 1024;
+
+export interface SendOpts {
+  readCu?: boolean;
+  landFailures?: boolean;
+  /** Streaming-verifier transactions: 1.4M CU limit and a 256 KiB heap frame (any version). */
+  heavy?: boolean;
+}
 
 export class Sender {
   private sendAndConfirm: ReturnType<typeof sendAndConfirmTransactionFactory>;
@@ -83,6 +97,8 @@ export class Sender {
     public payer: TransactionSigner,
     public programId: Address,
     public version: TxVersion = "legacy",
+    /** The streaming verifier program, for error decoding (D-032). */
+    public verifierId?: Address,
   ) {
     this.sendAndConfirm = sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions } as never);
   }
@@ -102,15 +118,16 @@ export class Sender {
    * `landFailures`: if simulation fails, still send the transaction (skipPreflight) so the
    * rejection is recorded on-chain with a signature (used by the attack lab), then throw.
    */
-  async send(ixs: Instruction[], opts: { readCu?: boolean; landFailures?: boolean } = {}): Promise<SentTx> {
+  private async build(ixs: Instruction[], cuLimit: number, heavy: boolean) {
     const bh = await this.latestBlockhash();
-    const build = async (cuLimit: number) => {
-      const base = pipe(
+    {
+      let base = pipe(
         createTransactionMessage({ version: this.version } as { version: "legacy" }),
         (m) => setTransactionMessageFeePayerSigner(this.payer, m),
         (m) => setTransactionMessageLifetimeUsingBlockhash(bh as never, m),
         (m) => appendTransactionMessageInstructions(ixs as never, m),
       );
+      if (heavy) base = setTransactionMessageHeapSize(HEAVY_HEAP, setTransactionMessageComputeUnitLimit(cuLimit, base as never) as never) as never;
       const msg =
         this.version === 1
           ? setTransactionMessageLoadedAccountsDataSizeLimit(V1_LOADED_ACCOUNTS_DATA_LIMIT, setTransactionMessageComputeUnitLimit(cuLimit, base as never) as never)
@@ -118,7 +135,22 @@ export class Sender {
       const signed = await signTransactionMessageWithSigners(msg as never);
       const w = getBase64EncodedWireTransaction(signed as never);
       return { tx: signed, wire: w, bytes: Math.floor((w.length * 3) / 4) - (w.endsWith("==") ? 2 : w.endsWith("=") ? 1 : 0) };
-    };
+    }
+  }
+
+  /** Serialized size of a transaction with these instructions (signed, not sent). */
+  async measure(ixs: Instruction[], opts: { heavy?: boolean } = {}): Promise<number> {
+    return (await this.build(ixs, V1_MAX_CU, !!opts.heavy)).bytes;
+  }
+
+  /** Largest transaction this sender may send: 1,232 bytes (legacy) or 4,096 bytes (v1). */
+  get maxTxBytes(): number {
+    return this.version === 1 ? 4096 : 1232;
+  }
+
+  async send(ixs: Instruction[], opts: SendOpts = {}): Promise<SentTx> {
+    const heavy = !!opts.heavy;
+    const build = (cu: number) => this.build(ixs, cu, heavy);
     let { tx, wire, bytes } = await build(V1_MAX_CU);
     const sim = await this.rpc
       .simulateTransaction(wire, { encoding: "base64", commitment: "confirmed", replaceRecentBlockhash: false, sigVerify: false })
@@ -127,7 +159,7 @@ export class Sender {
     // v1: re-sign with a CU limit sized from the simulation (same byte length).
     if (this.version === 1 && !sim.value.err) ({ tx, wire, bytes } = await build(Math.min(V1_MAX_CU, Math.ceil(Number(sim.value.unitsConsumed ?? 0) * 1.2) + 5_000)));
     if (sim.value.err) {
-      const err = describe(sim.value.err, this.programId, logs);
+      const err = describe(sim.value.err, this.programId, logs, this.verifierId);
       if (opts.landFailures) {
         try {
           await this.sendAndConfirm(tx as never, { commitment: "confirmed", skipPreflight: true });
@@ -144,7 +176,7 @@ export class Sender {
     let finalLogs = logs;
     if (opts.readCu) {
       const t = await this.getTx(signature);
-      if (t?.meta?.err) throw describe(t.meta.err, this.programId, (t.meta.logMessages ?? []) as string[]);
+      if (t?.meta?.err) throw describe(t.meta.err, this.programId, (t.meta.logMessages ?? []) as string[], this.verifierId);
       computeUnits = Number(t?.meta?.computeUnitsConsumed ?? computeUnits);
       finalLogs = (t?.meta?.logMessages ?? logs) as string[];
     }

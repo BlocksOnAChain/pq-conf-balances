@@ -2,7 +2,6 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const __wbg_proofout_free: (a: number, b: number) => void;
-export const attestationMessage: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
 export const auditorDecrypt: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const auditorKey: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
 export const auditorKeyCommitment: (a: number, b: number) => [number, number, number, number];
@@ -18,6 +17,7 @@ export const newSeed: () => [number, number];
 export const openAuditorChannel: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const openNote: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const proofConfig: () => [number, number];
+export const proofSections: (a: number, b: number) => [number, number, number, number];
 export const proofout_proof: (a: number) => [number, number];
 export const proofout_pubs: (a: number) => [number, number];
 export const proveApply: (a: number, b: number, c: bigint, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: bigint, q: number, r: number) => [number, number, number];

@@ -21,7 +21,8 @@ export interface MintConfig {
   requiresApproval: boolean;
   bump: number;
   authority: Address;
-  attestor: Address;
+  /** Streaming verifier program whose Verified sessions the mint accepts (D-032). */
+  verifier: Address;
   vaultBump: number;
   decimals: number;
 }
@@ -69,7 +70,7 @@ export function decodeMintConfig(data: Uint8Array): MintConfig {
     requiresApproval: r.u8() !== 0,
     bump: r.u8(),
     authority: r.addr(),
-    attestor: r.addr(),
+    verifier: r.addr(),
     vaultBump: r.u8(),
     decimals: r.u8(),
   };
