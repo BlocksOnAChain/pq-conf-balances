@@ -23,16 +23,22 @@ export type LabelKind = "onchain" | "measured" | "sample" | "simulation" | "proj
  * "Measured" for bench/results.json, "Simulation" and "Projection" for what is not measured.
  */
 export function Label({ kind, text }: { kind: LabelKind; text?: string }) {
-  const styles: Record<LabelKind, string> = {
-    onchain: "border-ok/40 text-ok",
-    measured: "border-ok/40 text-ok",
-    sample: "border-accent/40 text-accent",
-    simulation: "border-warn/50 text-warn",
-    projection: "border-warn/50 text-warn",
-    fallback: "border-warn/50 text-warn",
+  // D-029: neutral chips; the status colour is carried by the dot only, so a step shows one accent.
+  const dot: Record<LabelKind, string> = {
+    onchain: "bg-ok",
+    measured: "bg-ok",
+    sample: "bg-accent",
+    simulation: "bg-warn",
+    projection: "bg-warn",
+    fallback: "bg-warn",
   };
   const def: Record<LabelKind, string> = { onchain: CLUSTER_SHORT, measured: "Measured", sample: "Recorded sample", simulation: "Simulation", projection: "Projection", fallback: "Fallback" };
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4 ${styles[kind]}`}>{text ?? def[kind]}</span>;
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.12] bg-white/[0.03] px-2 py-0.5 text-[11px] font-medium leading-4 text-fg/85">
+      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${dot[kind]}`} />
+      {text ?? def[kind]}
+    </span>
+  );
 }
 
 export function Mono({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -48,6 +54,7 @@ export function Button({
   variant = "primary",
   testid,
   title,
+  arrow,
 }: {
   children: ReactNode;
   onClick?: () => void;
@@ -55,6 +62,8 @@ export function Button({
   variant?: ButtonVariant;
   testid?: string;
   title?: string;
+  /** Trailing arrow, for the step's primary action. */
+  arrow?: boolean;
 }) {
   const v = {
     primary: "bg-accent-strong text-white shadow-[0_6px_24px_-10px_rgba(66,99,235,0.9)] hover:brightness-110",
@@ -69,9 +78,10 @@ export function Button({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/[0.03] disabled:text-subtle disabled:shadow-none disabled:brightness-100 ${v}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border disabled:border-white/10 disabled:bg-white/[0.03] disabled:text-subtle disabled:shadow-none disabled:brightness-100 ${v}`}
     >
       {children}
+      {arrow && <span aria-hidden>→</span>}
     </button>
   );
 }

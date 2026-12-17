@@ -491,3 +491,43 @@ unchanged; every metric still comes from `bench/results.json` or live transactio
   cannot be clicked after completion, re-running an attack after completion (localnet) or attacks
   disabled after the SOL is returned (devnet), restart (confirm, reset, lock), and that every
   reference link returns 200.
+
+## D-029 — Demo visual redesign, layout only (2026-12-17)
+On the user's request to make `/demo` look as clean as two reference demos (layout patterns only;
+no branding, wording or look copied, no Solana marks). Cosmetic: the program, SDK, CLI, service,
+transactions, proofs, measurements, attacks and every D-028 behaviour (strict order and locking, one
+enabled action at a time, locked-link notice, restart with confirm/reset/lock, recorded outcomes on
+revisit, one-shot actions not clickable after completion, post-return disabling, attack re-run
+fee-payer check) are unchanged. `test:demo` assertions are unchanged and pass.
+- **Hero.** Eyebrow, one headline with one accent word, one sentence, a one-line note of what the
+  demo uses (cluster, demo keys kept in this browser, proofs in a Web Worker). The three fallback
+  labels sit together in one neutral "Demo assumptions" row (texts unchanged, still visible on
+  every step) with a link to Security: Status. The badge shows once: in the nav from 1024 px, in
+  the hero below that (the nav hides it on small screens).
+- **Stepper.** The vertical list becomes nine numbered segments with a progress bar per step,
+  an "n / 9" counter (or "Flow complete") and Restart demo. Done, current and locked are shown by
+  style; the lock reason is given once, for the next locked step, plus each locked segment's
+  tooltip. Numbers only below 1024 px, so it fits 375 px without scrolling.
+- **Step card.** Micro-label "Step n of 8", status chip, title, key message, points, the step's
+  actions as a numbered checklist, a one-line provenance note, then Back and Continue (pill; quiet
+  and locked until the step is complete). Basis and references moved to the card's footer
+  ("Basis", "Sources"); their content is unchanged.
+- **Session state panel** beside the card (below it on small screens): viewpoint chips (Public
+  chain, Alice, Bob, Auditor) showing only outcomes the steps already recorded in localStorage
+  (D-028), calm empty states otherwise, and tiles for the transfer's proof bytes, transaction
+  count and compute units (live transaction metadata) and attacks rejected. It fetches and sends
+  nothing. Alice's 1,000,000 deposit is the fixed amount the deposit action sends.
+- **Attack lab** becomes a scoreboard: one row per attack with what it tries, the expected error
+  in monospace, its status, the failed transaction once run, and an "n / 5 rejected" counter. Run
+  order, enabling, re-runs and the fee-payer check are the same code.
+- **Stat tiles** for measured values: the proof-carrying outcomes (steps 3, 4, 6) and a strip for
+  one private transfer on the cost summary (bench/results.json).
+- **Technical disclosure.** One "Accounts, transactions and raw values" disclosure per step with a
+  count (e.g. "3 accounts · 100 transactions"; deposit counted as one transaction,
+  sdk/src/client.ts deposit returns `txCount: 1`). Its contents are unchanged.
+- **Colour and type.** Status labels are neutral chips whose colour is only a dot (texts
+  unchanged: Devnet/Localnet, Measured, Recorded sample, Simulation, Projection, Fallback); larger
+  body text, monospace micro-labels, larger numerals, pill buttons in the landing page's accent.
+  The coloured legend under the steps becomes one calm sentence with the same chips, now also
+  explaining Measured. "Transactions in this session" is renamed "Session log" (it lists one entry
+  per recorded action, not per transaction).

@@ -7,8 +7,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Signature } from "@solana/kit";
 import { ATTACKS, ATTACK_EXPECTED, toHex, encryptSeed, type AttackName, type PqcbEvent } from "@pqcb/sdk";
-import { Button, Label, Mono, type LabelKind } from "@/components/ui";
-import { Action, Addr, Details, Hex, KV, Lead, REF, RunStatus, Stages, WriteMetrics, toOutcome, type ActionState, type Busy, type RunFn, type WriteOutcome } from "@/components/demo/kit";
+import { Button, Label, LockIcon, Mono, type LabelKind } from "@/components/ui";
+import { Action, Addr, Details, Hex, KV, Metrics, Micro, Panel, REF, RunStatus, Stages, Step, WriteMetrics, toOutcome, type ActionState, type Busy, type RunFn, type WriteOutcome } from "@/components/demo/kit";
 import { type DemoSession } from "@/lib/demo/session";
 import { STEP_TITLES } from "@/lib/demo/flow";
 import { BASELINE, BASELINE_DEVNET, E2E, INS, INS_DEVNET_V1, META, T22, TX_SIZE, dash, fmt, projectTxCount } from "@/lib/results";
@@ -38,6 +38,23 @@ const cluster = BUILD_CLUSTER === "devnet" ? "Solana devnet" : "a local validato
 /** The amount Alice sends Bob in step 4 unless changed there (base units of the 6-decimal test mint). */
 const DEMO_AMOUNT = "250000";
 
+/** One-line provenance note per step (D-029): where what the step shows comes from. */
+const PROV = {
+  session: <>Transactions go to {cluster}. The session keypair and the three demo accounts are generated in this browser and kept in its local storage.</>,
+  today: <>A Token-2022 confidential account recorded on {T22.cluster ?? "localnet"} by bench/token2022-baseline.mjs, not created in this session.</>,
+  harvest: <>Simulation: no quantum attack is run. The amount is one the demo already knows.</>,
+  setup: <>Three confidential accounts under this session&apos;s pool on {cluster}. Keys are derived and kept in this browser.</>,
+  transfer: <>Proved in this browser in a Web Worker, checked by the demo attestor (off-chain attestation), then sent to {cluster}.</>,
+  views: <>Read from the program&apos;s events on {cluster} and from the demo auditor service. No transaction is sent.</>,
+  apply: <>Proved in this browser. Bob&apos;s balance is read with his local opening; on-chain only his commitment changes.</>,
+  attacks: <>Each attack is sent to {cluster} and lands as a failed transaction carrying the program&apos;s error.</>,
+  cost: (
+    <>
+      Figures from bench/results.json, generated {META.generatedAt}, commit {META.commit}.
+    </>
+  ),
+};
+
 // ------------------------------------------------------------------ 0 Session
 
 export function Session({ s, run, busy, err }: SceneProps) {
@@ -48,8 +65,7 @@ export function Session({ s, run, busy, err }: SceneProps) {
   const pool = s.outcome<{ signature: string; computeUnits: number }>("pool");
   const faucet = s.service?.faucet;
   return (
-    <div className="space-y-8">
-      <Lead
+    <Step
         basis={
           <>
             Demo infrastructure. The program and pool follow this project&apos;s proposal; the session keypair is a demo fallback for a wallet connection (SPEC scene 0).
@@ -63,12 +79,16 @@ export function Session({ s, run, busy, err }: SceneProps) {
           </>,
           <>The pool wraps an ordinary SPL token: underlying tokens sit in a vault owned by the program, and the pool account keeps the deposit and withdrawal counters D and W.</>,
         ]}
-      >
+        lead={
+          <>
         Every action in this demo is an ordinary transaction on {cluster}. This step creates what the later steps use: an <b className="font-semibold text-fg">ephemeral session keypair</b>{" "}
         that pays fees, and a new test token wrapped by a new pool.
-      </Lead>
+          </>
+        }
+        provenance={PROV.session}
 
-      <div>
+        actions={
+          <>
         <Action
           n={1}
           testid="action-connect"
@@ -145,9 +165,12 @@ export function Session({ s, run, busy, err }: SceneProps) {
             )
           }
         />
-      </div>
+          </>
+        }
 
-      <Details testid="details-0">
+        details={
+          <>
+      <Details testid="details-0" meta={(() => { const n = [s.service?.programId, s.service?.attestor, s.payer?.address, s.mint, s.mintConfig].filter(Boolean).length; return n ? `${n} accounts and keys` : "Recorded after Create the session keypair"; })()}>
         <KV
           rows={[
             ["Cluster", BUILD_CLUSTER === "devnet" ? "Solana devnet, checked by genesis hash; mainnet is refused" : "localnet (loopback RPC only)"],
@@ -180,7 +203,9 @@ export function Session({ s, run, busy, err }: SceneProps) {
           </div>
         )}
       </Details>
-    </div>
+          </>
+        }
+      />
   );
 }
 
@@ -200,8 +225,7 @@ export function TodaysDesign({ s }: SceneProps) {
   const st = t22State();
   const where = T22.cluster ?? "localnet";
   return (
-    <div className="space-y-8">
-      <Lead
+    <Step
         basis={
           <>
             Deployed standard: the Token-2022 Confidential Transfer extension. The account below was recorded on {where} by <Mono>bench/token2022-baseline.mjs</Mono>; the quantum
@@ -209,14 +233,19 @@ export function TodaysDesign({ s }: SceneProps) {
           </>
         }
         refs={[REF.paperExposure, REF.paperThreat, REF.docsThreat]}
-      >
+        lead={
+          <>
         A Token-2022 confidential account stores twisted ElGamal ciphertexts. Their confidentiality, and the soundness of the proofs that keep the supply honest, rest on the
         discrete-logarithm problem. Shor&apos;s algorithm solves that problem on a <b className="font-semibold text-fg">cryptographically relevant quantum computer (CRQC)</b>.
-      </Lead>
+          </>
+        }
+        provenance={PROV.today}
 
-      <div className="overflow-hidden rounded-lg border border-white/[0.08]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-surface px-4 py-3">
-          <h3 className="text-sm font-semibold">What one confidential account stores</h3>
+        exhibit={
+          <>
+      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
+          <h2 className="text-sm font-semibold">What one confidential account stores</h2>
           <Label kind="sample" text={`Recorded on ${where}`} />
         </div>
         <table className="w-full text-left text-sm">
@@ -241,8 +270,12 @@ export function TodaysDesign({ s }: SceneProps) {
       <p className="max-w-3xl text-sm leading-6 text-muted">
         Ciphertexts written today stay on the ledger. Once a CRQC exists, every amount sent this way can be decrypted, and they cannot be re-encrypted after the fact.
       </p>
+          </>
+        }
 
-      <Details testid="details-1">
+        details={
+          <>
+      <Details testid="details-1" meta={`2 accounts · ${T22_FIELDS.length} fields`}>
         <KV
           rows={[
             ["Account", <Addr key="a" s={s} value={T22.account} explorer={false} />],
@@ -256,7 +289,9 @@ export function TodaysDesign({ s }: SceneProps) {
           Cost summary). The ElGamal public key is the account&apos;s real key. The localnet ledger is not public, so there is no explorer link.
         </p>
       </Details>
-    </div>
+          </>
+        }
+      />
   );
 }
 
@@ -272,10 +307,9 @@ export function Harvest({ s }: SceneProps) {
     setCrqc(v);
     if (v && !s.done("crqc")) s.mark("crqc");
   };
-  const seg = (on: boolean) => `rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors ${on ? "bg-white/[0.1] text-fg" : "text-muted hover:text-fg"}`;
+  const seg = (on: boolean) => `rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${on ? "bg-white text-ink" : "text-muted hover:text-fg"}`;
   return (
-    <div className="space-y-8">
-      <Lead
+    <Step
         basis={
           <>
             Simulation. No quantum attack is run. The amount is illustrative: the {fmt(amount)} base units Alice sends Bob in step 4{sent ? " (your transfer)" : ""}. The demo knows it,
@@ -284,14 +318,19 @@ export function Harvest({ s }: SceneProps) {
           </>
         }
         refs={[REF.paperThreat, REF.designSecurity, REF.designEncryption, REF.docsThreat]}
-      >
+        lead={
+          <>
         Anything published on-chain can be copied today and kept. What matters is what that copy reveals once a CRQC exists. Switch between the two states to compare today&apos;s design
         with this proposal.
-      </Lead>
+          </>
+        }
+        provenance={PROV.harvest}
 
-      <div className="rounded-lg border border-white/[0.08] bg-surface p-4 sm:p-5">
+        exhibit={
+          <>
+      <div className="rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="radiogroup" aria-label="Point in time" className="inline-flex rounded-lg border border-white/10 bg-ink p-1">
+          <div role="radiogroup" aria-label="Point in time" className="inline-flex rounded-full border border-white/10 bg-ink p-1">
             <button role="radio" aria-checked={!crqc} data-testid="state-today" className={seg(!crqc)} onClick={() => pick(false)}>
               Today
             </button>
@@ -306,7 +345,7 @@ export function Harvest({ s }: SceneProps) {
         </p>
 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <div className={`min-w-0 rounded-lg border p-4 ${crqc ? "border-bad/50 bg-bad/[0.06]" : "border-white/[0.08] bg-ink/50"}`} data-testid="panel-t22">
+          <div className={`min-w-0 rounded-xl border p-5 ${crqc ? "border-bad/50 bg-bad/[0.06]" : "border-white/[0.08] bg-ink/50"}`} data-testid="panel-t22">
             <div className="text-xs font-medium text-subtle">Token-2022 Confidential Transfer</div>
             <div className="mt-0.5 text-[11px] text-subtle">Amount encrypted to this twisted ElGamal public key (step 1 account)</div>
             <Mono className="mt-2 block truncate text-[11px] text-muted">{pub || "-"}</Mono>
@@ -319,7 +358,7 @@ export function Harvest({ s }: SceneProps) {
                 : "Hidden while discrete logarithms are hard."}
             </p>
           </div>
-          <div className="min-w-0 rounded-lg border border-ok/30 bg-ink/50 p-4" data-testid="panel-pq">
+          <div className="min-w-0 rounded-xl border border-ok/30 bg-ink/50 p-5" data-testid="panel-pq">
             <div className="text-xs font-medium text-subtle">This proposal</div>
             <div className="mt-0.5 text-[11px] text-subtle">Poseidon2 note commitment cm = H(v ‖ r_o){cm ? ", from your transfer in step 4" : ""}</div>
             <Mono className="mt-2 block truncate text-[11px] text-muted">{cm ?? "32 bytes; your own commitment from step 4 appears here when you revisit this step"}</Mono>
@@ -334,7 +373,9 @@ export function Harvest({ s }: SceneProps) {
           </div>
         </div>
       </div>
-    </div>
+          </>
+        }
+      />
   );
 }
 
@@ -388,8 +429,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
     });
 
   return (
-    <div className="space-y-8">
-      <Lead
+    <Step
         basis={<>This project&apos;s proposal (implementation design). ML-KEM-768 is a NIST standard (FIPS 203); its use here, hybrid with X25519, is part of the proposal.</>}
         refs={[REF.designState, REF.designEncryption, REF.docsCreateAccount, REF.docsDeposit, REF.docsCrypto]}
         points={[
@@ -401,12 +441,16 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
             Every key derives from one fresh 32-byte seed with HKDF. <b className="font-semibold text-fg">No key comes from an Ed25519 signature</b>, unlike today&apos;s design.
           </>,
         ]}
-      >
+        lead={
+          <>
         Three confidential accounts are configured: Alice, who will send, Bob, who will receive, and Carol, who appears in the attack lab. Alice then deposits test tokens and folds them
         into her hidden balance.
-      </Lead>
+          </>
+        }
+        provenance={PROV.setup}
 
-      <div>
+        actions={
+          <>
         <Action
           n={1}
           testid="action-configure"
@@ -441,7 +485,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
                 {words24 && (
                   <div className="rounded-lg border border-white/[0.08] bg-ink/50 p-4">
                     <div className="text-xs text-subtle">Alice&apos;s seed backup: 24 words, generated for this {CLUSTER_LABEL} demo</div>
-                    <ol className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono text-[12px] text-fg sm:grid-cols-4 lg:grid-cols-6" data-testid="words">
+                    <ol className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono text-[12px] text-fg sm:grid-cols-4" data-testid="words">
                       {words24.split(" ").map((w, i) => (
                         <li key={i}>
                           <span className="inline-block w-6 text-right text-subtle">{i + 1}.</span> {w}
@@ -561,9 +605,12 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
             ) : null
           }
         />
-      </div>
+          </>
+        }
 
-      <Details testid="details-3">
+        details={
+          <>
+      <Details testid="details-3" meta={conf ? `${Object.keys(conf.accounts).length} accounts · ${conf.txCount + (dep ? 1 : 0) + (app?.txCount ?? 0)} transactions` : "Recorded after Configure accounts"}>
         <KV
           rows={[
             ["Account size", "About 150 bytes per confidential account (implementation design, On-chain state)"],
@@ -574,7 +621,9 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
           ]}
         />
       </Details>
-    </div>
+          </>
+        }
+      />
   );
 }
 
@@ -599,8 +648,7 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
       s.mark("transfer");
     });
   return (
-    <div className="space-y-8">
-      <Lead
+    <Step
         basis={
           <>
             This project&apos;s proposal (implementation design, Circuits). In this demo the proof is verified off-chain by the attestor service and the program checks its signed
@@ -613,11 +661,16 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
           <>0 ≤ v ≤ b &lt; 2^64, so no amount can wrap around the field.</>,
           <>The auditor ciphertext encrypts the same v, under the key Alice committed to as A.</>,
         ]}
-      >
+        lead={
+          <>
         Alice sends Bob an amount that never appears on-chain. Her browser proves, in one STARK, that the transfer is valid; the transaction replaces her balance commitment and appends a
         note commitment to Bob&apos;s pending chain. The proof shows:
-      </Lead>
+          </>
+        }
+        provenance={PROV.transfer}
 
+        actions={
+          <>
       <Action
         n={1}
         testid="action-transfer"
@@ -667,8 +720,12 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
           ) : null
         }
       />
+          </>
+        }
 
-      <Details testid="details-4">
+        details={
+          <>
+      <Details testid="details-4" meta={out ? `${fmt(out.signatures?.length ?? out.txCount)} transactions · 1 commitment` : "Recorded after the transfer"}>
         <KV
           rows={[
             ["Note commitment cm", out?.cm ? <Hex key="cm">{out.cm}</Hex> : "-"],
@@ -689,7 +746,9 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
           </div>
         )}
       </Details>
-    </div>
+          </>
+        }
+      />
   );
 }
 
@@ -742,8 +801,7 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
     });
   const bytes = (hex: string) => `${fmt(hex.length / 2)} B`;
   return (
-    <div className="space-y-8">
-      <Lead
+    <Step
         basis={
           <>
             This project&apos;s proposal (implementation design, Encryption and Security properties). The auditor key is split into 2-of-3 demo key shares held by one service process.
@@ -755,10 +813,15 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
           <>Bob opens his payload with the key ratcheted from his ML-KEM-768 + X25519 channel and checks it against cm.</>,
           <>The auditor opens Alice&apos;s auditor channel and decrypts the ciphertext the proof binds, then checks that rebuilt balances match the vault.</>,
         ]}
-      >
+        lead={
+          <>
         One transfer, three observers. This step reads the program&apos;s events and asks the auditor service; it sends no transactions.
-      </Lead>
+          </>
+        }
+        provenance={PROV.views}
 
+        actions={
+          <>
       <Action
         n={1}
         testid="action-views"
@@ -773,12 +836,16 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
           </Button>
         }
       />
+          </>
+        }
 
+        exhibit={
+          <>
       {loaded && v && (
-        <div className="grid gap-4 lg:grid-cols-3" data-testid="outcome-views">
-          <div className="rounded-lg border border-white/[0.08] bg-surface p-4">
+        <div className="grid gap-4 md:grid-cols-3" data-testid="outcome-views">
+          <div className="rounded-2xl border border-white/[0.08] bg-surface p-5">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">Public chain</h3>
+              <h2 className="text-sm font-semibold">Public chain</h2>
               <Label kind="onchain" />
             </div>
             <ul className="mt-3 space-y-1.5 text-xs">
@@ -796,9 +863,9 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
               </p>
             )}
           </div>
-          <div className="rounded-lg border border-white/[0.08] bg-surface p-4">
+          <div className="rounded-2xl border border-white/[0.08] bg-surface p-5">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">Recipient (Bob)</h3>
+              <h2 className="text-sm font-semibold">Recipient (Bob)</h2>
               <Label kind="onchain" />
             </div>
             <p className="mt-3 text-xs leading-5 text-muted">Decrypted locally from the logged payload; checked against cm.</p>
@@ -806,9 +873,9 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
               {v.recipient}
             </div>
           </div>
-          <div className="rounded-lg border border-white/[0.08] bg-surface p-4">
+          <div className="rounded-2xl border border-white/[0.08] bg-surface p-5">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">Auditor</h3>
+              <h2 className="text-sm font-semibold">Auditor</h2>
               <Label kind="onchain" />
             </div>
             <p className="mt-3 text-xs leading-5 text-muted">Key: 2-of-3 demo key shares. Channel key k_a checked against A.</p>
@@ -821,11 +888,17 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
           </div>
         </div>
       )}
+          </>
+        }
 
-      <Details testid="details-5">
+        details={
+          <>
+      <Details testid="details-5" meta={v ? `${v.fields.length} on-chain fields` : "Recorded after Load views"}>
         {v ? <KV rows={v.fields.map(([k, hex]) => [k, <Hex key={k}>{hex}</Hex>] as [ReactNode, ReactNode])} /> : <p className="text-sm text-muted">Load the views to see the raw values.</p>}
       </Details>
-    </div>
+          </>
+        }
+      />
   );
 }
 
@@ -841,8 +914,7 @@ export function Apply({ s, run, busy, err }: SceneProps) {
   const applied = s.done("applyBob");
   const out = s.outcome<ApplyOutcome>("applyBob");
   return (
-    <div className="space-y-8">
-      <Lead
+    <Step
         basis={<>This project&apos;s proposal (implementation design, Circuits: Apply pending balance). Verification: off-chain attestation (demo only).</>}
         refs={[REF.designCircuits, REF.designState, REF.docsApply]}
         points={[
@@ -850,10 +922,15 @@ export function Apply({ s, run, busy, err }: SceneProps) {
           <>A note Bob cannot open can be skipped and is never credited, so a sender cannot block his account.</>,
           <>The pending chain is a hash chain, so the account never grows and cannot be filled with dust.</>,
         ]}
-      >
+        lead={
+          <>
         Incoming transfers wait in Bob&apos;s pending chain until he folds them into his balance commitment, as in Token-2022&apos;s apply step.
-      </Lead>
+          </>
+        }
+        provenance={PROV.apply}
 
+        actions={
+          <>
       <Action
         n={1}
         testid="action-apply-bob"
@@ -901,8 +978,12 @@ export function Apply({ s, run, busy, err }: SceneProps) {
           ) : null
         }
       />
+          </>
+        }
 
-      <Details testid="details-6">
+        details={
+          <>
+      <Details testid="details-6" meta={out?.signatures ? `${fmt(out.signatures.length)} transactions` : "Recorded after the apply"}>
         {out?.signatures ? (
           <ul className="max-h-48 space-y-1 overflow-auto pr-2">
             {out.signatures.map((sig) => (
@@ -915,7 +996,9 @@ export function Apply({ s, run, busy, err }: SceneProps) {
           <p className="text-sm text-muted">Transaction list appears after the apply.</p>
         )}
       </Details>
-    </div>
+          </>
+        }
+      />
   );
 }
 
@@ -956,9 +1039,9 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
   const allDone = ATTACKS.every((a) => s.done(`attack:${a}`));
   const next = ATTACKS.find((a) => !s.done(`attack:${a}`));
   const returned = s.done("returned");
+  const rejected = ATTACKS.filter((a) => s.outcome<AttackOutcome>(`attack:${a}`)?.rejected).length;
   return (
-    <div className="space-y-8">
-      <Lead
+    <Step
         basis={
           <>
             This project&apos;s proposal (implementation design, rules the program enforces). Proof verification is an off-chain attestation in this demo, so the tampered proof is caught
@@ -966,85 +1049,130 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
           </>
         }
         refs={[REF.designSecurity, REF.designCircuits, REF.docsDefence, REF.docsErrors]}
-      >
+        lead={
+          <>
         Five transactions built to break the rules. Each one lands on-chain as a failed transaction carrying the program&apos;s error. The attacks are independent of each other; the first
         pass runs them in a fixed order so each result can be read in turn. After all five have run, any of them can be run again.
-      </Lead>
+          </>
+        }
+        provenance={PROV.attacks}
 
-      <div>
-        {ATTACKS.map((a, i) => {
-          const id = `attack:${a}` as const;
-          const ran = s.done(id);
-          const r = s.outcome<AttackOutcome>(id);
-          const running = busy?.id === id;
-          const firstPassLocked = !allDone && !ran && a !== next;
-          const state: ActionState = running ? "running" : !allDone && ran ? "done" : firstPassLocked || !ready || returned ? "locked" : allDone ? "rerun" : "next";
-          const reason = returned
-            ? "The session keypair's SOL was returned to the faucet; restart the demo to run attacks again."
-            : !ready
-              ? (connecting(s) ?? "Complete the earlier steps first")
-              : firstPassLocked
-                ? `Runs after ${ATTACK_TEXT[ATTACKS[ATTACKS.indexOf(a) - 1]!].title}`
-                : null;
-          return (
-            <Action
-              key={a}
-              n={i + 1}
-              testid={`action-attack-${a}`}
-              state={state}
-              reason={reason}
-              error={errFor(err, id)}
-              busy={busy}
-              title={
-                <span className="flex flex-wrap items-center gap-2">
-                  {ATTACK_TEXT[a].title} <Label kind="onchain" />
-                </span>
-              }
-              description={
-                <>
-                  {ATTACK_TEXT[a].what} {ATTACK_TEXT[a].rule} Expected error <Mono className="text-fg">{ATTACK_EXPECTED[a]}</Mono>.
-                </>
-              }
-              control={
-                <Button
-                  testid={`attack-${a}`}
-                  variant={ran ? "secondary" : "danger"}
-                  disabled={(state !== "next" && state !== "rerun") || !!busy}
-                  onClick={() =>
-                    run(id, `Running attack: ${ATTACK_TEXT[a].title}`, async () => {
-                      if (ran) await s.checkFeePayer(); // re-runs: the session keypair must still be able to pay
-                      const alice = await s.handle("Alice");
-                      if (a !== "tamperedProof" && a !== "drain") await s.client!.ensureChannel(alice!, s.personas.Alice!.owner, s.personas.Bob!.account!);
-                      const res = await (await import("@pqcb/sdk")).runAttack(
-                        { client: s.client!, alice: alice!, bob: s.personas.Bob!.account!, carol: s.personas.Carol!.account!, destination: s.personas.Alice!.token! },
-                        a,
-                      );
-                      if (res.rejectedSignature) s.record(`Attack ${a}: rejected with ${res.got}`, res.rejectedSignature);
-                      s.setOutcome(id, { got: res.got, rejected: res.rejected, rejectedSignature: res.rejectedSignature, expected: res.expected } satisfies AttackOutcome);
-                      s.mark(id);
-                    })
-                  }
-                >
-                  {ran ? "Run again" : "Send attack transaction"}
-                </Button>
-              }
-              outcome={
-                r && !running ? (
-                  <div className={`rounded-md px-3 py-2 text-sm ${r.rejected ? "bg-ok/[0.08] text-ok" : "bg-bad/10 text-bad"}`} data-testid={`attack-result-${a}`}>
-                    {r.rejected ? "✓ Rejected" : "✗ Not rejected"} with <span className="font-mono">{r.got}</span>
-                    {r.rejectedSignature && (
-                      <span className="ml-2 text-xs text-muted">
-                        Failed transaction <Addr s={s} value={r.rejectedSignature} kind="tx" />
-                      </span>
-                    )}
-                  </div>
-                ) : null
-              }
-            />
-          );
-        })}
-      </div>
-    </div>
+        exhibit={
+          <Panel testid="scoreboard">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.06] px-5 py-5">
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-fg">Five rules, five attack transactions</h2>
+                <p className="mt-1 max-w-xl text-[13px] leading-5 text-muted">One row per rule: what the attack tries, the error the program must return, and the failed transaction once it has run.</p>
+              </div>
+              <div className="text-right">
+                <div className="font-mono text-4xl leading-none text-fg" data-testid="attack-count">
+                  {rejected}
+                  <span className="text-subtle"> / {ATTACKS.length}</span>
+                </div>
+                <Micro className="mt-1.5">Rejected</Micro>
+              </div>
+            </div>
+            <ol className="divide-y divide-white/[0.06]">
+              {ATTACKS.map((a, i) => {
+                const id = `attack:${a}` as const;
+                const ran = s.done(id);
+                const r = s.outcome<AttackOutcome>(id);
+                const running = busy?.id === id;
+                const firstPassLocked = !allDone && !ran && a !== next;
+                const state: ActionState = running ? "running" : !allDone && ran ? "done" : firstPassLocked || !ready || returned ? "locked" : allDone ? "rerun" : "next";
+                const reason = returned
+                  ? "The session keypair's SOL was returned to the faucet; restart the demo to run attacks again."
+                  : !ready
+                    ? (connecting(s) ?? "Complete the earlier steps first")
+                    : firstPassLocked
+                      ? `Runs after ${ATTACK_TEXT[ATTACKS[ATTACKS.indexOf(a) - 1]!].title}`
+                      : null;
+                const error = errFor(err, id);
+                const status = running ? "Running" : r ? (r.rejected ? "Rejected" : "Not rejected") : state === "next" ? "Ready" : "Waiting";
+                return (
+                  <li key={a} data-testid={`action-attack-${a}`} data-state={state} className={`px-5 py-4 ${state === "next" || running ? "bg-accent/[0.04]" : ""}`}>
+                    <div className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[1.75rem_minmax(0,1fr)_auto]">
+                      <span className="pt-0.5 font-mono text-[11px] text-subtle">{String(i + 1).padStart(2, "0")}</span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <h3 className={`text-[15px] font-semibold ${state === "locked" ? "text-muted" : "text-fg"}`}>{ATTACK_TEXT[a].title}</h3>
+                          <span className="inline-flex items-center gap-1.5 text-[11px] text-subtle">
+                            expects
+                            <code className="rounded border border-white/[0.1] bg-ink px-1.5 py-0.5 font-mono text-[11.5px] text-fg/90">{ATTACK_EXPECTED[a]}</code>
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[13.5px] leading-6 text-muted">
+                          {ATTACK_TEXT[a].what} {ATTACK_TEXT[a].rule}
+                        </p>
+                      </div>
+                      <div className="col-start-2 mt-3 flex flex-wrap items-center gap-3 sm:col-start-3 sm:row-start-1 sm:mt-0 sm:justify-end">
+                        <span
+                          className={`inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] ${r?.rejected && !running ? "text-ok" : r && !running ? "text-bad" : state === "next" || running ? "text-accent" : "text-subtle"}`}
+                        >
+                          {state === "locked" && !r ? <LockIcon className="h-3 w-3" /> : <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />}
+                          {status}
+                        </span>
+                        {state !== "done" && (
+                          <Button
+                            testid={`attack-${a}`}
+                            variant={ran ? "secondary" : state === "next" ? "primary" : "secondary"}
+                            disabled={(state !== "next" && state !== "rerun") || !!busy}
+                            onClick={() =>
+                              run(id, `Running attack: ${ATTACK_TEXT[a].title}`, async () => {
+                                if (ran) await s.checkFeePayer(); // re-runs: the session keypair must still be able to pay
+                                const alice = await s.handle("Alice");
+                                if (a !== "tamperedProof" && a !== "drain") await s.client!.ensureChannel(alice!, s.personas.Alice!.owner, s.personas.Bob!.account!);
+                                const res = await (await import("@pqcb/sdk")).runAttack(
+                                  { client: s.client!, alice: alice!, bob: s.personas.Bob!.account!, carol: s.personas.Carol!.account!, destination: s.personas.Alice!.token! },
+                                  a,
+                                );
+                                if (res.rejectedSignature) s.record(`Attack ${a}: rejected with ${res.got}`, res.rejectedSignature);
+                                s.setOutcome(id, { got: res.got, rejected: res.rejected, rejectedSignature: res.rejectedSignature, expected: res.expected } satisfies AttackOutcome);
+                                s.mark(id);
+                              })
+                            }
+                          >
+                            {ran ? "Run again" : "Send attack"}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="ml-[2.5rem] space-y-2 empty:hidden">
+                      {state === "locked" && reason && (
+                        <p className="mt-2 flex items-center gap-1.5 text-xs text-subtle">
+                          <LockIcon className="h-3 w-3" /> {reason}
+                        </p>
+                      )}
+                      {running && busy && (
+                        <div className="mt-3">
+                          <RunStatus busy={busy} />
+                        </div>
+                      )}
+                      {error && (
+                        <div role="alert" className="mt-3 rounded-md border border-bad/40 bg-bad/[0.08] px-3 py-2 text-sm text-bad" data-testid="error">
+                          {error}
+                        </div>
+                      )}
+                      {r && !running && (
+                        <div className={`mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] ${r.rejected ? "text-ok" : "text-bad"}`} data-testid={`attack-result-${a}`}>
+                          <span>
+                            {r.rejected ? "✓ Rejected" : "✗ Not rejected"} with <span className="font-mono">{r.got}</span>
+                          </span>
+                          {r.rejectedSignature && (
+                            <span className="text-xs text-muted">
+                              Failed transaction <Addr s={s} value={r.rejectedSignature} kind="tx" />
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </Panel>
+        }
+      />
   );
 }
 
@@ -1056,8 +1184,7 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
   const back = s.outcome<{ lamports: string; signature: string }>("returned");
   const th = "px-3 py-2.5 font-medium";
   return (
-    <div className="space-y-8">
-      <Lead
+    <Step
         basis={
           <>
             Measured: <Mono>bench/results.json</Mono> (generated {META.generatedAt}, commit {META.commit}). Compute units cover the attestation check, not an on-chain Plonky3 verifier
@@ -1065,14 +1192,33 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
           </>
         }
         refs={[REF.docsCosts, REF.designInstructions]}
-      >
+        lead={
+          <>
         What the proposal costs today. Each STARK proof is tens of kilobytes, so every proof-carrying instruction takes many transactions. Today&apos;s design uses far fewer bytes; this
         proposal pays in proof size for privacy and soundness that hold once a CRQC exists.
-      </Lead>
+          </>
+        }
+        provenance={PROV.cost}
 
-      <div className="overflow-hidden rounded-lg border border-white/[0.08]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-surface px-4 py-3">
-          <h3 className="text-sm font-semibold">Per instruction</h3>
+        exhibit={
+          <>
+      <div className="space-y-3" data-testid="stat-strip">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Micro>One private transfer</Micro>
+          <Label kind="measured" />
+        </div>
+        <Metrics
+          items={[
+            { label: "Proof", value: fmt(INS.transfer.proof_bytes), sub: "bytes" },
+            { label: "Txs, legacy", value: fmt(INS.transfer.tx_count), sub: `${fmt(TX_SIZE.legacy)}-byte transactions, localnet` },
+            { label: "Txs, v1", value: fmt(INS_DEVNET_V1?.transfer?.tx_count), sub: `${fmt(TX_SIZE.v1)}-byte transactions, devnet` },
+            { label: "Compute units", value: fmt(INS.transfer.verify_cu), sub: "final instruction, attestation check" },
+          ]}
+        />
+      </div>
+      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
+          <h2 className="text-sm font-semibold">Per instruction</h2>
           <Label kind="measured" />
         </div>
         <div className="overflow-x-auto">
@@ -1106,9 +1252,9 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-white/[0.08]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-surface px-4 py-3">
-          <h3 className="text-sm font-semibold">Token-2022 Confidential Transfers, measured on {BASELINE?.cluster ?? "localnet"}</h3>
+      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
+          <h2 className="text-sm font-semibold">Token-2022 Confidential Transfers, measured on {BASELINE?.cluster ?? "localnet"}</h2>
           <Label kind="measured" />
         </div>
         {BASELINE ? (
@@ -1149,8 +1295,45 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
           <p className="p-4 text-sm">Not measured yet (run node bench/token2022-baseline.mjs).</p>
         )}
       </div>
-
-      <Details testid="details-8">
+      <section className="rounded-2xl border border-accent/25 bg-accent/[0.03] p-5 sm:p-6" aria-labelledby="finish-h">
+        <h2 id="finish-h" className="text-base font-semibold">
+          End of the demo
+        </h2>
+        <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">
+          Every step can now be reopened to review it, and the attacks can be run again.{" "}
+          {BUILD_CLUSTER === "devnet" ? "When you are done, return the session keypair's leftover devnet SOL so the faucet can fund the next visitor. After that no on-chain action can run in this session." : ""}
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          {BUILD_CLUSTER === "devnet" &&
+            (returned ? (
+              <span className="text-sm text-ok" data-testid="returned">
+                Returned {fmt(Number(back?.lamports ?? 0))} lamports to the faucet{back?.signature ? "." : ""}{" "}
+                {back?.signature && <Addr s={s} value={back.signature} kind="tx" />}
+              </span>
+            ) : (
+              <Button testid="return-sol" variant="secondary" disabled={!!busy || !s.client} onClick={() => run("return", "Returning leftover SOL", async () => void (await s.returnLeftover()))}>
+                Return leftover SOL
+              </Button>
+            ))}
+          <Button testid="restart-final" variant="ghost" disabled={!!busy} onClick={requestRestart}>
+            Restart demo
+          </Button>
+        </div>
+        {busy?.id === "return" && (
+          <div className="mt-3">
+            <RunStatus busy={busy} />
+          </div>
+        )}
+        {err?.id === "return" && (
+          <p role="alert" className="mt-3 text-sm text-bad" data-testid="error">
+            {err.message}
+          </p>
+        )}
+      </section>
+          </>
+        }
+        details={
+      <Details testid="details-8" title="Wire bytes, native prove time and projections" meta="3 instructions · 2 projected columns">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[620px] text-left text-sm">
             <thead className="text-xs text-subtle">
@@ -1202,43 +1385,8 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
           </p>
         )}
       </Details>
-
-      <section className="rounded-lg border border-white/[0.08] bg-surface p-5" aria-labelledby="finish-h">
-        <h3 id="finish-h" className="text-sm font-semibold">
-          End of the demo
-        </h3>
-        <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">
-          Every step can now be reopened to review it, and the attacks can be run again.{" "}
-          {BUILD_CLUSTER === "devnet" ? "When you are done, return the session keypair's leftover devnet SOL so the faucet can fund the next visitor. After that no on-chain action can run in this session." : ""}
-        </p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          {BUILD_CLUSTER === "devnet" &&
-            (returned ? (
-              <span className="text-sm text-ok" data-testid="returned">
-                Returned {fmt(Number(back?.lamports ?? 0))} lamports to the faucet{back?.signature ? "." : ""}{" "}
-                {back?.signature && <Addr s={s} value={back.signature} kind="tx" />}
-              </span>
-            ) : (
-              <Button testid="return-sol" variant="secondary" disabled={!!busy || !s.client} onClick={() => run("return", "Returning leftover SOL", async () => void (await s.returnLeftover()))}>
-                Return leftover SOL
-              </Button>
-            ))}
-          <Button testid="restart-final" variant="ghost" disabled={!!busy} onClick={requestRestart}>
-            Restart demo
-          </Button>
-        </div>
-        {busy?.id === "return" && (
-          <div className="mt-3">
-            <RunStatus busy={busy} />
-          </div>
-        )}
-        {err?.id === "return" && (
-          <p role="alert" className="mt-3 text-sm text-bad" data-testid="error">
-            {err.message}
-          </p>
-        )}
-      </section>
-    </div>
+        }
+      />
   );
 }
 
