@@ -1,0 +1,133 @@
+//! Measurements for exp/streaming-verifier. Writes JSON to exp-results/.
+//!   units [n]   : each unit alone in one transaction (CU cap raised to 10M, measurement only)
+//!   flow  [n]   : full uploads under real limits (1.4M CU, 256 KiB heap), several chunk orders
+use pqcb_stream_harness::*;
+use pqcb_stream_verifier::state::*;
+use pqcb_stream_verifier::testkit::{chunk_ranges, withdraw_proof, Rng, CHUNK, QPF};
+use serde_json::json;
+use solana_signer::Signer;
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let cmd = args.get(1).map(String::as_str).unwrap_or("units");
+    let n: usize = args.get(2).and_then(|v| v.parse().ok()).unwrap_or(3);
+    let qpf: u8 = std::env::var("SV_QPF").ok().and_then(|v| v.parse().ok()).unwrap_or(QPF);
+    let mut rng = Rng(0x51ed_270b_c0ff_ee01);
+    match cmd {
+        "units" => {
+            let mut rows = vec![];
+            for pi in 0..n {
+                let (proof, pubs) = withdraw_proof(&mut rng);
+                let mut env = Env::with_budget_override(Some(10_000_000));
+                let auth = env.new_signer();
+                let session = solana_keypair::Keypair::new();
+                let o = env.init_tx(&auth, &session, &proof, &pubs, None, CHUNK, qpf);
+                assert!(o.ok, "{:?} {:?}", o.err, o.logs);
+                // Land every chunk with budget 0 (no unit runs), then one unit per transaction.
+                let mut write_cu = vec![];
+                for (a, b) in chunk_ranges(proof.len(), CHUNK) {
+                    let o = env.write_step(&auth, &session.pubkey(), a, 0, 0, &proof[a..b]);
+                    assert!(o.ok && o.ran == 0, "{:?}", o.logs);
+                    write_cu.push(o.cu);
+                }
+                let (_, tbl) = pqcb_stream_verifier::sections::compute_offsets(&proof).unwrap();
+                loop {
+                    let o = env.write_step(&auth, &session.pubkey(), 0, 1, u32::MAX, &[]);
+                    if !o.ok { panic!("{:?} {:?}", o.err, o.logs); }
+                    if o.ran == 0 { break; }
+                    let u = units_of(o.ran)[0].clone();
+                    eprintln!("proof {pi} unit {u:4} cu {:8} heap_peak {:?}", o.cu, o.heap_peak);
+                    rows.push(json!({"proof": pi, "unit": u, "cu": o.cu, "heap_peak": o.heap_peak, "tx_bytes": o.size}));
+                    if env.status(&session.pubkey()) != Some(ST_OPEN) { break; }
+                }
+                let st = env.status(&session.pubkey());
+                assert_eq!(st, Some(ST_VERIFIED));
+                rows.push(json!({"proof": pi, "proof_bytes": proof.len(), "section_table": tbl, "write_only_cu": write_cu}));
+            }
+            let out = json!({"what": "streaming verifier, one unit per transaction, CU cap raised to 10M (measurement only), devnet feature set, SBPF v3", "qpf": qpf, "rows": rows});
+            std::fs::write(root().join("exp-results/streaming-units.json"), serde_json::to_string_pretty(&out).unwrap()).unwrap();
+        }
+        "profile" => {
+            // profile <unit-name>: histogram of that unit's transaction (CU cap 10M).
+            let target = args.get(2).cloned().unwrap_or("M2".into());
+            let (proof, pubs) = withdraw_proof(&mut rng);
+            let prof = std::sync::Arc::new(Profiler::default());
+            let mut env = Env::build(Some(10_000_000), Some(prof.clone()));
+            let auth = env.new_signer();
+            let session = solana_keypair::Keypair::new();
+            assert!(env.init_tx(&auth, &session, &proof, &pubs, None, CHUNK, qpf).ok);
+            for (a, b) in chunk_ranges(proof.len(), CHUNK) {
+                assert!(env.write_step(&auth, &session.pubkey(), a, 0, 0, &proof[a..b]).ok);
+            }
+            // Advance unit by unit; profile the target's transaction only. The target runs when
+            // it is next in scheduler order, so profile the transaction that ran it.
+            loop {
+                prof.hist.lock().unwrap().clear();
+                prof.on.store(true, std::sync::atomic::Ordering::SeqCst);
+                let o = env.write_step(&auth, &session.pubkey(), 0, 1, u32::MAX, &[]);
+                prof.on.store(false, std::sync::atomic::Ordering::SeqCst);
+                assert!(o.ok && o.ran != 0, "{:?}", o.logs);
+                if units_of(o.ran)[0] == target {
+                    let h = prof.hist.lock().unwrap();
+                    let mut s = String::new();
+                    for (pc, c) in h.iter().enumerate() {
+                        if *c > 0 { s.push_str(&format!("{pc} {c}\n")); }
+                    }
+                    let path = root().join(format!("exp-results/streaming-profile-{target}.hist"));
+                    std::fs::write(&path, s).unwrap();
+                    eprintln!("unit {target} cu {} -> {}", o.cu, path.display());
+                    break;
+                }
+            }
+        }
+        "flow" => {
+            let budget: u32 = std::env::var("SV_BUDGET").ok().and_then(|v| v.parse().ok()).unwrap_or(1_380_000);
+            let n_random: usize = std::env::var("SV_RANDOM").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
+            let mut flows = vec![];
+            let mut summary: std::collections::BTreeMap<String, Vec<usize>> = Default::default();
+            for pi in 0..n {
+                let (proof, pubs) = withdraw_proof(&mut rng);
+                let nchunks = chunk_ranges(proof.len(), CHUNK).len();
+                let mut orders: Vec<(String, Vec<usize>)> = vec![("in-order".into(), (0..nchunks).collect())];
+                let mut ht = vec![0, nchunks - 1];
+                ht.extend(1..nchunks - 1);
+                orders.push(("head-tail-first".into(), ht));
+                orders.push(("reverse".into(), (0..nchunks).rev().collect()));
+                for k in 0..n_random {
+                    let mut o: Vec<usize> = (0..nchunks).collect();
+                    rng.shuffle(&mut o);
+                    orders.push((format!("random{k}"), o));
+                }
+                for (name, order) in orders {
+                    let mut env = Env::new();
+                    let f = run_flow(&mut env, &proof, &pubs, &order, CHUNK, qpf, budget);
+                    let verified = f.final_status == Some(ST_VERIFIED);
+                    let all_ok = f.txs.iter().all(|(_, t)| t.ok);
+                    let max_cu = f.txs.iter().map(|(_, t)| t.cu).max().unwrap();
+                    let max_heap = f.txs.iter().filter_map(|(_, t)| t.heap_peak).max().unwrap_or(0);
+                    let max_size = f.txs.iter().map(|(_, t)| t.size).max().unwrap();
+                    let total_cu: u64 = f.txs.iter().map(|(_, t)| t.cu).sum();
+                    let ntx = f.txs.len();
+                    eprintln!("proof {pi} {name:16} txs {ntx:2} (cranks {}) verified {verified} all_ok {all_ok} max_cu {max_cu} max_heap {max_heap} max_tx_bytes {max_size} total_cu {total_cu}", f.cranks);
+                    let key = if name.starts_with("random") { "random".to_string() } else { name.clone() };
+                    summary.entry(key).or_default().push(ntx);
+                    flows.push(json!({
+                        "proof": pi, "proof_bytes": proof.len(), "order_name": name, "order": order,
+                        "txs": ntx, "cranks": f.cranks, "verified": verified, "all_ok": all_ok,
+                        "max_cu": max_cu, "max_heap_peak": max_heap, "max_tx_bytes": max_size, "total_cu": total_cu,
+                        "litesvm_wall_ms": f.wall_ms,
+                        "per_tx": f.txs.iter().map(|(l, t)| json!({"label": l, "ok": t.ok, "cu": t.cu, "bytes": t.size, "heap_peak": t.heap_peak, "units": units_of(t.ran), "err": t.err})).collect::<Vec<_>>(),
+                    }));
+                    assert!(verified && all_ok, "flow failed");
+                }
+            }
+            for (k, v) in &summary {
+                eprintln!("{k:16} txs min {} max {} (n={})", v.iter().min().unwrap(), v.iter().max().unwrap(), v.len());
+            }
+            let out = json!({"what": "streaming verifier full flows, real limits (v1 tx: 1.4M CU, 256 KiB heap), devnet feature set, SBPF v3, LiteSVM 0.18.4", "chunk_bytes": CHUNK, "qpf": qpf, "budget": budget, "summary_txs": summary, "flows": flows});
+            let name = std::env::var("SV_OUT").unwrap_or("streaming-flows.json".into());
+            std::fs::write(root().join("exp-results").join(name), serde_json::to_string_pretty(&out).unwrap()).unwrap();
+        }
+        _ => panic!("unknown command"),
+    }
+}

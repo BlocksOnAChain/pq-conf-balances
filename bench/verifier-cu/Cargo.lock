@@ -2172,6 +2172,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "pqcb-stream-harness"
+version = "0.1.0"
+dependencies = [
+ "agave-feature-set",
+ "litesvm",
+ "p3-field",
+ "pqcb-circuits",
+ "pqcb-stream-verifier",
+ "serde_json",
+ "solana-account",
+ "solana-address 2.8.0",
+ "solana-compute-budget",
+ "solana-instruction 3.5.1",
+ "solana-keypair",
+ "solana-message 4.6.0",
+ "solana-program-runtime",
+ "solana-signer",
+ "solana-system-interface 3.3.0",
+ "solana-transaction",
+ "solana-transaction-context",
+ "wincode",
+]
+
+[[package]]
 name = "pqcb-stream-verifier"
 version = "0.1.0"
 dependencies = [

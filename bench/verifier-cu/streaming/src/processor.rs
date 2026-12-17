@@ -59,16 +59,17 @@ impl From<SvError> for ProgramError {
 // bench/verifier-cu/exp-results/devnet-features.json), so the bounds are static upper bounds
 // fitted to measurements (bench/verifier-cu/exp-results/streaming-*.json). A bound that is too
 // low can only make a transaction run out of CU and fail atomically (no state change).
-pub const COST_T: u64 = 900_000;
-pub const COST_C: u64 = 700_000;
-pub const COST_M_BASE: u64 = 60_000;
-pub const COST_M_PER_BYTE: u64 = 40;
-pub const COST_F_BASE: u64 = 40_000;
-pub const COST_F_PER_CP_BYTE: u64 = 20;
-pub const COST_F_PER_QUERY: u64 = 60_000;
-pub const COST_P_BASE: u64 = 40_000;
-pub const COST_P_PER_BYTE: u64 = 25;
-pub const COST_H_BASE: u64 = 5_000;
+// Bounds = max over 5 proofs in exp-results/streaming-units.json (unit alone in a transaction,
+// including the entrypoint, config construction and account access), plus about 6 %.
+pub const COST_T: u64 = 1_150_000;
+pub const COST_C: u64 = 750_000;
+/// Per input batch (withdraw: 0 = random codewords, 1 = trace, 2 = quotient chunks).
+pub const COST_M: [u64; MAX_NB] = [465_000, 815_000, 1_255_000, 1_255_000];
+/// Per fold unit, per query in it.
+pub const COST_F_BASE: u64 = 240_000;
+pub const COST_F_PER_QUERY: u64 = 36_000;
+pub const COST_P: [u64; MAX_NR] = [360_000, 300_000, 360_000, 360_000, 360_000, 360_000, 360_000, 360_000];
+pub const COST_H: u64 = 70_000;
 
 pub fn cfg() -> Cfg {
     let kind = pqcb_circuits::Kind::Withdraw;
@@ -144,24 +145,18 @@ pub fn ready(h: &[u8], u: u32) -> bool {
 
 /// Static CU bound of unit `u` (see the constants above).
 pub fn cost(h: &[u8], u: u32) -> u64 {
-    let l = layout(h);
     match u {
         U_T => COST_T,
         U_C => COST_C,
-        U_H => COST_H_BASE + rd_u32(h, O_LEN) as u64 / 2,
-        _ if (U_M0..U_M0 + MAX_NB as u32).contains(&u) => {
-            COST_M_BASE + COST_M_PER_BYTE * sec_len(h, l.input((u - U_M0) as usize)) as u64
-        }
+        U_H => COST_H,
+        _ if (U_M0..U_M0 + MAX_NB as u32).contains(&u) => COST_M[(u - U_M0) as usize],
         _ if (U_F0..U_F0 + MAX_NF as u32).contains(&u) => {
-            let cp: usize = (0..l.nr).map(|r| sec_len(h, l.cp(r))).sum();
             let k = (u - U_F0) as usize;
             let qpf = h[O_QPF] as usize;
             let nqk = (nq().min((k + 1) * qpf)).saturating_sub(k * qpf);
-            COST_F_BASE + COST_F_PER_CP_BYTE * cp as u64 + COST_F_PER_QUERY * nqk as u64
+            COST_F_BASE + COST_F_PER_QUERY * nqk as u64
         }
-        _ if (U_P0..U_P0 + MAX_NR as u32).contains(&u) => {
-            COST_P_BASE + COST_P_PER_BYTE * sec_len(h, l.cp((u - U_P0) as usize)) as u64
-        }
+        _ if (U_P0..U_P0 + MAX_NR as u32).contains(&u) => COST_P[(u - U_P0) as usize],
         _ => u64::MAX,
     }
 }

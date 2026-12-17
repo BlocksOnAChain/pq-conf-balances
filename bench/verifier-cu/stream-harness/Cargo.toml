@@ -1,0 +1,28 @@
+[package]
+name = "pqcb-stream-harness"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+# exp/streaming-verifier: LiteSVM runs of the streaming verifier program (SBPF v3 build) with the
+# devnet feature set. Measurement and tests only; nothing is deployed.
+
+[dependencies]
+pqcb-stream-verifier = { path = "../streaming", default-features = false, features = ["no-entrypoint"] }
+pqcb-circuits = { path = "../../../circuits" }
+p3-field = { version = "=0.8.0", default-features = false }
+litesvm = { version = "=0.18.4", features = ["register-tracing"] }
+solana-program-runtime = "~4.3.2"
+solana-transaction-context = "~4.3.2"
+agave-feature-set = "~4.3.2"
+solana-compute-budget = "~4.3.2"
+solana-keypair = "3.1.2"
+solana-signer = "3"
+solana-transaction = { version = "4.3.0", features = ["verify", "wincode"] }
+solana-message = "4.6.0"
+solana-instruction = "3.5"
+solana-address = ">=2.7.0, <2.9"
+solana-account = "4.3.0"
+solana-system-interface = { version = "3.3.0", features = ["bincode"] }
+wincode = "0.6.3"
+serde_json = { version = "1", features = ["preserve_order"] }
