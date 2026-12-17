@@ -13,11 +13,6 @@ export class ProofOut {
 }
 
 /**
- * Same as the program's `verifier::attestation_message`.
- */
-export function attestationMessage(program: Uint8Array | number[], kind: number, proof: Uint8Array | number[], pubs: Uint8Array | number[]): Uint8Array;
-
-/**
  * Decrypt a transfer's auditor ciphertext (12 u32) with k_a and the sender's C_old.
  * Returns [v_lo, v_hi, r_o × 8] or throws.
  */
@@ -70,6 +65,12 @@ export function openNote(chain0: Uint8Array | number[], sealed: Uint8Array | num
 export function proofConfig(): string;
 
 /**
+ * Section table of a proof for the on-chain streaming verifier (D-032): `[nb, nr, offsets...]`
+ * (see `pqcb_circuits::sections`). Client-side only; proving and the proof format are unchanged.
+ */
+export function proofSections(proof: Uint8Array | number[]): Uint32Array;
+
+/**
  * Apply up to 8 notes plus a public deposit. `cms` = n × 32 bytes; `vs` = n amounts;
  * `rs` = n × 8 elements; `known[i]` = 0 to skip note i (opening unknown / bad).
  */
@@ -120,7 +121,6 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_proofout_free: (a: number, b: number) => void;
-    readonly attestationMessage: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly auditorDecrypt: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly auditorKey: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly auditorKeyCommitment: (a: number, b: number) => [number, number, number, number];
@@ -136,6 +136,7 @@ export interface InitOutput {
     readonly openAuditorChannel: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly openNote: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly proofConfig: () => [number, number];
+    readonly proofSections: (a: number, b: number) => [number, number, number, number];
     readonly proofout_proof: (a: number) => [number, number];
     readonly proofout_pubs: (a: number) => [number, number];
     readonly proveApply: (a: number, b: number, c: bigint, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: bigint, q: number, r: number) => [number, number, number];

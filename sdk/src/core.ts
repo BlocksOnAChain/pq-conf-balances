@@ -34,7 +34,8 @@ export interface PqcbCore {
   zeroCommitment(): Uint8Array;
   keccak(data: Uint8Array): Uint8Array;
   ctxDigest(program: Uint8Array, underlyingMint: Uint8Array, kind: number, bound: Uint8Array, epoch: number): Uint8Array;
-  attestationMessage(program: Uint8Array, kind: number, proof: Uint8Array, pubs: Uint8Array): Uint8Array;
+  /** `[nb, nr, section offsets...]` of a proof, for the on-chain streaming verifier (D-032). */
+  proofSections(proof: Uint8Array): Uint32Array;
   proveTransfer(sk: Uint32Array, b: bigint, r: Uint32Array, v: bigint, rNew: Uint32Array, rO: Uint32Array, ka: Uint32Array, ctx: Uint8Array): ProofOut;
   proveApply(
     sk: Uint32Array,

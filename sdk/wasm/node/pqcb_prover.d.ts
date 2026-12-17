@@ -13,11 +13,6 @@ export class ProofOut {
 }
 
 /**
- * Same as the program's `verifier::attestation_message`.
- */
-export function attestationMessage(program: Uint8Array | number[], kind: number, proof: Uint8Array | number[], pubs: Uint8Array | number[]): Uint8Array;
-
-/**
  * Decrypt a transfer's auditor ciphertext (12 u32) with k_a and the sender's C_old.
  * Returns [v_lo, v_hi, r_o × 8] or throws.
  */
@@ -68,6 +63,12 @@ export function openNote(chain0: Uint8Array | number[], sealed: Uint8Array | num
  * Proof configuration label (e.g. "keccak256-b32-g20-a8-c0-f3").
  */
 export function proofConfig(): string;
+
+/**
+ * Section table of a proof for the on-chain streaming verifier (D-032): `[nb, nr, offsets...]`
+ * (see `pqcb_circuits::sections`). Client-side only; proving and the proof format are unchanged.
+ */
+export function proofSections(proof: Uint8Array | number[]): Uint32Array;
 
 /**
  * Apply up to 8 notes plus a public deposit. `cms` = n × 32 bytes; `vs` = n amounts;

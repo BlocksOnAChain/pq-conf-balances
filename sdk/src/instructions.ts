@@ -3,7 +3,7 @@
  * order matches the doc comment at the top of each programs/pqcb/src/instructions/*.rs file.
  */
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
-import { BUF_HDR, ED25519_PROGRAM, INSTRUCTIONS_SYSVAR, SYSTEM_PROGRAM, TAG, TOKEN_PROGRAM } from "./constants.js";
+import { BUF_HDR, SYSTEM_PROGRAM, TAG, TOKEN_PROGRAM } from "./constants.js";
 import { addrBytes, concat, u16, u32, u64, u8 } from "./bytes.js";
 
 type Meta = Instruction["accounts"] extends readonly (infer M)[] | undefined ? M : never;
@@ -25,14 +25,6 @@ export function createAccountIx(payer: TransactionSigner, newAccount: Transactio
 }
 
 /** Ed25519 precompile instruction with one signature; all offsets refer to this instruction. */
-export function ed25519Ix(publicKey: Uint8Array, signature: Uint8Array, message: Uint8Array): Instruction {
-  const pkOff = 16;
-  const sigOff = pkOff + 32;
-  const msgOff = sigOff + 64;
-  const hdr = concat(u8(1), u8(0), u16(sigOff), u16(0xffff), u16(pkOff), u16(0xffff), u16(msgOff), u16(message.length), u16(0xffff));
-  return { programAddress: ED25519_PROGRAM, accounts: [], data: concat(hdr, publicKey, signature, message) };
-}
-
 // ------------------------------------------------------------------ pqcb instructions
 
 export interface InitializeMintArgs {
@@ -45,7 +37,8 @@ export interface InitializeMintArgs {
   auditorEpoch: number;
   auditorKeyHash: Uint8Array;
   freezeAuthority: Address;
-  attestor: Address;
+  /** The streaming verifier program whose Verified sessions this mint accepts (D-032). */
+  verifier: Address;
   vkHash: Uint8Array; // 96 bytes
   requiresApproval: boolean;
 }
@@ -57,7 +50,7 @@ export function initializeMintIx(programId: Address, a: InitializeMintArgs): Ins
     u32(a.auditorEpoch),
     a.auditorKeyHash,
     addrBytes(a.freezeAuthority),
-    addrBytes(a.attestor),
+    addrBytes(a.verifier),
     a.vkHash,
     u8(a.requiresApproval ? 1 : 0),
   );
@@ -92,18 +85,26 @@ export function depositIx(programId: Address, owner: TransactionSigner, mintConf
   return ix(programId, concat(u8(TAG.Deposit), u64(amount)), [s(owner), w(mintConfig), w(account), w(source), ro(underlyingMint), w(vault), ro(tokenProgram)]);
 }
 
-export function applyPendingBalanceIx(programId: Address, mintConfig: Address, account: Address, buffer: Address, payer: Address, cOld: Uint8Array, cNew: Uint8Array, cms: Uint8Array[]): Instruction {
-  return ix(programId, concat(u8(TAG.ApplyPendingBalance), cOld, cNew, u8(cms.length), ...cms), [ro(mintConfig), w(account), w(buffer), w(payer), ro(INSTRUCTIONS_SYSVAR)]);
+/** The verify session the proof-bearing instructions consume (D-032). */
+export interface SessionArgs {
+  /** Verify session account (owned by the verifier program), Verified for this statement. */
+  session: Address;
+  /** The session's authority (signs; receives the session's rent when it is consumed). */
+  authority: TransactionSigner;
+  /** The streaming verifier program (== MintConfig.verifier). */
+  verifier: Address;
 }
 
-export interface TransferIxArgs {
+export function applyPendingBalanceIx(programId: Address, mintConfig: Address, account: Address, v: SessionArgs, cOld: Uint8Array, cNew: Uint8Array, cms: Uint8Array[]): Instruction {
+  return ix(programId, concat(u8(TAG.ApplyPendingBalance), cOld, cNew, u8(cms.length), ...cms), [ro(mintConfig), w(account), w(v.session), ws(v.authority), ro(v.verifier)]);
+}
+
+export interface TransferIxArgs extends SessionArgs {
   mintConfig: Address;
   sender: Address;
   recipient: Address;
   /** The recipient the proof was made for (normally == recipient). */
   claimedRecipient?: Address;
-  buffer: Address;
-  payer: Address;
   cOld: Uint8Array;
   cNew: Uint8Array;
   cm: Uint8Array;
@@ -113,14 +114,12 @@ export interface TransferIxArgs {
 
 export function transferIx(programId: Address, a: TransferIxArgs): Instruction {
   const data = concat(u8(TAG.Transfer), a.cOld, a.cNew, a.cm, a.ctAud, addrBytes(a.claimedRecipient ?? a.recipient), u16(a.payload.length), a.payload);
-  return ix(programId, data, [ro(a.mintConfig), w(a.sender), w(a.recipient), w(a.buffer), w(a.payer), ro(INSTRUCTIONS_SYSVAR)]);
+  return ix(programId, data, [ro(a.mintConfig), w(a.sender), w(a.recipient), w(a.session), ws(a.authority), ro(a.verifier)]);
 }
 
-export interface WithdrawIxArgs {
+export interface WithdrawIxArgs extends SessionArgs {
   mintConfig: Address;
   account: Address;
-  buffer: Address;
-  payer: Address;
   vault: Address;
   vaultAuthority: Address;
   destination: Address;
@@ -135,9 +134,9 @@ export function withdrawIx(programId: Address, a: WithdrawIxArgs): Instruction {
   return ix(programId, concat(u8(TAG.Withdraw), a.cOld, a.cNew, u64(a.amount)), [
     w(a.mintConfig),
     w(a.account),
-    w(a.buffer),
-    w(a.payer),
-    ro(INSTRUCTIONS_SYSVAR),
+    w(a.session),
+    ws(a.authority),
+    ro(a.verifier),
     w(a.vault),
     ro(a.vaultAuthority),
     w(a.destination),

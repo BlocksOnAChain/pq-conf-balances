@@ -43,37 +43,6 @@ if (Symbol.dispose) ProofOut.prototype[Symbol.dispose] = ProofOut.prototype.free
 exports.ProofOut = ProofOut;
 
 /**
- * Same as the program's `verifier::attestation_message`.
- * @param {Uint8Array | number[]} program
- * @param {number} kind
- * @param {Uint8Array | number[]} proof
- * @param {Uint8Array | number[]} pubs
- * @returns {Uint8Array}
- */
-function attestationMessage(program, kind, proof, pubs) {
-    const val4 = +kind;
-    let ptr0, len0, ptr1, len1, ptr2, len2;
-    try {
-        ptr0 = passArray8ToWasm0(program, wasm.__wbindgen_malloc);
-        len0 = WASM_VECTOR_LEN;
-        ptr1 = passArray8ToWasm0(proof, wasm.__wbindgen_malloc);
-        len1 = WASM_VECTOR_LEN;
-        ptr2 = passArray8ToWasm0(pubs, wasm.__wbindgen_malloc);
-        len2 = WASM_VECTOR_LEN;
-    } catch (e) {
-        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
-        throw e;
-    }
-    const ret = wasm.attestationMessage(ptr0, len0, val4, ptr1, len1, ptr2, len2);
-    var v5 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-    return v5;
-}
-exports.attestationMessage = attestationMessage;
-
-/**
  * Decrypt a transfer's auditor ciphertext (12 u32) with k_a and the sender's C_old.
  * Returns [v_lo, v_hi, r_o × 8] or throws.
  * @param {Uint32Array | number[]} ka
@@ -421,6 +390,25 @@ function proofConfig() {
     }
 }
 exports.proofConfig = proofConfig;
+
+/**
+ * Section table of a proof for the on-chain streaming verifier (D-032): `[nb, nr, offsets...]`
+ * (see `pqcb_circuits::sections`). Client-side only; proving and the proof format are unchanged.
+ * @param {Uint8Array | number[]} proof
+ * @returns {Uint32Array}
+ */
+function proofSections(proof) {
+    const ptr0 = passArray8ToWasm0(proof, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.proofSections(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v2;
+}
+exports.proofSections = proofSections;
 
 /**
  * Apply up to 8 notes plus a public deposit. `cms` = n × 32 bytes; `vs` = n amounts;
