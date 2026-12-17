@@ -20,13 +20,13 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 | Hybrid ML-KEM + X25519 channels, ratchet, auditor channel, 24-word seed backup | Real |
 | Proving in the browser (WASM in a Web Worker) and in the CLI | Real |
 | Auditor decryption and supply check | Real |
-| On-chain proof verification | **Verification: off-chain attestation (demo only)** — see D-013 |
+| On-chain proof verification | **Verification: on-chain Plonky3 verifier (split across transactions)** — streaming verifier program, localnet / local validator only, not audited (D-032). The devnet deployment below is still the attestation build (D-013) |
 | Threshold auditor | **Demo key shares** (2-of-3, one process) |
 | Post-quantum authorities | **Authority: classical keypair (demo)** |
 | Q-day replay | **Simulation** |
 | 4 KB transactions | Measured on devnet (v1 transactions); still a **projection** on the local validator |
 | 8 KB transactions | **Projection** |
-| Devnet deployment | Done: program on devnet, site + auditor/attestor + faucet on Vercel. The forged-balance scene stays localnet-only (the test build is not deployed) |
+| Devnet deployment | Done for the earlier attestation build (main): program on devnet, site + auditor/attestor + faucet on Vercel. This branch is not deployed (the verifier needs an SBPF v3 deploy and v1 transactions). The forged-balance scene stays localnet-only (the test build is not deployed) |
 
 Every number shown by the site and the docs is read from [`bench/results.json`](bench/results.json), which the benchmarks and the localnet and devnet runs write.
 
@@ -45,9 +45,9 @@ pnpm build:site           # landing page + interactive demo + docs → apps/web/
 # terminal 1: local validator with the program preloaded
 pnpm validator
 
-# terminal 2: scripted end-to-end flow; also creates the demo attestor and auditor keys
+# terminal 2: scripted end-to-end flow; also creates the demo auditor keys
 pnpm pqcb demo e2e
-pnpm auditor              # auditor + attestor service on 127.0.0.1:8787 (keep it running)
+pnpm auditor              # auditor service on 127.0.0.1:8787 (keep it running)
 
 # terminal 3: the site
 pnpm start                # http://127.0.0.1:3000  →  /demo  and  /docs
@@ -72,7 +72,8 @@ Vercel environment variables (production):
 | `NEXT_PUBLIC_PQCB_RPC` | build, public | Devnet RPC URL used by the browser (the only key allowed in the bundle) |
 | `PQCB_RPC` | secret | Devnet RPC URL used by the service |
 | `PQCB_CLUSTER`, `PQCB_PROGRAM_ID` | plain | `devnet`, program id |
-| `PQCB_ATTESTOR_KEY`, `PQCB_AUDITOR_SHARES` | secret | Demo attestor key and 2-of-3 auditor shares |
+| `PQCB_VERIFIER_ID` | plain | Streaming verifier program id (this branch; not deployed to devnet yet) |
+| `PQCB_AUDITOR_SHARES` | secret | Demo 2-of-3 auditor shares |
 | `PQCB_FAUCET_KEYPAIR`, `PQCB_FAUCET_IP_SALT` | secret | Faucet wallet, salt for the hashed IP in the rate-limit memo |
 | `PQCB_FAUCET_LAMPORTS`, `PQCB_FAUCET_PER_IP_PER_DAY`, `PQCB_FAUCET_GLOBAL_PER_HOUR` | plain | Faucet terms |
 
@@ -100,7 +101,7 @@ The CLI reference is at `/docs/reference/cli/`.
 | `clients/rust/` | Rust client: instruction builders and native proving; `examples/` are the docs' Rust tabs |
 | `sdk/` | `@pqcb/sdk` TypeScript client on `@solana/kit` |
 | `cli/` | `pqcb` CLI (localnet or devnet) |
-| `services/auditor/` | Auditor + attestor + faucet service (`/reconcile`, `/transfers`, `/attest`, `/faucet`); local server and the Vercel function `api/index.ts` share `src/service.ts` |
+| `services/auditor/` | Auditor + faucet service (`/reconcile`, `/transfers`, `/faucet`, `/config`); local server and the Vercel function `api/index.ts` share `src/service.ts` |
 | `apps/web/` | Landing page, `/demo`, `/lab` (Next.js static export) |
 | `apps/docs/` | Docs site at `/docs`; `examples/` hold the tested TypeScript and CLI tabs |
 | `bench/` | `results.json` (the only source of displayed numbers) and the Token-2022 baseline script |
@@ -126,7 +127,7 @@ CI (`.github/workflows/ci.yml`) runs these jobs on a local validator only; the d
 
 The full list is at `/docs/security/known-limitations/`. The main ones:
 
-1. No on-chain STARK verifier yet: proofs are checked by a trusted off-chain attestor. The pool cap and rate limit still bound what can leave the vault. The verifier's compute cost on Solana is unmeasured.
+1. The on-chain STARK verifier (a Plonky3 0.8.0 port with semantics-preserving patches, D-030/D-031/D-032) is not audited and runs only on localnet / a local validator so far. The pqcb program trusts the verifier program named in `MintConfig.verifier`. The pool cap and rate limit still bound what can leave the vault.
 2. Proofs are tens of kilobytes, so each proof-bearing operation needs dozens of 1,232-byte transactions on the local validator, or about 20 v1 (4,096-byte) transactions on devnet.
 3. Security is 128-bit under the ethSTARK conjecture; proven security is lower.
 4. The in-circuit auditor cipher and the hybrid KEM combiner have not had external review.

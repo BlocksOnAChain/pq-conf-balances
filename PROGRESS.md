@@ -386,3 +386,19 @@ verifier on real withdraw, transfer and apply proofs (`DEFAULT_PARAMS`, Keccak-2
 - **Tests:** `cargo test --workspace --release` passes before and after (circuits 2+19,
   crypto 7, program flow 2, prover 1). The bench program has its own workspace and does not change
   the root workspace or CI.
+
+## On-chain verification in the flow (2026-12-17, exp/onchain-verify, D-032 / D-033)
+
+The attestor is removed. Transfer, apply and withdraw proofs are verified on-chain by the
+streaming Plonky3 verifier program (D-031, extended to all three circuits). The pqcb
+instruction consumes a Verified session bound to kind, public values and signer. Localnet and
+local validator only; devnet still runs the attestation build from main.
+- **v1 + SBPF v3** (Agave 4.4.2 test validator in `.localenv`, `e2e_localnet_v1`): transfer 19,
+  apply 19 (21 when the planner cannot fold), withdraw 16 transactions; the state change rides
+  in the last verification transaction. Max 1,265,712 CU per transaction.
+- **Legacy + SBPF v0** (kit Agave 3.1.14, `e2e_localnet`): transfer 70, apply 75, withdraw 62.
+- **pqcb instruction CU** (LiteSVM `onchain`): about 11–14k, down from about 41–44k with the
+  Ed25519 attestation.
+- **Equivalence:** native differential 8,804 cases, SBF differential 396, unpatched refcheck
+  8,684, all 0 mismatches.
+- All suites pass before and after; see the step-2 report for counts.
