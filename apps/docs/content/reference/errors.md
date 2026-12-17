@@ -2,6 +2,10 @@
 
 {{errors}}
 
+When an instruction fails with one of these errors, the program logs one line with the name and
+code before it returns, for example `Program log: Error: CapExceeded (5)`. Explorers show that
+line next to the runtime's `custom program error: 0x5`. Successful instructions log nothing extra.
+
 ## Meaning
 
 | Name | Meaning |

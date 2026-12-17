@@ -557,3 +557,44 @@ Projection, Recorded sample, Fallback, the badge and the Demo assumptions row) s
   revisit keeps the current step reachable (stepper `data-state`), the devnet funded amount is
   read from the connect outcome, the cost summary's Projection chip is checked with its disclosure
   open. New: focus lands on the step title after Continue.
+
+## D-032 — Program logs the error name on failure (2026-12-17)
+Explorers showed failed pqcb transactions only as `custom program error: 0x5`. The program now
+writes one log line first, e.g. `Program log: Error: CapExceeded (5)`.
+- **Where.** `programs/pqcb/src/lib.rs`: the `entrypoint!` macro is replaced by its expansion
+  (solana-program-entrypoint 3.1.1 lib.rs:125-139, plus `custom_heap_default!` /
+  `custom_panic_default!`). The result is converted to the u64 exactly as before; when it is not
+  `SUCCESS`, a `#[cold] #[inline(never)]` `log_error` decodes it (`ProgramError::from(u64)`) and,
+  for `Custom(code)`, logs `PqcbError::name(code)` with `msg!` (solana-msg 3.1.0, `sol_log` of a
+  `format!` string). Error codes, instruction formats, account layouts and checks are unchanged.
+- **Compute units unchanged on success.** Two simpler shapes were measured and rejected: wrapping
+  `process_instruction` (+2 CU per successful instruction, v0) and logging inside
+  `From<PqcbError> for ProgramError` (changed CU, -3 to -11, because it reshapes every handler).
+  Passing the `ProgramError` to a cold function cost +2 CU on the v3 build. The chosen shape is
+  checked with a new A/B mode in `tests/flow.rs`: `PQCB_AB_SO=<old .so>` replays every transaction
+  of the flow test on a clone of the LiteSVM state running the old build and asserts equal CU when
+  it succeeds. Result: 0 differences over 798 successful transactions (v3, against the deployed
+  ELF ce1da493…) and 788 (v0, against the HEAD build 778eb967…). Both baselines were rebuilt from
+  HEAD and are byte-identical to the deployed / previous artefacts. bench/results.json CU numbers
+  therefore stay valid and were not re-stamped.
+- **Test.** `expect_err` in `tests/flow.rs` now also requires the log line
+  `Program log: Error: <Name> (<code>)` for every attack in the flow (ProofInvalid 1,
+  StaleCommitment 0, WrongRecipient 4, CapExceeded 5, RateLimited 6, AccountFrozen 7).
+- **Devnet upgrade.** The devnet ELF grew from 126,200 to 129,888 bytes, so ProgramData had to be
+  extended first. Devnet rejects `ExtendProgram` below 10,240 bytes (SIMD-0431, loader log:
+  "ExtendProgram requires a minimum of 10240 additional bytes"), so it was extended by 10,240
+  (`3xxP8VDTXYNox3WLS4GYvJZKg82M4DvYmxqMSyh9TxguuvY2eyZCS7batJcuXtbxA7fMrGaMYrZCLtPWBtKJQ5u4`),
+  then buffer + 130 writes + `Upgrade`
+  (`5HJk6ZmYjY2xxiwRJBxbvdgrXknHXan6Y8QDGgJN48QWGvijgK8HMFekhhU36jnnAKrL8fz7756QahV7mC5mdFLc`).
+  After the upgrade ProgramData is 129,933 bytes (45 + ELF), so the loader shrank it back and
+  refunded the excess. Net cost 10,166,600 lamports (deployer 2,760,711,550 → 2,750,544,950);
+  buffer closed by the upgrade. On-chain ELF sha256 5c51952c… equals the local
+  `target/deploy-devnet` build. Done with a one-off @solana/kit script (same loader calls as
+  `scripts/deploy-devnet.mjs`, which only does first deploys); not committed.
+  `bench/results.json devnet_deploy` still describes the original deploy (elf_sha256 ce1da493…,
+  126,200 bytes); it was not edited.
+- **Devnet check.** A transaction with an unknown tag
+  (`3Kt1HozJdhPcQ72rfVZ16qPnePM9jmDHyHv35j9xzrzTdnQu6Auher8vZfHS7qxgaGcGe3MKsfkj4WHJrRrDcBFY`,
+  fee 5,000 lamports) logs `Program log: Error: InvalidInstruction (12)` before
+  `custom program error: 0xc`. The five attack errors were checked in LiteSVM with the same v3
+  ELF, not on devnet.
