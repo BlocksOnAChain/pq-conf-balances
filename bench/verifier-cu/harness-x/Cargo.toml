@@ -27,3 +27,4 @@ p3-air = { version = "=0.8.0", default-features = false }
 p3-commit = { version = "=0.8.0", default-features = false }
 p3-uni-stark = { version = "=0.8.0", default-features = false }
 postcard = { version = "1", features = ["alloc"] }
+serde = "1"

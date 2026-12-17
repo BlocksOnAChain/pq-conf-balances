@@ -128,6 +128,29 @@ fn account_data(kind: Kind, pubs: &[F], proof: &[u8]) -> Vec<u8> {
     d
 }
 
+/// Full PC sequence + text bytes (call-depth investigation).
+#[derive(Default)]
+struct Tracer {
+    pcs: Mutex<Vec<u64>>,
+    text: Mutex<Vec<u8>>,
+}
+struct TraceCb(Arc<Tracer>);
+impl InvocationInspectCallback for TraceCb {
+    fn before_invocation(&self, _: &LiteSVM, _: &SanitizedTransaction, _: &[IndexOfAccount], _: &mut InvokeContext, _: bool) {}
+    fn after_invocation(&self, _: &LiteSVM, _: &SanitizedTransaction, _: &[IndexOfAccount], ic: &InvokeContext, on: bool) {
+        if !on {
+            return;
+        }
+        let t = self.0.clone();
+        ic.iterate_vm_traces(&|_ctx, exe, trace| {
+            let (_, text) = exe.get_text_bytes();
+            *t.text.lock().unwrap() = text.to_vec();
+            let mut v = t.pcs.lock().unwrap();
+            v.extend(trace.iter().map(|r| r[11]));
+        });
+    }
+}
+
 /// PC histogram collector (instruction index within .text -> count).
 #[derive(Default)]
 struct Profiler {
@@ -163,12 +186,19 @@ struct Out {
 }
 
 fn run(so: &[u8], data: &[u8], ix: Vec<u8>, prof: Option<Arc<Profiler>>) -> Out {
-    let mut svm = match &prof {
-        Some(_) => LiteSVM::new_debuggable(true),
-        None => LiteSVM::new(),
+    run_t(so, data, ix, prof, None)
+}
+
+fn run_t(so: &[u8], data: &[u8], ix: Vec<u8>, prof: Option<Arc<Profiler>>, tr: Option<Arc<Tracer>>) -> Out {
+    let mut svm = match (&prof, &tr) {
+        (None, None) => LiteSVM::new(),
+        _ => LiteSVM::new_debuggable(true),
     };
     if let Some(p) = &prof {
         svm.set_invocation_inspect_callback(ProfCb(p.clone()));
+    }
+    if let Some(t) = &tr {
+        svm.set_invocation_inspect_callback(TraceCb(t.clone()));
     }
     let mut cb = ComputeBudget::new_with_defaults(true);
     cb.compute_unit_limit = 1_000_000_000;
@@ -243,6 +273,86 @@ fn main() {
             let o = run(&so, &account_data(kind, &pubs, &proof), vec![MODE_DESER_ONLY], None);
             println!("desercheck {} ok={} tx_cu={} last={:?}", kind.name(), o.ok, o.tx_cu, o.logs.iter().rev().find(|l| l.contains("failed")));
         }
+        return;
+    }
+    if cmd == "proofsize" {
+        // Byte breakdown of a proof by component: exact postcard sizes of the three top-level
+        // parts, plus an approximate tree (serde_json walk: field element = 4 B, digest byte = 1 B,
+        // sequence length = 1 B) of the opening proof.
+        type C = config::keccak::Config;
+        fn approx(v: &serde_json::Value) -> usize {
+            match v {
+                serde_json::Value::Array(a) => {
+                    if a.len() == 32 && a.iter().all(|x| x.as_u64().map_or(false, |n| n < 256)) { 32 + 1 } else { 1 + a.iter().map(approx).sum::<usize>() }
+                }
+                serde_json::Value::Object(o) => o.values().map(approx).sum(),
+                serde_json::Value::Number(_) => 4,
+                _ => 1,
+            }
+        }
+        fn tree(name: &str, v: &serde_json::Value, depth: usize, max: usize, out: &mut Vec<serde_json::Value>) {
+            out.push(json!({"path": name, "approx_bytes": approx(v), "len": v.as_array().map(|a| a.len())}));
+            if depth >= max { return; }
+            match v {
+                serde_json::Value::Object(o) => for (k, c) in o { tree(&format!("{name}.{k}"), c, depth + 1, max, out) },
+                serde_json::Value::Array(a) if a.len() <= 8 => for (i, c) in a.iter().enumerate() { tree(&format!("{name}[{i}]"), c, depth + 1, max, out) },
+                _ => {}
+            }
+        }
+        let mut res = Vec::new();
+        for (label, p) in [("default b32 g20 a8 f8", pp(5, 20, 3, 3, 128)), ("b128 g20 a8 f8", pp(7, 20, 3, 3, 128))] {
+            for kind in [Kind::Withdraw, Kind::Transfer, Kind::Apply] {
+                let (proof, _pubs, _) = make_proof(kind, &p, &mut rng);
+                let pr: p3_uni_stark::Proof<C> = postcard::from_bytes(&proof).unwrap();
+                let a = postcard::to_allocvec(&pr.commitments).unwrap().len();
+                let b = postcard::to_allocvec(&pr.opened_values).unwrap().len();
+                let c = postcard::to_allocvec(&pr.opening_proof).unwrap().len();
+                let mut t = Vec::new();
+                tree("opening_proof", &serde_json::to_value(&pr.opening_proof).unwrap(), 0, 5, &mut t);
+                println!("proofsize {label} {}: total={} commitments={} opened_values={} opening_proof={}", kind.name(), proof.len(), a, b, c);
+                res.push(json!({"set": label, "kind": kind.name(), "total": proof.len(), "commitments": a, "opened_values": b, "opening_proof": c, "opening_proof_tree_approx": t}));
+            }
+        }
+        std::fs::write(outdir.join("proofsize.json"), serde_json::to_string_pretty(&json!({"rows": res})).unwrap()).unwrap();
+        return;
+    }
+    if cmd == "calldepth" {
+        // Reconstruct the BPF call stack from the full PC trace; print the deepest stack
+        // (call-target PCs) and per-depth stats. Push: CALL_REG (0x8d) or internal CALL_IMM
+        // (0x85, src=1). Pop: EXIT (0x95).
+        let kind = match args.get(2).map(String::as_str) { Some("transfer") => Kind::Transfer, Some("apply") => Kind::Apply, _ => Kind::Withdraw };
+        let p = pp(5, 20, 3, 3, 128);
+        let (proof, pubs, _) = make_proof(kind, &p, &mut rng);
+        let lq = native_logq(kind, &p, &proof);
+        let tr = Arc::new(Tracer::default());
+        let o = run_t(&so, &account_data(kind, &pubs, &proof), ix_for(&p, lq), None, Some(tr.clone()));
+        let pcs = tr.pcs.lock().unwrap();
+        let text = tr.text.lock().unwrap();
+        let mut stack: Vec<u64> = vec![0];
+        let mut best: Vec<u64> = vec![];
+        for &pc in pcs.iter() {
+            let i = pc as usize * 8;
+            if i + 8 > text.len() { continue; }
+            let op = text[i];
+            let src = text[i + 1] >> 4;
+            let imm = i32::from_le_bytes([text[i + 4], text[i + 5], text[i + 6], text[i + 7]]) as i64;
+            if op == 0x85 && src == 1 {
+                stack.push((pc as i64 + 1 + imm) as u64);
+            } else if op == 0x8d {
+                stack.push(u64::MAX); // indirect; resolved by next pc below
+            } else if op == 0x95 && stack.len() > 1 {
+                stack.pop();
+            }
+            if let Some(last) = stack.last_mut() {
+                if *last == u64::MAX { *last = pc; }
+            }
+            if stack.len() > best.len() { best = stack.clone(); }
+        }
+        // fix indirect entries: their value was set to the pc of the call itself; acceptable for symbolization
+        println!("calldepth {} ok={} tx_cu={} traced={} max_depth={}", kind.name(), o.ok, o.tx_cu, pcs.len(), best.len() - 1);
+        let mut out = String::new();
+        for t in &best { out.push_str(&format!("{t}\n")); }
+        std::fs::write(outdir.join(format!("calldepth-{}.stack", kind.name())), out).unwrap();
         return;
     }
     if cmd == "profile" {

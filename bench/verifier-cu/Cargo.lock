@@ -1858,6 +1858,7 @@ version = "0.8.0"
 dependencies = [
  "p3-symmetric",
  "p3-util",
+ "solana-define-syscall 5.4.0",
  "tiny-keccak",
 ]
 
@@ -2228,6 +2229,7 @@ dependencies = [
  "p3-uni-stark",
  "postcard",
  "pqcb-circuits",
+ "serde",
  "serde_json",
  "solana-account",
  "solana-address 2.8.0",
