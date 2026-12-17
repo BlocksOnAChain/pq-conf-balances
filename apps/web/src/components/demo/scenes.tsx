@@ -985,8 +985,6 @@ type AttackOutcome = { got: string; rejected: boolean; rejectedSignature?: strin
 
 export function AttackLab({ s, run, busy, err }: SceneProps) {
   const ready = !!s.client && !!s.personas.Carol?.account && !!s.personas.Alice?.account;
-  const allDone = ATTACKS.every((a) => s.done(`attack:${a}`));
-  const next = ATTACKS.find((a) => !s.done(`attack:${a}`));
   const returned = s.done("returned");
   const rejected = ATTACKS.filter((a) => s.outcome<AttackOutcome>(`attack:${a}`)?.rejected).length;
   return (
@@ -1023,13 +1021,13 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
                 const ran = s.done(id);
                 const r = s.outcome<AttackOutcome>(id);
                 const running = busy?.id === id;
-                const firstPassLocked = !allDone && !ran && a !== next;
-                const state: ActionState = running ? "running" : !allDone && ran ? "done" : firstPassLocked || !ready || returned ? "locked" : allDone ? "rerun" : "next";
+                // Any order (D-031): every attack is available once the step is open; one runs at a time (busy).
+                const state: ActionState = running ? "running" : !ready || returned ? "locked" : ran ? "rerun" : "next";
                 const reason = returned ? "The session keypair's SOL was returned to the faucet; restart the demo to run attacks again." : !ready ? connecting(s) : null;
                 const error = errFor(err, id);
                 const status = running ? "Running" : r ? (r.rejected ? "Rejected" : "Not rejected") : state === "next" ? "Ready" : "Waiting";
                 return (
-                  <li key={a} data-testid={`action-attack-${a}`} data-state={state} className={`px-5 py-4 ${state === "next" || running ? "bg-accent/[0.04]" : ""}`}>
+                  <li key={a} data-testid={`action-attack-${a}`} data-state={state} className={`px-5 py-4 ${running ? "bg-accent/[0.04]" : ""}`}>
                     <div className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[1.75rem_minmax(0,1fr)_auto]">
                       <span className="pt-0.5 font-mono text-[11px] text-subtle">{String(i + 1).padStart(2, "0")}</span>
                       <div className="min-w-0">
@@ -1046,19 +1044,19 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
                       </div>
                       <div className="col-start-2 mt-3 flex flex-wrap items-center gap-3 sm:col-start-3 sm:row-start-1 sm:mt-0 sm:justify-end">
                         <span
-                          className={`inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] ${r?.rejected && !running ? "text-ok" : r && !running ? "text-bad" : state === "next" || running ? "text-accent" : "text-subtle"}`}
+                          className={`inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] ${r?.rejected && !running ? "text-ok" : r && !running ? "text-bad" : running ? "text-accent" : "text-subtle"}`}
                         >
                           {state === "locked" && !r ? <LockIcon className="h-3 w-3" /> : <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />}
                           {status}
                         </span>
-                        {state !== "done" && (
+                        {(
                           <Button
                             testid={`attack-${a}`}
-                            variant={ran ? "secondary" : state === "next" ? "primary" : "secondary"}
+                            variant={ran ? "secondary" : "primary"}
                             disabled={(state !== "next" && state !== "rerun") || !!busy}
                             onClick={() =>
                               run(id, `Running attack: ${ATTACK_TEXT[a].title}`, async () => {
-                                if (ran) await s.checkFeePayer(); // re-runs: the session keypair must still be able to pay
+                                await s.checkFeePayer(); // every run: the session keypair must be able to pay rent and fees
                                 const alice = await s.handle("Alice");
                                 if (a !== "tamperedProof" && a !== "drain") await s.client!.ensureChannel(alice!, s.personas.Alice!.owner, s.personas.Bob!.account!);
                                 const res = await (await import("@pqcb/sdk")).runAttack(

@@ -5,7 +5,9 @@ import {
   generateKeyPairSigner,
   getBase64EncodedWireTransaction,
   getSignatureFromTransaction,
+  isSolanaError,
   pipe,
+  SOLANA_ERROR__JSON_RPC__SERVER_ERROR_MIN_CONTEXT_SLOT_NOT_REACHED,
   sendAndConfirmTransactionFactory,
   setTransactionMessageFeePayerSigner,
   setTransactionMessageComputeUnitLimit,
@@ -22,7 +24,7 @@ import {
   type TransactionSigner,
 } from "@solana/kit";
 import { ERRORS, type PqcbErrorName } from "./constants.js";
-import { bufferSpace, createAccountIx, initProofBufferIx, writeProofChunkIx } from "./instructions.js";
+import { bufferSpace, closeProofBufferIx, createAccountIx, initProofBufferIx, writeProofChunkIx } from "./instructions.js";
 
 export type SolanaRpc = Rpc<SolanaRpcApi>;
 export type SolanaRpcSubscriptions = RpcSubscriptions<SolanaRpcSubscriptionsApi>;
@@ -39,6 +41,37 @@ export class PqcbTxError extends Error {
     super(`${errorName}${code !== null ? ` (custom program error ${code})` : ""}`);
     this.name = "PqcbTxError";
   }
+}
+
+/**
+ * An upload failed. Remaining chunk writes were stopped and a CloseProofBuffer was attempted to
+ * refund the buffer rent (`closed` says whether it landed). `cause` is the first failure.
+ */
+export class UploadError extends Error {
+  constructor(
+    public buffer: Address,
+    public closed: boolean,
+    public cause: unknown,
+  ) {
+    super(`Proof upload to buffer ${buffer} failed (${closed ? "buffer closed, rent refunded" : "buffer NOT closed"}): ${cause instanceof Error ? cause.message : String(cause)}`);
+    this.name = "UploadError";
+  }
+}
+
+/** Chunk-write retry policy (upload): tries per chunk and backoff before retry n (ms). */
+export const CHUNK_TRIES = 3;
+const chunkBackoff = (n: number) => 300 + 200 * (n - 1);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * A chunk simulation failed only because the RPC backend has not yet seen the buffer created by
+ * the confirmed create transaction: the program's `owned` check returns InvalidAccount (code 13)
+ * for an account it does not own yet, or the RPC answers "minimum context slot has not been
+ * reached" (JSON-RPC -32016) when called with `minContextSlot`.
+ */
+function isStaleView(e: unknown): boolean {
+  if (e instanceof PqcbTxError) return e.errorName === "InvalidAccount";
+  return isSolanaError(e, SOLANA_ERROR__JSON_RPC__SERVER_ERROR_MIN_CONTEXT_SLOT_NOT_REACHED);
 }
 
 export interface SentTx {
@@ -102,7 +135,11 @@ export class Sender {
    * `landFailures`: if simulation fails, still send the transaction (skipPreflight) so the
    * rejection is recorded on-chain with a signature (used by the attack lab), then throw.
    */
-  async send(ixs: Instruction[], opts: { readCu?: boolean; landFailures?: boolean } = {}): Promise<SentTx> {
+  /**
+   * `minContextSlot`: the simulating RPC node must have processed at least this slot (Solana RPC
+   * `simulateTransaction` config; @solana/rpc-api 8.6 `minContextSlot?: Slot`).
+   */
+  async send(ixs: Instruction[], opts: { readCu?: boolean; landFailures?: boolean; minContextSlot?: bigint } = {}): Promise<SentTx> {
     const bh = await this.latestBlockhash();
     const build = async (cuLimit: number) => {
       const base = pipe(
@@ -121,13 +158,20 @@ export class Sender {
     };
     let { tx, wire, bytes } = await build(V1_MAX_CU);
     const sim = await this.rpc
-      .simulateTransaction(wire, { encoding: "base64", commitment: "confirmed", replaceRecentBlockhash: false, sigVerify: false })
+      .simulateTransaction(wire, {
+        encoding: "base64",
+        commitment: "confirmed",
+        replaceRecentBlockhash: false,
+        sigVerify: false,
+        ...(opts.minContextSlot !== undefined ? { minContextSlot: opts.minContextSlot as never } : {}),
+      })
       .send();
     const logs = (sim.value.logs ?? []) as string[];
     // v1: re-sign with a CU limit sized from the simulation (same byte length).
     if (this.version === 1 && !sim.value.err) ({ tx, wire, bytes } = await build(Math.min(V1_MAX_CU, Math.ceil(Number(sim.value.unitsConsumed ?? 0) * 1.2) + 5_000)));
     if (sim.value.err) {
       const err = describe(sim.value.err, this.programId, logs);
+      if (!opts.landFailures) console.warn(`[pqcb] simulation failed at slot ${String(sim.context?.slot)}: ${err.message}`);
       if (opts.landFailures) {
         try {
           await this.sendAndConfirm(tx as never, { commitment: "confirmed", skipPreflight: true });
@@ -163,28 +207,86 @@ export class Sender {
   /**
    * Upload bytes into a new buffer account: 1 tx (create + init) + ceil(len / chunk) write txs,
    * sent `concurrency` at a time. Returns the buffer address and all signatures.
+   *
+   * Chunk simulations require the RPC node to have seen the create transaction's slot
+   * (`minContextSlot`) and are retried (CHUNK_TRIES) when the node's view is still stale. On any
+   * other failure the remaining writes stop, the buffer is closed (best effort) to refund its rent,
+   * and an UploadError carrying the buffer address is thrown.
    */
   async upload(kind: number, bytes: Uint8Array, chunk: number, concurrency = 8, onChunk?: (done: number, total: number, sig: Signature) => void): Promise<{ buffer: Address; signatures: Signature[]; txBytes: number }> {
     const buf = await generateKeyPairSigner();
     const space = bufferSpace(bytes.length);
     const lamports = await this.rpc.getMinimumBalanceForRentExemption(BigInt(space)).send();
-    const first = await this.send([createAccountIx(this.payer, buf, lamports, space, this.programId), initProofBufferIx(this.programId, this.payer, buf.address, kind, bytes.length)]);
+    let first: SentTx;
+    try {
+      first = await this.send([createAccountIx(this.payer, buf, lamports, space, this.programId), initProofBufferIx(this.programId, this.payer, buf.address, kind, bytes.length)]);
+    } catch (e) {
+      // A simulation failure sent nothing; a confirmation failure may still have created it.
+      if (e instanceof PqcbTxError) throw e;
+      throw new UploadError(buf.address, await this.tryClose(buf.address), e);
+    }
+    const minContextSlot = await this.slotOf(first.signature);
     const sigs: Signature[] = [first.signature];
     let txBytes = first.bytes;
     const offsets: number[] = [];
     for (let o = 0; o < bytes.length; o += chunk) offsets.push(o);
     let done = 0;
     let next = 0;
-    const worker = async () => {
-      while (next < offsets.length) {
-        const o = offsets[next++]!;
-        const r = await this.send([writeProofChunkIx(this.programId, this.payer, buf.address, o, bytes.subarray(o, Math.min(o + chunk, bytes.length)))]);
-        sigs.push(r.signature);
-        txBytes += r.bytes;
-        onChunk?.(++done, offsets.length, r.signature);
+    let failure: { e: unknown } | null = null;
+    const writeChunk = async (o: number) => {
+      const ix = writeProofChunkIx(this.programId, this.payer, buf.address, o, bytes.subarray(o, Math.min(o + chunk, bytes.length)));
+      for (let t = 1; ; t++) {
+        try {
+          return await this.send([ix], { minContextSlot });
+        } catch (e) {
+          if (t >= CHUNK_TRIES || !isStaleView(e) || failure) throw e;
+          await sleep(chunkBackoff(t));
+        }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(concurrency, offsets.length) }, worker));
+    const worker = async () => {
+      while (!failure && next < offsets.length) {
+        const o = offsets[next++]!;
+        try {
+          const r = await writeChunk(o);
+          sigs.push(r.signature);
+          txBytes += r.bytes;
+          onChunk?.(++done, offsets.length, r.signature);
+        } catch (e) {
+          failure ??= { e };
+        }
+      }
+    };
+    await Promise.allSettled(Array.from({ length: Math.min(concurrency, offsets.length) }, worker));
+    if (failure) throw new UploadError(buf.address, await this.tryClose(buf.address, minContextSlot), (failure as { e: unknown }).e);
     return { buffer: buf.address, signatures: sigs, txBytes };
+  }
+
+  /** Slot at which a confirmed transaction was processed (undefined if the RPC does not report it). */
+  private async slotOf(signature: Signature): Promise<bigint | undefined> {
+    try {
+      const { value } = await this.rpc.getSignatureStatuses([signature]).send();
+      const slot = value[0]?.slot;
+      return slot === undefined || slot === null ? undefined : BigInt(slot);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Best-effort CloseProofBuffer (refunds the rent to the payer). Returns whether it landed. */
+  private async tryClose(buffer: Address, minContextSlot?: bigint): Promise<boolean> {
+    for (let t = 1; ; t++) {
+      try {
+        await this.send([closeProofBufferIx(this.programId, this.payer, buffer)], { minContextSlot });
+        return true;
+      } catch (e) {
+        if (t < CHUNK_TRIES && isStaleView(e)) {
+          await sleep(chunkBackoff(t));
+          continue;
+        }
+        console.warn(`[pqcb] could not close proof buffer ${buffer}: ${e instanceof Error ? e.message : String(e)}`);
+        return false;
+      }
+    }
   }
 }

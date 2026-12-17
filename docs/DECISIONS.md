@@ -558,6 +558,33 @@ Projection, Recorded sample, Fallback, the badge and the Demo assumptions row) s
   read from the connect outcome, the cost summary's Projection chip is checked with its disclosure
   open. New: focus lands on the step title after Continue.
 
+## D-031 — Proof-upload robustness; attacks in any order (2026-12-17)
+Root cause of the failed production replay (D-030 run): chunk simulations ran at `confirmed`
+without `minContextSlot`, so a lagging RPC node had not seen the new buffer (`owned` → InvalidAccount,
+util.rs:53); `upload` threw, other chunks kept landing and the buffer's rent was stranded, leaving the
+session too poor for the next attacks. Program, instruction encodings and attack semantics unchanged.
+- **Up-to-date view (sdk/src/tx.ts).** `send` takes `minContextSlot` (Solana RPC simulateTransaction
+  config; @solana/rpc-api 8.6 `minContextSlot?: Slot`). `upload` reads the create tx's slot
+  (getSignatureStatuses) and passes it to every chunk; a chunk whose simulation fails with
+  InvalidAccount or JSON-RPC -32016 (min context slot not reached) is retried, 3 tries, 300/500 ms.
+  Failed simulations log their context slot. Chunk size, concurrency and CU sizing unchanged.
+- **No stranded buffer.** On any chunk failure the other workers stop, the buffer is closed
+  (CloseProofBuffer, best effort, same retry) and an `UploadError` carrying the buffer is thrown.
+- **Attacks (sdk/src/attacks.ts).** Only the final transaction's error is the program's answer;
+  earlier failures throw `AttackSetupError` with the real error instead of "Not rejected with X".
+  The replay's first buffer joins the leftovers; leftovers are also closed after a setup failure.
+  Preflight (nothing sent): Alice's saved opening must match her on-chain C. Each replay lands a
+  real transfer to Bob, and transfer.rs checks PendingFull (MAX_PENDING 8) before the attestation,
+  so a full queue would turn tamperedProof's ProofInvalid into PendingFull: a replay runs only if it
+  leaves one slot free (7 replays per session), and Alice's balance must be ≥ 1.
+- **Attack lab UI.** `checkFeePayer()` before every attack run. Attacks run in any order from the
+  start, one at a time (all buttons and navigation are disabled while one runs); each can be run
+  again. Step 7 still completes when all five have run (flow.ts unchanged).
+- **Tests.** SDK unit test `sdk/test/upload.test.mjs` (mocked RPC). `test:demo` runs the attacks in
+  the order drain, replay, tamperedProof, tooFast, redirect, repeats replay and drain, and on
+  localnet reloads, reruns tooFast and tamperedProof, runs 7 replays, checks the 8th shows the
+  limit message and tamperedProof still gets ProofInvalid.
+
 ## D-032 — Program logs the error name on failure (2026-12-17)
 Explorers showed failed pqcb transactions only as `custom program error: 0x5`. The program now
 writes one log line first, e.g. `Program log: Error: CapExceeded (5)`.
