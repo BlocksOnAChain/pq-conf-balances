@@ -54,7 +54,7 @@ use pqcb_circuits::withdraw::WithdrawAir;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Cfg, Challenge, Challenger, Com, Config, Domain, Pcs as PcsT, Val, ValMmcs};
-use crate::sections::{CommitStep, Head, InputOpening, Tail};
+use crate::sections::{CommitProof, Head, InputOpening, InputProof, Rows, Siblings, Tail};
 
 pub type SC = Config;
 
@@ -542,23 +542,11 @@ pub fn unit_c(cfg: &Cfg, air: &WithdrawAir, head: &Head, t: &TOut, public_values
     .map_err(|_| Reject(code::OOD_MISMATCH))
 }
 
-/// Unit M[b]: `open_inputs` (verifier.rs:1093-1418) restricted to input batch `b`: its shape
-/// checks and Merkle multi-opening check (1119-1191), the denominators of its matrices
-/// (1193-1230), and its terms of each query's reduced openings (1303-1383), added into `ro`
-/// (`ro[q * heights + h]`, h indexing `t.heights_desc`).
-pub fn unit_m(cfg: &Cfg, t: &TOut, b: usize, opening: &InputOpening, ro: &mut [Challenge]) -> Result<(), Reject> {
+/// Shapes and Merkle data of input batch `b`, shared by R[b] and M[b].
+fn batch_geometry(cfg: &Cfg, t: &TOut, b: usize) -> Result<(Vec<Dimensions>, Vec<usize>), Reject> {
     let params = &cfg.fri;
     let batch = &t.batches[b];
     let indices = &t.indices;
-    let nh = t.heights_desc.len();
-    if opening.opened_values.len() != indices.len() {
-        return rej(code::INPUT_SHAPE);
-    }
-    for ov in &opening.opened_values {
-        if ov.len() != batch.mats.len() {
-            return rej(code::INPUT_SHAPE);
-        }
-    }
     let batch_heights: Vec<usize> = batch.mats.iter().map(|m| (1usize << m.log_domain) << params.log_blowup).collect();
     let mut batch_dims = Vec::with_capacity(batch.mats.len());
     for (h, m) in batch_heights.iter().zip(&batch.mats) {
@@ -573,9 +561,37 @@ pub fn unit_m(cfg: &Cfg, t: &TOut, b: usize, opening: &InputOpening, ro: &mut [C
             indices.iter().map(|&i| i >> bits_reduced).collect()
         })
         .unwrap_or_else(|| vec![0; indices.len()]);
+    Ok((batch_dims, reduced_indices))
+}
+
+/// Unit M[b]: the Merkle multi-opening check of input batch `b` in `open_inputs`
+/// (verifier.rs:1119-1191). Runs after R[b], which has done the batch's shape checks.
+pub fn unit_mb(cfg: &Cfg, t: &TOut, b: usize, rows: &Rows, proof: &InputProof) -> Result<(), Reject> {
+    let (batch_dims, reduced_indices) = batch_geometry(cfg, t, b)?;
     cfg.val_mmcs
-        .verify_multi_batch(&batch.commit, &batch_dims, &reduced_indices, &opening.opened_values, &opening.opening_proof)
-        .map_err(|_| Reject(code::INPUT_MERKLE))?;
+        .verify_multi_batch(&t.batches[b].commit, &batch_dims, &reduced_indices, rows, proof)
+        .map_err(|_| Reject(code::INPUT_MERKLE))
+}
+
+/// Unit R[b]: `open_inputs` (verifier.rs:1093-1418) restricted to input batch `b`'s opened
+/// rows: its shape checks (1119-1160), the denominators of its matrices (1193-1230), and its
+/// terms of each query's reduced openings (1303-1383), added into `ro` (`ro[q * heights + h]`,
+/// h indexing `t.heights_desc`). The batch's Merkle check is unit M[b].
+pub fn unit_r(cfg: &Cfg, t: &TOut, b: usize, rows: &Rows, ro: &mut [Challenge]) -> Result<(), Reject> {
+    let params = &cfg.fri;
+    let batch = &t.batches[b];
+    let indices = &t.indices;
+    let nh = t.heights_desc.len();
+    if rows.len() != indices.len() {
+        return rej(code::INPUT_SHAPE);
+    }
+    for ov in rows {
+        if ov.len() != batch.mats.len() {
+            return rej(code::INPUT_SHAPE);
+        }
+    }
+    // Same early rejection as the reference's dimension construction.
+    batch_geometry(cfg, t, b)?;
 
     // Reduced-opening terms. The reference adds, for every (query, matrix, point),
     //     (sum_at_z - sum_at_x) * 1/(z - x)
@@ -589,7 +605,7 @@ pub fn unit_m(cfg: &Cfg, t: &TOut, b: usize, opening: &InputOpening, ro: &mut [C
     let mut groups: Vec<Vec<(usize, Challenge, Challenge)>> = Vec::with_capacity(nq);
     for q in 0..nq {
         let mut g: Vec<(usize, Challenge, Challenge)> = Vec::new();
-        for (mat_opening, m) in opening.opened_values[q].iter().zip(&batch.mats) {
+        for (mat_opening, m) in rows[q].iter().zip(&batch.mats) {
             let log_height = m.log_domain + params.log_blowup;
             let h = t.heights_desc.iter().position(|&x| x == log_height).expect("height listed by T");
             for p in &m.points {
@@ -642,7 +658,7 @@ pub fn unit_f(
     cfg: &Cfg,
     t: &TOut,
     qs: core::ops::Range<usize>,
-    cp: &[CommitStep],
+    cp: &[Siblings],
     ro: &[Challenge],
     folded: &mut [Challenge],
 ) -> Result<(), Reject> {
@@ -664,7 +680,7 @@ pub fn unit_f(
         // fold_query never reads.
         let mut steps: Vec<CommitPhaseMultiStep<Challenge, crate::config::ChallengeMmcs>> = Vec::with_capacity(cp.len());
         for c in cp {
-            let s = c.sibling_values.get(q).ok_or(Reject(code::CP_SHAPE))?;
+            let s = c.get(q).ok_or(Reject(code::CP_SHAPE))?;
             steps.push(CommitPhaseMultiStep {
                 sibling_values: vec![s.clone()],
                 opening_proof: (Vec::new(), PrunedMerklePaths { sibling_hashes: Vec::new() }),
@@ -714,7 +730,7 @@ fn horner(poly: &[Challenge], x: Val) -> Challenge {
 
 /// Unit P[r]: `verify_fri`'s sibling shape checks for round r (559-585) and the round's
 /// Merkle multi-opening check (755-785). Rows are rebuilt exactly as `fold_query` builds them.
-pub fn unit_p(cfg: &Cfg, t: &TOut, r: usize, cp: &CommitStep, folded: &[Challenge]) -> Result<(), Reject> {
+pub fn unit_p(cfg: &Cfg, t: &TOut, r: usize, sib: &Siblings, proof: &CommitProof, folded: &[Challenge]) -> Result<(), Reject> {
     let params = &cfg.fri;
     let folding: TwoAdicFriFolding<Vec<InputOpening>, <ValMmcs as Mmcs<Val>>::Error> =
         TwoAdicFriFolding(core::marker::PhantomData);
@@ -722,10 +738,10 @@ pub fn unit_p(cfg: &Cfg, t: &TOut, r: usize, cp: &CommitStep, folded: &[Challeng
     let nq = t.indices.len();
     let log_arity = t.log_arities[r];
     let arity = 1usize << log_arity;
-    if cp.sibling_values.len() != params.num_queries {
+    if sib.len() != params.num_queries {
         return rej(code::CP_SHAPE);
     }
-    for s in &cp.sibling_values {
+    for s in sib {
         if s.len() != arity - 1 {
             return rej(code::CP_SHAPE);
         }
@@ -742,7 +758,7 @@ pub fn unit_p(cfg: &Cfg, t: &TOut, r: usize, cp: &CommitStep, folded: &[Challeng
         let index_in_group = di % arity;
         let mut evals = Challenge::zero_vec(arity);
         evals[index_in_group] = folded[r * nq + q];
-        let siblings = &cp.sibling_values[q];
+        let siblings = &sib[q];
         let mut sibling_idx = 0;
         for (j, e) in evals.iter_mut().enumerate() {
             if j != index_in_group {
@@ -756,7 +772,7 @@ pub fn unit_p(cfg: &Cfg, t: &TOut, r: usize, cp: &CommitStep, folded: &[Challeng
     let dims = &[Dimensions { width: arity, height: 1 << log_folded_height }];
     params
         .mmcs
-        .verify_multi_batch(&t.cp_commits[r], dims, &group_indices, &rows, &cp.opening_proof)
+        .verify_multi_batch(&t.cp_commits[r], dims, &group_indices, &rows, proof)
         .map_err(|_| Reject(code::CP_MERKLE))
 }
 

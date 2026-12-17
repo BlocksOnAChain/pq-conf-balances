@@ -18,7 +18,7 @@
 //!   90   reserved u16
 //!   92   units_done u32     bit per unit (ids below)
 //!   96   reject_code u32
-//!   100  reserved u32
+//!   100  first_len u32      length of chunk 0 when it rides in Init (0 = uniform grid)
 //!   104  chunk bitmap [32]  bit per chunk (max 256); a chunk is written at most once
 //!   136  section table [u32; 17] (max 16 sections + end)
 //!   204  reserved
@@ -53,6 +53,7 @@ pub const O_CHUNK: usize = 84;
 pub const O_NCHUNKS: usize = 88;
 pub const O_DONE: usize = 92;
 pub const O_REJECT_CODE: usize = 96;
+pub const O_FIRST: usize = 100;
 pub const O_BITMAP: usize = 104;
 pub const O_TABLE: usize = 136;
 pub const O_PUBS: usize = 208;
@@ -75,10 +76,11 @@ pub const MAX_NF: usize = 8;
 // Unit ids (bit positions in units_done).
 pub const U_T: u32 = 0;
 pub const U_C: u32 = 1;
-pub const U_M0: u32 = 2; // .. 2 + MAX_NB
+pub const U_M0: u32 = 2; // .. 2 + MAX_NB   Merkle check of input batch b
 pub const U_F0: u32 = 6; // .. 6 + MAX_NF
 pub const U_P0: u32 = 14; // .. 14 + MAX_NR
 pub const U_H: u32 = 22;
+pub const U_R0: u32 = 23; // .. 23 + MAX_NB  reduced-opening terms of input batch b
 
 const _: () = assert!(O_TOUT + TOUT_CAP <= O_RO);
 const _: () = assert!(O_RO + MAX_NQ * MAX_H * 16 <= O_FOLDED);
@@ -114,6 +116,56 @@ pub fn read_chs(d: &[u8], o: usize, n: usize) -> Vec<Challenge> {
 pub fn write_chs(d: &mut [u8], o: usize, v: &[Challenge]) {
     for (i, c) in v.iter().enumerate() {
         wr_ch(d, o + 16 * i, *c);
+    }
+}
+
+/// Chunk grid: chunk 0 = [0, first) when first > 0, then chunks of `cs` bytes (the last one
+/// shorter). With first = 0 the grid is uniform.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Grid {
+    pub first: usize,
+    pub cs: usize,
+    pub len: usize,
+}
+
+impl Grid {
+    pub fn of(h: &[u8]) -> Self {
+        Grid { first: rd_u32(h, O_FIRST) as usize, cs: rd_u32(h, O_CHUNK) as usize, len: rd_u32(h, O_LEN) as usize }
+    }
+    pub fn n_chunks(&self) -> usize {
+        if self.first > 0 {
+            1 + (self.len - self.first).div_ceil(self.cs)
+        } else {
+            self.len.div_ceil(self.cs)
+        }
+    }
+    /// Index of the chunk holding byte `off` (< len).
+    pub fn chunk_of(&self, off: usize) -> usize {
+        if self.first > 0 {
+            if off < self.first {
+                0
+            } else {
+                1 + (off - self.first) / self.cs
+            }
+        } else {
+            off / self.cs
+        }
+    }
+    pub fn bounds(&self, i: usize) -> (usize, usize) {
+        let a = if self.first > 0 {
+            if i == 0 {
+                0
+            } else {
+                self.first + (i - 1) * self.cs
+            }
+        } else {
+            i * self.cs
+        };
+        let b = if self.first > 0 && i == 0 { self.first } else { a + self.cs };
+        (a, b.min(self.len))
+    }
+    pub fn ranges(&self) -> Vec<(usize, usize)> {
+        (0..self.n_chunks()).map(|i| self.bounds(i)).collect()
     }
 }
 

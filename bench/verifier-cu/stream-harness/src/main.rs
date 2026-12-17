@@ -3,7 +3,7 @@
 //!   flow  [n]   : full uploads under real limits (1.4M CU, 256 KiB heap), several chunk orders
 use pqcb_stream_harness::*;
 use pqcb_stream_verifier::state::*;
-use pqcb_stream_verifier::testkit::{chunk_ranges, withdraw_proof, Rng, CHUNK, QPF};
+use pqcb_stream_verifier::testkit::{chunk_ranges, plan_order, uniform, withdraw_proof, Rng, BUDGET, CHUNK, QPF};
 use serde_json::json;
 use solana_signer::Signer;
 
@@ -21,7 +21,7 @@ fn main() {
                 let mut env = Env::with_budget_override(Some(10_000_000));
                 let auth = env.new_signer();
                 let session = solana_keypair::Keypair::new();
-                let o = env.init_tx(&auth, &session, &proof, &pubs, None, CHUNK, qpf);
+                let o = env.init_tx(&auth, &session, &proof, &pubs, None, uniform(proof.len(), CHUNK), qpf);
                 assert!(o.ok, "{:?} {:?}", o.err, o.logs);
                 // Land every chunk with budget 0 (no unit runs), then one unit per transaction.
                 let mut write_cu = vec![];
@@ -55,7 +55,7 @@ fn main() {
             let mut env = Env::build(Some(10_000_000), Some(prof.clone()));
             let auth = env.new_signer();
             let session = solana_keypair::Keypair::new();
-            assert!(env.init_tx(&auth, &session, &proof, &pubs, None, CHUNK, qpf).ok);
+            assert!(env.init_tx(&auth, &session, &proof, &pubs, None, uniform(proof.len(), CHUNK), qpf).ok);
             for (a, b) in chunk_ranges(proof.len(), CHUNK) {
                 assert!(env.write_step(&auth, &session.pubkey(), a, 0, 0, &proof[a..b]).ok);
             }
@@ -81,26 +81,35 @@ fn main() {
             }
         }
         "flow" => {
-            let budget: u32 = std::env::var("SV_BUDGET").ok().and_then(|v| v.parse().ok()).unwrap_or(1_380_000);
+            let budget: u32 = std::env::var("SV_BUDGET").ok().and_then(|v| v.parse().ok()).unwrap_or(BUDGET);
             let n_random: usize = std::env::var("SV_RANDOM").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
             let mut flows = vec![];
             let mut summary: std::collections::BTreeMap<String, Vec<usize>> = Default::default();
             for pi in 0..n {
                 let (proof, pubs) = withdraw_proof(&mut rng);
-                let nchunks = chunk_ranges(proof.len(), CHUNK).len();
-                let mut orders: Vec<(String, Vec<usize>)> = vec![("in-order".into(), (0..nchunks).collect())];
+                let g0 = uniform(proof.len(), CHUNK);
+                let nchunks = g0.n_chunks();
+                let gmax = Env::new().max_grid(&proof, &pubs, qpf);
+                let (p0, c0) = plan_order(&proof, &pubs, g0, budget);
+                let (p1, c1) = plan_order(&proof, &pubs, gmax, budget);
+                eprintln!("proof {pi} max grid {gmax:?}; planned cranks: uniform {c0}, max {c1}");
+                let mut orders: Vec<(String, Grid, Vec<usize>)> = vec![
+                    ("planned-max-grid".into(), gmax, p1),
+                    ("planned".into(), g0, p0),
+                    ("in-order".into(), g0, (0..nchunks).collect()),
+                ];
                 let mut ht = vec![0, nchunks - 1];
                 ht.extend(1..nchunks - 1);
-                orders.push(("head-tail-first".into(), ht));
-                orders.push(("reverse".into(), (0..nchunks).rev().collect()));
+                orders.push(("head-tail-first".into(), g0, ht));
+                orders.push(("reverse".into(), g0, (0..nchunks).rev().collect()));
                 for k in 0..n_random {
                     let mut o: Vec<usize> = (0..nchunks).collect();
                     rng.shuffle(&mut o);
-                    orders.push((format!("random{k}"), o));
+                    orders.push((format!("random{k}"), g0, o));
                 }
-                for (name, order) in orders {
+                for (name, grid, order) in orders {
                     let mut env = Env::new();
-                    let f = run_flow(&mut env, &proof, &pubs, &order, CHUNK, qpf, budget);
+                    let f = run_flow(&mut env, &proof, &pubs, &order, grid, qpf, budget);
                     let verified = f.final_status == Some(ST_VERIFIED);
                     let all_ok = f.txs.iter().all(|(_, t)| t.ok);
                     let max_cu = f.txs.iter().map(|(_, t)| t.cu).max().unwrap();
@@ -112,7 +121,7 @@ fn main() {
                     let key = if name.starts_with("random") { "random".to_string() } else { name.clone() };
                     summary.entry(key).or_default().push(ntx);
                     flows.push(json!({
-                        "proof": pi, "proof_bytes": proof.len(), "order_name": name, "order": order,
+                        "proof": pi, "proof_bytes": proof.len(), "order_name": name, "grid": {"first_in_init": grid.first, "chunk": grid.cs}, "order": order,
                         "txs": ntx, "cranks": f.cranks, "verified": verified, "all_ok": all_ok,
                         "max_cu": max_cu, "max_heap_peak": max_heap, "max_tx_bytes": max_size, "total_cu": total_cu,
                         "litesvm_wall_ms": f.wall_ms,

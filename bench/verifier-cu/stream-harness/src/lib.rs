@@ -9,7 +9,7 @@ use pqcb_circuits::F;
 use pqcb_stream_verifier::processor::{IX_CLOSE, IX_CONSUME, IX_INIT, IX_WRITE_STEP};
 use pqcb_stream_verifier::sections::{self, Layout};
 use pqcb_stream_verifier::state::*;
-use pqcb_stream_verifier::testkit::{chunk_ranges, init_payload, step_payload};
+use pqcb_stream_verifier::testkit::{init_payload, step_payload};
 use solana_account::Account;
 use solana_address::Address;
 use solana_instruction::{AccountMeta, Instruction};
@@ -122,13 +122,49 @@ impl Env {
     }
 
     /// Send a v1 transaction (SIMD-0385 format: compute limit and heap in the message config).
-    pub fn send(&mut self, ixs: &[Instruction], signers: &[&Keypair]) -> TxOut {
+    fn build_tx(&self, ixs: &[Instruction], signers: &[&Keypair]) -> VersionedTransaction {
         let cfg = TransactionConfig::empty()
             .with_compute_unit_limit(CU_LIMIT)
             .with_heap_size(HEAP)
             .with_loaded_accounts_data_size_limit(LOADED_DATA_LIMIT);
         let msg = V1Message::try_compile_with_config(&signers[0].pubkey(), ixs, self.svm.latest_blockhash(), cfg).unwrap();
-        let tx = VersionedTransaction::try_new(VersionedMessage::V1(msg), signers).unwrap();
+        VersionedTransaction::try_new(VersionedMessage::V1(msg), signers).unwrap()
+    }
+
+    /// Serialized size of a transaction without sending it.
+    pub fn tx_size(&self, ixs: &[Instruction], signers: &[&Keypair]) -> usize {
+        wincode::serialize(&self.build_tx(ixs, signers)).unwrap().len()
+    }
+
+    /// Largest grid for `proof` that keeps every transaction within V1_MAX: chunk 0 fills the
+    /// Init transaction's free space, the other chunks fill a WriteStep transaction. Sizes are
+    /// measured by serializing the real transactions.
+    pub fn max_grid(&self, proof: &[u8], pubs: &[F], qpf: u8) -> Grid {
+        let auth = Keypair::new();
+        let session = Keypair::new();
+        let wsize = |n: usize| {
+            let ix = self.ix(IX_WRITE_STEP, &auth.pubkey(), &session.pubkey(), false, &step_payload(0, 255, 0, &proof[..n]));
+            self.tx_size(&[ix], &[&auth])
+        };
+        let mut cs = 1;
+        while cs < proof.len() && wsize(cs + 1) <= V1_MAX {
+            cs += 1;
+        }
+        let isize = |first: usize| {
+            let g = Grid { first, cs, len: proof.len() };
+            let (ixs, _) = self.init_ixs(&auth, &session, proof, pubs, g, qpf);
+            self.tx_size(&ixs, &[&auth, &session])
+        };
+        let mut first = 1;
+        while first + 1 < proof.len() && isize(first + 1) <= V1_MAX {
+            first += 1;
+        }
+        Grid { first, cs, len: proof.len() }
+    }
+
+    /// Send a v1 transaction (SIMD-0385 format: compute limit and heap in the message config).
+    pub fn send(&mut self, ixs: &[Instruction], signers: &[&Keypair]) -> TxOut {
+        let tx = self.build_tx(ixs, signers);
         let size = wincode::serialize(&tx).unwrap().len();
         let r = self.svm.send_transaction(tx);
         self.svm.expire_blockhash();
@@ -171,13 +207,24 @@ impl Env {
     }
 
     /// Init transaction: SystemProgram.createAccount + Init (one transaction).
-    pub fn init_tx(&mut self, auth: &Keypair, session: &Keypair, proof: &[u8], pubs: &[F], table: Option<(Layout, Vec<u32>)>, chunk: usize, qpf: u8) -> TxOut {
-        let (layout, tbl) = table.unwrap_or_else(|| sections::compute_offsets(proof).unwrap());
+    fn init_ixs(&self, auth: &Keypair, session: &Keypair, proof: &[u8], pubs: &[F], grid: Grid, qpf: u8) -> (Vec<Instruction>, ()) {
+        let (layout, tbl) = sections::compute_offsets(proof).unwrap();
+        self.init_ixs_with(auth, session, proof, pubs, (layout, tbl), grid, qpf)
+    }
+
+    fn init_ixs_with(&self, auth: &Keypair, session: &Keypair, proof: &[u8], pubs: &[F], table: (Layout, Vec<u32>), grid: Grid, qpf: u8) -> (Vec<Instruction>, ()) {
+        let (layout, tbl) = table;
         let space = Self::session_space(proof.len());
         let lamports = self.svm.minimum_balance_for_rent_exemption(space);
         let create = solana_system_interface::instruction::create_account(&auth.pubkey(), &session.pubkey(), lamports, space as u64, &self.program);
-        let init = self.ix(IX_INIT, &auth.pubkey(), &session.pubkey(), false, &init_payload(proof, pubs, layout, &tbl, chunk, qpf));
-        self.send(&[create, init], &[auth, session])
+        let init = self.ix(IX_INIT, &auth.pubkey(), &session.pubkey(), false, &init_payload(proof, pubs, layout, &tbl, grid, qpf));
+        (vec![create, init], ())
+    }
+
+    pub fn init_tx(&mut self, auth: &Keypair, session: &Keypair, proof: &[u8], pubs: &[F], table: Option<(Layout, Vec<u32>)>, grid: Grid, qpf: u8) -> TxOut {
+        let table = table.unwrap_or_else(|| sections::compute_offsets(proof).unwrap());
+        let (ixs, _) = self.init_ixs_with(auth, session, proof, pubs, table, grid, qpf);
+        self.send(&ixs, &[auth, session])
     }
 
     pub fn write_step(&mut self, auth: &Keypair, session: &Address, offset: usize, max_units: u8, budget: u32, bytes: &[u8]) -> TxOut {
@@ -226,15 +273,15 @@ pub struct Flow {
     pub wall_ms: u128,
 }
 
-pub fn run_flow(env: &mut Env, proof: &[u8], pubs: &[F], order: &[usize], chunk: usize, qpf: u8, budget: u32) -> Flow {
+pub fn run_flow(env: &mut Env, proof: &[u8], pubs: &[F], order: &[usize], grid: Grid, qpf: u8, budget: u32) -> Flow {
     let t0 = std::time::Instant::now();
     let auth = env.new_signer();
     let session = Keypair::new();
     let mut f = Flow::default();
-    let o = env.init_tx(&auth, &session, proof, pubs, None, chunk, qpf);
+    let o = env.init_tx(&auth, &session, proof, pubs, None, grid, qpf);
     assert!(o.ok, "init failed: {:?} {:?}", o.err, o.logs);
     f.txs.push(("init".into(), o));
-    let ranges = chunk_ranges(proof.len(), chunk);
+    let ranges = grid.ranges();
     for &i in order {
         let (a, b) = ranges[i];
         let o = env.write_step(&auth, &session.pubkey(), a, 255, budget, &proof[a..b]);
@@ -266,6 +313,7 @@ pub fn unit_name(u: u32) -> String {
         _ if (U_M0..U_F0).contains(&u) => format!("M{}", u - U_M0),
         _ if (U_F0..U_P0).contains(&u) => format!("F{}", u - U_F0),
         _ if (U_P0..U_H).contains(&u) => format!("P{}", u - U_P0),
+        _ if (U_R0..U_R0 + MAX_NB as u32).contains(&u) => format!("R{}", u - U_R0),
         _ => format!("?{u}"),
     }
 }
