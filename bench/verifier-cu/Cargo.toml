@@ -4,7 +4,7 @@
 # untouched. Not deployed anywhere.
 [workspace]
 resolver = "2"
-members = ["program", "harness", "harness-x"]
+members = ["program", "harness", "harness-x", "streaming"]
 
 [profile.release]
 opt-level = 3

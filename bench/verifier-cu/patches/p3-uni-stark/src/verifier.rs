@@ -237,7 +237,8 @@ where
 /// - The preprocessed width in force, taken from the verifier key when one is supplied.
 /// - The commitment and the opening it binds, present together exactly when that width is positive.
 #[allow(clippy::type_complexity)]
-fn process_preprocessed_trace<'a, SC, A>(
+/// exp/streaming-verifier: visibility only (was private).
+pub fn process_preprocessed_trace<'a, SC, A>(
     air: &A,
     opened_values: &'a crate::proof::OpenedValues<SC::Challenge>,
     preprocessed_vk: Option<&PreprocessedVerifierKey<SC>>,
@@ -341,11 +342,12 @@ where
 }
 
 /// Everything the opening argument needs, once the out-of-domain point is known.
-struct OpeningClaims<SC: StarkGenericConfig> {
+/// exp/streaming-verifier: visibility only (was private).
+pub struct OpeningClaims<SC: StarkGenericConfig> {
     /// The AIR's periodic columns evaluated at the out-of-domain point.
-    periodic_values: Vec<SC::Challenge>,
+    pub periodic_values: Vec<SC::Challenge>,
     /// One entry per commitment, with the points and values of each of its matrices.
-    claims: Vec<CommitmentWithOpeningPoints<SC::Challenge, Com<SC>, Domain<SC>>>,
+    pub claims: Vec<CommitmentWithOpeningPoints<SC::Challenge, Com<SC>, Domain<SC>>>,
 }
 
 /// Assemble the claims the opening argument has to answer at `zeta`.
@@ -374,7 +376,8 @@ struct OpeningClaims<SC: StarkGenericConfig> {
 /// - A randomization opening is absent under a zero-knowledge PCS.
 /// - The quotient openings do not pair one for one with the quotient chunk domains.
 #[allow(clippy::too_many_arguments)]
-fn prepare_opening_claims<SC, A>(
+/// exp/streaming-verifier: visibility only (was private).
+pub fn prepare_opening_claims<SC, A>(
     air: &A,
     commitments: &Commitments<Com<SC>>,
     opened_values: &crate::proof::OpenedValues<SC::Challenge>,
