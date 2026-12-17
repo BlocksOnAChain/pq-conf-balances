@@ -1,0 +1,190 @@
+//! VerifySession account: a ProofBuffer (programs/pqcb/src/state.rs, BUF_HDR + proof bytes)
+//! extended with the verification state. Little-endian, fixed offsets.
+//!
+//! ```text
+//!   0    magic [8] "PQCBVS01"
+//!   8    status u8          1 Open, 2 Verified, 3 Rejected
+//!   9    kind u8            2 = withdraw (the only kind this prototype verifies)
+//!   10   nb u8              input batches in the section table
+//!   11   nr u8              commit-phase rounds in the section table
+//!   12   qpf u8             queries per fold unit
+//!   13   reject_unit u8
+//!   14   n_pubs u16
+//!   16   authority [32]     the only key that may write, step, close or consume
+//!   48   proof_hash [32]    keccak256(proof bytes), checked by unit H before Verified
+//!   80   proof_len u32
+//!   84   chunk_size u32
+//!   88   n_chunks u16
+//!   90   reserved u16
+//!   92   units_done u32     bit per unit (ids below)
+//!   96   reject_code u32
+//!   100  first_len u32      length of chunk 0 when it rides in Init (0 = uniform grid)
+//!   104  chunk bitmap [32]  bit per chunk (max 256); a chunk is written at most once
+//!   136  section table [u32; 17] (max 16 sections + end)
+//!   204  reserved
+//!   208  pubs [u32; 64]     public values (canonical BabyBear), as withdraw.rs builds them
+//!   464  tout_len u32, 468 tout [4096]   T's outputs (postcard)
+//!   4608 ro    [32 queries][4 heights] Challenge (4 x u32)
+//!   6656 folded [8 rounds][32 queries] Challenge
+//!   10752 proof bytes [proof_len]
+//! ```
+
+use p3_field::{BasedVectorSpace, PrimeCharacteristicRing, PrimeField32};
+
+use crate::config::{Challenge, Val};
+
+pub const MAGIC: [u8; 8] = *b"PQCBVS01";
+pub const ST_OPEN: u8 = 1;
+pub const ST_VERIFIED: u8 = 2;
+pub const ST_REJECTED: u8 = 3;
+pub const KIND_WITHDRAW: u8 = 2;
+
+pub const O_STATUS: usize = 8;
+pub const O_KIND: usize = 9;
+pub const O_NB: usize = 10;
+pub const O_NR: usize = 11;
+pub const O_QPF: usize = 12;
+pub const O_REJECT_UNIT: usize = 13;
+pub const O_NPUBS: usize = 14;
+pub const O_AUTHORITY: usize = 16;
+pub const O_HASH: usize = 48;
+pub const O_LEN: usize = 80;
+pub const O_CHUNK: usize = 84;
+pub const O_NCHUNKS: usize = 88;
+pub const O_DONE: usize = 92;
+pub const O_REJECT_CODE: usize = 96;
+pub const O_FIRST: usize = 100;
+pub const O_BITMAP: usize = 104;
+pub const O_TABLE: usize = 136;
+pub const O_PUBS: usize = 208;
+pub const O_TOUT_LEN: usize = 464;
+pub const O_TOUT: usize = 468;
+pub const TOUT_CAP: usize = 4096;
+pub const O_RO: usize = 4608;
+pub const O_FOLDED: usize = 6656;
+pub const DATA_OFF: usize = 10752;
+
+pub const MAX_CHUNKS: usize = 256;
+pub const MAX_SECTIONS: usize = 16;
+pub const MAX_PUBS: usize = 64;
+pub const MAX_NQ: usize = 32;
+pub const MAX_H: usize = 4;
+pub const MAX_NB: usize = 4;
+pub const MAX_NR: usize = 8;
+pub const MAX_NF: usize = 8;
+
+// Unit ids (bit positions in units_done).
+pub const U_T: u32 = 0;
+pub const U_C: u32 = 1;
+pub const U_M0: u32 = 2; // .. 2 + MAX_NB   Merkle check of input batch b
+pub const U_F0: u32 = 6; // .. 6 + MAX_NF
+pub const U_P0: u32 = 14; // .. 14 + MAX_NR
+pub const U_H: u32 = 22;
+pub const U_R0: u32 = 23; // .. 23 + MAX_NB  reduced-opening terms of input batch b
+
+const _: () = assert!(O_TOUT + TOUT_CAP <= O_RO);
+const _: () = assert!(O_RO + MAX_NQ * MAX_H * 16 <= O_FOLDED);
+const _: () = assert!(O_FOLDED + MAX_NR * MAX_NQ * 16 <= DATA_OFF);
+const _: () = assert!(O_TABLE + 4 * (MAX_SECTIONS + 1) <= O_PUBS);
+
+pub fn rd_u16(d: &[u8], o: usize) -> u16 {
+    u16::from_le_bytes([d[o], d[o + 1]])
+}
+pub fn rd_u32(d: &[u8], o: usize) -> u32 {
+    u32::from_le_bytes(d[o..o + 4].try_into().unwrap())
+}
+pub fn wr_u16(d: &mut [u8], o: usize, v: u16) {
+    d[o..o + 2].copy_from_slice(&v.to_le_bytes());
+}
+pub fn wr_u32(d: &mut [u8], o: usize, v: u32) {
+    d[o..o + 4].copy_from_slice(&v.to_le_bytes());
+}
+
+pub fn rd_ch(d: &[u8], o: usize) -> Challenge {
+    Challenge::from_basis_coefficients_fn(|i| Val::from_u32(rd_u32(d, o + 4 * i)))
+}
+pub fn wr_ch(d: &mut [u8], o: usize, v: Challenge) {
+    let cs: &[Val] = v.as_basis_coefficients_slice();
+    for (i, c) in cs.iter().enumerate() {
+        wr_u32(d, o + 4 * i, c.as_canonical_u32());
+    }
+}
+
+pub fn read_chs(d: &[u8], o: usize, n: usize) -> Vec<Challenge> {
+    (0..n).map(|i| rd_ch(d, o + 16 * i)).collect()
+}
+pub fn write_chs(d: &mut [u8], o: usize, v: &[Challenge]) {
+    for (i, c) in v.iter().enumerate() {
+        wr_ch(d, o + 16 * i, *c);
+    }
+}
+
+/// Chunk grid: chunk 0 = [0, first) when first > 0, then chunks of `cs` bytes (the last one
+/// shorter). With first = 0 the grid is uniform.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Grid {
+    pub first: usize,
+    pub cs: usize,
+    pub len: usize,
+}
+
+impl Grid {
+    pub fn of(h: &[u8]) -> Self {
+        Grid { first: rd_u32(h, O_FIRST) as usize, cs: rd_u32(h, O_CHUNK) as usize, len: rd_u32(h, O_LEN) as usize }
+    }
+    pub fn n_chunks(&self) -> usize {
+        if self.first > 0 {
+            1 + (self.len - self.first).div_ceil(self.cs)
+        } else {
+            self.len.div_ceil(self.cs)
+        }
+    }
+    /// Index of the chunk holding byte `off` (< len).
+    pub fn chunk_of(&self, off: usize) -> usize {
+        if self.first > 0 {
+            if off < self.first {
+                0
+            } else {
+                1 + (off - self.first) / self.cs
+            }
+        } else {
+            off / self.cs
+        }
+    }
+    pub fn bounds(&self, i: usize) -> (usize, usize) {
+        let a = if self.first > 0 {
+            if i == 0 {
+                0
+            } else {
+                self.first + (i - 1) * self.cs
+            }
+        } else {
+            i * self.cs
+        };
+        let b = if self.first > 0 && i == 0 { self.first } else { a + self.cs };
+        (a, b.min(self.len))
+    }
+    pub fn ranges(&self) -> Vec<(usize, usize)> {
+        (0..self.n_chunks()).map(|i| self.bounds(i)).collect()
+    }
+}
+
+pub fn chunk_set(h: &[u8], i: usize) -> bool {
+    h[O_BITMAP + i / 8] & (1 << (i % 8)) != 0
+}
+pub fn set_chunk(h: &mut [u8], i: usize) {
+    h[O_BITMAP + i / 8] |= 1 << (i % 8);
+}
+pub fn unit_done(h: &[u8], u: u32) -> bool {
+    rd_u32(h, O_DONE) & (1 << u) != 0
+}
+pub fn set_unit(h: &mut [u8], u: u32) {
+    let v = rd_u32(h, O_DONE) | (1 << u);
+    wr_u32(h, O_DONE, v);
+}
+pub fn table(h: &[u8], i: usize) -> usize {
+    rd_u32(h, O_TABLE + 4 * i) as usize
+}
+pub fn pubs(h: &[u8]) -> Vec<Val> {
+    (0..rd_u16(h, O_NPUBS) as usize).map(|i| Val::from_u32(rd_u32(h, O_PUBS + 4 * i))).collect()
+}

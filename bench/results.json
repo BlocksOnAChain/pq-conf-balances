@@ -2457,5 +2457,616 @@
     "sol_cost_lamports": 9023925,
     "chunk_tx_explorer_links": 27,
     "passed": true
+  },
+  "onchain_verifier_cu": {
+    "generated_at": "2026-12-17T12:01:24Z",
+    "commit": "a4feb48",
+    "method": "LiteSVM 0.18.4 (mainnet feature list) ; bench/verifier-cu program runs unmodified p3_uni_stark::verify (Plonky3 0.8.0) for the pqcb AIRs with DEFAULT_PARAMS; Keccak-256 via sol_keccak256; proofs from pqcb_circuits::prove_kind; tx CU from meta.compute_units_consumed. Stage CU from sol_remaining_compute_units probes. Full cost measured with a raised LiteSVM compute limit when 1.4M is exceeded (measurement only). See docs/DECISIONS.md D-030.",
+    "config": "keccak256-b32-g20-a8-c0-f3",
+    "num_queries": 22,
+    "tx_cu_limit": 1400000,
+    "raised_cu_limit_for_measurement": 1000000000,
+    "heap_frame_bytes": 262144,
+    "measurement_scratch_account_bytes": 8388608,
+    "probe_overhead_cu_per_call": 106,
+    "sbf_arch": "sbpf-v0",
+    "toolchain": {
+      "cargo_build_sbf": "solana-cargo-build-sbf 3.1.14",
+      "platform_tools": "v1.52",
+      "sbf_rustc": "rustc 1.89.0-dev",
+      "litesvm": "0.18.4",
+      "plonky3": "0.8.0"
+    },
+    "ceil_total_over_1_4m_note": "ceil(total CU / 1,400,000): a lower bound on transactions if verification could be split perfectly; p3 verify is one call, so a split needs a resumable verifier (not built)",
+    "program_so_bytes": 928040,
+    "program_so_bytes_rust_keccak": 929632,
+    "instructions": {
+      "withdraw": {
+        "proof_bytes": 59996,
+        "public_values": 36,
+        "log_quotient_chunks": 3,
+        "real_limits_1_4m_cu_256k_heap": {
+          "ok": false,
+          "tx_cu_when_stopped": 1137129,
+          "out_of_heap": true,
+          "error": "InstructionError(2, ProgramFailedToComplete)",
+          "last_log": "Program 11157t3sqMV725NVRLrVQbAu98Jjfk1uCKehJnXXQs failed: SBF program panicked"
+        },
+        "real_heap_256k_raised_cu": {
+          "ok": false,
+          "out_of_heap": true,
+          "tx_cu_when_stopped": 1137129
+        },
+        "unmodified_verify": {
+          "ok": true,
+          "total_tx_cu": 14817822,
+          "ceil_total_over_1_4m": 11,
+          "error": null,
+          "heap_frame_high_water_bytes": 4432,
+          "scratch_arena_high_water_bytes": 408720,
+          "peak_live_memory_bytes": 280944,
+          "allocs": 8048,
+          "negative_checks": {
+            "tampered_proof_rejected": true,
+            "wrong_public_value_rejected": true,
+            "tampered_error": "InvalidOpeningArgument(InputError(CapMismatch))",
+            "wrong_public_error": "InvalidOpeningArgument(InvalidPowWitness(Query))"
+          },
+          "breakdown": {
+            "staged_run_tx_cu_with_probes": 14821070,
+            "stages_cu": {
+              "account_parse": 998,
+              "air_and_config_setup": 42919,
+              "proof_deserialize_postcard": 827635,
+              "p3_uni_stark_verify": 13894367
+            },
+            "verify_breakdown_cu": {
+              "keccak_syscalls": 133983,
+              "keccak_calls": 1016,
+              "keccak_bytes": 92976,
+              "symbolic_quotient_degree_inference": 5621436,
+              "constraint_eval_at_ood_point": 129748,
+              "fri_folding_merkle_bookkeeping_and_other_by_subtraction": 8009200
+            },
+            "allocator_whole_instruction": {
+              "ops": 15952,
+              "cu": 486238,
+              "note": "alloc+dealloc+realloc CU of the bench allocator across the whole instruction; spread over the stages above, not an extra stage"
+            },
+            "heap_live_after_setup_bytes": 16656,
+            "heap_live_after_deserialize_bytes": 122176
+          }
+        },
+        "precomputed_quotient_degree_variant": {
+          "ok": true,
+          "total_tx_cu": 9197676,
+          "ceil_total_over_1_4m": 7,
+          "peak_live_memory_bytes": 193808,
+          "fits_real_limits": false,
+          "real_limits_last_log": "Program 11157t3sqMV725NVRLrVQbAu98Jjfk1uCKehJnXXQs failed: exceeded CUs meter at BPF instruction",
+          "tampered_proof_rejected": true,
+          "wrong_public_value_rejected": true,
+          "tampered_error": "InvalidOpeningArgument(InputError(CapMismatch))",
+          "wrong_public_error": "InvalidOpeningArgument(InvalidPowWitness(Query))"
+        },
+        "rust_keccak_build": {
+          "variant": "unmodified_verify",
+          "ok": true,
+          "total_tx_cu": 30342572
+        }
+      },
+      "transfer": {
+        "proof_bytes": 69126,
+        "public_values": 60,
+        "log_quotient_chunks": 3,
+        "real_limits_1_4m_cu_256k_heap": {
+          "ok": false,
+          "tx_cu_when_stopped": 1128696,
+          "out_of_heap": true,
+          "error": "InstructionError(2, ProgramFailedToComplete)",
+          "last_log": "Program 11157t3sqMV725NVRLrVQbAu98Jjfk1uCKehJnXXQs failed: SBF program panicked"
+        },
+        "real_heap_256k_raised_cu": {
+          "ok": false,
+          "out_of_heap": true,
+          "tx_cu_when_stopped": 1128696
+        },
+        "unmodified_verify": {
+          "ok": true,
+          "total_tx_cu": 20414118,
+          "ceil_total_over_1_4m": 15,
+          "error": null,
+          "heap_frame_high_water_bytes": 4432,
+          "scratch_arena_high_water_bytes": 586096,
+          "peak_live_memory_bytes": 439984,
+          "allocs": 11041,
+          "negative_checks": {
+            "tampered_proof_rejected": true,
+            "wrong_public_value_rejected": true,
+            "tampered_error": "InvalidOpeningArgument(InputError(CapMismatch))",
+            "wrong_public_error": "InvalidOpeningArgument(InvalidPowWitness(Query))"
+          },
+          "breakdown": {
+            "staged_run_tx_cu_with_probes": 20417423,
+            "stages_cu": {
+              "account_parse": 1454,
+              "air_and_config_setup": 46441,
+              "proof_deserialize_postcard": 923774,
+              "p3_uni_stark_verify": 19386473
+            },
+            "verify_breakdown_cu": {
+              "keccak_syscalls": 160578,
+              "keccak_calls": 1230,
+              "keccak_bytes": 109312,
+              "symbolic_quotient_degree_inference": 9363442,
+              "constraint_eval_at_ood_point": 204648,
+              "fri_folding_merkle_bookkeeping_and_other_by_subtraction": 9657805
+            },
+            "allocator_whole_instruction": {
+              "ops": 21915,
+              "cu": 654980,
+              "note": "alloc+dealloc+realloc CU of the bench allocator across the whole instruction; spread over the stages above, not an extra stage"
+            },
+            "heap_live_after_setup_bytes": 45936,
+            "heap_live_after_deserialize_bytes": 163504
+          }
+        },
+        "precomputed_quotient_degree_variant": {
+          "ok": true,
+          "total_tx_cu": 11052958,
+          "ceil_total_over_1_4m": 8,
+          "peak_live_memory_bytes": 237504,
+          "fits_real_limits": false,
+          "real_limits_last_log": "Program 11157t3sqMV725NVRLrVQbAu98Jjfk1uCKehJnXXQs failed: exceeded CUs meter at BPF instruction",
+          "tampered_proof_rejected": true,
+          "wrong_public_value_rejected": true,
+          "tampered_error": "InvalidOpeningArgument(InputError(CapMismatch))",
+          "wrong_public_error": "InvalidOpeningArgument(InvalidPowWitness(Query))"
+        },
+        "rust_keccak_build": {
+          "variant": "unmodified_verify",
+          "ok": true,
+          "total_tx_cu": 38993536
+        }
+      },
+      "apply": {
+        "proof_bytes": 72390,
+        "public_values": 100,
+        "log_quotient_chunks": 3,
+        "real_limits_1_4m_cu_256k_heap": {
+          "ok": false,
+          "tx_cu_when_stopped": 837322,
+          "out_of_heap": true,
+          "error": "InstructionError(2, ProgramFailedToComplete)",
+          "last_log": "Program 11157t3sqMV725NVRLrVQbAu98Jjfk1uCKehJnXXQs failed: SBF program panicked"
+        },
+        "real_heap_256k_raised_cu": {
+          "ok": false,
+          "out_of_heap": true,
+          "tx_cu_when_stopped": 837322
+        },
+        "unmodified_verify": {
+          "ok": false,
+          "total_tx_cu": null,
+          "ceil_total_over_1_4m": null,
+          "error": "Program 11157t3sqMV725NVRLrVQbAu98Jjfk1uCKehJnXXQs failed: exceeded max BPF to BPF call depth",
+          "heap_frame_high_water_bytes": null,
+          "scratch_arena_high_water_bytes": null,
+          "peak_live_memory_bytes": null,
+          "allocs": null,
+          "negative_checks": null,
+          "breakdown": {
+            "available": false,
+            "reason": "Program 11157t3sqMV725NVRLrVQbAu98Jjfk1uCKehJnXXQs failed: exceeded max BPF to BPF call depth",
+            "constraint_eval_at_ood_point": 352024,
+            "symbolic_quotient_degree_inference_error": "Program 11157t3sqMV725NVRLrVQbAu98Jjfk1uCKehJnXXQs failed: exceeded max BPF to BPF call depth"
+          }
+        },
+        "precomputed_quotient_degree_variant": {
+          "ok": true,
+          "total_tx_cu": 15024764,
+          "ceil_total_over_1_4m": 11,
+          "peak_live_memory_bytes": 473824,
+          "fits_real_limits": false,
+          "real_limits_last_log": "Program 11157t3sqMV725NVRLrVQbAu98Jjfk1uCKehJnXXQs failed: SBF program panicked",
+          "tampered_proof_rejected": true,
+          "wrong_public_value_rejected": true,
+          "tampered_error": "InvalidOpeningArgument(InputError(CapMismatch))",
+          "wrong_public_error": "InvalidOpeningArgument(InvalidPowWitness(Query))"
+        },
+        "rust_keccak_build": {
+          "variant": "precomputed_quotient_degree_variant",
+          "ok": true,
+          "total_tx_cu": 34572752
+        }
+      }
+    }
+  },
+  "streaming_verifier": {
+    "generated_at": "2026-12-17T13:41:23+00:00",
+    "commit_measured": "87cd192",
+    "what": "Streaming on-chain verifier for the withdraw STARK (exp/streaming-verifier, D-031). Full p3_uni_stark::verify checks, split into units run by the proof-upload transactions. SBPF v3 (platform-tools v1.54), LiteSVM 0.18.4 with the devnet feature snapshot, v1 transactions (1.4M CU, 256 KiB heap in the message config). Not audited.",
+    "params": "D-011 DEFAULT_PARAMS (Keccak-256 via syscall, blowup 32, 20 grinding bits, arity 8, final poly 8, 22 queries)",
+    "go": true,
+    "limits": {
+      "cu_per_tx": 1400000,
+      "heap_bytes": 262144,
+      "v1_tx_bytes": 4096
+    },
+    "max_cu_per_tx": 1246847,
+    "cu_margin": 153153,
+    "max_heap_peak_bytes": 113232,
+    "max_tx_bytes": 4096,
+    "txs_to_upload_and_verify": {
+      "best": 16,
+      "uniform_3800_planned": 17,
+      "worst_measured_order": 22
+    },
+    "txs_withdraw_today_attestation_devnet_v1": 18,
+    "orders": {
+      "planned-max-grid": {
+        "flows": 10,
+        "all_verified": true,
+        "txs_min": 16,
+        "txs_max": 16,
+        "cranks_max": 0,
+        "max_cu": 1246600,
+        "max_heap_peak": 109120,
+        "max_tx_bytes": 4096,
+        "total_cu_max": 6546276
+      },
+      "planned": {
+        "flows": 10,
+        "all_verified": true,
+        "txs_min": 17,
+        "txs_max": 17,
+        "cranks_max": 0,
+        "max_cu": 1246536,
+        "max_heap_peak": 109120,
+        "max_tx_bytes": 4030,
+        "total_cu_max": 6552928
+      },
+      "in-order": {
+        "flows": 10,
+        "all_verified": true,
+        "txs_min": 22,
+        "txs_max": 22,
+        "cranks_max": 5,
+        "max_cu": 1246841,
+        "max_heap_peak": 113232,
+        "max_tx_bytes": 4030,
+        "total_cu_max": 6538226
+      },
+      "head-tail-first": {
+        "flows": 10,
+        "all_verified": true,
+        "txs_min": 18,
+        "txs_max": 18,
+        "cranks_max": 1,
+        "max_cu": 1246542,
+        "max_heap_peak": 109120,
+        "max_tx_bytes": 4030,
+        "total_cu_max": 6595533
+      },
+      "reverse": {
+        "flows": 10,
+        "all_verified": true,
+        "txs_min": 22,
+        "txs_max": 22,
+        "cranks_max": 5,
+        "max_cu": 1246847,
+        "max_heap_peak": 113232,
+        "max_tx_bytes": 4030,
+        "total_cu_max": 6535710
+      },
+      "random": {
+        "flows": 30,
+        "all_verified": true,
+        "txs_min": 18,
+        "txs_max": 22,
+        "cranks_max": 5,
+        "max_cu": 1246841,
+        "max_heap_peak": 113232,
+        "max_tx_bytes": 4030,
+        "total_cu_max": 6547661
+      }
+    },
+    "per_unit_cu": {
+      "C": {
+        "cu_min": 703861,
+        "cu_max": 704287,
+        "heap_peak_max": 35168,
+        "n": 5
+      },
+      "F0": {
+        "cu_min": 365817,
+        "cu_max": 366794,
+        "heap_peak_max": 17616,
+        "n": 5
+      },
+      "F1": {
+        "cu_min": 365822,
+        "cu_max": 366678,
+        "heap_peak_max": 17616,
+        "n": 5
+      },
+      "F2": {
+        "cu_min": 365848,
+        "cu_max": 366530,
+        "heap_peak_max": 17616,
+        "n": 5
+      },
+      "F3": {
+        "cu_min": 297733,
+        "cu_max": 297955,
+        "heap_peak_max": 17616,
+        "n": 5
+      },
+      "H": {
+        "cu_min": 63399,
+        "cu_max": 64168,
+        "heap_peak_max": 4768,
+        "n": 5
+      },
+      "M0": {
+        "cu_min": 320071,
+        "cu_max": 328434,
+        "heap_peak_max": 38896,
+        "n": 5
+      },
+      "M1": {
+        "cu_min": 395951,
+        "cu_max": 404314,
+        "heap_peak_max": 48048,
+        "n": 5
+      },
+      "M2": {
+        "cu_min": 765818,
+        "cu_max": 774181,
+        "heap_peak_max": 109056,
+        "n": 5
+      },
+      "P0": {
+        "cu_min": 327312,
+        "cu_max": 335674,
+        "heap_peak_max": 48080,
+        "n": 5
+      },
+      "P1": {
+        "cu_min": 268970,
+        "cu_max": 278013,
+        "heap_peak_max": 43408,
+        "n": 5
+      },
+      "R0": {
+        "cu_min": 190738,
+        "cu_max": 191153,
+        "heap_peak_max": 20512,
+        "n": 5
+      },
+      "R1": {
+        "cu_min": 490063,
+        "cu_max": 490496,
+        "heap_peak_max": 25952,
+        "n": 5
+      },
+      "R2": {
+        "cu_min": 656370,
+        "cu_max": 656772,
+        "heap_peak_max": 44448,
+        "n": 5
+      },
+      "T": {
+        "cu_min": 1084064,
+        "cu_max": 1085406,
+        "heap_peak_max": 90432,
+        "n": 5
+      }
+    },
+    "per_unit_sum_max_cu": 6710855,
+    "example_planned_max_grid": {
+      "proof_bytes": 59836,
+      "grid": {
+        "first_in_init": 3475,
+        "chunk": 3866
+      },
+      "per_tx": [
+        {
+          "label": "init",
+          "cu": 3783,
+          "bytes": 4096,
+          "units": []
+        },
+        {
+          "label": "chunk1",
+          "cu": 8199,
+          "bytes": 4096,
+          "units": []
+        },
+        {
+          "label": "chunk15",
+          "cu": 1245103,
+          "bytes": 2467,
+          "units": [
+            "T",
+            "R0"
+          ]
+        },
+        {
+          "label": "chunk3",
+          "cu": 710271,
+          "bytes": 4096,
+          "units": [
+            "C"
+          ]
+        },
+        {
+          "label": "chunk4",
+          "cu": 494255,
+          "bytes": 4096,
+          "units": [
+            "R1"
+          ]
+        },
+        {
+          "label": "chunk6",
+          "cu": 7349,
+          "bytes": 4096,
+          "units": []
+        },
+        {
+          "label": "chunk7",
+          "cu": 7363,
+          "bytes": 4096,
+          "units": []
+        },
+        {
+          "label": "chunk8",
+          "cu": 7373,
+          "bytes": 4096,
+          "units": []
+        },
+        {
+          "label": "chunk9",
+          "cu": 660650,
+          "bytes": 4096,
+          "units": [
+            "R2"
+          ]
+        },
+        {
+          "label": "chunk12",
+          "cu": 7517,
+          "bytes": 4096,
+          "units": []
+        },
+        {
+          "label": "chunk13",
+          "cu": 7773,
+          "bytes": 4096,
+          "units": []
+        },
+        {
+          "label": "chunk14",
+          "cu": 1035465,
+          "bytes": 4096,
+          "units": [
+            "F0",
+            "F1",
+            "F2"
+          ]
+        },
+        {
+          "label": "chunk2",
+          "cu": 1128887,
+          "bytes": 4096,
+          "units": [
+            "M0",
+            "F3",
+            "P0",
+            "P1"
+          ]
+        },
+        {
+          "label": "chunk5",
+          "cu": 405455,
+          "bytes": 4096,
+          "units": [
+            "M1"
+          ]
+        },
+        {
+          "label": "chunk10",
+          "cu": 4249,
+          "bytes": 4096,
+          "units": []
+        },
+        {
+          "label": "chunk11",
+          "cu": 805535,
+          "bytes": 4096,
+          "units": [
+            "M2",
+            "H"
+          ]
+        }
+      ]
+    },
+    "proof_bytes_range": [
+      57659,
+      60156
+    ],
+    "binary_bytes_v3": 703800,
+    "tests": {
+      "native_differential": {
+        "cases": 4904,
+        "accepted": 90,
+        "rejected": 4814
+      },
+      "sbf_differential": {
+        "cases": 310,
+        "accepted": 10,
+        "rejected": 300
+      },
+      "unpatched_crates_io_refcheck": {
+        "cases": 4824,
+        "accepted": 40,
+        "mismatches": 0
+      },
+      "state_machine_security": {
+        "passed": 8,
+        "failed": 0
+      },
+      "log_quotient_chunks_pin": {
+        "passed": 1,
+        "failed": 0
+      }
+    },
+    "local_validator": {
+      "validator": {
+        "feature-set": 534737035,
+        "solana-core": "3.1.14"
+      },
+      "program_so": "target/deploy-sv-v0/pqcb_stream_verifier.so (SBPF v0, tools v1.54; the 3.1.14 validator does not load the v3 build)",
+      "note": "Agave 3.1.14 test-validator: no v1 transactions and does not load the v3 build (exp-results/localval/v3-attempt.txt); run uses the same source built as SBPF v0 and legacy 1,232-byte transactions",
+      "v1_attempt": "failed to deserialize solana_transaction::versioned::VersionedTransaction: io error: failed to fill whole buffer",
+      "runs": [
+        {
+          "proof_bytes": 59195,
+          "chunk": 970,
+          "txs": 63,
+          "cranks": 0,
+          "final_status": "Verified",
+          "max_cu": 1091531,
+          "max_tx_bytes": 1232,
+          "latency_ms_median": 2074,
+          "latency_ms_max": 2490,
+          "total_wall_ms": 131629
+        },
+        {
+          "proof_bytes": 58459,
+          "chunk": 970,
+          "txs": 62,
+          "cranks": 0,
+          "final_status": "Verified",
+          "max_cu": 1091873,
+          "max_tx_bytes": 1232,
+          "latency_ms_median": 2133,
+          "latency_ms_max": 2983,
+          "total_wall_ms": 134488
+        }
+      ]
+    },
+    "sources": [
+      "bench/verifier-cu/exp-results/streaming-units.json",
+      "streaming-flows.json",
+      "localval/results-localval.json",
+      "streaming-differential-native.txt",
+      "streaming-differential-sbf.txt",
+      "streaming-refcheck.txt",
+      "streaming-security.txt",
+      "streaming-logq.txt",
+      "target/deploy-sv-v3/pqcb_stream_verifier.so"
+    ]
   }
 }

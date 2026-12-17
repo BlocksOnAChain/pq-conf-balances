@@ -1,0 +1,1 @@
+v3 attempt: Agave 3.1.14 test-validator, --bpf-program v3 .so -> Init tx failed: 'Program is not deployed' / UnsupportedProgramId (localval run 2026-12-17)

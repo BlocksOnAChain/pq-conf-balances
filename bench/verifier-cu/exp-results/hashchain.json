@@ -1,0 +1,29 @@
+{
+  "method": "bench program MODE_HASH_CHAIN: n chained sol_keccak256 over 32 bytes, LiteSVM 0.18.4, tx compute_units_consumed",
+  "rows": [
+    {
+      "n": 0,
+      "tx_cu": 1799
+    },
+    {
+      "n": 1,
+      "tx_cu": 1940
+    },
+    {
+      "n": 100,
+      "tx_cu": 14304
+    },
+    {
+      "n": 500,
+      "tx_cu": 64315
+    },
+    {
+      "n": 1005,
+      "tx_cu": 127429
+    },
+    {
+      "n": 2000,
+      "tx_cu": 251815
+    }
+  ]
+}

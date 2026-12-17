@@ -117,6 +117,7 @@ needs that port.
 TODO: compile the p3-uni-stark verifier for the withdraw circuit to SBF, run it in LiteSVM
 with a 1.4 M CU limit and a 256 KiB heap frame, and record the CU. That number decides whether
 1-tx, 2-tx or multi-tx verification is feasible.
+**Done in D-028:** neither 1-tx nor 2-tx is feasible (9.2M–20.4M CU, heap > 256 KiB).
 Trust consequence: the attestor can forge state transitions; it cannot take more from the
 vault than the cap and rate limit allow, because those are enforced on-chain independently of
 the proof.
@@ -531,3 +532,166 @@ fee-payer check) are unchanged. `test:demo` assertions are unchanged and pass.
   The coloured legend under the steps becomes one calm sentence with the same chips, now also
   explaining Measured. "Transactions in this session" is renamed "Session log" (it lists one entry
   per recorded action, not per transaction).
+
+## D-030 — On-chain verifier CU measured (the D-013 TODO): not 1-tx, not 2-tx
+
+Measurement only. `programs/pqcb`, the circuits, the prover, the SDK and the proof format are
+unchanged. Verification stays on the D-013 attestation fallback, now backed by a measurement.
+Numbers: bench/results.json `onchain_verifier_cu` (commit a4feb48), written by
+`bench/verifier-cu/run.sh`.
+
+- **Method.** `bench/verifier-cu` is a separate Cargo workspace. Its SBF program runs Plonky3
+  0.8.0 `p3_uni_stark::verify` for the pqcb AIRs with `DEFAULT_PARAMS` (D-011: Keccak-256 Merkle
+  and transcript, blowup 32, 20 grinding bits, arity 8, final poly 8, 22 queries). The config
+  is `pqcb_circuits::config::keccak` with one change: Keccak-256 runs through the `sol_keccak256`
+  syscall (implementation design, "Proof system"). The harness proves each kind with
+  `pqcb_circuits::prove_kind` (the same prover the SDK uses), checks the proof natively, and
+  runs it in LiteSVM 0.18.4. Build: `cargo build-sbf` 3.1.14, platform-tools v1.52 (rustc 1.89),
+  `--arch v0` (the localnet arch). Program size: 928,040 bytes.
+- **Real limits** (1,400,000 CU, `RequestHeapFrame` 256 KiB, LiteSVM's mainnet feature list):
+  **all three circuits fail, out of heap first.** The allocator returns null after 0.84M to
+  1.14M CU ("memory allocation failed, out of memory"). Raising only the CU limit gives the same
+  failure.
+- **Full cost (measurement only).** CU limit raised to 1e9 in LiteSVM. The runtime cannot give a
+  heap frame above 256 KiB (`MAX_HEAP_FRAME_BYTES`, solana-program-runtime 4.3.2; LiteSVM panics
+  with "invalid heap size"). So the bench allocator spills into a writable, program-owned 8 MiB
+  scratch account once the heap is full. Transaction CU from `compute_units_consumed`:
+
+  | Circuit | Proof B | Unmodified `verify` | Peak live memory | Precomputed-degree variant | Peak live (variant) |
+  | --- | --- | --- | --- | --- | --- |
+  | withdraw | 59,996 | 14,817,822 CU | 280,944 B | 9,197,676 CU | 193,808 B |
+  | transfer | 69,126 | 20,414,118 CU | 439,984 B | 11,052,958 CU | 237,504 B |
+  | apply | 72,390 | **fails: "exceeded max BPF to BPF call depth"** | n/a | 15,024,764 CU | 473,824 B |
+
+  Proofs are re-generated with fresh ZK randomness on every run, so sizes and CU vary slightly
+  between runs.
+- **Where the CU goes** (withdraw / transfer; `sol_remaining_compute_units` probes, probe overhead
+  of 106 CU per call subtracted):
+  - postcard deserialization: 0.83M / 0.92M;
+  - `verify` itself: 13.89M / 19.39M, made up of:
+    - symbolic quotient-degree inference: **5.62M / 9.36M**;
+    - Keccak syscalls: 0.13M / 0.16M (1,016 / 1,230 calls);
+    - AIR evaluation at the OOD point: 0.13M / 0.20M;
+    - FRI folding, opening reductions, Merkle bookkeeping and other field arithmetic, by
+      subtraction: **8.01M / 9.66M**.
+
+  The bench allocator's own cost across the whole instruction is 0.49M / 0.65M, spread over the
+  stages above. A comparison build using p3-keccak's pure-Rust Keccak costs 30.3M / 39.0M, so
+  the syscall halves the bill. Apply's AIR evaluation at the OOD point is 0.35M.
+- **Apply blocker.** `verify` re-derives the quotient degree on every call by evaluating the AIR
+  symbolically (`get_log_num_quotient_chunks_for_domain`). That pass recurses over the constraint
+  expression tree, and for apply it goes past SBF's 64-frame call-depth limit (`MAX_CALL_DEPTH`,
+  solana-program-runtime 4.3.2). The degree is a constant of the AIR, not of the proof. The
+  **variant** takes it as an argument instead: `verify_with_log_quotient_chunks`, an additive
+  patch to a vendored p3-uni-stark (bench workspace only). It is computed natively with the same
+  function, and matches the on-chain value (3) where that runs. No proof check is removed. A real
+  verifier would pin it in the verifying key.
+- **Correctness checks on SBF.** Real proofs verify. A flipped proof byte is rejected
+  (`InvalidOpeningArgument(InputError(CapMismatch))`, or a decode error), and so is a changed
+  public value (`InvalidOpeningArgument(InvalidPowWitness(Query))`). This holds for the
+  unmodified verifier (withdraw, transfer) and for the variant (all three).
+- **Build blockers and local patches** (bench workspace only; see
+  `bench/verifier-cu/patches/README.md`):
+  1. `p3-util` uses `<[MaybeUninit]>::assume_init_ref`, which is unstable on the SBF rustc 1.89
+     (E0658). It is replaced by the identical pointer cast. Every installed platform-tools version
+     (v1.52, v1.54) ships rustc 1.89.
+  2. getrandom 0.4 (prover entropy, pulled in by pqcb-circuits) has no Solana backend.
+     `--cfg getrandom_backend="unsupported"` fixes it; the verifier never draws randomness.
+  3. `tracing` callsite statics from p3's `#[instrument]` create writable `.data.*` sections,
+     which the loader rejects. Fixed with `tracing/max_level_off`.
+  4. The default entrypoint heap is 32 KiB, so the bench uses its own allocator over the 256 KiB
+     frame, with state at the start of the heap (SBF has no writable statics).
+
+  The build warns about 4 functions with stack frames over 4 KiB (Poseidon1 constant setup and
+  one `Machine::eval` instance). None of the flagged symbols is in the final binary. A scan of the
+  final binary's disassembly finds no `r10` offset beyond 4,096 in any of its 278 functions.
+- **Conclusion.**
+  - **1-tx is infeasible**: 9.2M to 20.4M CU against 1.4M, and 194 to 474 KB of live memory
+    against 256 KiB.
+  - **2-tx (SPEC §10 fallback 1) is infeasible**: 2 × 1.4M = 2.8M, below the smallest measured
+    total (9.2M).
+  - **Multi-tx** needs at least ⌈total / 1.4M⌉ transactions: 11 / 15 / n.a. unmodified, and
+    7 / 8 / 11 with the precomputed degree (`ceil_total_over_1_4m`). That is a lower bound for a
+    perfectly resumable verifier, which does not exist: `verify` is one call. A split needs a
+    resumable verifier that keeps the transcript and intermediate state in an account. Its
+    overhead and any per-block or per-account CU caps are **not measured**.
+  - So SPEC §10's fallback order lands on fallback 2. The existing label "Verification: off-chain
+    attestation (demo only)" stays.
+- **Unverified / not done.**
+  - SBPF v3 (the devnet arch) was not measured.
+  - The 8.0M / 9.7M FRI and other bucket is not broken down further; that needs probes inside
+    p3-fri.
+  - Size and CU levers are not measured: zero-copy proof parsing, a narrower trace, cheaper field
+    arithmetic.
+  - The probe runs enable the feature-gated `sol_remaining_compute_units`
+    (`remaining_compute_units_syscall_enabled`, not in LiteSVM 0.18.4's mainnet list). The headline
+    runs do not use it.
+
+## D-031 — Streaming on-chain verifier for withdraw (exp/streaming-verifier): go
+
+Prototype and measurement only, on branch `exp/streaming-verifier`. `programs/pqcb`, the
+circuits, the prover, the SDK, the apps and the proof format are unchanged. The kit stays on the
+D-013 attestation path until step 2 wires this in. Numbers: bench/results.json
+`streaming_verifier`, written by `bench/verifier-cu/exp-results/streaming-summary.py` from the
+measurement files under `bench/verifier-cu/exp-results/`.
+
+- **Deviation.** SPEC §10's fallbacks are 1 transaction, then 2 transactions, then off-chain
+  attestation. D-030 showed 1 and 2 are infeasible. This adds a third route that SPEC does not
+  list: the full `p3_uni_stark::verify` checks split into units, run by the proof-upload
+  transactions themselves, with state in a verification-session account (a ProofBuffer, D-012,
+  plus verifier state). No attestor.
+- **Method.** `bench/verifier-cu/streaming` (program, SBPF v3, platform-tools v1.54) and
+  `bench/verifier-cu/stream-harness` (LiteSVM 0.18.4, devnet feature set from a read-only
+  snapshot at slot 534067563, v1 transactions with 1.4M CU and a 256 KiB heap in the message
+  config). D-011 `DEFAULT_PARAMS`. The units reproduce `verify` (transcript, quotient and
+  constraint check, per-batch reduced openings and Merkle checks, FRI folding and final-poly
+  check, commit-phase Merkle checks), plus keccak(proof) = the hash declared at Init. Public
+  values are the 36 the program builds in `withdraw.rs`. The degree is pinned
+  (`withdraw_log_quotient_chunks`), checked against the symbolic derivation for degree_bits
+  0..=27.
+- **Result: go** on every criterion of the step-1 brief:
+  - max 1,246,847 CU per transaction (margin 153,153 to 1.4M);
+  - max heap peak 113,232 B (limit 262,144);
+  - max transaction 4,096 B (v1);
+  - program 703,800 B.
+- **Transactions.**
+  - 16 transactions to upload and fully verify a withdraw proof: Init carries chunk 0, then
+    15 chunk transactions, no extra crank. Verification finishes in the last chunk
+    transaction. 10 of 10 proofs, 57,659–60,156 B.
+  - The client must order the chunks: head and tail first, Merkle-proof bytes last.
+    `testkit::plan_order` simulates the deterministic scheduler to pick the order.
+  - Naive orders need 1–5 cranks: 18–22 transactions in total.
+  - The withdraw instruction itself is step 2. If it needs its own transaction, a withdraw
+    costs 17 transactions, against 18 today with attestation (`e2e_devnet_v1`). That figure is
+    an **estimate** until step 2 measures the withdraw instruction.
+- **Equivalence.** The verdicts match the reference in every run:
+  - native differential: 4,904 cases over 10 proofs, 0 mismatches. Cases cover flips in every
+    proof field, wrong public values, truncation, extension, chunk orders and missing chunks;
+  - SBF differential in LiteSVM: 310 cases, 0 mismatches, with the same rejecting unit and code
+    as native;
+  - unpatched crates.io p3 re-check of the native corpus: 4,824 cases, 0 mismatches.
+- **State machine.** 8 LiteSVM tests cover:
+  - authority-only access;
+  - one-shot Init;
+  - write-once grid chunks;
+  - no Verified while a chunk is missing;
+  - Consume bound to kind and public values, single use;
+  - Close refund for abandoned and rejected sessions;
+  - the hash binding;
+  - binding to the public inputs.
+- **Local validator.** The kit's Agave 3.1.14 test validator does not load the v3 build
+  ("Program is not deployed"). It also rejects v1 transactions: the RPC fails to deserialize
+  them. The same source built as SBPF v0 verified end to end there: 62–63 legacy 1,232-byte
+  transactions, 0 cranks, max 1,091,873 CU from transaction metadata, median confirmation
+  2.1 s.
+- **Plonky3 patches.** One new patch, in the bench workspace only: in p3-uni-stark,
+  `process_preprocessed_trace`, `OpeningClaims` and `prepare_opening_claims` become `pub`. It
+  changes visibility only. The D-030 patches are unchanged.
+- **Unverified.** These need a devnet run in step 2:
+  - a 4,096-byte v1 transaction with 1.4M CU and a 256 KiB heap on devnet;
+  - devnet validators' CU, which may differ from LiteSVM;
+  - per-account and per-block CU caps under load.
+
+  Also not done:
+  - blowup 128;
+  - the transfer and apply circuits.

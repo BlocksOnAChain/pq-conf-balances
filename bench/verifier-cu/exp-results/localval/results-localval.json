@@ -1,0 +1,1476 @@
+{
+  "what": "streaming verifier on a local solana-test-validator (127.0.0.1:8899), legacy 1,232-byte transactions (validator has no v1), .so loaded at genesis (--bpf-program), see program_so, CU from getTransaction meta, latency = sendTransaction to confirmed",
+  "validator_version": {
+    "feature-set": 534737035,
+    "solana-core": "3.1.14"
+  },
+  "program_so": "target/deploy-sv-v0/pqcb_stream_verifier.so (SBPF v0, tools v1.54; the 3.1.14 validator does not load the v3 build)",
+  "budget": 1380000,
+  "qpf": 6,
+  "v1_attempt": {
+    "bytes": 228,
+    "rpc_answer": {
+      "jsonrpc": "2.0",
+      "error": {
+        "code": -32602,
+        "message": "failed to deserialize solana_transaction::versioned::VersionedTransaction: io error: failed to fill whole buffer"
+      },
+      "id": 1
+    }
+  },
+  "runs": [
+    {
+      "proof": 0,
+      "proof_bytes": 59195,
+      "chunk": 970,
+      "txs": 63,
+      "cranks": 0,
+      "planned_cranks": 0,
+      "final_status": "Verified",
+      "max_cu": 1091531,
+      "max_tx_bytes": 1232,
+      "total_wall_ms": 131629,
+      "latency_ms_median": 2074,
+      "latency_ms_max": 2490,
+      "per_tx": [
+        {
+          "label": "init",
+          "sig": "HbnFLwmrDLBxAwop7N29aHBY7TGLmrZcPeKoKge3DYDh2YrdwsKxREwDfUzC6rJ3xEmytEbyDBzTaV1LL4y3aLc",
+          "ok": true,
+          "cu": 4047,
+          "bytes": 652,
+          "latency_ms": 1960
+        },
+        {
+          "label": "chunk0",
+          "sig": "2wDra2u7ETvmxBwqbYzu1HSNS8wTAxDHjVoay12KeJJ4JcbT51dqSsKtpYUnYR1xQiDgjeZ6hNWj533S6e8zD78E",
+          "ok": true,
+          "cu": 8431,
+          "bytes": 1232,
+          "latency_ms": 2030,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk1",
+          "sig": "5RKTB9pDCKifnaiMiUMZPh6bmDTLXRy4kkxHejjDTPvz8SBnwDDFj3qtaPhVRy4h3u9qW9S3SyKHNkiXXSXJVZ1R",
+          "ok": true,
+          "cu": 8459,
+          "bytes": 1232,
+          "latency_ms": 1893,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk2",
+          "sig": "gi64YUqzCHoDvQaoPxR5xa34raG8Q9KSeBGWEreJzEF4VcmLHYpZ8JFjf7UbWXZA8Nbf3nNiSCrXageGJVHy2gM",
+          "ok": true,
+          "cu": 8487,
+          "bytes": 1232,
+          "latency_ms": 2104,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk3",
+          "sig": "3VX7M7U1h24uUPDMTwA8j5EPpqh3vWj69biMvYLquufiZKWfVgaUMxZpzptS8d1AHYWQ6iJVYiBmgEMJYB2zf3jT",
+          "ok": true,
+          "cu": 8511,
+          "bytes": 1232,
+          "latency_ms": 1900,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk4",
+          "sig": "42KfEeqhzqiTCEJpdCM4XqwHUktoEQzVRfYYU257XkWuARRqVto8w1yHB4KXeBwCRzmRwVh4vf8vSfy1JruTD2r6",
+          "ok": true,
+          "cu": 8578,
+          "bytes": 1232,
+          "latency_ms": 1871,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk60",
+          "sig": "2bMruQP8cZeBCkvwHFtxpzSsBZU3wHnpueN4KDt3UDjRPDtuLosrUDchJT3EEYJmguyN1FC8UoBWUatipmyqhk28",
+          "ok": true,
+          "cu": 8588,
+          "bytes": 1232,
+          "latency_ms": 1997,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk61",
+          "sig": "4UFWN6HDxhECgq4ugtH2NUjuNuqfUCEmRYAMN247uDuawsq7YJno4Pmgkt86KmB226tKftwroKFQi3NJPWeY9vm8",
+          "ok": true,
+          "cu": 1091531,
+          "bytes": 286,
+          "latency_ms": 2055,
+          "units": [
+            "T"
+          ],
+          "heap_peak": 90432,
+          "err": null
+        },
+        {
+          "label": "chunk5",
+          "sig": "5yiJyQGXrashs5pUMQeKQj8sSQzDtLcyVQDs8E9bEvW2GQn6E521h8qqhjqXTFFx86jS7nVU1E5QNG9qCkgSg5Pt",
+          "ok": true,
+          "cu": 864377,
+          "bytes": 1232,
+          "latency_ms": 2025,
+          "units": [
+            "C",
+            "R0"
+          ],
+          "heap_peak": 45392,
+          "err": null
+        },
+        {
+          "label": "chunk11",
+          "sig": "2XsxaVYbAyHBh77dj4EDU9rsF8p2AccB11UtTp589xJk4KfkiaPc4m9BWsiVWDNkwMiLGsF3FDPJAeBJZF9Ldp5z",
+          "ok": true,
+          "cu": 7907,
+          "bytes": 1232,
+          "latency_ms": 2179,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk12",
+          "sig": "33LfFxZXGoNSP9j3iHp6tu4CnQhg1yoZTkq56BYCJhQ8KvHPFXQSZGACEnFFqSukfVX8XAhpiM9jroctYFzqrVX9",
+          "ok": true,
+          "cu": 7921,
+          "bytes": 1232,
+          "latency_ms": 1688,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk13",
+          "sig": "4s3ZHwUdZn4tKwsD3KHmYSvcyouC9F2Nd9KhNwis5Q4wkgSJf8Q9F2sTUherd6ycawKRsH2EGaXyJgpmphxkCd42",
+          "ok": true,
+          "cu": 7935,
+          "bytes": 1232,
+          "latency_ms": 1871,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk14",
+          "sig": "PPYctWfSn2Lzm8qNNqoqAEKLPAnQG4oQMYRMVWdZiAscCovnCeJWFEKyonbDFmrYEqXjJgRBNweWBCMgSk6iwmd",
+          "ok": true,
+          "cu": 7949,
+          "bytes": 1232,
+          "latency_ms": 2181,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk15",
+          "sig": "4SH4FXbhdGc3HGhpnF9MKiz8PyRST3pP9j6GhiZV8qk257t7ALRb2dcU15pFEi6L9nJ2j8nDgtU73pg8oTzPr33i",
+          "ok": true,
+          "cu": 7963,
+          "bytes": 1232,
+          "latency_ms": 2392,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk16",
+          "sig": "VLzxTMX8UG7JgQoA7f7BiSnao5acxvZY8vWdUtUQSnVVJ5KGWmPcjKY3vuKvkKwEoKHX5UWufLPDnE9tj9f6rJZ",
+          "ok": true,
+          "cu": 7973,
+          "bytes": 1232,
+          "latency_ms": 2102,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk17",
+          "sig": "3q3GUKUAJHep5VVeSrvUa3Mn6Fc6SvbZP32bWXn8Qqt4sVLoC24678nomF1WJ3q5c4iicgv1NKSRB7PB4v1dXViV",
+          "ok": true,
+          "cu": 493415,
+          "bytes": 1232,
+          "latency_ms": 2143,
+          "units": [
+            "R1"
+          ],
+          "heap_peak": 25952,
+          "err": null
+        },
+        {
+          "label": "chunk24",
+          "sig": "41y96soiUnCM7CTDsgztsQkNSB5Y8dUipjP6FqotC8UUwzfkuR1nWkGDiyV5wFiGPGqKjzsAMcpZYeotJ2Pc1AJz",
+          "ok": true,
+          "cu": 7681,
+          "bytes": 1232,
+          "latency_ms": 2013,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk25",
+          "sig": "2YoYVAUGZS4oUQJ4vFd9Dtec8xzh4etHP3zTGi76ka8WgkbcfwAcijLfPnBrp1z4pkF3q2ExAJUcZLhEfSRxeNaT",
+          "ok": true,
+          "cu": 7695,
+          "bytes": 1232,
+          "latency_ms": 2228,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk26",
+          "sig": "XDYD1j6rYkPwgsNv38fcGk5k5fgdcaEEgSaJMecCYhB7ASPHMUqvBJJaAce3WmqV1Kbes35TQCq4V5Lb9CZWKPb",
+          "ok": true,
+          "cu": 7709,
+          "bytes": 1232,
+          "latency_ms": 2020,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk27",
+          "sig": "oUevYZWf6iVixdYNitsBqWqJXYi9B96BPDjPdyxHYgpsSRhmQktaXUFwq3qn8gAatTLaNtPxQTonAfivmJKWRq3",
+          "ok": true,
+          "cu": 7723,
+          "bytes": 1232,
+          "latency_ms": 2079,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk28",
+          "sig": "5bg84yQba3mYWKXVD2sY2bvKoEJJ5uKCdisrf5ompjGmQV8vYEsyKVRPvcUq9mCjvWDit7oNsk1CZXfQ9XPQaQz6",
+          "ok": true,
+          "cu": 7737,
+          "bytes": 1232,
+          "latency_ms": 1799,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk29",
+          "sig": "2NLsvw3R4r6pisFmQZzQvHWV2n4bRF7pHoBxww8MegVAGG7dwCzVbNenAp7aocbNwvfeaoriPVosCxD1dvxCsmtc",
+          "ok": true,
+          "cu": 7751,
+          "bytes": 1232,
+          "latency_ms": 2007,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk30",
+          "sig": "4936qadJBc1dgCXrYMGvR225RGC5EdaEb4obR4J2BXEGaAtpAeMUBgxV9ksbuani8kZwhQtQjJud6pCWs5roSE4U",
+          "ok": true,
+          "cu": 7765,
+          "bytes": 1232,
+          "latency_ms": 1931,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk31",
+          "sig": "4HrMdJZ6ifUjYSAEixT2drtXmCZrvSGY1jDY8b3WHwoL6rScLWA869brMdTaUppH4fstg86RGF9Z4mNNjKm7EuwF",
+          "ok": true,
+          "cu": 7779,
+          "bytes": 1232,
+          "latency_ms": 1831,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk32",
+          "sig": "2E7sj2ERaxpwdbaLHi3pJMNRpuZCc6ZdzdUuU9gTxa7zhAuxTZHZcoYGvVkZjFcpeN3Ys5zUuyNsPFDu3TAkYp8u",
+          "ok": true,
+          "cu": 7793,
+          "bytes": 1232,
+          "latency_ms": 2244,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk33",
+          "sig": "373LNm1vCNMYaXfkn1vTDHKY5ybYy9JG2DTWMNmEmnNRTtxSxqZQV4ytoon7xWi4bX5iZGxutGsj8yPTD8xJW682",
+          "ok": true,
+          "cu": 7807,
+          "bytes": 1232,
+          "latency_ms": 2262,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk34",
+          "sig": "4i5ojdHB8JFwLsbpgqRNcRNdsuVu7K4fwHDkvdCwgyddd3qBsNZUxPqUHAJRhYKX9iBLN9nmT3j2Rqvrx1EJEDaY",
+          "ok": true,
+          "cu": 7821,
+          "bytes": 1232,
+          "latency_ms": 2191,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk35",
+          "sig": "9SbD21LRPk8Zrj23EPr7RYGhAj2rpePiaAUEZUTdReEEX4Ve3PkoN4F8Xuuev7sj3LV4xdHfh5uZgKXYHSp4GQj",
+          "ok": true,
+          "cu": 7831,
+          "bytes": 1232,
+          "latency_ms": 2055,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk36",
+          "sig": "4LBpW9J4s1iBWoHpywXe8PbdUXbD4aci9b5vNMbbXuX5DfVEx5xHs9UWgScsJgcazCRqnvy2PSYjoxVs6RTPvn6j",
+          "ok": true,
+          "cu": 660714,
+          "bytes": 1232,
+          "latency_ms": 2345,
+          "units": [
+            "R2"
+          ],
+          "heap_peak": 44448,
+          "err": null
+        },
+        {
+          "label": "chunk48",
+          "sig": "3oVuShXgKAR8ptYNwu1YEjbGeiDZ17zUq7sYFuruDj3cueZDJkZ2cGse3hPcPV3b3Ee6WsS7VKZPH7pAnhtyDP67",
+          "ok": true,
+          "cu": 7825,
+          "bytes": 1232,
+          "latency_ms": 2159,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk49",
+          "sig": "jP23WBtph3iJdf1Xci57HZb3mGveJCLPREaYznsy5AhyXKZFhERwBv3piUV384QVkVMAM2yYZc5esVWc39arCu3",
+          "ok": true,
+          "cu": 7881,
+          "bytes": 1232,
+          "latency_ms": 1941,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk50",
+          "sig": "8t4GSjhV1gKAkSNxcccDDZU98yeNCsAaN7LAQrWS5dLYko1h34NFEuseEZGg9ezYR2tAxLYXtjhgd2z1v1h1x7r",
+          "ok": true,
+          "cu": 7921,
+          "bytes": 1232,
+          "latency_ms": 2292,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk51",
+          "sig": "9cS1kEJrY4dREwCM2EXwtyfESYo1HktVbLZZ6d6b9eRQcEzznuZ7oFW8qES9SBttC6gScLYUAGoVh5PiCriR5ZA",
+          "ok": true,
+          "cu": 8153,
+          "bytes": 1232,
+          "latency_ms": 1942,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk55",
+          "sig": "3n3wG7U6j5Z7qrEixp8dSvabL9J9sNG6eWNiASJ6i3whnovDpWaMH4b7odAsCLwkdihm2kbxL2eVYU7fzn9GAJGZ",
+          "ok": true,
+          "cu": 8209,
+          "bytes": 1232,
+          "latency_ms": 2226,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk56",
+          "sig": "3jvDp3JhvcAK9EXXZ4AK3s1i5mQ2bfSaAUMM9pTsZjqYYs9DFEEkMjE5r1ijF9aX5LgopvWQrERSyNz9nXaDZohT",
+          "ok": true,
+          "cu": 8265,
+          "bytes": 1232,
+          "latency_ms": 2103,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk57",
+          "sig": "2a86DDXdTVGrFJQWXzAhmjsK6HjUcvdSh8NZxCaSDDHDc5hTZTL2rwbJ56DoNossPJ4HXv5CJuc1SPZ79XoaHYDi",
+          "ok": true,
+          "cu": 8305,
+          "bytes": 1232,
+          "latency_ms": 2343,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk58",
+          "sig": "56gsqYa3kvHfoZEWb62Soa25jopAErh3oKSrzhXnyrDgMjuLiaBMQYc7m7WXUvMMZYvucqesycgqxCbG6huGKAY2",
+          "ok": true,
+          "cu": 1034921,
+          "bytes": 1232,
+          "latency_ms": 2339,
+          "units": [
+            "F0",
+            "F1",
+            "F2"
+          ],
+          "heap_peak": 17616,
+          "err": null
+        },
+        {
+          "label": "chunk6",
+          "sig": "3yTbkvWadyFTKoR29hceR8BufDQXp9GQj7NYxNJuHRBC2PmnB1eyew6Aquu4gfkTwUFvKX479BQsqozaBdJGAbdY",
+          "ok": true,
+          "cu": 301999,
+          "bytes": 1232,
+          "latency_ms": 2114,
+          "units": [
+            "F3"
+          ],
+          "heap_peak": 17616,
+          "err": null
+        },
+        {
+          "label": "chunk7",
+          "sig": "63c5pL67ttkQeKFUABswWKFDAG4PtkLWK3FQWpBtL6vgoZM9N63qqe1Wwdmf6Saxn6tEnr3RWFLK44nStdN5JqE",
+          "ok": true,
+          "cu": 6153,
+          "bytes": 1232,
+          "latency_ms": 2363,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk8",
+          "sig": "2vivdXWE1W4D3D7gmjEirDyZE31Q86F6Y6eDsQ1z7TYQLPuLVzP4Gfu3egUP8LBhngrzgis6GB5mJruxo1p3mAsN",
+          "ok": true,
+          "cu": 6181,
+          "bytes": 1232,
+          "latency_ms": 1927,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk9",
+          "sig": "6KBduhURZ7zdebWwXTBARQ51PV4nXkhSoqK6ExNhPSf9mVzBN7JjZc1PUexFzcmiihSuJbEX9Q14f1Bb8o3ZYmE",
+          "ok": true,
+          "cu": 6209,
+          "bytes": 1232,
+          "latency_ms": 2018,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk10",
+          "sig": "4CGHeqbD8AKjaZfkHY7ze2JgrQNFZvo3KVDneArkkfCxGWj951TX6AczWB1a3rh4mMnZ8fbcAcTxsE2nwjoJEK68",
+          "ok": true,
+          "cu": 327863,
+          "bytes": 1232,
+          "latency_ms": 1849,
+          "units": [
+            "M0"
+          ],
+          "heap_peak": 38768,
+          "err": null
+        },
+        {
+          "label": "chunk18",
+          "sig": "4hVETL2dVv49f2amHtnLxbB3Y6QXa5MVWVf76DN1XMDQpfehT9aLAVVr98i3mBpCmJhi3EfiuVLzMyNtPd3z1m5T",
+          "ok": true,
+          "cu": 5940,
+          "bytes": 1232,
+          "latency_ms": 2161,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk19",
+          "sig": "66gsoDpAjFqGFBX4c9s81y5uUTspBd6NhE5xMLaB8CwPg3VcCH4fMaVrS65TnYTzDAkmDas58d2GWeGz5hV5Fo8C",
+          "ok": true,
+          "cu": 5968,
+          "bytes": 1232,
+          "latency_ms": 1991,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk20",
+          "sig": "5NU6vSob6uchsoqWAyxYECkmGkf9b4aeeQDpv6g6bHuyozK2qyB2WgzT2RyFj3noYvx3bd8H439hcMHRD42gHXGa",
+          "ok": true,
+          "cu": 5996,
+          "bytes": 1232,
+          "latency_ms": 2300,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk21",
+          "sig": "4F6pY5vcPnBip6fr4j65n7suLVtFJA5sdLZn5MWtLRniHCfNMu8nkaDkp6jGEKk9QWstm3qtzewrqquTD2J6NYvk",
+          "ok": true,
+          "cu": 6024,
+          "bytes": 1232,
+          "latency_ms": 2343,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk22",
+          "sig": "5pG9EXCHUKPDLMkYwvWtGW8jQPA7AexUs4WSk9RwzAz9MAeJ7kso1r2p9kB9Y5U9wfadiUHMV4TfMyq19uCajJEr",
+          "ok": true,
+          "cu": 6052,
+          "bytes": 1232,
+          "latency_ms": 2226,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk23",
+          "sig": "3aGacHwJ8jW2cDyUNzizqki1aHe4Y9P4JKzb1y5hMcG2wCn2ivSiEdkHfEdPhNsu8jB74EHKo54zikShGKmmr9zM",
+          "ok": true,
+          "cu": 403676,
+          "bytes": 1232,
+          "latency_ms": 1954,
+          "units": [
+            "M1"
+          ],
+          "heap_peak": 47920,
+          "err": null
+        },
+        {
+          "label": "chunk37",
+          "sig": "59RWTp4JZPk9WUU6UYsNHz7aNYTzGZxARFdKRB5jvTqhznPgNT4SVzaQBJSCF2oixozHE9HLBj62o8oi18P7jnAx",
+          "ok": true,
+          "cu": 5853,
+          "bytes": 1232,
+          "latency_ms": 1792,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk38",
+          "sig": "2trGBXNnzdNKYoBSVXmFcJRAFuWbXAVvy7m99uLvx5uAst55VN2JBugZvRTRpH9KZET8hudDscUbmch88VRt4EcV",
+          "ok": true,
+          "cu": 5881,
+          "bytes": 1232,
+          "latency_ms": 2171,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk39",
+          "sig": "ANMgZG1hmrTzfF6g6mCS2mjr3uVyQcFLzGP195ERbBHAjc5dYpiVEMo9UDDHwsTb674a3VJCXQ2Ah6J5XcJ4Mrp",
+          "ok": true,
+          "cu": 5909,
+          "bytes": 1232,
+          "latency_ms": 2180,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk40",
+          "sig": "238aTiJTFJNeYfwqYyqGFTxvWsfrxiEnemyQH6oP4pD8VAh3xT8SwhMp5LujcDP3VBQ4MbvSUL3cEZB2FAjw3tje",
+          "ok": true,
+          "cu": 5937,
+          "bytes": 1232,
+          "latency_ms": 2022,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk41",
+          "sig": "4V2tyVQ8jevWCmUDAm9AqVsEckwE1m8S2mWdt9edDZhpAMENmDyasPsmcBptLAa7eNZC1SkX4ymGtdDnYEVXo5d7",
+          "ok": true,
+          "cu": 5965,
+          "bytes": 1232,
+          "latency_ms": 2259,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk42",
+          "sig": "2TcPBvLgHaTtyQSB4UwiUrgcUA1DXWRobjB5HRrec3qm4UDTpWHhURdWgS3iXneQKDSF6m4WUqF928jBh6Arj4M",
+          "ok": true,
+          "cu": 5993,
+          "bytes": 1232,
+          "latency_ms": 2001,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk43",
+          "sig": "4a7ZFYy9MbpqdxUxwNDXveF9NvpQ5JYqCMxmcznAbhBDb65wPj8ofRNPsx3tLKZAaG1NWYnKHLaK5kyvSCT4ncQp",
+          "ok": true,
+          "cu": 6021,
+          "bytes": 1232,
+          "latency_ms": 1933,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk44",
+          "sig": "4yh2pvDiuKxtXaqSCJ5DSSZ51r7n6T1qCDUaTv4tJPGftQcjMcrkwLgbYWXvhXc1UonAkCXgEkJSyN2ruvtWjBmh",
+          "ok": true,
+          "cu": 6049,
+          "bytes": 1232,
+          "latency_ms": 2336,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk45",
+          "sig": "5GDecYKGtAcMaXHAJTiJLhT1zzmkuAkFFc8M3F6uisSSvR6Yuvq1RMwdJjLrsWMiAB1EffXBTLpLzMVwLWU5Ppzw",
+          "ok": true,
+          "cu": 6077,
+          "bytes": 1232,
+          "latency_ms": 2164,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk46",
+          "sig": "51Z6jjVMXTat6bELJBiQACkAHyC1DUjuCLYHRmed7WdRi3DhQuSA67wSDEAAddoefJVT3HC6BsEpWrN3QC4fzFRx",
+          "ok": true,
+          "cu": 6105,
+          "bytes": 1232,
+          "latency_ms": 1987,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk47",
+          "sig": "WS9bKPdYEcjFYhiDdiQABhQE6SwxX7udw7PtpDKCiSHtgxYDxBLd3UM6EEx1qG31DvrzeQ27AfMAS8aJcispeLv",
+          "ok": true,
+          "cu": 773522,
+          "bytes": 1232,
+          "latency_ms": 1936,
+          "units": [
+            "M2"
+          ],
+          "heap_peak": 108928,
+          "err": null
+        },
+        {
+          "label": "chunk52",
+          "sig": "2zbHpVUWy9F2SfP5mpmfF4qGpW857VfkkGSEiWjUYrX15cWgBKbBtJ8hPVfZK1J9yisz6iJARSgrajfcNvcBFcCm",
+          "ok": true,
+          "cu": 5770,
+          "bytes": 1232,
+          "latency_ms": 2490,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk53",
+          "sig": "4UbXuC1zriw1T7QbuV6dHyUpzfuXdNqEcpyPFnM7Jy1CQUqa6To6GEUc1ZxNmRm3A9JHfHci1BxKptf7YUgpJ5hh",
+          "ok": true,
+          "cu": 5798,
+          "bytes": 1232,
+          "latency_ms": 2089,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk54",
+          "sig": "2E85uktTjLPtoYsE87m2ikrEDJ1VgLm6awxVF1Mt7KgAEM8NF93zGPUU6yMjwYobDm2oYcVDacDqu3HdcYDJ75Mt",
+          "ok": true,
+          "cu": 334501,
+          "bytes": 1232,
+          "latency_ms": 2074,
+          "units": [
+            "P0"
+          ],
+          "heap_peak": 47952,
+          "err": null
+        },
+        {
+          "label": "chunk59",
+          "sig": "3gcPEfbPREq9GWNziipsCvrG8nX4f9PJMSHH9Gaf5Q7coHaS5GtbiM4HeJZPjmFdcm6pykjEFTWQFydrAjdGR4o3",
+          "ok": true,
+          "cu": 306473,
+          "bytes": 1232,
+          "latency_ms": 2032,
+          "units": [
+            "P1",
+            "H"
+          ],
+          "heap_peak": 43280,
+          "err": null
+        }
+      ]
+    },
+    {
+      "proof": 1,
+      "proof_bytes": 58459,
+      "chunk": 970,
+      "txs": 62,
+      "cranks": 0,
+      "planned_cranks": 0,
+      "final_status": "Verified",
+      "max_cu": 1091873,
+      "max_tx_bytes": 1232,
+      "total_wall_ms": 134488,
+      "latency_ms_median": 2133,
+      "latency_ms_max": 2983,
+      "per_tx": [
+        {
+          "label": "init",
+          "sig": "5ZYTnAw6G9fvHHd495bQ2bMJKL73HLujVhXiWGVMd3Un9QJf4H2yUQwcMg1tYhrWfq4posfKu5nXPkpQAYdoMF2F",
+          "ok": true,
+          "cu": 4047,
+          "bytes": 652,
+          "latency_ms": 2086
+        },
+        {
+          "label": "chunk0",
+          "sig": "5kJ2ZYoYs78Sdcm1SCmWJX3aQ4LT5th7LzRTe9Z7jrBgP6tY48nEnymTwjRALKQdpdzMm7nkt4orsbB7k8nEMxmB",
+          "ok": true,
+          "cu": 8431,
+          "bytes": 1232,
+          "latency_ms": 2272,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk1",
+          "sig": "5Wf4vJTs1ATJ4KpT5TUJVBszy3RuFkftP4dcs31Vp54fos4JeRsc3buBmRquSeywgn4H5wg4Fq5qufkoXkq3iYVF",
+          "ok": true,
+          "cu": 8459,
+          "bytes": 1232,
+          "latency_ms": 1932,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk2",
+          "sig": "4DW7DACdKvM4oQtbHpsWtyrxSwtEjKs9fkgdnekqJJ6TrnZhPkCwb7ZcoYE6uwGf79aCR3M6a5uxkgnbWu9MLnzQ",
+          "ok": true,
+          "cu": 8487,
+          "bytes": 1232,
+          "latency_ms": 1875,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk3",
+          "sig": "4PKaGzChrPqtezXpXpL7F6TgYETXZrwKB7ywoVe6cPXk1JVh1UF3Qbk1H951Q5TH6wGLrJYaFsMStCpZLKRJakk1",
+          "ok": true,
+          "cu": 8511,
+          "bytes": 1232,
+          "latency_ms": 2150,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk4",
+          "sig": "5VGBn8oAmr5Xia2uYkki9SZdrTYKR24KLjWxBjhHih6b4vr9YwgWNW6GJEx7rG3npghDkfBADfBugmv4w6RzFS7m",
+          "ok": true,
+          "cu": 8574,
+          "bytes": 1232,
+          "latency_ms": 1717,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk60",
+          "sig": "4z8uHnvwXzFvLLu9ciDZVmKMeGF2wNjxwtTgxdYx5ivchRC4wd9ZcrKFNjYy6smAeYGYeLMjYh5ukQQ7oz423Xna",
+          "ok": true,
+          "cu": 1091873,
+          "bytes": 521,
+          "latency_ms": 1996,
+          "units": [
+            "T"
+          ],
+          "heap_peak": 90432,
+          "err": null
+        },
+        {
+          "label": "chunk5",
+          "sig": "4kp8ay3h5ZmWVF2KoDyV3J2EuwNp4MiV4Bp29EKBpiyrT1QwdEUrzoj2tuYJd7jQbbeyPUaTcDpLwD8KCfvqK6LK",
+          "ok": true,
+          "cu": 864092,
+          "bytes": 1232,
+          "latency_ms": 2304,
+          "units": [
+            "C",
+            "R0"
+          ],
+          "heap_peak": 45392,
+          "err": null
+        },
+        {
+          "label": "chunk11",
+          "sig": "3YDa7AxPkX31LjfdWoxUvRkkT1dq86MkR7G41Rn7rWNKpj3Ykg5bbNP8Th9ihhpHFLzCcEe53n14AJqBkLFdTTh6",
+          "ok": true,
+          "cu": 7907,
+          "bytes": 1232,
+          "latency_ms": 1802,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk12",
+          "sig": "4FAt5q9Ep4GbuFiQrWxCtLso9qvgVguQgi2cJe42ZUTx1D8AdWpkgv9roEmjFazoc6wh2WpZgrZLVmYfUWBGQdG7",
+          "ok": true,
+          "cu": 7921,
+          "bytes": 1232,
+          "latency_ms": 2063,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk13",
+          "sig": "5nfsSHsV2WHnNc7RC6NDuujAgaMeUpHs64N9mQ3T2eSSAUsH4UtF7V67ZuMMLiDgv4jeRLyUfeSVNuU1Dm3Ug7hY",
+          "ok": true,
+          "cu": 7935,
+          "bytes": 1232,
+          "latency_ms": 2240,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk14",
+          "sig": "25qix3aR47Qi8DojFkgvQdAWiBGnKyXPzzXHFJT1QUBWCB9UcHXvQ7cjAYreTcER1Bn4Ynd1Z2xfzTPjJYpDcrKz",
+          "ok": true,
+          "cu": 7949,
+          "bytes": 1232,
+          "latency_ms": 1705,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk15",
+          "sig": "5oSx3LNxMfBcJAT6FxkJVfhdWRKonbJpXeJJRfbMhPXAAxU4twCF8AEUzqCmF9odrRFkVY8Ke4KHVVreUnLyWNwt",
+          "ok": true,
+          "cu": 7963,
+          "bytes": 1232,
+          "latency_ms": 1951,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk16",
+          "sig": "33VYD1NyK7nDDWjC8rP6jX1W3K7FMRR1zgwhgYm3zShaHmxULRwg1Tm6FF12aotxWumXWkdBs1bnNfWKsjFzSfum",
+          "ok": true,
+          "cu": 7973,
+          "bytes": 1232,
+          "latency_ms": 2058,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk17",
+          "sig": "2x8PSr4uAV6PbfGjVdYu1RSCQjwdyL4F6wxW4L73sUMfYoFCADzbWYhWdxzdYCFgG7VYevjEZPa67C79aZzzVMmw",
+          "ok": true,
+          "cu": 493310,
+          "bytes": 1232,
+          "latency_ms": 1863,
+          "units": [
+            "R1"
+          ],
+          "heap_peak": 25952,
+          "err": null
+        },
+        {
+          "label": "chunk23",
+          "sig": "22NwR28n5Uhws7mJV5Gdx45MVk7Wo98xNNoSTx8CwfKg1r3nHYa8BjMakHQE89i3bvGpJjDVnsuFVhgK9DVAmLsY",
+          "ok": true,
+          "cu": 7681,
+          "bytes": 1232,
+          "latency_ms": 2300,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk24",
+          "sig": "UjnyA5YaQ8tYD2vde2739iBWYiKtbawN68qX17R2PQt8ruqCELHZmhQnWAH1XVaHKgZASQwQuZ89SqBFopmLfTy",
+          "ok": true,
+          "cu": 7695,
+          "bytes": 1232,
+          "latency_ms": 1868,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk25",
+          "sig": "WuGJRGQBq2xJHCGEdcrTJyjFqKEinfkDUMgXCcqJghzYhbQLyHsa71aCimdw3fgAJXUZ3byFd63MiJ2qycqjv5v",
+          "ok": true,
+          "cu": 7709,
+          "bytes": 1232,
+          "latency_ms": 2323,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk26",
+          "sig": "3BQPpEBZYAJV2CZEMna1D2MJ9wUZwibQDMG5SneL75cmMnS7nJ87FANtRRggz5NNkGws4wYG4mW3bJ4G3QxnTBfA",
+          "ok": true,
+          "cu": 7723,
+          "bytes": 1232,
+          "latency_ms": 2006,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk27",
+          "sig": "2ctELNTsSxXchJSdwzhVzTwjh3J7DYdyUpAvXMNnoXvhsAHxh3ru3miBnbQtNoFoME21GPws9AznftH8P4K9FbCP",
+          "ok": true,
+          "cu": 7737,
+          "bytes": 1232,
+          "latency_ms": 2070,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk28",
+          "sig": "3G3dw5ef1khuJeCRBDZrP386BdGg9iiqeSi7jcrqYbHG12VfZajeGqLnpArKniqkBztdtr9QthYFNbAtxD5wpZyb",
+          "ok": true,
+          "cu": 7751,
+          "bytes": 1232,
+          "latency_ms": 2198,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk29",
+          "sig": "u1i1BSMfLCRd5rYN2JTgdSTAfSW6bRgMf3m5g5fAv7PJNpjHR2rLrZkLVwDhmuYjtbuhbtDcz723FiunEVsrdc3",
+          "ok": true,
+          "cu": 7765,
+          "bytes": 1232,
+          "latency_ms": 2133,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk30",
+          "sig": "51N8tFhv9JUiRbnACNJsSqif5uoxwCe1ymh8gquvuqzimXHHJi6jkyyd8u7vAUTkwUo1Z7KZWQYP5AZUAGNuSgJk",
+          "ok": true,
+          "cu": 7779,
+          "bytes": 1232,
+          "latency_ms": 2132,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk31",
+          "sig": "2Nv8xr45GhcJNNQzydkbWD3d5iZKyeqypsLc6LFSoMpJfSCutbfKNGHX2TkdLtrTe5TvMBQ9BNpHR4hTMhw8M9eu",
+          "ok": true,
+          "cu": 7793,
+          "bytes": 1232,
+          "latency_ms": 2253,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk32",
+          "sig": "2VV7oaBA5xu35Ljgqk6gsXZzkzV11D1KaNK5md9EPEwv4uJiQaZoCHxurWmoiGnCzyyFMSiFcrbmfv9tofy84LJR",
+          "ok": true,
+          "cu": 7807,
+          "bytes": 1232,
+          "latency_ms": 2076,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk33",
+          "sig": "34J5fxyPQ4WzpUjGpLsUumArGKf8aWvTU8nVSycyZYrdPC7kpWWbzndU2b2PeSvLQj4iJYhKJC6KEHTW8tH93kJK",
+          "ok": true,
+          "cu": 7821,
+          "bytes": 1232,
+          "latency_ms": 2112,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk34",
+          "sig": "5pnBsfzrpuV4h12pbr5bZzcthhMvdLxFfRWuHtHhaS431tY7j8ohsXts3h1cHBhCGb171V2GNHsiVtStuaGLJh51",
+          "ok": true,
+          "cu": 7831,
+          "bytes": 1232,
+          "latency_ms": 2221,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk35",
+          "sig": "2Cv5m3k67BDqxMUEHbkca3MwdeBFVzrwAr3B4KPu6U6z5iHtf5d2y4uxgU8GeZcDfooKvD4zReH4RXo5RNXK8JZq",
+          "ok": true,
+          "cu": 660493,
+          "bytes": 1232,
+          "latency_ms": 2228,
+          "units": [
+            "R2"
+          ],
+          "heap_peak": 44448,
+          "err": null
+        },
+        {
+          "label": "chunk48",
+          "sig": "3XLxwx5MhJBqfQ8AhoRsw5RhBBK3GJW3HRdn767ti6KfR1ZPYZ4j8NSHz58URSZm53qpK8gawMDu9fZGrCeyJzVW",
+          "ok": true,
+          "cu": 7825,
+          "bytes": 1232,
+          "latency_ms": 2174,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk49",
+          "sig": "2qrp5d4nZoJYXx3KwrerzapV2t6pzCPghfJvCWP9D7svw54H8Zk7mTMYZcimA17avE2EYmgWKpx5RSjWCM5cMzHN",
+          "ok": true,
+          "cu": 7865,
+          "bytes": 1232,
+          "latency_ms": 2020,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk50",
+          "sig": "HZB5pR6sZ615EoeyawUZmx36N1yDpGXRHBg7wc24R2tXKHhi5X44Q67tju5cgWkS84zEHPqdZTrK2vBjcvxAKMy",
+          "ok": true,
+          "cu": 8097,
+          "bytes": 1232,
+          "latency_ms": 1986,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk55",
+          "sig": "5FWLiBoyuvLqJoaE6V8WK6hm7SRM2rLp3DyXYSW23Cji3eE4dyKUXh1yS3td8bfGZ3e91uVMk44nbQUqczbtU6XU",
+          "ok": true,
+          "cu": 8153,
+          "bytes": 1232,
+          "latency_ms": 2381,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk56",
+          "sig": "4eApsJEZKLLBYmYrGjZkb7e1wmbVxvJzGJH59A533s2k2yZ6iw3y1CHZpSJWRKYohJiuLnAmrFjJGEwoHWzRNKbY",
+          "ok": true,
+          "cu": 8193,
+          "bytes": 1232,
+          "latency_ms": 2983,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk57",
+          "sig": "3Hj2P6qY13MdbGY2UAkvRVbMxky7Lmbs3mgfaw6M4ruNZeMEeyV5euL8jpJXr7YgiQ9pj1LLEAFP42ftfXji52qT",
+          "ok": true,
+          "cu": 1033898,
+          "bytes": 1232,
+          "latency_ms": 2323,
+          "units": [
+            "F0",
+            "F1",
+            "F2"
+          ],
+          "heap_peak": 17616,
+          "err": null
+        },
+        {
+          "label": "chunk6",
+          "sig": "3Cqpfj4xRReuFdkUMwDNnHMbt2xZVaufHyxkgM5bXtzrGECMeVozkae6UiLeV9jw3Lj22VuCnztKY7AemaUFyUik",
+          "ok": true,
+          "cu": 302021,
+          "bytes": 1232,
+          "latency_ms": 2965,
+          "units": [
+            "F3"
+          ],
+          "heap_peak": 17616,
+          "err": null
+        },
+        {
+          "label": "chunk7",
+          "sig": "2c654HBETqsDhzkhZWw6qbEGi9euPXp22TRDvTGhrAESy63KZ6iRJa4eJNYekWyoJQYuPvrRq5GJGxyiJw7P7m4P",
+          "ok": true,
+          "cu": 6153,
+          "bytes": 1232,
+          "latency_ms": 2745,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk8",
+          "sig": "BWigmkG4k85GYsqpZwqsJ8ZB1E5rES9xL3aNwB66dPorzusSvSCPSSKQr1z5zvjoZKBJphm4qCmuEihiZmrsWvC",
+          "ok": true,
+          "cu": 6181,
+          "bytes": 1232,
+          "latency_ms": 2703,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk9",
+          "sig": "GcW3uueCPCfCb1JRxb8X3XQPTpmipm6wBCtojAFHXZSwrNYxMBEyQ1uxYVAufzW3hLLC2stJfxK1J1ruut76in4",
+          "ok": true,
+          "cu": 6209,
+          "bytes": 1232,
+          "latency_ms": 2045,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk10",
+          "sig": "4kTM1G8SdtwDDLABat86rRu7Bx7TkgSWfJR1KR33ZntpxCQnUFSsP39QCuUEgmQHqUBgiSoNWW2g4TMqvV4bgVsq",
+          "ok": true,
+          "cu": 323720,
+          "bytes": 1232,
+          "latency_ms": 2074,
+          "units": [
+            "M0"
+          ],
+          "heap_peak": 38608,
+          "err": null
+        },
+        {
+          "label": "chunk18",
+          "sig": "2LSka3wsuH6FBsBUykBJ5wbrP8pZ2TEjYmLjwzpS2LW7yvNDk2vKNC5ZdsjNXoR6Y2TQcLLVNgRxoRgmEA2sgJgu",
+          "ok": true,
+          "cu": 5940,
+          "bytes": 1232,
+          "latency_ms": 2220,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk19",
+          "sig": "5vd1o4hEsErM4RxnT8AAZkxCPxfEFMXr9ETFEqzK8SBFbbFHhxhUtPqCVhZNBBNkF866aNJAqY4gzoUYfqCYfdvs",
+          "ok": true,
+          "cu": 5968,
+          "bytes": 1232,
+          "latency_ms": 2260,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk20",
+          "sig": "3ZuRpxbLKuVQBHBpcxr3B4qbBmQogUieuu2h7UhWHkJNRo8Rf8bj3E79RZvKudKTTrTPu2ypKSCDjVsx1GET6aPX",
+          "ok": true,
+          "cu": 5996,
+          "bytes": 1232,
+          "latency_ms": 2052,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk21",
+          "sig": "51kJ3Ww4P9AvQ3Q5JGyt3sZytYqZZMfmuV2Wwq56ecSpX9bwnrRe2ubihSUNzccBPv9zJ1qdKKJTCeHf1tZ5snyx",
+          "ok": true,
+          "cu": 6024,
+          "bytes": 1232,
+          "latency_ms": 2311,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk22",
+          "sig": "5fU4Ki4a1m4HaZxZNJvaXbPGPvwnQbzhjNLj6aktFpZMnD6UPUbHoksGStvNrXiJhvxkGgDTS1QPmsWRpV1m6QbJ",
+          "ok": true,
+          "cu": 399505,
+          "bytes": 1232,
+          "latency_ms": 1907,
+          "units": [
+            "M1"
+          ],
+          "heap_peak": 47760,
+          "err": null
+        },
+        {
+          "label": "chunk36",
+          "sig": "3Rxnk3QdZXwEptLzk7UYn1YV5WbMf2PJZWBnymqT7PCiJBSC2EsmfMmWmHx7Tbbta7aPZ6YaKfc5CzFU1cKgovJa",
+          "ok": true,
+          "cu": 5839,
+          "bytes": 1232,
+          "latency_ms": 2145,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk37",
+          "sig": "3eVgUriqcEdfvgjx1H6WrsZpwZFv8eNtasL8r8ChY6AmpofE29xrv2AkzNQGkfUssegEyG3kwig9R8TYuHAPzM2J",
+          "ok": true,
+          "cu": 5867,
+          "bytes": 1232,
+          "latency_ms": 1905,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk38",
+          "sig": "5fpr2WP5rHLf9JQaRALGrwcFeXBmPeG1ZBBfuKdUkwmh2CggBgPxeG5y5QQkiyL4huBW1DQVrG89yZCWePzHcFTH",
+          "ok": true,
+          "cu": 5895,
+          "bytes": 1232,
+          "latency_ms": 2075,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk39",
+          "sig": "UUkmhTp95U1GWVGXigH2MYoRfQYuN2Yrb1bAtuxUdGQk3kXVWbq63GJGpPS73Rrg6qK56ZNd54953h4dwCk7RtS",
+          "ok": true,
+          "cu": 5923,
+          "bytes": 1232,
+          "latency_ms": 2148,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk40",
+          "sig": "4P8uMMeUHMPbe2tqfR5VYBHmQ4wtx8MadsiYfaLLtsxEHbNwC8Q9ZjxLUaLqY9eEy89MnbTjw1LsSbu9gP8aMVRY",
+          "ok": true,
+          "cu": 5951,
+          "bytes": 1232,
+          "latency_ms": 2204,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk41",
+          "sig": "21QSuQkVzfhXCJ5Ws6A9HfSxNYDZBXjnw3iKX1HZakovb2AUsLWy2q731vb7UmXixQzSUCgmt4FJmMn2tsdsNGmA",
+          "ok": true,
+          "cu": 5979,
+          "bytes": 1232,
+          "latency_ms": 1951,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk42",
+          "sig": "5mVocgnwNqpdPxZy2ZTmbSBkVDPhJJg6MUf9mpxBVcZCaS7ucKrugN6cF2QDFebaMQApUt6f4x4Lpgqw32rZ1JWk",
+          "ok": true,
+          "cu": 6007,
+          "bytes": 1232,
+          "latency_ms": 2053,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk43",
+          "sig": "3fBGu3tUPtK2gKshfUjtThQLXN9rFwrGeF5quS1n7s1dq77znT5kHfxZpPNUZWQ9f2HPBu7CdbzP4k4C6swZWyg3",
+          "ok": true,
+          "cu": 6035,
+          "bytes": 1232,
+          "latency_ms": 2089,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk44",
+          "sig": "5kG8KDV5mX9TcU899sDMHVXszJQiPUqLF2AvwVR5ArsXXRxrGT6LZ7He4dHyjysKZS4aEAMdkgp3RGHr5yiL4et2",
+          "ok": true,
+          "cu": 6063,
+          "bytes": 1232,
+          "latency_ms": 2062,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk45",
+          "sig": "3gUQwCv3dBzRqnupPCkJAaQxPUxzDPFwdmXGQpH13S5z4zCLi6XGAd3SjAey2JXjb3qBomRiBTJs9Pt5ZTY9E2sj",
+          "ok": true,
+          "cu": 6091,
+          "bytes": 1232,
+          "latency_ms": 2047,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk46",
+          "sig": "CR4kZVLTgjtM7UfaxEZhK2cBuyHNhENyrW2d6RiBSQL7j3Sd1FMmNG2P2XAXvhLBsD7Z12UEbXghaLDbqDmMTut",
+          "ok": true,
+          "cu": 6119,
+          "bytes": 1232,
+          "latency_ms": 2357,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk47",
+          "sig": "K3zoxaosbzHrkbanyZ5igtvbf9f4PAgRKspfa6E7u7izh4H8W4yQaaBuapgvniBTtj937Rn447Ywk7ub6JQGYzT",
+          "ok": true,
+          "cu": 769379,
+          "bytes": 1232,
+          "latency_ms": 2375,
+          "units": [
+            "M2"
+          ],
+          "heap_peak": 108768,
+          "err": null
+        },
+        {
+          "label": "chunk51",
+          "sig": "3PKfdYfjdFVbYVNMvUoVn4fAtBDjDD6nvWpwufri4SKaizQXoHQKNye5Xrzsaok2ftQKMJPmkc9BWanBUbqSnzws",
+          "ok": true,
+          "cu": 5756,
+          "bytes": 1232,
+          "latency_ms": 2603,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk52",
+          "sig": "2KFcrA6KwMSafNpb19RJTpEGSHNieRWKKMBEuBmwgwyhmyQg7Q5e5reC7DyvdWX7EmorrpbncDwTnHUicf9Z3gra",
+          "ok": true,
+          "cu": 5784,
+          "bytes": 1232,
+          "latency_ms": 2400,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk53",
+          "sig": "5aGSCZRnAYHFDGmnmCNQvcg3WrZSod3JtDzgDcAVhF8cT6gvssAwhWv1b99VTxYwcypP9dkrU5dxK6nBGzjUcjcG",
+          "ok": true,
+          "cu": 5812,
+          "bytes": 1232,
+          "latency_ms": 1974,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk54",
+          "sig": "3UxgZKNqkpYEgKWvhdHVMNepqyTh83K7ohRmgXhFf5nGnWrsKP4CRQwPQFHEeTm44bwoJCLoiyPZ4fbeka1YdDqb",
+          "ok": true,
+          "cu": 330388,
+          "bytes": 1232,
+          "latency_ms": 2174,
+          "units": [
+            "P0"
+          ],
+          "heap_peak": 47792,
+          "err": null
+        },
+        {
+          "label": "chunk58",
+          "sig": "62Yhp8eVnWN2jGzT6NZr2s8FTUSSTDQyrrno7gkEHcWhJAqbwh4CfJcnywL3PBdmunX7o8FWv9vPReLtZHh7aMSA",
+          "ok": true,
+          "cu": 5401,
+          "bytes": 1232,
+          "latency_ms": 2369,
+          "units": [],
+          "heap_peak": 4576,
+          "err": null
+        },
+        {
+          "label": "chunk59",
+          "sig": "YUMkbg6JR713osGY8xaw2qUsToi7VX5JhWsQ5khM6ivGy5nmZCEa3dXmcLE1RcAU7EUnf1mUnwjiGaZ2MAceva4",
+          "ok": true,
+          "cu": 301409,
+          "bytes": 1232,
+          "latency_ms": 2272,
+          "units": [
+            "P1",
+            "H"
+          ],
+          "heap_peak": 42800,
+          "err": null
+        }
+      ]
+    }
+  ]
+}
