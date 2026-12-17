@@ -1,0 +1,21 @@
+# Measurement-only workspace (docs/DECISIONS.md D-028): runs the Plonky3 verifier for the
+# pqcb circuits inside an SBF program and records its compute units in LiteSVM.
+# Kept separate from the root workspace so the deployed program, its lockfile and CI are
+# untouched. Not deployed anywhere.
+[workspace]
+resolver = "2"
+members = ["program", "harness", "harness-x", "streaming", "stream-harness"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+
+# Local patches needed to compile Plonky3 0.8.0 with the SBF toolchain (rustc 1.89).
+# Each is behaviour-identical; see docs/DECISIONS.md D-028 and patches/README.md.
+[patch.crates-io]
+p3-util = { path = "patches/p3-util" }
+p3-uni-stark = { path = "patches/p3-uni-stark" }
+# exp/pq-options: Keccak256Hash via sol_keccak256 only when built with --cfg p3_keccak_syscall.
+p3-keccak = { path = "patches/p3-keccak" }
+# exp/pq-options: zero-skipping columnwise_dot_product only with --cfg p3_sparse_dot.
+p3-matrix = { path = "patches/p3-matrix" }

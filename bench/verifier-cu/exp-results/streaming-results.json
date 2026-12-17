@@ -1,0 +1,387 @@
+{
+  "generated_at": "2026-12-17T13:41:23+00:00",
+  "commit_measured": "87cd192",
+  "what": "Streaming on-chain verifier for the withdraw STARK (exp/streaming-verifier, D-029). Full p3_uni_stark::verify checks, split into units run by the proof-upload transactions. SBPF v3 (platform-tools v1.54), LiteSVM 0.18.4 with the devnet feature snapshot, v1 transactions (1.4M CU, 256 KiB heap in the message config). Not audited.",
+  "params": "D-011 DEFAULT_PARAMS (Keccak-256 via syscall, blowup 32, 20 grinding bits, arity 8, final poly 8, 22 queries)",
+  "go": true,
+  "limits": {
+    "cu_per_tx": 1400000,
+    "heap_bytes": 262144,
+    "v1_tx_bytes": 4096
+  },
+  "max_cu_per_tx": 1246847,
+  "cu_margin": 153153,
+  "max_heap_peak_bytes": 113232,
+  "max_tx_bytes": 4096,
+  "txs_to_upload_and_verify": {
+    "best": 16,
+    "uniform_3800_planned": 17,
+    "worst_measured_order": 22
+  },
+  "txs_withdraw_today_attestation_devnet_v1": 18,
+  "orders": {
+    "planned-max-grid": {
+      "flows": 10,
+      "all_verified": true,
+      "txs_min": 16,
+      "txs_max": 16,
+      "cranks_max": 0,
+      "max_cu": 1246600,
+      "max_heap_peak": 109120,
+      "max_tx_bytes": 4096,
+      "total_cu_max": 6546276
+    },
+    "planned": {
+      "flows": 10,
+      "all_verified": true,
+      "txs_min": 17,
+      "txs_max": 17,
+      "cranks_max": 0,
+      "max_cu": 1246536,
+      "max_heap_peak": 109120,
+      "max_tx_bytes": 4030,
+      "total_cu_max": 6552928
+    },
+    "in-order": {
+      "flows": 10,
+      "all_verified": true,
+      "txs_min": 22,
+      "txs_max": 22,
+      "cranks_max": 5,
+      "max_cu": 1246841,
+      "max_heap_peak": 113232,
+      "max_tx_bytes": 4030,
+      "total_cu_max": 6538226
+    },
+    "head-tail-first": {
+      "flows": 10,
+      "all_verified": true,
+      "txs_min": 18,
+      "txs_max": 18,
+      "cranks_max": 1,
+      "max_cu": 1246542,
+      "max_heap_peak": 109120,
+      "max_tx_bytes": 4030,
+      "total_cu_max": 6595533
+    },
+    "reverse": {
+      "flows": 10,
+      "all_verified": true,
+      "txs_min": 22,
+      "txs_max": 22,
+      "cranks_max": 5,
+      "max_cu": 1246847,
+      "max_heap_peak": 113232,
+      "max_tx_bytes": 4030,
+      "total_cu_max": 6535710
+    },
+    "random": {
+      "flows": 30,
+      "all_verified": true,
+      "txs_min": 18,
+      "txs_max": 22,
+      "cranks_max": 5,
+      "max_cu": 1246841,
+      "max_heap_peak": 113232,
+      "max_tx_bytes": 4030,
+      "total_cu_max": 6547661
+    }
+  },
+  "per_unit_cu": {
+    "C": {
+      "cu_min": 703861,
+      "cu_max": 704287,
+      "heap_peak_max": 35168,
+      "n": 5
+    },
+    "F0": {
+      "cu_min": 365817,
+      "cu_max": 366794,
+      "heap_peak_max": 17616,
+      "n": 5
+    },
+    "F1": {
+      "cu_min": 365822,
+      "cu_max": 366678,
+      "heap_peak_max": 17616,
+      "n": 5
+    },
+    "F2": {
+      "cu_min": 365848,
+      "cu_max": 366530,
+      "heap_peak_max": 17616,
+      "n": 5
+    },
+    "F3": {
+      "cu_min": 297733,
+      "cu_max": 297955,
+      "heap_peak_max": 17616,
+      "n": 5
+    },
+    "H": {
+      "cu_min": 63399,
+      "cu_max": 64168,
+      "heap_peak_max": 4768,
+      "n": 5
+    },
+    "M0": {
+      "cu_min": 320071,
+      "cu_max": 328434,
+      "heap_peak_max": 38896,
+      "n": 5
+    },
+    "M1": {
+      "cu_min": 395951,
+      "cu_max": 404314,
+      "heap_peak_max": 48048,
+      "n": 5
+    },
+    "M2": {
+      "cu_min": 765818,
+      "cu_max": 774181,
+      "heap_peak_max": 109056,
+      "n": 5
+    },
+    "P0": {
+      "cu_min": 327312,
+      "cu_max": 335674,
+      "heap_peak_max": 48080,
+      "n": 5
+    },
+    "P1": {
+      "cu_min": 268970,
+      "cu_max": 278013,
+      "heap_peak_max": 43408,
+      "n": 5
+    },
+    "R0": {
+      "cu_min": 190738,
+      "cu_max": 191153,
+      "heap_peak_max": 20512,
+      "n": 5
+    },
+    "R1": {
+      "cu_min": 490063,
+      "cu_max": 490496,
+      "heap_peak_max": 25952,
+      "n": 5
+    },
+    "R2": {
+      "cu_min": 656370,
+      "cu_max": 656772,
+      "heap_peak_max": 44448,
+      "n": 5
+    },
+    "T": {
+      "cu_min": 1084064,
+      "cu_max": 1085406,
+      "heap_peak_max": 90432,
+      "n": 5
+    }
+  },
+  "per_unit_sum_max_cu": 6710855,
+  "example_planned_max_grid": {
+    "proof_bytes": 59836,
+    "grid": {
+      "first_in_init": 3475,
+      "chunk": 3866
+    },
+    "per_tx": [
+      {
+        "label": "init",
+        "cu": 3783,
+        "bytes": 4096,
+        "units": []
+      },
+      {
+        "label": "chunk1",
+        "cu": 8199,
+        "bytes": 4096,
+        "units": []
+      },
+      {
+        "label": "chunk15",
+        "cu": 1245103,
+        "bytes": 2467,
+        "units": [
+          "T",
+          "R0"
+        ]
+      },
+      {
+        "label": "chunk3",
+        "cu": 710271,
+        "bytes": 4096,
+        "units": [
+          "C"
+        ]
+      },
+      {
+        "label": "chunk4",
+        "cu": 494255,
+        "bytes": 4096,
+        "units": [
+          "R1"
+        ]
+      },
+      {
+        "label": "chunk6",
+        "cu": 7349,
+        "bytes": 4096,
+        "units": []
+      },
+      {
+        "label": "chunk7",
+        "cu": 7363,
+        "bytes": 4096,
+        "units": []
+      },
+      {
+        "label": "chunk8",
+        "cu": 7373,
+        "bytes": 4096,
+        "units": []
+      },
+      {
+        "label": "chunk9",
+        "cu": 660650,
+        "bytes": 4096,
+        "units": [
+          "R2"
+        ]
+      },
+      {
+        "label": "chunk12",
+        "cu": 7517,
+        "bytes": 4096,
+        "units": []
+      },
+      {
+        "label": "chunk13",
+        "cu": 7773,
+        "bytes": 4096,
+        "units": []
+      },
+      {
+        "label": "chunk14",
+        "cu": 1035465,
+        "bytes": 4096,
+        "units": [
+          "F0",
+          "F1",
+          "F2"
+        ]
+      },
+      {
+        "label": "chunk2",
+        "cu": 1128887,
+        "bytes": 4096,
+        "units": [
+          "M0",
+          "F3",
+          "P0",
+          "P1"
+        ]
+      },
+      {
+        "label": "chunk5",
+        "cu": 405455,
+        "bytes": 4096,
+        "units": [
+          "M1"
+        ]
+      },
+      {
+        "label": "chunk10",
+        "cu": 4249,
+        "bytes": 4096,
+        "units": []
+      },
+      {
+        "label": "chunk11",
+        "cu": 805535,
+        "bytes": 4096,
+        "units": [
+          "M2",
+          "H"
+        ]
+      }
+    ]
+  },
+  "proof_bytes_range": [
+    57659,
+    60156
+  ],
+  "binary_bytes_v3": 703800,
+  "tests": {
+    "native_differential": {
+      "cases": 4904,
+      "accepted": 90,
+      "rejected": 4814
+    },
+    "sbf_differential": {
+      "cases": 310,
+      "accepted": 10,
+      "rejected": 300
+    },
+    "unpatched_crates_io_refcheck": {
+      "cases": 4824,
+      "accepted": 40,
+      "mismatches": 0
+    },
+    "state_machine_security": {
+      "passed": 8,
+      "failed": 0
+    },
+    "log_quotient_chunks_pin": {
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "local_validator": {
+    "validator": {
+      "feature-set": 534737035,
+      "solana-core": "3.1.14"
+    },
+    "program_so": "target/deploy-sv-v0/pqcb_stream_verifier.so (SBPF v0, tools v1.54; the 3.1.14 validator does not load the v3 build)",
+    "note": "Agave 3.1.14 test-validator: no v1 transactions and does not load the v3 build (exp-results/localval/v3-attempt.txt); run uses the same source built as SBPF v0 and legacy 1,232-byte transactions",
+    "v1_attempt": "failed to deserialize solana_transaction::versioned::VersionedTransaction: io error: failed to fill whole buffer",
+    "runs": [
+      {
+        "proof_bytes": 59195,
+        "chunk": 970,
+        "txs": 63,
+        "cranks": 0,
+        "final_status": "Verified",
+        "max_cu": 1091531,
+        "max_tx_bytes": 1232,
+        "latency_ms_median": 2074,
+        "latency_ms_max": 2490,
+        "total_wall_ms": 131629
+      },
+      {
+        "proof_bytes": 58459,
+        "chunk": 970,
+        "txs": 62,
+        "cranks": 0,
+        "final_status": "Verified",
+        "max_cu": 1091873,
+        "max_tx_bytes": 1232,
+        "latency_ms_median": 2133,
+        "latency_ms_max": 2983,
+        "total_wall_ms": 134488
+      }
+    ]
+  },
+  "sources": [
+    "bench/verifier-cu/exp-results/streaming-units.json",
+    "streaming-flows.json",
+    "localval/results-localval.json",
+    "streaming-differential-native.txt",
+    "streaming-differential-sbf.txt",
+    "streaming-refcheck.txt",
+    "streaming-security.txt",
+    "streaming-logq.txt",
+    "target/deploy-sv-v3/pqcb_stream_verifier.so"
+  ]
+}

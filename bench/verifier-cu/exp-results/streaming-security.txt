@@ -1,0 +1,9 @@
+test consume_binds_the_statement_and_is_single_use ... ok
+test proof_hash_binds_the_bytes ... ok
+test only_the_authority_may_write_step_close_or_consume ... ok
+test chunks_are_write_once_and_on_the_grid ... ok
+test verified_session_is_bound_to_its_public_inputs ... ok
+test no_verified_without_every_chunk_and_no_consume_before_verified ... ok
+test init_is_one_shot_and_needs_a_program_owned_account ... ok
+test close_refunds_abandoned_and_rejected_sessions ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s

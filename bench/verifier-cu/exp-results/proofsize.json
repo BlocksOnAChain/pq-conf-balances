@@ -1,0 +1,3894 @@
+{
+  "rows": [
+    {
+      "set": "default b32 g20 a8 f8",
+      "kind": "withdraw",
+      "total": 58235,
+      "commitments": 100,
+      "opened_values": 2872,
+      "opening_proof": 55258,
+      "opening_proof_tree_approx": [
+        {
+          "path": "opening_proof",
+          "approx_bytes": 56786,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[0]",
+          "approx_bytes": 1409,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[0][0]",
+          "approx_bytes": 75,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][0][0]",
+          "approx_bytes": 74,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][0][0][0]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][0][0][0][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1]",
+          "approx_bytes": 148,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][1][0]",
+          "approx_bytes": 147,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[0][1][0][0]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][1][0][0][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][1][0][1][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][2]",
+          "approx_bytes": 1185,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1]",
+          "approx_bytes": 55376,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].batch_pow_witness",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits",
+          "approx_bytes": 71,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses",
+          "approx_bytes": 9,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings",
+          "approx_bytes": 42946,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].input_openings[0]",
+          "approx_bytes": 7319,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opened_values",
+          "approx_bytes": 749,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof",
+          "approx_bytes": 6570,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof[1]",
+          "approx_bytes": 6172,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[1]",
+          "approx_bytes": 11807,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opened_values",
+          "approx_bytes": 5237,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof",
+          "approx_bytes": 6570,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof[1]",
+          "approx_bytes": 6172,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[2]",
+          "approx_bytes": 23819,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opened_values",
+          "approx_bytes": 11639,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof",
+          "approx_bytes": 12180,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof[0]",
+          "approx_bytes": 6007,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof[1]",
+          "approx_bytes": 6172,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings",
+          "approx_bytes": 12197,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0]",
+          "approx_bytes": 7187,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].sibling_values",
+          "approx_bytes": 2795,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof",
+          "approx_bytes": 4392,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof[1]",
+          "approx_bytes": 3994,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1]",
+          "approx_bytes": 5009,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].sibling_values",
+          "approx_bytes": 2795,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof",
+          "approx_bytes": 2214,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof[1]",
+          "approx_bytes": 1816,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly",
+          "approx_bytes": 145,
+          "len": 8
+        },
+        {
+          "path": "opening_proof[1].final_poly[0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].query_pow_witness",
+          "approx_bytes": 4,
+          "len": null
+        }
+      ]
+    },
+    {
+      "set": "default b32 g20 a8 f8",
+      "kind": "transfer",
+      "total": 68998,
+      "commitments": 100,
+      "opened_values": 3640,
+      "opening_proof": 65253,
+      "opening_proof_tree_approx": [
+        {
+          "path": "opening_proof",
+          "approx_bytes": 67048,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[0]",
+          "approx_bytes": 1409,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[0][0]",
+          "approx_bytes": 75,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][0][0]",
+          "approx_bytes": 74,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][0][0][0]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][0][0][0][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1]",
+          "approx_bytes": 148,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][1][0]",
+          "approx_bytes": 147,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[0][1][0][0]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][1][0][0][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][1][0][1][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][2]",
+          "approx_bytes": 1185,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1]",
+          "approx_bytes": 65638,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].batch_pow_witness",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits",
+          "approx_bytes": 106,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses",
+          "approx_bytes": 13,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings",
+          "approx_bytes": 48127,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].input_openings[0]",
+          "approx_bytes": 8342,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opened_values",
+          "approx_bytes": 749,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof",
+          "approx_bytes": 7593,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof[1]",
+          "approx_bytes": 7195,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[1]",
+          "approx_bytes": 14942,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opened_values",
+          "approx_bytes": 7349,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof",
+          "approx_bytes": 7593,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof[1]",
+          "approx_bytes": 7195,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[2]",
+          "approx_bytes": 24842,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opened_values",
+          "approx_bytes": 11639,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof",
+          "approx_bytes": 13203,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof[0]",
+          "approx_bytes": 6007,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof[1]",
+          "approx_bytes": 7195,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings",
+          "approx_bytes": 17239,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0]",
+          "approx_bytes": 8210,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].sibling_values",
+          "approx_bytes": 2795,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof",
+          "approx_bytes": 5415,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof[1]",
+          "approx_bytes": 5017,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1]",
+          "approx_bytes": 6032,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].sibling_values",
+          "approx_bytes": 2795,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof",
+          "approx_bytes": 3237,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof[1]",
+          "approx_bytes": 2839,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2]",
+          "approx_bytes": 2996,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].sibling_values",
+          "approx_bytes": 419,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].opening_proof",
+          "approx_bytes": 2577,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].opening_proof[1]",
+          "approx_bytes": 2179,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly",
+          "approx_bytes": 145,
+          "len": 8
+        },
+        {
+          "path": "opening_proof[1].final_poly[0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].query_pow_witness",
+          "approx_bytes": 4,
+          "len": null
+        }
+      ]
+    },
+    {
+      "set": "default b32 g20 a8 f8",
+      "kind": "apply",
+      "total": 72390,
+      "commitments": 100,
+      "opened_values": 3640,
+      "opening_proof": 68645,
+      "opening_proof_tree_approx": [
+        {
+          "path": "opening_proof",
+          "approx_bytes": 70612,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[0]",
+          "approx_bytes": 1409,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[0][0]",
+          "approx_bytes": 75,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][0][0]",
+          "approx_bytes": 74,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][0][0][0]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][0][0][0][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1]",
+          "approx_bytes": 148,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][1][0]",
+          "approx_bytes": 147,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[0][1][0][0]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][1][0][0][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][1][0][1][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][2]",
+          "approx_bytes": 1185,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1]",
+          "approx_bytes": 69202,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].batch_pow_witness",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits",
+          "approx_bytes": 106,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses",
+          "approx_bytes": 13,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings",
+          "approx_bytes": 49909,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].input_openings[0]",
+          "approx_bytes": 8936,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opened_values",
+          "approx_bytes": 749,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof",
+          "approx_bytes": 8187,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof[1]",
+          "approx_bytes": 7789,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[1]",
+          "approx_bytes": 15536,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opened_values",
+          "approx_bytes": 7349,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof",
+          "approx_bytes": 8187,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof[1]",
+          "approx_bytes": 7789,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[2]",
+          "approx_bytes": 25436,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opened_values",
+          "approx_bytes": 11639,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof",
+          "approx_bytes": 13797,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof[0]",
+          "approx_bytes": 6007,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof[1]",
+          "approx_bytes": 7789,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings",
+          "approx_bytes": 19021,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0]",
+          "approx_bytes": 8804,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].sibling_values",
+          "approx_bytes": 2795,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof",
+          "approx_bytes": 6009,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof[1]",
+          "approx_bytes": 5611,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1]",
+          "approx_bytes": 6626,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].sibling_values",
+          "approx_bytes": 2795,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof",
+          "approx_bytes": 3831,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof[1]",
+          "approx_bytes": 3433,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2]",
+          "approx_bytes": 3590,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].sibling_values",
+          "approx_bytes": 1211,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].opening_proof",
+          "approx_bytes": 2379,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].opening_proof[0]",
+          "approx_bytes": 397,
+          "len": 22
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].opening_proof[1]",
+          "approx_bytes": 1981,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly",
+          "approx_bytes": 145,
+          "len": 8
+        },
+        {
+          "path": "opening_proof[1].final_poly[0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].query_pow_witness",
+          "approx_bytes": 4,
+          "len": null
+        }
+      ]
+    },
+    {
+      "set": "b128 g20 a8 f8",
+      "kind": "withdraw",
+      "total": 49491,
+      "commitments": 100,
+      "opened_values": 2872,
+      "opening_proof": 46514,
+      "opening_proof_tree_approx": [
+        {
+          "path": "opening_proof",
+          "approx_bytes": 47858,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[0]",
+          "approx_bytes": 1409,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[0][0]",
+          "approx_bytes": 75,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][0][0]",
+          "approx_bytes": 74,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][0][0][0]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][0][0][0][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1]",
+          "approx_bytes": 148,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][1][0]",
+          "approx_bytes": 147,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[0][1][0][0]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][1][0][0][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][1][0][1][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][2]",
+          "approx_bytes": 1185,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1]",
+          "approx_bytes": 46448,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].batch_pow_witness",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits",
+          "approx_bytes": 71,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses",
+          "approx_bytes": 9,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings",
+          "approx_bytes": 34900,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].input_openings[0]",
+          "approx_bytes": 6545,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opened_values",
+          "approx_bytes": 545,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof",
+          "approx_bytes": 6000,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof[1]",
+          "approx_bytes": 5710,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[1]",
+          "approx_bytes": 9809,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opened_values",
+          "approx_bytes": 3809,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof",
+          "approx_bytes": 6000,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof[1]",
+          "approx_bytes": 5710,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[2]",
+          "approx_bytes": 18545,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opened_values",
+          "approx_bytes": 8465,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof",
+          "approx_bytes": 10080,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof[0]",
+          "approx_bytes": 4369,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof[1]",
+          "approx_bytes": 5710,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings",
+          "approx_bytes": 11315,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0]",
+          "approx_bytes": 6449,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].sibling_values",
+          "approx_bytes": 2033,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof",
+          "approx_bytes": 4416,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof[1]",
+          "approx_bytes": 4126,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1]",
+          "approx_bytes": 4865,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].sibling_values",
+          "approx_bytes": 2033,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof",
+          "approx_bytes": 2832,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof[1]",
+          "approx_bytes": 2542,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly",
+          "approx_bytes": 145,
+          "len": 8
+        },
+        {
+          "path": "opening_proof[1].final_poly[0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].query_pow_witness",
+          "approx_bytes": 4,
+          "len": null
+        }
+      ]
+    },
+    {
+      "set": "b128 g20 a8 f8",
+      "kind": "transfer",
+      "total": 60108,
+      "commitments": 100,
+      "opened_values": 3640,
+      "opening_proof": 56363,
+      "opening_proof_tree_approx": [
+        {
+          "path": "opening_proof",
+          "approx_bytes": 57982,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[0]",
+          "approx_bytes": 1409,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[0][0]",
+          "approx_bytes": 75,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][0][0]",
+          "approx_bytes": 74,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][0][0][0]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][0][0][0][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1]",
+          "approx_bytes": 148,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][1][0]",
+          "approx_bytes": 147,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[0][1][0][0]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][1][0][0][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][1][0][1][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][2]",
+          "approx_bytes": 1185,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1]",
+          "approx_bytes": 56572,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].batch_pow_witness",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits",
+          "approx_bytes": 106,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses",
+          "approx_bytes": 13,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings",
+          "approx_bytes": 39406,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].input_openings[0]",
+          "approx_bytes": 7535,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opened_values",
+          "approx_bytes": 545,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof",
+          "approx_bytes": 6990,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof[1]",
+          "approx_bytes": 6700,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[1]",
+          "approx_bytes": 12335,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opened_values",
+          "approx_bytes": 5345,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof",
+          "approx_bytes": 6990,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof[1]",
+          "approx_bytes": 6700,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[2]",
+          "approx_bytes": 19535,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opened_values",
+          "approx_bytes": 8465,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof",
+          "approx_bytes": 11070,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof[0]",
+          "approx_bytes": 4369,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof[1]",
+          "approx_bytes": 6700,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings",
+          "approx_bytes": 16894,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0]",
+          "approx_bytes": 7439,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].sibling_values",
+          "approx_bytes": 2033,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof",
+          "approx_bytes": 5406,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof[1]",
+          "approx_bytes": 5116,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1]",
+          "approx_bytes": 5855,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].sibling_values",
+          "approx_bytes": 2033,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof",
+          "approx_bytes": 3822,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof[1]",
+          "approx_bytes": 3532,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2]",
+          "approx_bytes": 3599,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].sibling_values",
+          "approx_bytes": 305,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].opening_proof",
+          "approx_bytes": 3294,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].opening_proof[1]",
+          "approx_bytes": 3004,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly",
+          "approx_bytes": 145,
+          "len": 8
+        },
+        {
+          "path": "opening_proof[1].final_poly[0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].query_pow_witness",
+          "approx_bytes": 4,
+          "len": null
+        }
+      ]
+    },
+    {
+      "set": "b128 g20 a8 f8",
+      "kind": "apply",
+      "total": 62028,
+      "commitments": 100,
+      "opened_values": 3640,
+      "opening_proof": 58283,
+      "opening_proof_tree_approx": [
+        {
+          "path": "opening_proof",
+          "approx_bytes": 60010,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[0]",
+          "approx_bytes": 1409,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[0][0]",
+          "approx_bytes": 75,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][0][0]",
+          "approx_bytes": 74,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][0][0][0]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][0][0][0][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][0][0][0][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1]",
+          "approx_bytes": 148,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[0][1][0]",
+          "approx_bytes": 147,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[0][1][0][0]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][1][0][0][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][0][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1]",
+          "approx_bytes": 73,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[0][1][0][1][0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][1][0][1][3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[0][2]",
+          "approx_bytes": 1185,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1]",
+          "approx_bytes": 58600,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].batch_pow_witness",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits",
+          "approx_bytes": 106,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[0]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[1]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2]",
+          "approx_bytes": 35,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2].cap",
+          "approx_bytes": 34,
+          "len": 1
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2].cap[0]",
+          "approx_bytes": 33,
+          "len": 32
+        },
+        {
+          "path": "opening_proof[1].commit_phase_commits[2]._marker",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses",
+          "approx_bytes": 13,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_pow_witnesses[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings",
+          "approx_bytes": 40396,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].input_openings[0]",
+          "approx_bytes": 7865,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opened_values",
+          "approx_bytes": 545,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof",
+          "approx_bytes": 7320,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[0].opening_proof[1]",
+          "approx_bytes": 7030,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[1]",
+          "approx_bytes": 12665,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opened_values",
+          "approx_bytes": 5345,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof",
+          "approx_bytes": 7320,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[1].opening_proof[1]",
+          "approx_bytes": 7030,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[2]",
+          "approx_bytes": 19865,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opened_values",
+          "approx_bytes": 8465,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof",
+          "approx_bytes": 11400,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof[0]",
+          "approx_bytes": 4369,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].input_openings[2].opening_proof[1]",
+          "approx_bytes": 7030,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings",
+          "approx_bytes": 17932,
+          "len": 3
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0]",
+          "approx_bytes": 7769,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].sibling_values",
+          "approx_bytes": 2033,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof",
+          "approx_bytes": 5736,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[0].opening_proof[1]",
+          "approx_bytes": 5446,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1]",
+          "approx_bytes": 6185,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].sibling_values",
+          "approx_bytes": 2033,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof",
+          "approx_bytes": 4152,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[1].opening_proof[1]",
+          "approx_bytes": 3862,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2]",
+          "approx_bytes": 3977,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].sibling_values",
+          "approx_bytes": 881,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].opening_proof",
+          "approx_bytes": 3096,
+          "len": 2
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].opening_proof[0]",
+          "approx_bytes": 289,
+          "len": 16
+        },
+        {
+          "path": "opening_proof[1].commit_phase_openings[2].opening_proof[1]",
+          "approx_bytes": 2806,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly",
+          "approx_bytes": 145,
+          "len": 8
+        },
+        {
+          "path": "opening_proof[1].final_poly[0]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[0]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[1]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[2]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[3]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[4]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[5]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[6]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7]",
+          "approx_bytes": 18,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value",
+          "approx_bytes": 17,
+          "len": 4
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[0]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[1]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[2]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7].value[3]",
+          "approx_bytes": 4,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].final_poly[7]._phantom",
+          "approx_bytes": 1,
+          "len": null
+        },
+        {
+          "path": "opening_proof[1].query_pow_witness",
+          "approx_bytes": 4,
+          "len": null
+        }
+      ]
+    }
+  ]
+}

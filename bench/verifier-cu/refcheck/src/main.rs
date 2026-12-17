@@ -1,0 +1,34 @@
+//! Usage: pqcb-sv-refcheck <corpus>. For every case, `pqcb_circuits::verify_kind` (unpatched
+//! crates.io p3) must give the verdict recorded by the bench workspace (reference and streaming).
+use pqcb_circuits::params::DEFAULT_PARAMS;
+use pqcb_circuits::{verify_kind, Kind, F};
+use p3_field::PrimeCharacteristicRing;
+
+fn main() {
+    let path = std::env::args().nth(1).expect("corpus path");
+    let d = std::fs::read(path).unwrap();
+    let mut i = 0;
+    let u32_at = |d: &[u8], i: &mut usize| {
+        let v = u32::from_le_bytes(d[*i..*i + 4].try_into().unwrap());
+        *i += 4;
+        v
+    };
+    let (mut n, mut acc, mut bad) = (0, 0, 0);
+    while i < d.len() {
+        let len = u32_at(&d, &mut i) as usize;
+        let proof = d[i..i + len].to_vec();
+        i += len;
+        let np = u32_at(&d, &mut i) as usize;
+        let pubs: Vec<F> = (0..np).map(|_| F::from_u32(u32_at(&d, &mut i))).collect();
+        let (r, s) = (d[i] == 1, d[i + 1] == 1);
+        i += 2;
+        let v = verify_kind(Kind::Withdraw, &DEFAULT_PARAMS, &proof, &pubs).is_ok();
+        if v != r || v != s {
+            bad += 1;
+        }
+        n += 1;
+        acc += v as usize;
+    }
+    println!("refcheck (unpatched crates.io p3): cases={n} accepted={acc} mismatches={bad}");
+    assert_eq!(bad, 0);
+}

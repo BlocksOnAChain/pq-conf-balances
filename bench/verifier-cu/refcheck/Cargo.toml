@@ -1,0 +1,13 @@
+[package]
+name = "pqcb-sv-refcheck"
+version = "0.1.0"
+edition = "2021"
+publish = false
+# exp/streaming-verifier: re-checks the differential corpus with the kit's verifier built
+# against UNPATCHED crates.io Plonky3 0.8.0 (own workspace, no [patch] section).
+
+[workspace]
+
+[dependencies]
+pqcb-circuits = { path = "../../../circuits" }
+p3-field = "=0.8.0"
