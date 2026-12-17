@@ -347,3 +347,17 @@ FAQ answer kept). The demo's dependent scenes (0, 3-7) are now strictly sequenti
 equals results.json); `test:site` PASSED (31 pages, 32 internal links); reduced-motion check 0
 animated elements on / and /demo; `test:demo` on localnet PASSED (47 checks, including the new
 locking checks and all five attacks rejected).
+
+## Demo rework (2026-12-17, D-028)
+
+`/demo` reworked on the user's 12-point feedback; protocol, transactions, proofs and measurements
+unchanged. All nine steps (explainers included) run in a fixed order; completed steps reopen for
+review with their recorded outcomes; one-shot actions are not clickable once done; attacks can be
+re-run after the first pass with a fee-payer check; restart lives in the demo header (and the last
+step) and asks for confirmation. "burner" and "Q-day" replaced ("ephemeral session keypair",
+"CRQC"), "Real" labels replaced by "Devnet"/"Localnet"/"Measured". Step 2 is a two-state
+simulation. Each step leads with its key message and links to the design doc, research paper and
+docs; addresses and raw values sit in "Technical details". Note 9 ("InvalidAccountForFee" on a
+second Apply) reproduced on the deployed pre-fix site and fixed (D-028). Correction: the Token-2022
+sample account holds no transfer (only configure succeeded on localnet); the demo no longer says
+otherwise. Check results are in the commit message and the run report.

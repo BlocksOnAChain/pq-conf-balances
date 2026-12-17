@@ -1,22 +1,38 @@
 /**
- * Demo ordering (D-026, user decision): the dependent scenes (0, 3, 4, 5, 6, 7) run strictly in
- * order; the explainer scenes (1, 2, 8) can be opened at any time. UI only: what each step sends
- * on-chain is unchanged.
+ * Demo ordering (D-028, user decision; replaces D-026's "explainers open any time"): all nine
+ * steps, explainers included, are completed in a fixed order. Steps before the current one can be
+ * reopened to review them; steps after it are locked. Once the whole flow is complete every step
+ * can be opened. UI only: what each step sends on-chain is unchanged.
  */
 import { ATTACKS } from "@pqcb/sdk";
 import type { DemoSession } from "@/lib/demo/session";
 
-export const SCENE_TITLES = ["Connect", "Today's design", "Q-day replay", "Set up", "Private transfer", "Three views", "Apply", "Attack lab", "The bill"] as const;
+export const STEP_TITLES = [
+  "Session",
+  "Today's design",
+  "Harvest now, decrypt later",
+  "Account setup",
+  "Private transfer",
+  "Three views",
+  "Apply pending balance",
+  "Attack lab",
+  "Cost summary",
+] as const;
 
-/** Real, dependent scenes in the order they must be completed. */
-export const SEQUENCE = [0, 3, 4, 5, 6, 7] as const;
+export const LAST_STEP = STEP_TITLES.length - 1;
+
+/** Explainer steps send no transactions; they are completed by reading them and continuing. */
 export const EXPLAINERS = [1, 2, 8] as const;
 export const isExplainer = (id: number) => (EXPLAINERS as readonly number[]).includes(id);
 
-export function sceneDone(s: DemoSession, id: number): boolean {
+export function stepDone(s: DemoSession, id: number): boolean {
   switch (id) {
     case 0:
       return s.done("connect") && s.done("pool");
+    case 1:
+      return s.done("read:1");
+    case 2:
+      return s.done("read:2");
     case 3:
       return s.done("configure") && s.done("deposit") && s.done("applyAlice");
     case 4:
@@ -27,28 +43,33 @@ export function sceneDone(s: DemoSession, id: number): boolean {
       return s.done("applyBob");
     case 7:
       return ATTACKS.every((a) => s.done(`attack:${a}`));
+    case 8:
+      return s.done("read:8");
     default:
       return false;
   }
 }
 
-/** Why a scene is locked, or null when it can be opened. */
-export function lockReason(s: DemoSession, id: number): string | null {
-  const k = (SEQUENCE as readonly number[]).indexOf(id);
-  if (k <= 0) return null;
-  for (let j = 0; j < k; j++) {
-    const prev = SEQUENCE[j]!;
-    if (!sceneDone(s, prev)) return `Complete ${SCENE_TITLES[prev]} first`;
-  }
+/** The first step not yet completed, or null once the whole flow is complete. */
+export function frontier(s: DemoSession): number | null {
+  for (let id = 0; id <= LAST_STEP; id++) if (!stepDone(s, id)) return id;
   return null;
 }
 
-/** The first dependent scene not yet completed (or the bill when everything is done). */
-export function nextUnfinished(s: DemoSession): number {
-  return SEQUENCE.find((id) => !sceneDone(s, id)) ?? 8;
+export const flowComplete = (s: DemoSession) => frontier(s) === null;
+
+/** Why a step cannot be opened yet, or null when it can. */
+export function lockReason(s: DemoSession, id: number): string | null {
+  const f = frontier(s);
+  if (f === null || id <= f) return null;
+  return `Complete ${STEP_TITLES[f]} first`;
 }
 
-/** Real steps completed, for the progress bar. */
+/** Where the demo opens: the current step, or the last step once the flow is complete. */
+export const landingStep = (s: DemoSession) => frontier(s) ?? LAST_STEP;
+
 export function progressCount(s: DemoSession): { done: number; total: number } {
-  return { done: SEQUENCE.filter((id) => sceneDone(s, id)).length, total: SEQUENCE.length };
+  let done = 0;
+  for (let id = 0; id <= LAST_STEP; id++) if (stepDone(s, id)) done++;
+  return { done, total: LAST_STEP + 1 };
 }

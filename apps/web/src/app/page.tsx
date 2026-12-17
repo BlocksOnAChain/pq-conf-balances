@@ -31,7 +31,7 @@ const BREAKS = [
 
 const STEPS = [
   { k: "configure", t: "Configure", proved: "Nothing yet: keys are derived from a fresh 32-byte seed, not a signature.", chain: "K = H(sk), the hash of the ML-KEM + X25519 viewing key, the auditor commitment A." },
-  { k: "deposit", t: "Deposit", proved: "No proof: the amount is public because real tokens move into the vault.", chain: "The amount, a note commitment, the deposit counter D." },
+  { k: "deposit", t: "Deposit", proved: "No proof: the amount is public because the underlying tokens move into the vault.", chain: "The amount, a note commitment, the deposit counter D." },
   { k: "transfer", t: "Transfer", proved: "Knowledge of sk; old balance − amount = new balance, both in 64-bit range; the note and auditor ciphertext carry the same amount.", chain: "Old and new balance commitments, the note commitment, the auditor ciphertext, a sealed payload." },
   { k: "apply", t: "Apply", proved: "Pending notes open to amounts that add up to the new balance.", chain: "Old and new commitments; the pending chain resets." },
   { k: "withdraw", t: "Withdraw", proved: "Knowledge of sk; balance − amount stays in range.", chain: "The amount (tokens leave the vault) and the withdrawal counter W ≤ D." },
@@ -121,7 +121,7 @@ export default function Home() {
             </div>
             <p className="mt-8 max-w-2xl text-sm text-subtle">
               {BUILD_CLUSTER === "devnet"
-                ? "The demo sends real transactions on Solana devnet from a throwaway burner wallet that the demo faucet funds with devnet SOL (no real funds)."
+                ? "The demo sends transactions to Solana devnet from an ephemeral session keypair that the demo faucet funds with devnet SOL, which has no monetary value."
                 : "This build of the demo runs on a local validator (localnet)."}
             </p>
           </div>
@@ -140,7 +140,7 @@ export default function Home() {
               {[
                 { when: "Today", what: "Ciphertexts are written to the chain", code: "ElGamal(250 000) → 0x9f3c…a1e0", bad: false },
                 { when: "Every day after", what: "Anyone can copy the full ledger", code: "archive ← every account, every transfer", bad: false },
-                { when: "Q-day", what: "A quantum computer opens them", code: "0x9f3c…a1e0 → 250 000", bad: true },
+                { when: "Once a CRQC exists", what: "A cryptographically relevant quantum computer (CRQC) opens them", code: "0x9f3c…a1e0 → 250 000", bad: true },
               ].map((x) => (
                 <li key={x.when} className="relative">
                   <span aria-hidden className={`hidden h-[15px] w-[15px] rounded-full border-2 sm:block ${x.bad ? "border-bad bg-bad/30" : "border-white/40 bg-ink"}`} />
@@ -151,7 +151,7 @@ export default function Home() {
               ))}
             </ol>
           </div>
-          <p className="mt-10 text-xs text-subtle">Illustration. The demo&apos;s Q-day scene is a labelled simulation.</p>
+          <p className="mt-10 text-xs text-subtle">Illustration. The demo&apos;s harvest-now, decrypt-later step is a labelled simulation.</p>
         </Section>
 
         {/* 3 What breaks: a table of rows, not cards */}
@@ -160,7 +160,7 @@ export default function Home() {
             <div className="hidden grid-cols-[14rem_1fr_1fr] gap-8 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-subtle md:grid">
               <span>Primitive</span>
               <span>Protects</span>
-              <span>At Q-day</span>
+              <span>With a CRQC</span>
             </div>
             {BREAKS.map((b) => (
               <div key={b.name} className="grid gap-2 border-t border-white/[0.08] py-6 md:grid-cols-[14rem_1fr_1fr] md:gap-8">
@@ -170,7 +170,7 @@ export default function Home() {
                   {b.protects}
                 </p>
                 <p className="text-sm leading-relaxed text-fg/90">
-                  <span className="mr-1 font-semibold text-bad md:hidden">At Q-day:</span>
+                  <span className="mr-1 font-semibold text-bad md:hidden">With a CRQC:</span>
                   {b.qday}
                 </p>
               </div>
@@ -213,7 +213,7 @@ export default function Home() {
             <div className="text-muted">
               <p className="leading-relaxed">Each layer limits the damage if a proof or verifier is wrong.</p>
               <p className="mt-4 text-sm leading-relaxed">
-                The demo&apos;s attack lab sends five real attacks; the program rejects each one. Layer 3 is not built in the demo; layer 4 uses a classical keypair in the demo.
+                The demo&apos;s attack lab sends five attack transactions; the program rejects each one. Layer 3 is not built in the demo; layer 4 uses a classical keypair in the demo.
               </p>
               <Link href="/demo" className="mt-6 inline-block text-sm font-semibold text-accent hover:underline">
                 Open the attack lab in the demo →
@@ -252,12 +252,12 @@ export default function Home() {
               </thead>
               <tbody>
                 <tr className="border-t border-white/[0.08]">
-                  <th scope="row" className="p-5 font-medium">Privacy after Q-day</th>
+                  <th scope="row" className="p-5 font-medium">Privacy once a CRQC exists</th>
                   <td className="p-5 text-muted"><span className="font-medium text-bad">No.</span> ElGamal ciphertexts open</td>
                   <td className="bg-accent/[0.06] p-5"><span className="font-medium text-ok">Yes.</span> Hash commitments; ML-KEM + X25519</td>
                 </tr>
                 <tr className="border-t border-white/[0.08]">
-                  <th scope="row" className="p-5 font-medium">Soundness after Q-day</th>
+                  <th scope="row" className="p-5 font-medium">Soundness once a CRQC exists</th>
                   <td className="p-5 text-muted"><span className="font-medium text-bad">No.</span> Pedersen binding and range proofs rest on discrete logs</td>
                   <td className="bg-accent/[0.06] p-5"><span className="font-medium text-ok">Yes.</span> STARK over hashes, plus the W ≤ D cap</td>
                 </tr>
@@ -284,7 +284,7 @@ export default function Home() {
             </table>
           </div>
           <p className="mt-5 max-w-3xl text-sm leading-relaxed text-muted">
-            <span className="font-semibold text-fg">Trade-off.</span> Today&apos;s design uses fewer bytes per transfer. {NAME} use larger proofs, and in return keep privacy and soundness after Q-day.
+            <span className="font-semibold text-fg">Trade-off.</span> Today&apos;s design uses fewer bytes per transfer. {NAME} use larger proofs, and in return keep privacy and soundness once a CRQC exists.
           </p>
         </Section>
 

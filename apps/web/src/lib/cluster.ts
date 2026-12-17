@@ -22,3 +22,5 @@ export const BUILD_DEFAULTS = {
 };
 export const BUILD_TX_VERSION: "legacy" | 1 = process.env.NEXT_PUBLIC_PQCB_TX_VERSION === "1" ? 1 : "legacy";
 export const CLUSTER_LABEL = BUILD_CLUSTER === "devnet" ? "Solana devnet" : "localnet";
+/** Short status label: "Devnet" or "Localnet" (D-028). */
+export const CLUSTER_SHORT = BUILD_CLUSTER === "devnet" ? "Devnet" : "Localnet";

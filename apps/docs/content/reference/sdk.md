@@ -31,7 +31,7 @@ const client = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer,
 | `pendingNotes(account)` | decrypted pending notes |
 | `freeze({ freezeAuthority, mintConfig, account, freeze })` | `{ signature, computeUnits }` |
 
-A write result is `{ signature, signatures, proofBytes, txCount, txBytes, computeUnits, proveMs }`: every write reports its real measurements. Failed sends throw `PqcbTxError` with `errorName` (see [Errors](/docs/reference/errors/)).
+A write result is `{ signature, signatures, proofBytes, txCount, txBytes, computeUnits, proveMs }`: every write reports its measured values. Failed sends throw `PqcbTxError` with `errorName` (see [Errors](/docs/reference/errors/)).
 
 ## Auditor
 

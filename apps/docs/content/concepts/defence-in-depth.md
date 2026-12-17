@@ -13,7 +13,7 @@ Layer 1 bounds total loss to the pool. It does not stop a forged proof from taki
 
 ## Seeing it work
 
-The demo's [attack lab](/demo?scene=7) sends five real attacks that the program rejects:
+The demo's [attack lab](/demo?scene=7) sends five attack transactions that the program rejects:
 
 - a tampered proof (`ProofInvalid`);
 - a replay (`StaleCommitment`);

@@ -109,15 +109,19 @@ function tabs(name: string): Segment {
 }
 
 /**
- * Presentation-only normalisation of every rendered page (D-026): no em or en dashes in visible
- * text, and no date/author byline under the title (the design docs carry one in the repo).
+ * Presentation-only normalisation of every rendered page (D-026, D-028): no em or en dashes in
+ * visible text, no date/author byline under the title (the design docs carry one in the repo),
+ * and no "Q-day" (the research paper's defined term, CRQC, instead).
  */
 export function normalize(src: string): string {
   return src
     .replace(/^[A-Z][a-z]{2} \d{1,2}, \d{4} · @\S+[ \t]*\n+/m, "")
     .replace(/ — /g, " - ")
     .replace(/—/g, "-")
-    .replace(/–/g, "-");
+    .replace(/–/g, "-")
+    // D-028: "Q-day" is replaced by the research paper's own defined term, a CRQC.
+    .replace(/attacks that only start at Q-day/g, "attacks that only start once a CRQC exists")
+    .replace(/\bQ-day\b/g, "the arrival of a CRQC");
 }
 
 export function contentPath(slug: string): string {
