@@ -1,9 +1,10 @@
 "use client";
 /**
- * Demo session: a funded burner payer, three personas (Alice, Bob, Carol), a fresh test mint and
- * pool, and an SDK client that proves in the Web Worker and asks the attestor service to attest
- * proofs. Runs on localnet or devnet (chosen at build time, lib/cluster.ts); mainnet is refused.
- * Keys are throwaway and kept in localStorage. Devnet burners are funded by the service faucet.
+ * Demo session: an ephemeral session keypair that pays fees and rent, three personas (Alice, Bob,
+ * Carol), a fresh test mint and pool, and an SDK client that proves in the Web Worker and asks the
+ * attestor service to attest proofs. Runs on localnet or devnet (chosen at build time,
+ * lib/cluster.ts); mainnet is refused. Keys are generated for the demo and kept in localStorage.
+ * On devnet the session keypair is funded by the service faucet.
  */
 import {
   AccountRole,
@@ -17,6 +18,7 @@ import {
 } from "@solana/kit";
 import {
   AccountHandle,
+  bufferSpace,
   createPqcbClient,
   createRemoteAttestor,
   createTestMint,
@@ -33,6 +35,7 @@ import {
 } from "@pqcb/sdk";
 import { getWorkerProver, type WorkerProver } from "@/lib/prover";
 import { BUILD_CLUSTER, BUILD_DEFAULTS, BUILD_TX_VERSION } from "@/lib/cluster";
+import { INS } from "@/lib/results";
 
 export interface DemoConfig {
   rpcUrl: string;
@@ -61,10 +64,28 @@ export interface Persona {
 }
 
 /**
- * Demo progress (UI only, D-026): which dependent actions this browser has completed, so the
- * demo can lock later scenes until earlier ones are done. Nothing on-chain depends on it.
+ * Demo progress (UI only, D-026, D-028): which actions this browser has completed, so the demo can
+ * lock later steps until earlier ones are done. `read:N` marks an explainer step as read; `crqc`
+ * records that step 2 was switched to its second state; `returned` records that the session
+ * keypair's leftover SOL went back to the faucet. Nothing on-chain depends on it.
  */
-export type ProgressKey = "connect" | "pool" | "configure" | "deposit" | "applyAlice" | "transfer" | "views" | "applyBob" | `attack:${string}`;
+export type ProgressKey =
+  | "connect"
+  | "pool"
+  | "configure"
+  | "deposit"
+  | "applyAlice"
+  | "transfer"
+  | "views"
+  | "applyBob"
+  | "crqc"
+  | "returned"
+  | "seedEncrypted"
+  | `read:${number}`
+  | `attack:${string}`;
+
+/** Base fee per signature (lamports); the SDK sets no priority fee. */
+const LAMPORTS_PER_SIGNATURE = 5000n;
 
 export interface TxRecord {
   label: string;
@@ -73,7 +94,7 @@ export interface TxRecord {
   at: number;
 }
 
-/** Separate storage per cluster, so localnet burners never mix with devnet ones. */
+/** Separate storage per cluster, so localnet session keypairs never mix with devnet ones. */
 const LS = `pqcb-demo:${BUILD_CLUSTER}:`;
 const WALLET_LS = BUILD_CLUSTER === "localnet" ? "pqcb-demo-wallet:" : `pqcb-demo-wallet:${BUILD_CLUSTER}:`;
 const save = (k: string, v: unknown) => localStorage.setItem(LS + k, JSON.stringify(v));
@@ -101,6 +122,8 @@ export class DemoSession {
   payerHex?: string;
   txs: TxRecord[] = [];
   progress: Partial<Record<ProgressKey, true>> = {};
+  /** Recorded outcome of each completed action (UI only, D-028), shown again when a step is revisited. */
+  outcomes: Record<string, unknown> = {};
   /** Bumped on every change; the React hook subscribes to it. */
   version = 0;
   listeners = new Set<() => void>();
@@ -110,7 +133,10 @@ export class DemoSession {
     this.cfg = (BUILD_CLUSTER === "localnet" ? load<DemoConfig>("config") : null) ?? DEFAULT_CONFIG;
     this.prover = getWorkerProver();
     // Progress is read synchronously so locked scenes are known before the async restore.
-    if (load("state")) this.progress = load<DemoSession["progress"]>("progress") ?? deriveProgress(load<TxRecord[]>("txs") ?? []);
+    if (load("state")) {
+      this.progress = load<DemoSession["progress"]>("progress") ?? deriveProgress(load<TxRecord[]>("txs") ?? []);
+      this.outcomes = load<Record<string, unknown>>("outcomes") ?? {};
+    }
   }
 
   emit() {
@@ -123,6 +149,14 @@ export class DemoSession {
   mark(k: ProgressKey) {
     this.progress = { ...this.progress, [k]: true };
     save("progress", this.progress);
+    this.emit();
+  }
+  outcome<T>(k: string): T | undefined {
+    return this.outcomes[k] as T | undefined;
+  }
+  setOutcome(k: string, v: unknown) {
+    this.outcomes = { ...this.outcomes, [k]: v };
+    save("outcomes", this.outcomes);
     this.emit();
   }
   record(label: string, signature: Signature, cu?: number) {
@@ -221,7 +255,7 @@ export class DemoSession {
     return this.client;
   }
 
-  /** Scene 0: burner payer, funded by airdrop (localnet) or by the service faucet (devnet). */
+  /** Step 0: session keypair, funded by airdrop (localnet) or by the service faucet (devnet). */
   async connect(): Promise<void> {
     await this.fetchService();
     await this.checkCluster();
@@ -232,12 +266,14 @@ export class DemoSession {
       const r = await fetch(`${this.cfg.serviceUrl}/faucet`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: this.payer.address }) });
       const j = (await r.json()) as { ok: boolean; signature?: Signature; lamports?: string; error?: string };
       if (!j.ok || !j.signature) throw new Error(`devnet faucet: ${j.error ?? r.status}`);
-      this.record(`Faucet: ${Number(j.lamports) / 1e9} SOL to burner payer (devnet)`, j.signature);
+      this.record(`Faucet: ${Number(j.lamports) / 1e9} SOL to the session keypair (devnet)`, j.signature);
+      this.setOutcome("connect", { signature: j.signature, lamports: j.lamports });
     } else {
       const { rpc, rpcSubscriptions } = this.rpc();
       const drop = airdropFactory({ rpc, rpcSubscriptions } as never) as unknown as (c: { recipientAddress: Address; lamports: bigint; commitment: "confirmed" }) => Promise<Signature>;
       const sig = await drop({ recipientAddress: this.payer.address, lamports: 50_000_000_000n, commitment: "confirmed" });
-      this.record("Airdrop 50 SOL to burner payer (localnet)", sig);
+      this.record("Airdrop 50 SOL to the session keypair (localnet)", sig);
+      this.setOutcome("connect", { signature: sig, lamports: "50000000000" });
     }
     for (const name of ["Alice", "Bob", "Carol"] as const) {
       const hex = toHex(crypto.getRandomValues(new Uint8Array(32)));
@@ -245,12 +281,15 @@ export class DemoSession {
     }
     await this.makeClient();
     this.persist();
-    // A new burner means new personas: every later step starts over.
+    // A new session keypair means new personas: every later step starts over.
+    const funded = this.outcomes.connect;
     this.progress = {};
+    this.outcomes = { connect: funded };
+    save("outcomes", this.outcomes);
     this.mark("connect");
   }
 
-  /** Scene 0: test SPL mint, tokens for Alice, and a fresh pqcb pool (MintConfig + vault). */
+  /** Step 0: test SPL mint, tokens for Alice, and a fresh pqcb pool (MintConfig + vault). */
   async createPool(): Promise<void> {
     const c = this.client!;
     const { mint } = await createTestMint(c.sender, 6);
@@ -260,19 +299,24 @@ export class DemoSession {
     this.mintConfig = r.mintConfig;
     this.record("InitializeMint (pool, 5%/hour rate limit)", r.signature, r.computeUnits);
     this.persist();
+    this.setOutcome("pool", { signature: r.signature, computeUnits: r.computeUnits });
     this.mark("pool");
   }
 
   /**
-   * Devnet: send what is left on the burner back to the faucet, so the next visitor can be funded.
-   * Leaves the burner at exactly 0 lamports (balance − 5,000 transferred, 5,000 fee).
+   * Devnet: send what is left on the session keypair back to the faucet, so the next visitor can be
+   * funded. Leaves the keypair at exactly 0 lamports (balance − 5,000 transferred, 5,000 fee), so
+   * no later transaction can use it as fee payer (D-028, note 9).
    */
   async returnLeftover(): Promise<bigint> {
     const to = this.service?.faucet?.address;
     if (BUILD_CLUSTER !== "devnet" || !to || !this.payer || !this.client) return 0n;
     const { value } = await this.client.sender.rpc.getBalance(this.payer.address, { commitment: "confirmed" }).send();
-    const back = BigInt(value) - 5000n;
-    if (back <= 0n) return 0n;
+    const back = BigInt(value) - LAMPORTS_PER_SIGNATURE;
+    if (back <= 0n) {
+      this.mark("returned");
+      return 0n;
+    }
     const data = new Uint8Array(12);
     new DataView(data.buffer).setUint32(0, 2, true); // System Program: Transfer
     new DataView(data.buffer).setBigUint64(4, back, true);
@@ -287,6 +331,8 @@ export class DemoSession {
       },
     ]);
     this.record(`Return ${Number(back) / 1e9} SOL to the faucet (devnet)`, r.signature);
+    this.setOutcome("returned", { lamports: back.toString(), signature: r.signature });
+    this.mark("returned");
     return back;
   }
 
@@ -296,9 +342,38 @@ export class DemoSession {
     return loadAccount(localStorageStore(WALLET_LS), p.account);
   }
 
+  /**
+   * Lamports an attack needs up front: rent for one proof buffer of the largest measured proof
+   * (bench/results.json) plus base fees for every transaction of a replay (two uploads), with two
+   * signatures each. The buffer rent is refunded when the buffer is closed.
+   */
+  async attackBudget(): Promise<bigint> {
+    const proof = Math.max(...Object.values(INS).map((i) => i.proof_bytes ?? 0));
+    const txs = Math.max(...Object.values(INS).map((i) => i.tx_count ?? 0));
+    const rent = await this.client!.sender.rpc.getMinimumBalanceForRentExemption(BigInt(bufferSpace(proof))).send();
+    return BigInt(rent) + LAMPORTS_PER_SIGNATURE * 2n * BigInt(2 * txs + 4);
+  }
+
+  /** Precondition for re-runnable actions: the session keypair can still pay fees and rent. */
+  async checkFeePayer(): Promise<void> {
+    if (this.done("returned")) throw new Error("The session keypair's devnet SOL was returned to the faucet, so it can no longer pay fees. Restart the demo to run on-chain actions again.");
+    if (!this.client || !this.payer) throw new Error("The session is not connected to the cluster yet.");
+    const need = await this.attackBudget();
+    const { value } = await this.client.sender.rpc.getBalance(this.payer.address, { commitment: "confirmed" }).send();
+    if (BigInt(value) < need)
+      throw new Error(`The session keypair holds ${Number(value) / 1e9} SOL; this action needs about ${Number(need) / 1e9} SOL (proof buffer rent, refunded afterwards, plus fees). Restart the demo for a funded session.`);
+  }
+
+  /** Forget the session keypair, personas, progress and outcomes; the page reloads at step 0. */
   reset() {
     for (const k of Object.keys(localStorage)) if (k.startsWith(LS) || k.startsWith(WALLET_LS)) localStorage.removeItem(k);
     location.reload();
+  }
+
+  /** Restart (D-028): on devnet, return leftover SOL to the faucet first (best effort), then reset. */
+  async restart(): Promise<void> {
+    if (BUILD_CLUSTER === "devnet" && this.payer && this.client && !this.done("returned")) await this.returnLeftover().catch(() => undefined);
+    this.reset();
   }
 }
 

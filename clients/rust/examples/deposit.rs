@@ -7,7 +7,7 @@ fn main() {
     let (owner, underlying_mint, source, vault) = (Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique());
     // docs:start
     let (mint_config, _, account) = pda::all(&program, &underlying_mint, &owner);
-    // Public amount: real tokens move from `source` into the vault.
+    // Public amount: the underlying tokens move from `source` into the vault.
     let deposit = ix::deposit(&program, &owner, &mint_config, &account, &source, &underlying_mint, &vault, 1_000_000);
     // docs:end
     println!("Deposit: {} data bytes", deposit.data.len());

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import { CLUSTER_LABEL } from "@/lib/cluster";
+import { CLUSTER_SHORT } from "@/lib/cluster";
 
 export function Card({ children, className = "", title, aside }: { children: ReactNode; className?: string; title?: ReactNode; aside?: ReactNode }) {
   return (
@@ -16,16 +16,23 @@ export function Card({ children, className = "", title, aside }: { children: Rea
   );
 }
 
-export function Label({ kind }: { kind: "real" | "simulation" | "projection" | "fallback" | "explained" }) {
-  const styles: Record<string, string> = {
-    real: "border-ok/40 text-ok",
-    explained: "border-accent/40 text-accent",
+export type LabelKind = "onchain" | "measured" | "sample" | "simulation" | "projection" | "fallback";
+
+/**
+ * Status labels (D-028): where data comes from. "Devnet"/"Localnet" for this build's cluster,
+ * "Measured" for bench/results.json, "Simulation" and "Projection" for what is not measured.
+ */
+export function Label({ kind, text }: { kind: LabelKind; text?: string }) {
+  const styles: Record<LabelKind, string> = {
+    onchain: "border-ok/40 text-ok",
+    measured: "border-ok/40 text-ok",
+    sample: "border-accent/40 text-accent",
     simulation: "border-warn/50 text-warn",
     projection: "border-warn/50 text-warn",
     fallback: "border-warn/50 text-warn",
   };
-  const text: Record<string, string> = { real: `Real · ${CLUSTER_LABEL}`, explained: "Real data, explained", simulation: "Simulation", projection: "Projection", fallback: "Fallback" };
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4 ${styles[kind]}`}>{text[kind]}</span>;
+  const def: Record<LabelKind, string> = { onchain: CLUSTER_SHORT, measured: "Measured", sample: "Recorded sample", simulation: "Simulation", projection: "Projection", fallback: "Fallback" };
+  return <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4 ${styles[kind]}`}>{text ?? def[kind]}</span>;
 }
 
 export function Mono({ children, className = "" }: { children: ReactNode; className?: string }) {

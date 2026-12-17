@@ -1,12 +1,12 @@
 # Status
 
 > [!WARNING]
-> **Proposal · devnet demo · not audited.** No part of the protocol has been audited. Do not use it with real funds.
+> **Proposal · devnet demo · not audited.** No part of the protocol has been audited. Do not use it with mainnet funds.
 
 - It runs on Solana devnet (program `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd`) and on a local validator. There is no mainnet deployment, and the code refuses mainnet RPCs.
 - These pages are not official Solana documentation and are not endorsed by the Solana Foundation.
 
-## What is real in the demo
+## What is built and what is a fallback
 
 | Component | Status |
 | --- | --- |

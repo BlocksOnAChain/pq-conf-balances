@@ -1,12 +1,16 @@
-// Phase 5 acceptance: drive every /demo scene in a real browser. Real scenes must produce
+// Phase 5 acceptance: drive every /demo step in a browser. On-chain steps must produce
 // transactions; the three views must agree on the amount; every attack must be rejected with a
-// landed, failed transaction.
+// landed, failed transaction. D-028 flow checks: every step (explainers included) is locked until
+// the previous one is done, only the next action is enabled, a direct link to a locked step lands
+// on the current step, completed steps show their recorded outcome on return, one-shot actions are
+// not clickable once done (note 9), restart resets and locks, and every reference link returns 200.
 //
-// Localnet: pnpm --filter @pqcb/web build && pnpm --filter @pqcb/web test:demo
+// Localnet: pnpm build:site && pnpm --filter @pqcb/web test:demo
 //   (against pnpm validator + pnpm auditor, serving apps/web/out locally)
 // Deployed devnet site: PQCB_SITE_URL=https://<site> pnpm --filter @pqcb/web test:demo
-//   (burner funded by the site's faucet; at the end the leftover SOL is returned to the faucet and
-//   the run's cost is printed). Each run uses one faucet payout for this IP.
+//   (session keypair funded by the site's faucet; at the end the leftover SOL is returned to the
+//   faucet and the run's cost is printed). Each run uses one faucet payout for this IP.
+// PQCB_SHOTS=<dir> saves a screenshot of each state at 1440 and 375 px.
 import puppeteer from "puppeteer-core";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -33,123 +37,253 @@ const check = (name, ok, extra = "") => {
   console.log(`${ok ? "PASS" : "FAIL"} ${name}${extra ? ` (${extra})` : ""}`);
   if (!ok) failed = true;
 };
+const ATTACKS = ["tamperedProof", "replay", "redirect", "drain", "tooFast"];
+const LAST = 8;
+
 try {
   const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 900 });
   page.on("console", (m) => m.type() === "error" && console.log("[browser]", m.text()));
+  page.on("dialog", (d) => d.dismiss());
+  page.on("pageerror", (e) => console.log("[pageerror]", e.message));
   await page.goto(`${base}/demo`, { waitUntil: "networkidle0" });
   const text = await page.evaluate(() => document.body.innerText);
   check("proposal badge", text.includes("Proposal · devnet demo · not audited"));
   check("fallback labels", text.includes("Verification: off-chain attestation (demo only)") && text.includes("Authority: classical keypair (demo)") && text.includes("Demo key shares"));
+  const devnet = text.includes("Solana devnet");
+  console.log(`site ${base}: ${devnet ? "devnet" : "localnet"} build`);
 
-  // Optional screenshots of each state for visual review: PQCB_SHOTS=<dir>.
   const SHOTS = process.env.PQCB_SHOTS;
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   const shot = async (name) => {
     if (!SHOTS) return;
     for (const w of [1440, 375]) {
-      // Width only: changing isMobile would reload the page and lose the scene's state.
+      // Width only: changing isMobile would reload the page and lose the step's state.
       await page.setViewport({ width: w, height: w === 375 ? 812 : 900 });
-      await new Promise((r) => setTimeout(r, 250));
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await new Promise((r) => setTimeout(r, 300));
       await page.screenshot({ path: path.join(SHOTS, `demo-${name}-${w}.png`), fullPage: true });
     }
     await page.setViewport({ width: 1280, height: 900 });
   };
   const disabled = (sel) => page.$eval(sel, (e) => e.disabled).catch(() => null);
+  const exists = async (sel) => (await page.$(sel)) !== null;
   const heading = () => page.$eval("main h1", (e) => e.textContent);
-
-  // Locking (D-026): dependent scenes are disabled until the previous one is done, and a direct
-  // link to a locked scene lands on the next unfinished step with a notice.
-  for (const k of [3, 4, 5, 6, 7]) check(`scene ${k} locked before Connect`, (await disabled(`[data-testid=scene-${k}]`)) === true);
-  for (const k of [1, 2, 8]) check(`explainer scene ${k} open before Connect`, (await disabled(`[data-testid=scene-${k}]`)) === false);
-  check("pool locked before burner", (await disabled("[data-testid=pool]")) === true);
-  await page.click("[data-testid=scene-4]").catch(() => undefined);
-  check("clicking a locked scene does nothing", (await heading()) === "Connect", await heading());
-  check("configure cannot be reached early", (await page.$("[data-testid=configure]")) === null);
-  await shot("0-start");
-  await page.goto(`${base}/demo?scene=5`, { waitUntil: "networkidle0" });
-  const notice = await page.$eval("[data-testid=notice]", (e) => e.textContent).catch(() => null);
-  check("direct link to a locked scene lands on the next unfinished step", (await heading()) === "Connect" && !!notice, notice ?? "no notice");
-  await shot("0-locked-link");
-  await page.click("[data-testid=scene-1]");
-  check("explainer scene 1 opens", (await heading()) === "Today's design");
-  await shot("1-todays-design");
-  await page.click("[data-testid=scene-2]");
-  await shot("2-qday");
-
-  const step = async (scene, testid, timeout = 300_000) => {
-    await page.click(`[data-testid=scene-${scene}]`);
+  const lockedSteps = async () => {
+    const out = [];
+    for (let k = 0; k <= LAST; k++) if ((await disabled(`[data-testid=scene-${k}]`)) === true) out.push(k);
+    return out;
+  };
+  const refs = new Set();
+  const collectRefs = async () => (await page.$$eval("[data-testid=refs] a", (a) => a.map((x) => x.getAttribute("href")))).forEach((h) => refs.add(h));
+  const cont = async (expectHeading) => {
+    await page.waitForSelector("[data-testid=continue]:not([disabled])", { timeout: 10_000 });
+    await page.click("[data-testid=continue]");
+    await page.waitForFunction((h) => document.querySelector("main h1")?.textContent === h, { timeout: 10_000 }, expectHeading);
+    await collectRefs();
+  };
+  // Click an action, wait for its inline status to come and go, fail on an error.
+  const act = async (testid, timeout = 300_000) => {
     await page.waitForSelector(`[data-testid=${testid}]:not([disabled])`, { timeout: 60_000 });
     const t0 = Date.now();
     await page.click(`[data-testid=${testid}]`);
     await page.waitForSelector("[data-testid=busy]", { timeout: 10_000 }).catch(() => undefined);
     await page.waitForFunction(() => !document.querySelector("[data-testid=busy]"), { timeout, polling: 250 });
     const err = await page.$eval("[data-testid=error]", (e) => e.textContent).catch(() => null);
-    check(`scene ${scene}: ${testid}`, !err, err ?? `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    check(`${await heading()}: ${testid}`, !err, err ?? `${((Date.now() - t0) / 1000).toFixed(1)} s`);
     if (err) throw new Error(err);
   };
 
-  const devnet = text.includes("Solana devnet");
-  console.log(`site ${base} — ${devnet ? "devnet" : "localnet"} build`);
-  await step(0, "connect", 120_000);
+  // ---------------------------------------------------------------- fresh session: everything locked
+  check("fresh: opens on step 0", (await heading()) === "Session", await heading());
+  check("fresh: steps 1-8 locked, explainers included", JSON.stringify(await lockedSteps()) === JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]), JSON.stringify(await lockedSteps()));
+  check("fresh: only the first action is enabled", (await disabled("[data-testid=connect]")) === false && (await disabled("[data-testid=pool]")) === true);
+  check("fresh: continue is disabled", (await disabled("[data-testid=continue]")) === true);
+  check("fresh: no restart before anything ran", !(await exists("[data-testid=restart]")));
+  await page.click("[data-testid=scene-4]").catch(() => undefined);
+  check("clicking a locked step does nothing", (await heading()) === "Session", await heading());
+  await collectRefs();
+  await shot("0-fresh");
+  await page.goto(`${base}/demo?scene=5`, { waitUntil: "networkidle0" });
+  const notice = await page.$eval("[data-testid=notice]", (e) => e.textContent).catch(() => null);
+  check("direct link to a locked step lands on the current step with a notice", (await heading()) === "Session" && !!notice, notice ?? "no notice");
+  await shot("0-locked-link");
+
+  // ---------------------------------------------------------------- 0 Session
+  await act("connect", 120_000);
   const faucetTerms = devnet ? await page.$eval("[data-testid=faucet-terms]", (e) => e.textContent).catch(() => null) : null;
   if (devnet) check("faucet terms shown", !!faucetTerms, faucetTerms ?? "");
-  check("scene 3 still locked before the pool", (await disabled("[data-testid=scene-3]")) === true);
-  await step(0, "pool");
+  check("connect is not clickable once done", !(await exists("[data-testid=connect]")) && (await exists("[data-testid=outcome-connect]")));
+  check("step 1 still locked before the pool", (await disabled("[data-testid=scene-1]")) === true);
+  check("continue disabled until the step is done", (await disabled("[data-testid=continue]")) === true);
+  await shot("0-mid");
+  await act("pool");
+  check("pool is not clickable once done", !(await exists("[data-testid=pool]")) && (await exists("[data-testid=outcome-pool]")));
   await shot("0-done");
-  await page.click("[data-testid=scene-3]");
-  check("deposit locked before configure", (await disabled("[data-testid=deposit]")) === true);
-  check("apply locked before configure", (await disabled("[data-testid=apply-alice]")) === true);
-  check("scene 4 locked before set up", (await disabled("[data-testid=scene-4]")) === true);
-  await shot("3-start");
-  await step(3, "configure");
+
+  // ---------------------------------------------------------------- 1, 2 explainers
+  await cont("Today's design");
+  check("step 2 locked until step 1 is read", (await disabled("[data-testid=scene-2]")) === true);
+  await shot("1-todays-design");
+  await cont("Harvest now, decrypt later");
+  check("step 2 labelled Simulation", (await page.evaluate(() => document.querySelector("main")?.innerText ?? "")).includes("Simulation"));
+  check("step 3 locked until step 2 is read", (await disabled("[data-testid=scene-3]")) === true);
+  check("step 2: continue needs the second state", (await disabled("[data-testid=continue]")) === true);
+  const amt = () => page.$eval("[data-testid=t22-amount]", (e) => e.textContent);
+  const pq = () => page.$eval("[data-testid=pq-amount]", (e) => e.textContent);
+  check("step 2 today: both amounts hidden", (await amt()) === "hidden" && (await pq()) === "hidden", `${await amt()} / ${await pq()}`);
+  await shot("2-today");
+  await page.click("[data-testid=state-crqc]");
+  check("step 2 CRQC: Token-2022 amount readable at once, proposal stays hidden", (await amt()) === "250,000" && (await pq()) === "hidden", `${await amt()} / ${await pq()}`);
+  await shot("2-crqc");
+  await page.click("[data-testid=state-today]");
+  check("step 2 back to today hides it again", (await amt()) === "hidden");
+  await cont("Account setup");
+
+  // ---------------------------------------------------------------- 3 Account setup
+  check("step 4 locked before set up", (await disabled("[data-testid=scene-4]")) === true);
+  check("set up: only configure enabled", (await disabled("[data-testid=configure]")) === false && (await disabled("[data-testid=deposit]")) === true && (await disabled("[data-testid=apply-alice]")) === true);
+  await act("configure");
   const words = await page.$$eval("[data-testid=words] li", (l) => l.length);
   check("24-word backup shown", words === 24, String(words));
-  await step(3, "deposit");
-  await step(3, "apply-alice");
+  check("set up: only deposit enabled next", !(await exists("[data-testid=configure]")) && (await disabled("[data-testid=deposit]")) === false && (await disabled("[data-testid=apply-alice]")) === true);
+  await shot("3-mid");
+  await act("deposit");
+  check("set up: only apply enabled next", !(await exists("[data-testid=deposit]")) && (await disabled("[data-testid=apply-alice]")) === false);
+  await act("apply-alice");
+  check("set up: apply not clickable once done", !(await exists("[data-testid=apply-alice]")) && (await exists("[data-testid=outcome-apply-alice]")));
   await shot("3-done");
-  check("scene 5 locked before the transfer", (await disabled("[data-testid=scene-5]")) === true);
-  await step(4, "transfer");
-  await shot("4-done");
+
+  // ---------------------------------------------------------------- 4 Private transfer
+  check("step 5 locked before the transfer", (await disabled("[data-testid=scene-5]")) === true);
+  await cont("Private transfer");
+  await act("transfer");
+  check("transfer not clickable once done", !(await exists("[data-testid=transfer]")) && (await exists("[data-testid=outcome-transfer]")));
   const chunkLinks = await page.$$eval("a[href*='explorer']", (a) => a.length);
-  check("explorer links for chunk txs", chunkLinks > (devnet ? 15 : 50), String(chunkLinks));
+  check("explorer links for the transfer's transactions", chunkLinks > (devnet ? 15 : 50), String(chunkLinks));
   if (devnet) check("explorer links point at devnet", await page.$$eval("a[href*='explorer']", (a) => a.every((x) => x.href.includes("cluster=devnet"))));
-  await step(5, "views");
+  await shot("4-done");
+
+  // ---------------------------------------------------------------- 5 Three views
+  await cont("Three views");
+  await act("views");
   const recipient = await page.$eval("[data-testid=view-recipient]", (e) => e.textContent);
   const auditor = await page.$eval("[data-testid=view-auditor]", (e) => e.textContent);
   check("recipient view = 250000", recipient === "250000", recipient);
   check("auditor view = 250000", auditor === "250000", auditor);
-  const supply = await page.evaluate(() => document.body.innerText.includes("✓ supply check"));
-  check("auditor supply check ticks", supply);
+  check("auditor supply check ticks", ((await page.$eval("[data-testid=supply-check]", (e) => e.textContent).catch(() => "")) ?? "").includes("✓ Supply check"));
   await shot("5-done");
-  await step(6, "apply-bob");
-  await shot("6-done");
+
+  // Revisit a completed step before the flow is complete: outcome as recorded, no action button.
+  await page.click("[data-testid=scene-4]");
+  check("revisit step 4: outcome shown as recorded", (await heading()) === "Private transfer" && (await exists("[data-testid=outcome-transfer]")) && !(await exists("[data-testid=transfer]")));
+  check("revisit step 4: review note with a link to the current step", await exists("[data-testid=review-note]"));
+  check("revisit: steps after the current one still locked", (await disabled("[data-testid=scene-7]")) === true);
+  await shot("4-revisited");
+  await page.click("[data-testid=scene-5]");
+
+  // ---------------------------------------------------------------- 6 Apply
+  await cont("Apply pending balance");
+  await act("apply-bob");
   const bal = await page.$eval("[data-testid=bob-balance]", (e) => e.textContent);
   check("Bob balance after apply", bal.includes("250,000"), bal);
-  for (const a of ["tamperedProof", "replay", "redirect", "drain", "tooFast"]) {
-    await step(7, `attack-${a}`);
+  check("apply not clickable once done", !(await exists("[data-testid=apply-bob]")));
+  await shot("6-done");
+
+  // ---------------------------------------------------------------- 7 Attack lab
+  await cont("Attack lab");
+  for (const [i, a] of ATTACKS.entries()) {
+    const others = ATTACKS.filter((x, j) => j > i);
+    const othersLocked = (await Promise.all(others.map((x) => disabled(`[data-testid=attack-${x}]`)))).every((d) => d === true);
+    check(`attack ${a}: the only attack enabled on the first pass`, (await disabled(`[data-testid=attack-${a}]`)) === false && othersLocked);
+    await act(`attack-${a}`);
     const r = await page.$eval(`[data-testid=attack-result-${a}]`, (e) => e.innerText);
-    check(`attack ${a} rejected on-chain`, r.includes("✓ rejected") && r.includes("failed transaction"), r.replace(/\s+/g, " "));
+    check(`attack ${a} rejected on-chain`, r.includes("✓ Rejected") && r.includes("Failed transaction"), r.replace(/\s+/g, " "));
+    if (i === 1) await shot("7-mid");
   }
+  check("after all five: every attack can be run again", (await Promise.all(ATTACKS.map((x) => disabled(`[data-testid=attack-${x}]`)))).every((d) => d === false));
   await shot("7-done");
-  await page.click("[data-testid=scene-8]");
+
+  // ---------------------------------------------------------------- 8 Cost summary: flow complete
+  await cont("Cost summary");
   const bill = await page.evaluate(() => document.body.innerText);
-  check("bill shows projection label", bill.includes("Projection"));
-  if (devnet) {
-    await step(8, "return-sol");
-    const returned = Number((await page.$eval("[data-testid=returned]", (e) => e.textContent)).replace(/\D/g, ""));
-    const funded = Number(/([\d.]+) devnet SOL per burner/.exec(faucetTerms ?? "")?.[1] ?? NaN) * 1e9;
+  check("cost summary shows the projection label", bill.includes("Projection"));
+  await page.waitForFunction(() => document.querySelector("[data-testid=progress]")?.textContent?.includes("Flow complete"), { timeout: 5000 }).catch(() => undefined);
+  check("flow complete: every step open", (await lockedSteps()).length === 0, JSON.stringify(await lockedSteps()));
+  await shot("8-complete");
+
+  if (!devnet) {
+    // Re-run an attack after completion (does not restart the demo).
+    await page.click("[data-testid=scene-7]");
+    await act("attack-tamperedProof");
+    check("re-run after completion rejected again", (await page.$eval("[data-testid=attack-result-tamperedProof]", (e) => e.innerText)).includes("✓ Rejected"));
+    await page.click("[data-testid=scene-8]");
+  } else {
+    await act("return-sol");
+    const returnedText = await page.$eval("[data-testid=returned]", (e) => e.textContent);
+    const returned = Number(/Returned ([\d,]+) lamports/.exec(returnedText)?.[1]?.replace(/,/g, "") ?? NaN);
+    const funded = Number(/([\d.]+) devnet SOL per session keypair/.exec(faucetTerms ?? "")?.[1] ?? NaN) * 1e9;
     check("leftover SOL returned to the faucet", returned > 0, `${returned} lamports`);
     console.log(`DEVNET RUN COST ${funded - returned} lamports (funded ${funded}, returned ${returned})`);
+    check("return is not clickable once done", !(await exists("[data-testid=return-sol]")));
+    await page.click("[data-testid=scene-7]");
+    check("after returning SOL: attacks cannot be run", (await Promise.all(ATTACKS.map((x) => disabled(`[data-testid=attack-${x}]`)))).every((d) => d === true));
+    await shot("7-after-return");
   }
-  await shot("8-bill");
+
+  // Note 9: the user's path. After the whole flow, return to Apply: no Apply button, recorded outcome.
+  await page.click("[data-testid=scene-6]");
+  check("note 9: after completion Apply shows its outcome and cannot be clicked", (await exists("[data-testid=outcome-apply-bob]")) && !(await exists("[data-testid=apply-bob]")));
+  await shot("6-revisited-complete");
+  await page.click("[data-testid=scene-3]");
+  check("revisit step 3 after completion: all three outcomes shown", (await exists("[data-testid=outcome-configure]")) && (await exists("[data-testid=outcome-deposit]")) && (await exists("[data-testid=outcome-apply-alice]")));
   await page.click("[data-testid=scene-2]");
-  const qday = await page.evaluate(() => document.body.innerText);
-  check("Q-day scene labelled Simulation", qday.includes("Simulation"));
+  check("revisit step 2: opens in the state last viewed", (await amt()) === "250,000");
+
+  // Reference links: every one returns 200. Also: no element wider than the viewport at 375 px.
+  for (const k of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
+    await page.click(`[data-testid=scene-${k}]`);
+    await collectRefs();
+    await page.setViewport({ width: 375, height: 800 });
+    await new Promise((r) => setTimeout(r, 150));
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll("main *")].filter((e) => !e.closest(".overflow-x-auto, .overflow-auto, nav") && e.getBoundingClientRect().right > window.innerWidth + 1).length,
+    );
+    check(`step ${k}: nothing overflows at 375 px`, wide === 0, `${wide} elements`);
+    await page.setViewport({ width: 1280, height: 900 });
+  }
+  for (const h of refs) {
+    const url = new URL(h, base).href.replace(/#.*$/, "");
+    const st = await fetch(url, { redirect: "follow" })
+      .then((r) => r.status)
+      .catch((e) => String(e));
+    check(`reference link 200: ${h}`, st === 200, String(st));
+  }
+
   await page.setViewport({ width: 375, height: 800 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   check("no horizontal overflow at 375 px", !overflow);
+  await page.setViewport({ width: 1280, height: 900 });
+
+  // ---------------------------------------------------------------- restart: resets and locks
+  await page.click("[data-testid=restart]");
+  check("restart asks for confirmation", await exists("[data-testid=restart-dialog]"));
+  await shot("restart-dialog");
+  await page.click("[data-testid=restart-cancel]");
+  check("cancel keeps progress", (await lockedSteps()).length === 0);
+  await page.click("[data-testid=restart]");
+  await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0", timeout: 60_000 }), page.click("[data-testid=restart-confirm]")]);
+  await page.waitForSelector("main h1", { timeout: 15_000 });
+  check("restart returns to step 0", (await heading()) === "Session", await heading());
+  check("restart locks every other step", JSON.stringify(await lockedSteps()) === JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]), JSON.stringify(await lockedSteps()));
+  check("restart: step 0 action available again", (await disabled("[data-testid=connect]")) === false);
+  await shot("after-restart");
 } catch (e) {
   console.error(e);
+  try {
+    const pg = (await browser.pages()).at(-1);
+    console.log("[page text at failure]", (await pg.evaluate(() => document.body.innerText)).slice(0, 600));
+  } catch {}
   failed = true;
 } finally {
   await browser.close();

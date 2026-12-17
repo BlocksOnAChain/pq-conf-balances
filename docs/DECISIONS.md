@@ -421,3 +421,73 @@ program, SDK, CLI, service, transaction or test meaning changed; every metric st
 - **Change.** `apps/web/scripts/landing-test.mjs` runs the mobile audit three times and uses the run
   with the median performance score. The bar stays at 95 for performance and accessibility; desktop
   still runs once. The page itself is unchanged.
+
+## D-028 — Demo rework: strict order, recorded outcomes, wording (2026-12-17)
+On the user's feedback on `/demo` (12 points). UI state, gating, layout and copy only: the
+program, SDK, CLI, service, transaction contents, proofs, measurements and the five attacks are
+unchanged; every metric still comes from `bench/results.json` or live transaction metadata.
+- **Strict order for every step (deviates from SPEC "each scene can also be opened directly";
+  replaces D-026's "explainer scenes viewable any time").** All nine steps, explainers included,
+  are completed in order. Steps before the current one can be reopened to review them; later
+  steps are disabled with a reason. Explainers 1 and 2 are completed with "Continue"; step 2 also
+  needs its second state viewed; reaching step 8 completes the flow, after which every step opens.
+  A direct link to a locked step lands on the current step with a notice. Inside a step only the
+  next valid action is enabled; the others say what must happen first.
+- **One-shot actions and recorded outcomes.** Connect, pool, configure, deposit, both applies,
+  transfer, views and "Return leftover SOL" run once; afterwards the step shows the recorded
+  outcome (amounts, measurements, explorer links) instead of a button. Outcomes are kept in
+  localStorage next to the progress (`outcomes`, UI only). The five attacks run in a fixed order
+  on the first pass (they are independent; the screen says so) and can be run again afterwards,
+  after a check that the session keypair still holds enough SOL for one proof buffer's rent plus
+  fees (rent from `getMinimumBalanceForRentExemption`, largest measured proof in results.json).
+- **Note 9 root cause.** "InvalidAccountForFee" came from the session keypair having 0 lamports:
+  "Return leftover SOL" (D-023) leaves it at exactly 0, but Apply (and every other action) stayed
+  enabled. Devnet (Agave 4.5.0) answers a simulation whose fee payer has 0 lamports with
+  `InvalidAccountForFee`; localnet (3.1.14) answers `AccountNotFound` (probe: simulate a System
+  transfer from a fresh keypair on both). Reproduced on the deployed pre-fix site: after the full
+  flow and the return, clicking Apply on step 6 again showed the same error. Fixed by the
+  one-shot rule above, by disabling every on-chain action once the SOL is returned, and by a
+  plain-language message for fee-payer errors.
+- **Restart** moved out of step 0: a "Restart demo" button in the demo header (and on the last
+  step) asks for confirmation, returns leftover devnet SOL first (best effort), clears progress,
+  outcomes and keys, and reloads at step 0 with every other step locked.
+- **Wording.** "burner wallet/keypair" becomes "ephemeral session keypair" (user-visible text;
+  code identifiers unchanged). "Q-day" becomes the research paper's own defined term, "a
+  cryptographically relevant quantum computer (CRQC)" (research paper, Abstract), on the landing
+  page, metadata and demo; the research paper's single "Q-day" is rewritten at render time by the
+  docs loader ("attacks that only start once a CRQC exists"), its source file is unchanged. Step
+  names: "Connect" becomes "Session", "Q-day replay" becomes "Harvest now, decrypt later" (the
+  research paper's G1 threat), "Set up" becomes "Account setup", "Apply" becomes "Apply pending
+  balance", "The bill" becomes "Cost summary" (deviate from SPEC scene names). Labels: "Real ·
+  Solana devnet" / "Real data, explained" / "Real rejections" become "Devnet" or "Localnet",
+  "Recorded on localnet", "Measured" (deviates from SPEC's "Real or simulated" column wording);
+  "Simulation", "Projection" and "Fallback" stay. Other uses of "real" as a selling word were
+  removed from the landing page and docs.
+- **Layout.** Each step leads with its key message, a short "Basis" line (this project's proposal,
+  a deployed standard, or a simulation) and references to the design doc, research paper and docs
+  sections (anchors checked in the built site); addresses are truncated with copy and explorer
+  links; hashes, ciphertexts, sizes and transaction lists sit in a collapsible "Technical details"
+  panel. The GitHub repository is private (unauthenticated requests return 404), so no source
+  links are added. solana.com answered 429 to automated requests, so it is not linked either.
+- **Step 2 (simulation).** The 0-100 slider is replaced by a two-state control ("Today" / "A CRQC
+  exists"); switching shows at once a Token-2022 amount becoming readable while this design's
+  commitment stays hidden. Still labelled "Simulation" and based on a known demo secret: the
+  amount is the one Alice sends Bob in step 4 (250,000 base units by default, or the visitor's own
+  amount on revisit), stated on screen as illustrative.
+  **Correction found while reworking it:** the earlier scene said the "today" ciphertext opens
+  because the demo knows its secret amount, and showed a ciphertext from
+  `bench/token2022-sample.json`. That account only got through
+  `configure-confidential-transfer-account` (the baseline's deposit, apply and transfer failed on
+  localnet, `baseline_token2022_ct`), so its ElGamal ciphertexts are all-zero bytes and hold no
+  transfer. The step now shows the account's real ElGamal public key instead of a ciphertext, and
+  step 1 says the account was freshly configured. The sample file's own `note` ("after a
+  confidential transfer") is inaccurate; it is generated data and is left unchanged and unshown.
+- **Progress treatment.** The page-level busy banner and the header progress bar are removed. The
+  running action shows an inline status line (stage, upload count, elapsed seconds) and proof
+  stages (prove, attest, upload, submit); the spinner stops under prefers-reduced-motion (global
+  rule in globals.css).
+- **Tests.** `test:demo` now checks the locking of every step, one enabled action at a time,
+  the locked-link notice, recorded outcomes on revisit, that one-shot actions (Apply included)
+  cannot be clicked after completion, re-running an attack after completion (localnet) or attacks
+  disabled after the SOL is returned (devnet), restart (confirm, reset, lock), and that every
+  reference link returns 200.
