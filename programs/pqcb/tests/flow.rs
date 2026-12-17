@@ -151,11 +151,12 @@ impl Env {
         let ab = std::env::var("PQCB_AB_SO").ok().map(|so| {
             let mut alt = self.svm.clone();
             alt.add_program_from_file(self.program, so).unwrap();
-            alt.send_transaction(tx.clone())
+            // Keep only the CU; box the failure so the Result stays small (clippy::result_large_err).
+            alt.send_transaction(tx.clone()).map(|m| m.compute_units_consumed).map_err(Box::new)
         });
         let r = self.svm.send_transaction(tx);
         if let (Some(alt), Ok(m)) = (&ab, &r) {
-            let alt_cu = alt.as_ref().expect("A/B build failed where this build succeeded").compute_units_consumed;
+            let alt_cu = *alt.as_ref().expect("A/B build failed where this build succeeded");
             assert_eq!(alt_cu, m.compute_units_consumed, "A/B CU differs");
             println!("PQCB_AB_CU {} {}", m.compute_units_consumed, alt_cu);
         }
@@ -460,7 +461,7 @@ fn expect_err(r: Result<u64, (Option<u32>, Vec<String>)>, e: PqcbError) {
             assert_eq!(code, Some(e as u32), "expected {:?}; logs: {:#?}", e, logs);
             // D-032: the failure path logs the error name next to the code.
             let line = format!("Program log: Error: {:?} ({})", e, e as u32);
-            assert!(logs.iter().any(|l| *l == line), "missing {:?}; logs: {:#?}", line, logs);
+            assert!(logs.contains(&line), "missing {:?}; logs: {:#?}", line, logs);
             assert_eq!(PqcbError::name(e as u32), format!("{:?}", e));
         }
     }
