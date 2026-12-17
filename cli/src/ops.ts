@@ -15,9 +15,9 @@
 import path from "node:path";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { type Address, type KeyPairSigner } from "@solana/kit";
-import { createAuditor, createLocalAttestor, createPqcbClient, createTestMint, fundTokens, fromHex, toHex, type PqcbClient } from "@pqcb/sdk";
+import { createAuditor, createPqcbClient, createTestMint, fundTokens, toHex, type PqcbClient } from "@pqcb/sdk";
 import { fileStore, loadNodeCore } from "@pqcb/sdk/node";
-import { airdrop, auditorSeed, currentCluster, explorerTx, newSecretHex, PROGRAM_ID, readState, REPO, rpcs, signerFromHex, txVersion } from "./env.js";
+import { airdrop, auditorSeed, currentCluster, explorerTx, newSecretHex, PROGRAM_ID, readState, REPO, rpcs, signerFromHex, txVersion, VERIFIER_ID } from "./env.js";
 
 const cliState = () => path.join(REPO, currentCluster() === "localnet" ? ".pqcb/cli.json" : `.pqcb/cli-${currentCluster()}.json`);
 const fmt = (n: bigint | number) => n.toLocaleString("en-US");
@@ -25,7 +25,7 @@ const fmt = (n: bigint | number) => n.toLocaleString("en-US");
 interface CliState {
   programId: string;
   payer: string;
-  attestor: string;
+  verifier: string;
   auditorShares: string[];
   underlyingMint?: string;
   mintConfig?: string;
@@ -45,14 +45,13 @@ async function clientFor(s: CliState): Promise<{ client: PqcbClient; payer: KeyP
   const core = loadNodeCore();
   const { rpc, rpcSubscriptions } = rpcs();
   const payer = await signerFromHex(s.payer);
-  const attestor = await createLocalAttestor(core, s.programId as Address, fromHex(s.attestor));
   const client = createPqcbClient({
     rpc,
     rpcSubscriptions,
     programId: s.programId as Address,
     core,
     payer,
-    attestor,
+    verifierProgram: (s.verifier ?? VERIFIER_ID()) as Address,
     txVersion: txVersion(),
     store: fileStore(path.join(REPO, currentCluster() === "localnet" ? ".pqcb/wallets-cli.json" : `.pqcb/wallets-cli-${currentCluster()}.json`)),
     auditorPublicKey: core.viewPublicKey(auditorSeed(core, s.auditorShares)),
@@ -87,12 +86,12 @@ export async function ops(argv: string[]): Promise<number | null> {
   if (cmd === "mint" && a1 === "create") {
     const core = loadNodeCore();
     const { rpc, rpcSubscriptions } = rpcs();
-    // Reuse the attestor + auditor keys from the demo state so a running auditor service applies.
+    // Reuse the auditor keys from the demo state so a running auditor service applies.
     const prev = readState();
     const s: CliState = {
       programId: PROGRAM_ID(),
       payer: newSecretHex(),
-      attestor: prev?.attestor ?? newSecretHex(),
+      verifier: VERIFIER_ID(),
       auditorShares:
         prev?.auditorShares ??
         (() => {

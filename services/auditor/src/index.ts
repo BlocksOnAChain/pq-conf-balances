@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * pqcb auditor + attestor service, local Node server. Proposal · devnet demo · not audited.
- * Endpoints: see ./service.ts (/health, /config, /reconcile, /transfers, /attest, /faucet).
+ * pqcb auditor (supply check) service, local Node server. Proposal · devnet demo · not audited.
+ * Endpoints: see ./service.ts (/health, /config, /reconcile, /transfers, /faucet).
  *
  * Localnet (default): keys come from .pqcb/localnet.json (written by `pqcb demo e2e`); binds
  * 127.0.0.1 only. Devnet: set PQCB_RPC to a devnet RPC; keys come from .pqcb/devnet.json, or from
@@ -23,15 +23,15 @@ const RPC = process.env.PQCB_RPC ?? "http://127.0.0.1:8899";
 const PORT = Number(process.env.PORT ?? 8787);
 
 async function localConfig(): Promise<ServiceConfig> {
-  if (process.env.PQCB_CLUSTER && process.env.PQCB_ATTESTOR_KEY) return configFromEnv(process.env);
+  if (process.env.PQCB_CLUSTER && process.env.PQCB_VERIFIER_ID) return configFromEnv(process.env);
   const cluster = await detectCluster(RPC);
   const statePath = process.env.PQCB_STATE ?? path.join(REPO, `.pqcb/${cluster}.json`);
   if (!existsSync(statePath)) {
     console.error(`missing ${statePath}: run \`pnpm pqcb demo e2e\` first`);
     process.exit(1);
   }
-  const st = JSON.parse(readFileSync(statePath, "utf8")) as { programId: Address; attestor: string; auditorShares: string[]; mintConfig?: Address };
-  return { cluster, rpcUrl: RPC, programId: st.programId, attestorHex: st.attestor, auditorShares: st.auditorShares, mintConfig: st.mintConfig };
+  const st = JSON.parse(readFileSync(statePath, "utf8")) as { programId: Address; verifier: Address; auditorShares: string[]; mintConfig?: Address };
+  return { cluster, rpcUrl: RPC, programId: st.programId, verifierId: st.verifier, auditorShares: st.auditorShares, mintConfig: st.mintConfig };
 }
 
 async function body(req: IncomingMessage): Promise<string> {
@@ -79,6 +79,6 @@ if (isMain) {
     process.exit(r.ok ? 0 : 1);
   } else {
     const { cfg } = await startService();
-    console.log(`pqcb auditor/attestor on http://127.0.0.1:${PORT} — ${cfg.cluster} (${redactUrl(cfg.rpcUrl)}) — ${PQCB_BADGE}`);
+    console.log(`pqcb auditor on http://127.0.0.1:${PORT} — ${cfg.cluster} (${redactUrl(cfg.rpcUrl)}) — ${PQCB_BADGE}`);
   }
 }

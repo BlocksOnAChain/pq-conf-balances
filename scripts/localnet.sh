@@ -8,7 +8,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LEDGER="${LEDGER:-$ROOT/test-ledger}"
 
-ARGS=(--ledger "$LEDGER" --reset --quiet --rpc-port 8899 --bind-address 127.0.0.1)
+# Ports: RPC_PORT (default 8899; WebSocket = RPC_PORT + 1). FAUCET_PORT, GOSSIP_PORT and
+# DYNAMIC_PORT_RANGE are passed through when set (to run next to another local validator).
+ARGS=(--ledger "$LEDGER" --reset --quiet --rpc-port "${RPC_PORT:-8899}" --bind-address 127.0.0.1)
+[ -n "${FAUCET_PORT:-}" ] && ARGS+=(--faucet-port "$FAUCET_PORT")
+[ -n "${GOSSIP_PORT:-}" ] && ARGS+=(--gossip-port "$GOSSIP_PORT")
+[ -n "${DYNAMIC_PORT_RANGE:-}" ] && ARGS+=(--dynamic-port-range "$DYNAMIC_PORT_RANGE")
 for DIR in deploy deploy-forge; do
   SO="$ROOT/target/$DIR/pqcb_program.so"
   KP="$ROOT/target/$DIR/pqcb_program-keypair.json"
