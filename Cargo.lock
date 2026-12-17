@@ -2471,7 +2471,6 @@ dependencies = [
 name = "pqcb-program"
 version = "0.1.0"
 dependencies = [
- "ed25519-dalek 2.2.0",
  "litesvm",
  "p3-field",
  "pqcb-circuits",
@@ -2479,7 +2478,6 @@ dependencies = [
  "solana-account",
  "solana-address 2.8.0",
  "solana-instruction 3.5.1",
- "solana-instructions-sysvar 3.0.1",
  "solana-keypair",
  "solana-message 4.6.0",
  "solana-program",

@@ -1,38 +1,32 @@
-//! Proof verification.
+//! Proof verification: ON-CHAIN (D-032). "Verification: on-chain STARK verifier (streaming)".
 //!
-//! FALLBACK IN USE (SPEC section 10, option 2): **"Verification: off-chain attestation (demo
-//! only)"**. An SBF port of the Plonky3 verifier was NOT attempted, so its compute-unit cost
-//! for our ~60-73 KB proofs is unmeasured: we do not know whether it fits the 1.4M CU budget
-//! (see docs/DECISIONS.md D-013; the CU probe is a TODO in PROGRESS.md). Instead an off-chain
-//! verifier service runs the full Plonky3 verifier and signs
+//! The client uploads the proof into a verify session owned by the streaming verifier program
+//! (bench/verifier-cu/streaming, D-031/D-032). That program runs the unmodified Plonky3 0.8.0
+//! verifier logic in steps across transactions, against the public values the client declared
+//! at Init, and marks the session Verified only if every check passes.
 //!
-//!   msg = keccak("pqcb/attest/v1" || program_id || kind || keccak(proof) || public_values)
-//!
-//! with an Ed25519 key that the mint names as `attestor`. The transaction carries an Ed25519
-//! precompile instruction with that signature; this module checks, via the instructions
-//! sysvar, that such an instruction exists for exactly our message and attestor key.
-//! The public values are recomputed here from on-chain state, so the attestation binds the
-//! proof to the current commitment, recipient, mint and program.
-//!
-//! This is a trusted third party and Ed25519 is not post-quantum: demo only.
+//! This program then, inside transfer / apply / withdraw:
+//!   1. recomputes the public values from on-chain state (as before);
+//!   2. requires the session to be owned by the mint's `verifier` program, Verified, of the
+//!      right circuit kind, with exactly these public values, and owned by the signing
+//!      authority (`check_session`);
+//!   3. CPIs the verifier's Consume, which re-checks kind and public values and closes the
+//!      session (single use; rent goes back to the authority).
+//! There is no attestor, no Ed25519 signature and no trusted off-chain service.
 
 use solana_program::{
-    account_info::AccountInfo, ed25519_program, keccak, program_error::ProgramError, pubkey::Pubkey,
+    account_info::AccountInfo,
+    instruction::{AccountMeta, Instruction},
+    keccak,
+    program::invoke,
+    program_error::ProgramError,
+    pubkey::Pubkey,
 };
 
 use crate::error::PqcbError;
 
 /// BabyBear modulus.
 pub const P: u32 = 0x7800_0001;
-
-pub fn attestation_message(program_id: &Pubkey, kind: u8, proof: &[u8], pubs: &[u8]) -> [u8; 32] {
-    attestation_message_from_hash(program_id, kind, &keccak::hash(proof).to_bytes(), pubs)
-}
-
-/// Same message given keccak(proof) (the program hashes the proof buffer in place).
-pub fn attestation_message_from_hash(program_id: &Pubkey, kind: u8, proof_hash: &[u8; 32], pubs: &[u8]) -> [u8; 32] {
-    keccak::hashv(&[b"pqcb/attest/v1", program_id.as_ref(), &[kind], proof_hash, pubs]).to_bytes()
-}
 
 /// Binding digest of (program, mint, kind, bound account, epoch) as 8 canonical field elements
 /// packed into 32 bytes (each 4-byte LE word reduced mod p).
@@ -68,37 +62,63 @@ pub fn limbs_bytes(x: u64) -> [u8; 16] {
     out
 }
 
-/// Check the transaction contains an Ed25519 precompile instruction signed by `attestor`
-/// over exactly `msg`.
-pub fn check_attestation(ix_sysvar: &AccountInfo, attestor: &Pubkey, msg: &[u8; 32]) -> Result<(), ProgramError> {
-    if *ix_sysvar.key != solana_instructions_sysvar::ID {
+/// Verify-session layout of the streaming verifier (bench/verifier-cu/streaming/src/state.rs).
+pub mod session {
+    pub const MAGIC: [u8; 8] = *b"PQCBVS01";
+    pub const O_STATUS: usize = 8;
+    pub const O_KIND: usize = 9;
+    pub const O_NPUBS: usize = 14;
+    pub const O_AUTHORITY: usize = 16;
+    pub const O_PUBS: usize = 208;
+    pub const DATA_OFF: usize = 13024;
+    pub const ST_VERIFIED: u8 = 2;
+    /// Verifier instruction tag: Consume (kind u8 | n_pubs u16 | pubs).
+    pub const IX_CONSUME: u8 = 3;
+}
+
+/// Require `sess` to be a Verified session of the mint's verifier program for exactly
+/// (`kind`, `pubs`), owned by the signer `authority`; then consume it (CPI, single use).
+/// `pubs` are the public values as canonical u32 LE words, built by the caller from on-chain
+/// state. Any mismatch is ProofInvalid: no state changes without a verified proof of exactly
+/// this statement.
+pub fn consume_session<'a>(
+    sess: &AccountInfo<'a>,
+    authority: &AccountInfo<'a>,
+    verifier_prog: &AccountInfo<'a>,
+    verifier: &Pubkey,
+    kind: u8,
+    pubs: &[u8],
+) -> Result<(), ProgramError> {
+    use session::*;
+    if verifier_prog.key != verifier || !verifier_prog.executable || sess.owner != verifier {
         return Err(PqcbError::InvalidAccount.into());
     }
-    let current = solana_instructions_sysvar::load_current_index_checked(ix_sysvar)?;
-    for i in 0..current {
-        let ix = solana_instructions_sysvar::load_instruction_at_checked(i as usize, ix_sysvar)?;
-        if ix.program_id != ed25519_program::ID {
-            continue;
-        }
-        let d = &ix.data;
-        if d.len() < 2 {
-            continue;
-        }
-        let n = d[0] as usize;
-        for s in 0..n {
-            let o = 2 + 14 * s;
-            let Some(off) = d.get(o..o + 14) else { break };
-            let u = |k: usize| u16::from_le_bytes([off[2 * k], off[2 * k + 1]]);
-            let (_sig_off, sig_ix, pk_off, pk_ix, msg_off, msg_len, msg_ix) = (u(0), u(1), u(2), u(3), u(4), u(5), u(6));
-            if sig_ix != u16::MAX || pk_ix != u16::MAX || msg_ix != u16::MAX || msg_len != 32 {
-                continue;
-            }
-            let pk = d.get(pk_off as usize..pk_off as usize + 32);
-            let m = d.get(msg_off as usize..msg_off as usize + 32);
-            if pk == Some(attestor.as_ref()) && m == Some(&msg[..]) {
-                return Ok(());
-            }
+    if !authority.is_signer {
+        return Err(PqcbError::Unauthorized.into());
+    }
+    {
+        let d = sess.try_borrow_data()?;
+        let n = pubs.len() / 4;
+        let ok = d.len() >= DATA_OFF
+            && d[..8] == MAGIC
+            && d[O_STATUS] == ST_VERIFIED
+            && d[O_KIND] == kind
+            && u16::from_le_bytes([d[O_NPUBS], d[O_NPUBS + 1]]) as usize == n
+            && d[O_PUBS..O_PUBS + pubs.len()] == *pubs
+            && d[O_AUTHORITY..O_AUTHORITY + 32] == authority.key.to_bytes();
+        if !ok {
+            return Err(PqcbError::ProofInvalid.into());
         }
     }
-    Err(PqcbError::ProofInvalid.into())
+    let mut data = Vec::with_capacity(4 + pubs.len());
+    data.push(IX_CONSUME);
+    data.push(kind);
+    data.extend_from_slice(&((pubs.len() / 4) as u16).to_le_bytes());
+    data.extend_from_slice(pubs);
+    let ix = Instruction {
+        program_id: *verifier,
+        accounts: vec![AccountMeta::new(*authority.key, true), AccountMeta::new(*sess.key, false)],
+        data,
+    };
+    invoke(&ix, &[authority.clone(), sess.clone(), verifier_prog.clone()])
 }

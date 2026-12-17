@@ -3,6 +3,7 @@
 # Localnet only: this script never talks to devnet or mainnet.
 #   target/deploy/pqcb_program.so         -> the real program
 #   target/deploy-forge/pqcb_program.so   -> TEST-ONLY build (feature "test-forge"), separate id
+#   target/deploy-verifier/pqcb_stream_verifier.so -> the streaming Plonky3 verifier (D-032)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LEDGER="${LEDGER:-$ROOT/test-ledger}"
@@ -19,4 +20,13 @@ for DIR in deploy deploy-forge; do
     echo "No program build found ($SO); run: pnpm build:program"
   fi
 done
+VSO="$ROOT/target/deploy-verifier/pqcb_stream_verifier.so"
+VKP="$ROOT/target/deploy-verifier/pqcb_stream_verifier-keypair.json"
+if [ -f "$VSO" ] && [ -f "$VKP" ]; then
+  VID=$(solana-keygen pubkey "$VKP")
+  ARGS+=(--upgradeable-program "$VID" "$VSO" none)
+  echo "Preloading verifier program $VID"
+else
+  echo "No verifier build found ($VSO); run: pnpm build:program"
+fi
 exec solana-test-validator "${ARGS[@]}"

@@ -87,7 +87,7 @@ pub struct MintConfig {
     pub bump: u8,
     // Fields beyond SPEC's table (DECISIONS D-012).
     pub authority: Pubkey,
-    pub attestor: Pubkey,
+    pub verifier: Pubkey,
     pub vault_bump: u8,
     pub decimals: u8,
 }
@@ -116,7 +116,7 @@ impl MintConfig {
             requires_approval: r.u8()?,
             bump: r.u8()?,
             authority: r.pk()?,
-            attestor: r.pk()?,
+            verifier: r.pk()?,
             vault_bump: r.u8()?,
             decimals: r.u8()?,
         })
@@ -141,7 +141,7 @@ impl MintConfig {
         }
         w.put(&[self.requires_approval, self.bump]);
         w.put(self.authority.as_ref());
-        w.put(self.attestor.as_ref());
+        w.put(self.verifier.as_ref());
         w.put(&[self.vault_bump, self.decimals]);
     }
 }

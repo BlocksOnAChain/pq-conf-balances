@@ -1,6 +1,6 @@
 //! InitializeMint
 //! data: rate_limit_bps u16 | auditor_epoch u32 | auditor_key_hash [32] | freeze_authority [32]
-//!       | attestor [32] | vk_hash [3][32] | requires_approval u8
+//!       | verifier [32] | vk_hash [3][32] | requires_approval u8
 //! accounts: 0 payer (s,w) | 1 authority (s) | 2 mint_config PDA ["mint", underlying] (w)
 //!           | 3 underlying mint | 4 vault token account (owner = PDA ["vault", mint_config])
 //!           | 5 system program
@@ -17,7 +17,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     let auditor_epoch = r.u32()?;
     let auditor_key_hash = r.b32()?;
     let freeze_authority = Pubkey::new_from_array(r.b32()?);
-    let attestor = Pubkey::new_from_array(r.b32()?);
+    let verifier = Pubkey::new_from_array(r.b32()?);
     let vk_hash = [r.b32()?, r.b32()?, r.b32()?];
     let requires_approval = r.u8()?;
     if rate_limit_bps > 10_000 {
@@ -68,7 +68,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
         requires_approval,
         bump,
         authority: *authority.key,
-        attestor,
+        verifier,
         vault_bump,
         decimals,
     };
