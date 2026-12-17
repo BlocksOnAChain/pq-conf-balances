@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! 0 Init       accounts: 0 authority (s) | 1 session (w, owned by this program, fresh)
-//!              data: kind u8 | chunk_size u32 | first_len u32 | proof_len u32 | proof_hash [32] | nb u8 | nr u8
+//!              data: kind u8 | chunk_size u32 | first_len u32 | short_idx u16 | proof_len u32 | proof_hash [32] | nb u8 | nr u8
 //!                    | qpf u8 | table [u32; 2nb+2nr+3] | n_pubs u16 | pubs [u32; n_pubs]
 //!                    | chunk 0 bytes [first_len]   (first_len = 0: no data in Init, uniform grid)
 //! 1 WriteStep  accounts: 0 authority (s) | 1 session (w)
@@ -373,6 +373,7 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
     let kind = r.u8()?;
     let chunk_size = r.u32()? as usize;
     let first_len = r.u32()? as usize;
+    let short = r.u16()? as usize;
     let proof_len = r.u32()? as usize;
     let hash: [u8; 32] = r.take(32)?.try_into().unwrap();
     let nb = r.u8()? as usize;
@@ -387,7 +388,10 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
     if first_len >= proof_len && first_len != 0 {
         return Err(SvError::BadInstruction);
     }
-    let grid = Grid { first: first_len, cs: chunk_size, len: proof_len };
+    let grid = Grid { first: first_len, cs: chunk_size, len: proof_len, short };
+    if !grid.valid() {
+        return Err(SvError::BadInstruction);
+    }
     let n_chunks = grid.n_chunks();
     if n_chunks > MAX_CHUNKS || acc.len() < DATA_OFF + proof_len {
         return Err(SvError::BadAccount);
@@ -428,6 +432,7 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
     wr_u32(h, O_LEN, proof_len as u32);
     wr_u32(h, O_CHUNK, chunk_size as u32);
     wr_u32(h, O_FIRST, first_len as u32);
+    wr_u16(h, O_SHORT, short as u16);
     wr_u16(h, O_NCHUNKS, n_chunks as u16);
     for (i, t) in tbl.iter().enumerate() {
         wr_u32(h, O_TABLE + 4 * i, *t as u32);
@@ -483,14 +488,36 @@ pub fn write_step_core(cfg: Option<&Cfg>, acc: &mut [u8], authority: &[u8; 32], 
         d[offset..offset + bytes.len()].copy_from_slice(bytes);
         set_chunk(h, idx);
     }
-    let mut rep = StepReport::default();
-    let req = required_units(h);
-    let mut spent = 0u64;
     let mut owned_cfg = None;
     let kind = h[O_KIND];
+    let (ran, reject) = schedule(h, budget, max_units, |h, u| {
+        let cfg_ref: &Cfg = match cfg {
+            Some(c) => c,
+            None => owned_cfg.get_or_insert_with(|| cfg_for(kind)),
+        };
+        run_unit(cfg_ref, h, d, u)
+    });
+    Ok(StepReport { ran, status: h[O_STATUS], reject })
+}
+
+/// The scheduler of one WriteStep: repeatedly run the first unit (in `required_units` order)
+/// that is not done, has its inputs, and whose static CU bound still fits in `budget`, until
+/// none does or `max_units` ran. A rejection sets Rejected (sticky) and stops; when every unit
+/// is done the session becomes Verified. `run` executes a unit; the client's planner passes one
+/// that always succeeds, which reproduces the program's schedule for a valid proof.
+pub fn schedule(
+    h: &mut [u8],
+    budget: u64,
+    max_units: usize,
+    mut run: impl FnMut(&mut [u8], u32) -> Result<(), Reject>,
+) -> (Vec<u32>, Option<(u32, u32)>) {
+    let req = required_units(h);
+    let mut spent = 0u64;
+    let mut ran = Vec::new();
+    let mut reject = None;
     'outer: loop {
         for &u in &req {
-            if rep.ran.len() >= max_units {
+            if ran.len() >= max_units {
                 break 'outer;
             }
             if unit_done(h, u) || !ready(h, u) {
@@ -500,19 +527,15 @@ pub fn write_step_core(cfg: Option<&Cfg>, acc: &mut [u8], authority: &[u8; 32], 
             if spent + c > budget {
                 continue;
             }
-            let cfg_ref: &Cfg = match cfg {
-                Some(c) => c,
-                None => owned_cfg.get_or_insert_with(|| cfg_for(kind)),
-            };
             spent += c;
-            rep.ran.push(u);
-            match run_unit(cfg_ref, h, d, u) {
+            ran.push(u);
+            match run(h, u) {
                 Ok(()) => set_unit(h, u),
                 Err(Reject(c)) => {
                     h[O_STATUS] = ST_REJECTED;
                     h[O_REJECT_UNIT] = u as u8;
                     wr_u32(h, O_REJECT_CODE, c);
-                    rep.reject = Some((u, c));
+                    reject = Some((u, c));
                     break 'outer;
                 }
             }
@@ -523,8 +546,7 @@ pub fn write_step_core(cfg: Option<&Cfg>, acc: &mut [u8], authority: &[u8; 32], 
     if h[O_STATUS] == ST_OPEN && all_done(h, &req) {
         h[O_STATUS] = ST_VERIFIED;
     }
-    rep.status = h[O_STATUS];
-    Ok(rep)
+    (ran, reject)
 }
 
 pub fn consume_core(acc: &[u8], authority: &[u8; 32], data: &[u8]) -> Result<(), SvError> {

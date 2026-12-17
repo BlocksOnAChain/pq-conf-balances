@@ -14,7 +14,7 @@ use pqcb_circuits::withdraw::{self, WithdrawWitness};
 use pqcb_circuits::{prove_kind, verify_kind, Kind, F};
 
 use crate::config::keccak_slices;
-use crate::processor::{init_core, write_step_core, StepReport};
+use crate::processor::{init_core, schedule, write_step_core, StepReport};
 use crate::sections::{self, Layout};
 use crate::state::*;
 
@@ -127,6 +127,7 @@ pub fn init_payload(proof: &[u8], pubs: &[F], layout: Layout, table: &[u32], gri
     d.push(kind_of_pubs(pubs.len()));
     d.extend_from_slice(&(grid.cs as u32).to_le_bytes());
     d.extend_from_slice(&(grid.first as u32).to_le_bytes());
+    d.extend_from_slice(&(grid.short as u16).to_le_bytes());
     d.extend_from_slice(&(proof.len() as u32).to_le_bytes());
     d.extend_from_slice(&keccak_slices(&[proof]));
     d.push(layout.nb as u8);
@@ -145,7 +146,7 @@ pub fn init_payload(proof: &[u8], pubs: &[F], layout: Layout, table: &[u32], gri
 
 /// Uniform grid of `chunk`-byte chunks (no data in Init).
 pub fn uniform(len: usize, chunk: usize) -> Grid {
-    Grid { first: 0, cs: chunk, len }
+    Grid { first: 0, cs: chunk, len, short: SHORT_LAST }
 }
 
 /// Budget every WriteStep passes in the measured flows (1.4M limit minus a margin for the
@@ -244,56 +245,136 @@ pub fn run_native_with(
     (out, reps, cranks)
 }
 
-/// Client upload-order policy. The program's scheduler is deterministic (static unit costs,
-/// the step's budget), so the client can simulate it natively and pick the order.
-///   1. chunks holding head and tail (T's inputs), then chunks holding opened rows and FRI
-///      siblings (R and F inputs), in proof order;
-///   2. the Merkle-proof-only chunks; the one sent last is chosen, by simulation, so that no
-///      crank is needed after it (fewest cranks, then lowest chunk index, if none reaches 0).
-/// Returns (order, cranks the simulation needed).
-pub fn plan_order(proof: &[u8], pubs: &[F], grid: Grid, budget: u32) -> (Vec<usize>, usize) {
-    let (layout, tbl) = sections::compute_offsets(proof).expect("decodes");
-    let chunks_of = |s: usize| -> Vec<usize> {
-        let (a, b) = (tbl[s] as usize, tbl[s + 1] as usize);
-        (grid.chunk_of(a)..=grid.chunk_of(b - 1)).collect()
-    };
-    let start = if grid.first > 0 { 1 } else { 0 };
-    let mut order: Vec<usize> = Vec::new();
-    let mut push = |v: Vec<usize>, order: &mut Vec<usize>| {
-        for c in v {
-            if c >= start && !order.contains(&c) {
-                order.push(c);
-            }
-        }
-    };
-    push(chunks_of(layout.head()), &mut order);
-    push(chunks_of(layout.tail()), &mut order);
-    for b in 0..layout.nb {
-        push(chunks_of(layout.rows(b)), &mut order);
+/// The program's schedule for a valid proof, without running any unit: Init with `table` and
+/// `grid` (public values are only counted), then land `order` with `budgets[i]` (the last value
+/// repeats) and crank until Verified. Returns the units each step ran and the cranks needed.
+pub fn simulate(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], grid: Grid, order: &[usize], budgets: &[u32]) -> (Vec<Vec<u32>>, usize) {
+    let mut acc = alloc::vec![0u8; DATA_OFF + grid.len];
+    let mut d = Vec::new();
+    d.push(kind);
+    d.extend_from_slice(&(grid.cs as u32).to_le_bytes());
+    d.extend_from_slice(&(grid.first as u32).to_le_bytes());
+    d.extend_from_slice(&(grid.short as u16).to_le_bytes());
+    d.extend_from_slice(&(grid.len as u32).to_le_bytes());
+    d.extend_from_slice(&[0u8; 32]);
+    d.push(layout.nb as u8);
+    d.push(layout.nr as u8);
+    d.push(QPF);
+    for t in table {
+        d.extend_from_slice(&t.to_le_bytes());
     }
-    for r in 0..layout.nr {
-        push(chunks_of(layout.sib(r)), &mut order);
+    d.extend_from_slice(&(n_pubs as u16).to_le_bytes());
+    d.extend(core::iter::repeat_n(0u8, 4 * n_pubs));
+    d.extend(core::iter::repeat_n(0u8, grid.first));
+    init_core(&mut acc, &[7u8; 32], &d).expect("init");
+    let h = &mut acc[..DATA_OFF];
+    let mut steps = Vec::new();
+    for (k, &i) in order.iter().enumerate() {
+        set_chunk(h, i);
+        let b = *budgets.get(k).or(budgets.last()).unwrap();
+        steps.push(schedule(h, b as u64, 255, |_, _| Ok(())).0);
     }
-    let n = grid.n_chunks();
-    push((start..n).collect(), &mut order);
-    // Candidates for the last chunk: those after the rows/siblings phase.
-    let mut best: Option<(usize, Vec<usize>)> = None;
-    for last in (start..n).rev() {
-        let mut o: Vec<usize> = order.iter().copied().filter(|&c| c != last).collect();
-        o.push(last);
-        let (out, _, cranks) = run_native_with(proof, pubs, None, &o, grid, budget);
-        if out != Outcome::Verified {
-            continue;
-        }
-        if best.as_ref().is_none_or(|(c, _)| cranks < *c) {
-            best = Some((cranks, o));
-        }
-        if cranks == 0 {
+    let mut cranks = 0;
+    while h[O_STATUS] == ST_OPEN {
+        let b = *budgets.last().unwrap();
+        let ran = schedule(h, b as u64, 255, |_, _| Ok(())).0;
+        if ran.is_empty() {
             break;
         }
+        steps.push(ran);
+        cranks += 1;
     }
-    let (c, o) = best.expect("some order verifies");
-    (o, c)
+    (steps, cranks)
+}
+
+/// An upload plan: the grid, the landing order (chunk 0 rides in Init when grid.first > 0) and
+/// the cranks the schedule needs after the last chunk (0 = verification completes in the last
+/// chunk's transaction).
+#[derive(Clone, Debug)]
+pub struct Plan {
+    pub grid: Grid,
+    pub order: Vec<usize>,
+    pub cranks: usize,
+}
+
+/// Client upload-order policy. The program's scheduler is deterministic (static unit costs,
+/// the step's budget), so the client simulates it (`simulate`) and picks the order:
+///   1. chunks holding head and tail (T's inputs), then chunks holding opened rows and FRI
+///      siblings (R and F inputs), in proof order;
+///   2. the Merkle-proof-only chunks; the one sent last is chosen so that no crank is needed
+///      after it (fewest cranks, then highest chunk index).
+/// With `cap_last = Some(c)`, the grid's short chunk is also placed (every body position is
+/// tried) so that the last chunk is at most `c` bytes: the final transaction then has room for
+/// the instruction that consumes the session. `budget_last` is the last step's budget.
+pub fn plan(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], base: Grid, budget: u32, budget_last: u32, cap_last: Option<usize>) -> Option<Plan> {
+    let mut grids = Vec::new();
+    match cap_last {
+        None => grids.push(base),
+        Some(_) => {
+            let k0 = (base.first > 0) as usize;
+            for s in (k0..base.n_chunks()).rev() {
+                grids.push(Grid { short: s, ..base });
+            }
+        }
+    }
+    let mut best: Option<Plan> = None;
+    for grid in grids {
+        let chunks_of = |s: usize| -> Vec<usize> {
+            let (a, b) = (table[s] as usize, table[s + 1] as usize);
+            (grid.chunk_of(a)..=grid.chunk_of(b - 1)).collect()
+        };
+        let start = (grid.first > 0) as usize;
+        let mut order: Vec<usize> = Vec::new();
+        let push = |v: Vec<usize>, order: &mut Vec<usize>| {
+            for c in v {
+                if c >= start && !order.contains(&c) {
+                    order.push(c);
+                }
+            }
+        };
+        push(chunks_of(layout.head()), &mut order);
+        push(chunks_of(layout.tail()), &mut order);
+        for b in 0..layout.nb {
+            push(chunks_of(layout.rows(b)), &mut order);
+        }
+        for r in 0..layout.nr {
+            push(chunks_of(layout.sib(r)), &mut order);
+        }
+        let n = grid.n_chunks();
+        push((start..n).collect(), &mut order);
+        let lasts: Vec<usize> = match cap_last {
+            Some(c) => {
+                let s = grid.short_index();
+                let (a, b) = grid.bounds(s);
+                if b - a > c {
+                    continue;
+                }
+                vec![s]
+            }
+            None => (start..n).rev().collect(),
+        };
+        for last in lasts {
+            let mut o: Vec<usize> = order.iter().copied().filter(|&c| c != last).collect();
+            o.push(last);
+            let mut budgets = alloc::vec![budget; o.len()];
+            *budgets.last_mut().unwrap() = budget_last;
+            let (_, cranks) = simulate(kind, n_pubs, layout, table, grid, &o, &budgets);
+            if best.as_ref().is_none_or(|p| cranks < p.cranks) {
+                best = Some(Plan { grid, order: o, cranks });
+            }
+            if cranks == 0 {
+                return best;
+            }
+        }
+    }
+    best
+}
+
+/// `plan` without a size cap on the last chunk; returns (order, cranks) for `grid`.
+pub fn plan_order(proof: &[u8], pubs: &[F], grid: Grid, budget: u32) -> (Vec<usize>, usize) {
+    let (layout, tbl) = sections::compute_offsets(proof).expect("decodes");
+    let p = plan(kind_of_pubs(pubs.len()), pubs.len(), layout, &tbl, grid, budget, budget, None).expect("a plan");
+    (p.order, p.cranks)
 }
 
 /// Every named proof field as a byte range, from re-serializing each field of each section

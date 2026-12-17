@@ -151,7 +151,7 @@ impl Env {
             cs += 1;
         }
         let isize = |first: usize| {
-            let g = Grid { first, cs, len: proof.len() };
+            let g = Grid { first, cs, len: proof.len(), short: SHORT_LAST };
             let (ixs, _) = self.init_ixs(&auth, &session, proof, pubs, g, qpf);
             self.tx_size(&ixs, &[&auth, &session])
         };
@@ -159,7 +159,7 @@ impl Env {
         while first + 1 < proof.len() && isize(first + 1) <= V1_MAX {
             first += 1;
         }
-        Grid { first, cs, len: proof.len() }
+        Grid { first, cs, len: proof.len(), short: SHORT_LAST }
     }
 
     /// Send a v1 transaction (SIMD-0385 format: compute limit and heap in the message config).
