@@ -1319,6 +1319,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 
 [[package]]
+name = "hex"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
+
+[[package]]
 name = "hkdf"
 version = "0.12.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1554,9 +1560,12 @@ dependencies = [
  "agave-feature-set",
  "agave-reserved-account-keys",
  "ansi_term",
+ "hex",
  "indexmap",
  "itertools 0.15.0",
  "log",
+ "nom",
+ "sha2 0.10.9",
  "solana-account",
  "solana-address 2.8.0",
  "solana-address-lookup-table-interface",
@@ -1650,6 +1659,15 @@ dependencies = [
  "keccak",
  "rand_core 0.6.4",
  "zeroize",
+]
+
+[[package]]
+name = "nom"
+version = "8.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df9761775871bdef83bee530e60050f7e54b1105350d6884eb0fb4f46c2f9405"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]
@@ -1837,8 +1855,6 @@ dependencies = [
 [[package]]
 name = "p3-keccak"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "649a30fbdf0592023f0964563afc118a22c09eb7c214f87f7fd6ea9080930748"
 dependencies = [
  "p3-symmetric",
  "p3-util",
@@ -1848,8 +1864,6 @@ dependencies = [
 [[package]]
 name = "p3-matrix"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35016a778f1da67e06a56b26320cdb72fd000045576a92bbf942289cb8be12bb"
 dependencies = [
  "itertools 0.15.0",
  "p3-field",
@@ -2201,6 +2215,31 @@ dependencies = [
  "solana-message 4.6.0",
  "solana-signer",
  "solana-transaction",
+]
+
+[[package]]
+name = "pqcb-verifier-bench-x"
+version = "0.1.0"
+dependencies = [
+ "litesvm",
+ "p3-air",
+ "p3-commit",
+ "p3-field",
+ "p3-uni-stark",
+ "postcard",
+ "pqcb-circuits",
+ "serde_json",
+ "solana-account",
+ "solana-address 2.8.0",
+ "solana-compute-budget",
+ "solana-compute-budget-interface",
+ "solana-instruction 3.5.1",
+ "solana-keypair",
+ "solana-message 4.6.0",
+ "solana-program-runtime",
+ "solana-signer",
+ "solana-transaction",
+ "solana-transaction-context",
 ]
 
 [[package]]

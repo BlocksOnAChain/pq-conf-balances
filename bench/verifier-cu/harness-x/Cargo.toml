@@ -1,0 +1,29 @@
+[package]
+name = "pqcb-verifier-bench-x"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+# Experiments for exp/pq-options: CU vs proof parameters, and a flat SBF instruction profile.
+# Measurement only (LiteSVM); nothing is deployed.
+
+[dependencies]
+pqcb-circuits = { path = "../../../circuits" }
+p3-field = { version = "=0.8.0", default-features = false }
+litesvm = { version = "=0.18.4", features = ["register-tracing"] }
+solana-program-runtime = "~4.3.2"
+solana-transaction-context = "~4.3.2"
+solana-compute-budget = "~4.3.2"
+solana-compute-budget-interface = "3"
+solana-keypair = "3.1.2"
+solana-signer = "3"
+solana-transaction = { version = "4.1.5", features = ["verify"] }
+solana-message = "4.2.4"
+solana-instruction = "3.5"
+solana-address = ">=2.7.0, <2.9"
+solana-account = "4.3.0"
+serde_json = { version = "1", features = ["preserve_order"] }
+p3-air = { version = "=0.8.0", default-features = false }
+p3-commit = { version = "=0.8.0", default-features = false }
+p3-uni-stark = { version = "=0.8.0", default-features = false }
+postcard = { version = "1", features = ["alloc"] }

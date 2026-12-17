@@ -15,10 +15,12 @@ custom-heap = []
 custom-panic = []
 # Comparison build: hash with p3-keccak's pure-Rust Keccak256Hash instead of sol_keccak256.
 rust-keccak = []
+# exp/pq-options: leaf hashing writes 4 bytes per element into a pre-sized buffer.
+fast-leaf = []
 default = ["custom-heap"]
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))', 'cfg(p3_keccak_syscall)', 'cfg(p3_sparse_dot)'] }
 
 [dependencies]
 solana-program = "3"
