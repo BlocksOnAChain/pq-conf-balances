@@ -15,7 +15,7 @@
 //!   80   proof_len u32
 //!   84   chunk_size u32
 //!   88   n_chunks u16
-//!   90   reserved u16
+//!   90   short_idx u16      index of the one short chunk (0xFFFF = the last chunk)
 //!   92   units_done u32     bit per unit (ids below)
 //!   96   reject_code u32
 //!   100  first_len u32      length of chunk 0 when it rides in Init (0 = uniform grid)
@@ -56,6 +56,9 @@ pub const O_NCHUNKS: usize = 88;
 pub const O_DONE: usize = 92;
 pub const O_REJECT_CODE: usize = 96;
 pub const O_FIRST: usize = 100;
+pub const O_SHORT: usize = 90;
+/// Grid.short value meaning "the short chunk is the last one" (uniform grid).
+pub const SHORT_LAST: usize = 0xFFFF;
 pub const O_BITMAP: usize = 104;
 pub const O_TABLE: usize = 136;
 pub const O_PUBS: usize = 208;
@@ -122,50 +125,75 @@ pub fn write_chs(d: &mut [u8], o: usize, v: &[Challenge]) {
     }
 }
 
-/// Chunk grid: chunk 0 = [0, first) when first > 0, then chunks of `cs` bytes (the last one
-/// shorter). With first = 0 the grid is uniform.
+/// Chunk grid: chunk 0 = [0, first) when first > 0 (it rides in Init); the rest of the proof
+/// is cut into chunks of `cs` bytes except one shorter chunk (the remainder), at index `short`
+/// (SHORT_LAST = the last chunk). A client puts the short chunk where it wants the final
+/// transaction's chunk, so that chunk leaves room for another instruction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Grid {
     pub first: usize,
     pub cs: usize,
     pub len: usize,
+    pub short: usize,
 }
 
 impl Grid {
     pub fn of(h: &[u8]) -> Self {
-        Grid { first: rd_u32(h, O_FIRST) as usize, cs: rd_u32(h, O_CHUNK) as usize, len: rd_u32(h, O_LEN) as usize }
+        Grid {
+            first: rd_u32(h, O_FIRST) as usize,
+            cs: rd_u32(h, O_CHUNK) as usize,
+            len: rd_u32(h, O_LEN) as usize,
+            short: rd_u16(h, O_SHORT) as usize,
+        }
+    }
+    fn k0(&self) -> usize {
+        (self.first > 0) as usize
+    }
+    /// Chunks after chunk 0's Init part.
+    fn body_chunks(&self) -> usize {
+        (self.len - self.first).div_ceil(self.cs)
+    }
+    fn rem(&self) -> usize {
+        (self.len - self.first) - (self.body_chunks() - 1) * self.cs
     }
     pub fn n_chunks(&self) -> usize {
-        if self.first > 0 {
-            1 + (self.len - self.first).div_ceil(self.cs)
-        } else {
-            self.len.div_ceil(self.cs)
-        }
+        self.k0() + self.body_chunks()
+    }
+    /// Index of the short chunk (resolves SHORT_LAST).
+    pub fn short_index(&self) -> usize {
+        let n = self.n_chunks();
+        if self.short == SHORT_LAST { n - 1 } else { self.short }
+    }
+    /// Whether `short` names a body chunk.
+    pub fn valid(&self) -> bool {
+        self.cs > 0 && self.first < self.len && (self.short == SHORT_LAST || (self.short >= self.k0() && self.short < self.n_chunks()))
     }
     /// Index of the chunk holding byte `off` (< len).
     pub fn chunk_of(&self, off: usize) -> usize {
-        if self.first > 0 {
-            if off < self.first {
-                0
-            } else {
-                1 + (off - self.first) / self.cs
-            }
-        } else {
-            off / self.cs
+        if off < self.first {
+            return 0;
         }
+        let o = off - self.first;
+        let sj = self.short_index() - self.k0();
+        let ss = sj * self.cs;
+        let k = if o < ss {
+            o / self.cs
+        } else if o < ss + self.rem() {
+            sj
+        } else {
+            sj + 1 + (o - ss - self.rem()) / self.cs
+        };
+        self.k0() + k
     }
     pub fn bounds(&self, i: usize) -> (usize, usize) {
-        let a = if self.first > 0 {
-            if i == 0 {
-                0
-            } else {
-                self.first + (i - 1) * self.cs
-            }
-        } else {
-            i * self.cs
-        };
-        let b = if self.first > 0 && i == 0 { self.first } else { a + self.cs };
-        (a, b.min(self.len))
+        if i < self.k0() {
+            return (0, self.first);
+        }
+        let j = i - self.k0();
+        let sj = self.short_index() - self.k0();
+        let a = self.first + if j <= sj { j * self.cs } else { (j - 1) * self.cs + self.rem() };
+        let l = if j == sj { self.rem() } else { self.cs };
+        (a, (a + l).min(self.len))
     }
     pub fn ranges(&self) -> Vec<(usize, usize)> {
         (0..self.n_chunks()).map(|i| self.bounds(i)).collect()

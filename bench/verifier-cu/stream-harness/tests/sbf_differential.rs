@@ -35,8 +35,11 @@ fn sbf_matches_reference_and_native() {
     let n: usize = std::env::var("SV_SBF_PROOFS").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
     let mut rng = Rng(0x5bf0_d1ff);
     let (mut cases, mut acc) = (0usize, 0usize);
+    let kinds: Vec<u8> = std::env::var("SV_KINDS").unwrap_or("0,1,2".into()).split(',').map(|k| k.trim().parse().unwrap()).collect();
     for _ in 0..n {
-        let (proof, pubs) = withdraw_proof(&mut rng);
+      for &kind in &kinds {
+        let (proof, pubs) = proof_of(kind, &mut rng);
+        let np = pubs.len();
         let mut set: Vec<(String, Vec<u8>, Vec<F>)> = vec![("valid".into(), proof.clone(), pubs.clone())];
         for (name, a, b) in field_map(&proof) {
             for (p, m) in [((a + b) / 2, 0x01u8), (a, 0xff)] {
@@ -45,7 +48,7 @@ fn sbf_matches_reference_and_native() {
                 set.push((format!("{name}@{p}^{m:#x}"), t, pubs.clone()));
             }
         }
-        for i in [0usize, 8, 20, 35] {
+        for i in [0usize, 8, 20, np - 1] {
             let mut q = pubs.clone();
             q[i] += F::ONE;
             set.push((format!("pub{i}"), proof.clone(), q));
@@ -72,6 +75,8 @@ fn sbf_matches_reference_and_native() {
             cases += 1;
             acc += r as usize;
         }
+        eprintln!("SBF differential kind {kind}: cumulative cases={cases}");
+      }
     }
     eprintln!("SBF differential: cases={cases} accepted={acc} rejected={}", cases - acc);
 }

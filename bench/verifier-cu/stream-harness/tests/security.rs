@@ -260,7 +260,7 @@ fn proof_hash_binds_the_bytes() {
     let (layout, tbl) = sections::compute_offsets(&p1).unwrap();
     // Init declares a hash of different bytes.
     let mut payload = init_payload(&p1, &pubs1, layout, &tbl, grid, QPF);
-    payload[13] ^= 0xff; // first byte of proof_hash (kind 1 | cs 4 | first 4 | len 4)
+    payload[15] ^= 0xff; // first byte of proof_hash (kind 1 | cs 4 | first 4 | short 2 | len 4)
     let space = Env::session_space(p1.len());
     let lamports = env.svm.minimum_balance_for_rent_exemption(space);
     let create = solana_system_interface::instruction::create_account(&auth.pubkey(), &session.pubkey(), lamports, space as u64, &env.program);

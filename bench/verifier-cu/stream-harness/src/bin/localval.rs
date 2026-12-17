@@ -19,11 +19,13 @@ use solana_message::{v1::{Message as V1Message, TransactionConfig}, Hash, Messag
 use solana_signer::Signer;
 use solana_transaction::versioned::VersionedTransaction;
 
-const RPC: &str = "http://127.0.0.1:8899";
+fn rpc_url() -> String {
+    std::env::var("SV_RPC").unwrap_or("http://127.0.0.1:8899".into())
+}
 const LEGACY_MAX: usize = 1232;
 
 fn rpc(method: &str, params: Value) -> Value {
-    let r: Value = ureq::post(RPC)
+    let r: Value = ureq::post(&rpc_url())
         .send_json(json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}))
         .expect("rpc")
         .into_json()
@@ -41,7 +43,21 @@ fn budget_ixs() -> Vec<Instruction> {
     vec![C::set_compute_unit_limit(1_400_000), C::request_heap_frame(256 * 1024)]
 }
 
+fn v1() -> bool {
+    std::env::var("SV_V1").is_ok()
+}
+
+fn max_tx() -> usize {
+    if v1() { 4096 } else { LEGACY_MAX }
+}
+
+/// Legacy (compute-budget instructions) or, with SV_V1, a v1 transaction (limits in the config).
 fn legacy(ixs: &[Instruction], signers: &[&Keypair], bh: Hash) -> VersionedTransaction {
+    if v1() {
+        let cfg = TransactionConfig::empty().with_compute_unit_limit(1_400_000).with_heap_size(256 * 1024).with_loaded_accounts_data_size_limit(1 << 20);
+        let msg = V1Message::try_compile_with_config(&signers[0].pubkey(), ixs, bh, cfg).unwrap();
+        return VersionedTransaction::try_new(VersionedMessage::V1(msg), signers).unwrap();
+    }
     let mut all = budget_ixs();
     all.extend_from_slice(ixs);
     let msg = Message::new_with_blockhash(&all, Some(&signers[0].pubkey()), &bh);
@@ -136,10 +152,10 @@ fn main() {
         let bh = blockhash();
         // Largest legacy chunk.
         let mut cs = 64;
-        while size(&legacy(&[ix(IX_WRITE_STEP, &session.pubkey(), &step_payload(0, 255, BUDGET, &proof[..cs + 1]))], &[&auth], bh)) <= LEGACY_MAX {
+        while size(&legacy(&[ix(IX_WRITE_STEP, &session.pubkey(), &step_payload(0, 255, BUDGET, &proof[..cs + 1]))], &[&auth], bh)) <= max_tx() {
             cs += 1;
         }
-        let grid = Grid { first: 0, cs, len: proof.len() };
+        let grid = Grid { first: 0, cs, len: proof.len(), short: SHORT_LAST };
         let (order, planned_cranks) = plan_order(&proof, &pubs, grid, BUDGET);
         let (layout, tbl) = sections::compute_offsets(&proof).unwrap();
         let space = DATA_OFF + proof.len();
