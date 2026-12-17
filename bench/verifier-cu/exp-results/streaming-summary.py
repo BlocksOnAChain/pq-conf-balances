@@ -119,6 +119,6 @@ with open(os.path.join(HERE, "streaming-results.json"), "w") as f:
     json.dump(out, f, indent=2)
 res["streaming_verifier"] = out
 with open(res_path, "w") as f:
-    json.dump(res, f, indent=2)
+    json.dump(res, f, indent=2, ensure_ascii=False)
     f.write("\n")
 print(json.dumps({k: out[k] for k in ("go", "max_cu_per_tx", "cu_margin", "max_heap_peak_bytes", "max_tx_bytes", "txs_to_upload_and_verify", "txs_withdraw_today_attestation_devnet_v1", "binary_bytes_v3", "tests")}, indent=1))
