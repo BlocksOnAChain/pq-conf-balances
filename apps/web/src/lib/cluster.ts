@@ -3,7 +3,7 @@
  *   NEXT_PUBLIC_PQCB_CLUSTER     "localnet" (default) or "devnet"; mainnet is refused (sdk/src/cluster.ts)
  *   NEXT_PUBLIC_PQCB_RPC         browser RPC URL (devnet: the browser-only Helius key, the only key
  *                                allowed in the client bundle)
- *   NEXT_PUBLIC_PQCB_SERVICE     auditor/attestor/faucet service base URL (devnet: "/api" on the same site)
+ *   NEXT_PUBLIC_PQCB_SERVICE     auditor/faucet service base URL (devnet: "/api" on the same site)
  *   NEXT_PUBLIC_PQCB_TX_VERSION  "1" to send v1 (4,096-byte) transactions (devnet accepts them)
  */
 import { wsUrlFor, type Cluster } from "@pqcb/sdk";

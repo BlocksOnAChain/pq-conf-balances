@@ -49,7 +49,7 @@ try {
   await page.goto(`${base}/demo`, { waitUntil: "networkidle0" });
   const text = await page.evaluate(() => document.body.innerText);
   check("proposal badge", text.includes("Proposal · devnet demo · not audited"));
-  check("fallback labels", text.includes("Verification: off-chain attestation (demo only)") && text.includes("Authority: classical keypair (demo)") && text.includes("Demo key shares"));
+  check("fallback labels", text.includes("Verification: on-chain Plonky3 verifier (split across transactions)") && !text.includes("off-chain attestation") && text.includes("Authority: classical keypair (demo)") && text.includes("Demo key shares"));
   const devnet = text.includes("Solana devnet");
   console.log(`site ${base}: ${devnet ? "devnet" : "localnet"} build`);
 

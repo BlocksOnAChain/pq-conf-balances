@@ -59,7 +59,7 @@ const FAQ = [
   { q: "Is this official?", a: "No. It is a proposal with a devnet demo. It is not audited, not endorsed by the Solana Foundation, and not official Solana documentation." },
 ];
 
-const SNIPPET = `const pq = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer, attestor });
+const SNIPPET = `const pq = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer, verifierProgram });
 
 await pq.initializeMint({ underlyingMint, auditorPublicKey, rateLimitBps: 500 });
 const acct = await pq.configureAccount({ owner, mint });   // creates seed + keys
@@ -190,7 +190,7 @@ export default function Home() {
               {[
                 { l: "Transfer proof", v: kb(t.proof_bytes), s: "Plonky3 STARK, ZK" },
                 { l: "Transactions per transfer", v: fmt(t.tx_count), s: `${fmt(TX_SIZE.legacy)}-byte legacy txs; ${fmt(projectTxCount(t.proof_bytes ?? 0, TX_SIZE.simd0742))} at ${fmt(TX_SIZE.simd0742)} bytes (projection)` },
-                { l: "Compute units", v: fmt(t.verify_cu), s: "final instruction; attestation check (demo fallback)" },
+                { l: "Compute units", v: fmt(t.verify_cu), s: "largest single transaction of the on-chain Plonky3 verifier" },
                 { l: "Prove in the browser", v: t.prove_ms_wasm ? `${fmt(t.prove_ms_wasm)} ms` : "-", s: "WASM, Web Worker, single thread" },
               ].map((x, i) => (
                 <div key={x.l} className={`py-10 pr-4 md:px-8 ${i % 2 === 1 ? "pl-4 md:pl-8" : ""} ${i === 0 ? "md:pl-0" : "md:border-l md:border-white/[0.08]"} ${i >= 2 ? "border-t border-white/[0.08] md:border-t-0" : ""}`}>
@@ -202,8 +202,8 @@ export default function Home() {
             </div>
           </div>
           <p className="mx-auto mt-4 max-w-6xl px-5 text-xs text-subtle">
-            From <span className="font-mono">bench/results.json</span> · generated {META.generatedAt} · commit <span className="font-mono">{META.commit}</span> · cluster {META.cluster}. Verification
-            today: off-chain attestation (demo only).
+            From <span className="font-mono">bench/results.json</span> · generated {META.generatedAt} · commit <span className="font-mono">{META.commit}</span> · cluster {META.cluster}. Verification:
+            on-chain Plonky3 verifier, split across transactions.
           </p>
         </Section>
 
@@ -272,7 +272,7 @@ export default function Home() {
                   <th scope="row" className="p-5 font-medium">Compute units</th>
                   <td className="p-5 font-mono">{bTransfer?.cu ? fmt(bTransfer.cu) : notMeasured}</td>
                   <td className="bg-accent/[0.06] p-5 font-mono">
-                    {fmt(t.verify_cu)} <span className="font-sans text-xs text-muted">(attestation check, not an on-chain STARK verifier)</span>
+                    {fmt(t.verify_cu)} <span className="font-sans text-xs text-muted">(largest transaction of the on-chain STARK verifier)</span>
                   </td>
                 </tr>
                 <tr className="border-t border-white/[0.08]">

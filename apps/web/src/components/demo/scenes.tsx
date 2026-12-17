@@ -44,7 +44,7 @@ const PROV = {
   today: <>A Token-2022 confidential account recorded on {T22.cluster ?? "localnet"} by bench/token2022-baseline.mjs, not created in this session.</>,
   harvest: <>Simulation: no quantum attack is run. The amount is one the demo already knows.</>,
   setup: <>Three confidential accounts under this session&apos;s pool on {cluster}. Keys are derived and kept in this browser.</>,
-  transfer: <>Proved in this browser in a Web Worker, checked by the demo attestor (off-chain attestation), then sent to {cluster}.</>,
+  transfer: <>Proved in this browser in a Web Worker, then verified on {cluster} by the on-chain Plonky3 verifier, split across transactions.</>,
   views: <>Read from the program&apos;s events on {cluster} and from the demo auditor service. No transaction is sent.</>,
   apply: <>Proved in this browser. Bob&apos;s balance is read with his local opening; on-chain only his commitment changes.</>,
   attacks: <>Each attack is sent to {cluster} and lands as a failed transaction carrying the program&apos;s error.</>,
@@ -170,17 +170,17 @@ export function Session({ s, run, busy, err }: SceneProps) {
 
         details={
           <>
-      <Details testid="details-0" meta={(() => { const n = [s.service?.programId, s.service?.attestor, s.payer?.address, s.mint, s.mintConfig].filter(Boolean).length; return n ? `${n} accounts and keys` : "Recorded after Create the session keypair"; })()}>
+      <Details testid="details-0" meta={(() => { const n = [s.service?.programId, s.service?.verifier, s.payer?.address, s.mint, s.mintConfig].filter(Boolean).length; return n ? `${n} accounts and keys` : "Recorded after Create the session keypair"; })()}>
         <KV
           rows={[
             ["Cluster", BUILD_CLUSTER === "devnet" ? "Solana devnet, checked by genesis hash; mainnet is refused" : "localnet (loopback RPC only)"],
             ["Transaction format", BUILD_TX_VERSION === 1 ? `v1, up to ${fmt(TX_SIZE.v1)} bytes` : `legacy, up to ${fmt(TX_SIZE.legacy)} bytes`],
             ["Program", <Addr key="p" s={s} value={s.service?.programId} />],
-            ["Attestor key", <Addr key="a" s={s} value={s.service?.attestor} />],
+            ["Verifier program", <Addr key="a" s={s} value={s.service?.verifier} />],
             ["Session keypair", <Addr key="k" s={s} value={s.payer?.address} />],
             ["Test mint", <Addr key="m" s={s} value={s.mint} />],
             ["Pool (MintConfig)", <Addr key="c" s={s} value={s.mintConfig} />],
-            ["Services", BUILD_CLUSTER === "devnet" ? "Auditor, attestor and faucet run as serverless functions on this site at /api" : `Auditor and attestor at ${s.cfg.serviceUrl}`],
+            ["Services", BUILD_CLUSTER === "devnet" ? "Auditor and faucet run as serverless functions on this site at /api" : `Auditor at ${s.cfg.serviceUrl}`],
           ]}
         />
         {BUILD_CLUSTER !== "devnet" && (
@@ -188,7 +188,7 @@ export function Session({ s, run, busy, err }: SceneProps) {
             <div className="grid gap-3 sm:grid-cols-3">
               {(["rpcUrl", "wsUrl", "serviceUrl"] as const).map((k) => (
                 <label key={k} className="text-xs text-muted">
-                  {k === "serviceUrl" ? "Auditor and attestor service" : k === "rpcUrl" ? "RPC (localnet)" : "WebSocket"}
+                  {k === "serviceUrl" ? "Auditor service" : k === "rpcUrl" ? "RPC (localnet)" : "WebSocket"}
                   <input className="mt-1 w-full rounded-md border border-white/10 bg-ink px-2 py-1.5 font-mono text-[12px] text-fg" value={cfg[k]} onChange={(e) => setCfg({ ...cfg, [k]: e.target.value })} />
                 </label>
               ))}
@@ -651,8 +651,8 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
     <Step
         basis={
           <>
-            This project&apos;s proposal (implementation design, Circuits). In this demo the proof is verified off-chain by the attestor service and the program checks its signed
-            attestation (Verification: off-chain attestation, demo only); the program itself checks that C_old is current and binds the recipient and mint.
+            This project&apos;s proposal (implementation design, Circuits). The proof is verified on-chain by the streaming Plonky3 verifier program, split across transactions; the
+            program then checks that C_old is current, binds the recipient and mint, and consumes the verified session.
           </>
         }
         refs={[REF.designFlow, REF.designCircuits, REF.docsTransfer, REF.docsStatus]}
@@ -915,7 +915,7 @@ export function Apply({ s, run, busy, err }: SceneProps) {
   const out = s.outcome<ApplyOutcome>("applyBob");
   return (
     <Step
-        basis={<>This project&apos;s proposal (implementation design, Circuits: Apply pending balance). Verification: off-chain attestation (demo only).</>}
+        basis={<>This project&apos;s proposal (implementation design, Circuits: Apply pending balance). Verification: on-chain Plonky3 verifier, split across transactions.</>}
         refs={[REF.designCircuits, REF.designState, REF.docsApply]}
         points={[
           <>The proof opens the pending notes against the accumulator chain P and sets C_new = H(b + Σv ‖ r&apos;), with the sum below 2^64.</>,
@@ -1007,8 +1007,8 @@ export function Apply({ s, run, busy, err }: SceneProps) {
 const ATTACK_TEXT: Record<AttackName, { title: string; what: string; rule: string }> = {
   tamperedProof: {
     title: "Tampered proof",
-    what: "Flip one byte of a valid proof and reuse the attestation of the honest proof.",
-    rule: "The program recomputes keccak(proof) from the uploaded buffer, so the attestation no longer matches.",
+    what: "Flip one byte of a valid proof and upload it for the honest statement.",
+    rule: "The on-chain verifier rejects the proof, so the transfer finds no verified session.",
   },
   replay: {
     title: "Replay",
@@ -1044,8 +1044,8 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
     <Step
         basis={
           <>
-            This project&apos;s proposal (implementation design, rules the program enforces). Proof verification is an off-chain attestation in this demo, so the tampered proof is caught
-            by the attestation check; the other four rules are enforced by the program itself.
+            This project&apos;s proposal (implementation design, rules the program enforces). The tampered proof is caught by the on-chain Plonky3 verifier; the other four
+            rules are enforced by the program itself.
           </>
         }
         refs={[REF.designSecurity, REF.designCircuits, REF.docsDefence, REF.docsErrors]}
@@ -1187,8 +1187,8 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
     <Step
         basis={
           <>
-            Measured: <Mono>bench/results.json</Mono> (generated {META.generatedAt}, commit {META.commit}). Compute units cover the attestation check, not an on-chain Plonky3 verifier
-            (Verification: off-chain attestation, demo only). Columns marked Projection are not measured.
+            Measured: <Mono>bench/results.json</Mono> (generated {META.generatedAt}, commit {META.commit}). Compute units are the largest single transaction of the on-chain Plonky3
+            verifier (split across transactions). Columns marked Projection are not measured.
           </>
         }
         refs={[REF.docsCosts, REF.designInstructions]}
@@ -1211,8 +1211,8 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
           items={[
             { label: "Proof", value: fmt(INS.transfer.proof_bytes), sub: "bytes" },
             { label: "Txs, legacy", value: fmt(INS.transfer.tx_count), sub: `${fmt(TX_SIZE.legacy)}-byte transactions, localnet` },
-            { label: "Txs, v1", value: fmt(INS_DEVNET_V1?.transfer?.tx_count), sub: `${fmt(TX_SIZE.v1)}-byte transactions, devnet` },
-            { label: "Compute units", value: fmt(INS.transfer.verify_cu), sub: "final instruction, attestation check" },
+            { label: "Txs, v1", value: fmt(INS_DEVNET_V1?.transfer?.tx_count), sub: `${fmt(TX_SIZE.v1)}-byte transactions, devnet (attestation build)` },
+            { label: "Compute units", value: fmt(INS.transfer.verify_cu), sub: "largest verifier transaction" },
           ]}
         />
       </div>

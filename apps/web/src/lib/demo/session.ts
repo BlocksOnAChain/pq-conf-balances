@@ -1,8 +1,8 @@
 "use client";
 /**
  * Demo session: an ephemeral session keypair that pays fees and rent, three personas (Alice, Bob,
- * Carol), a fresh test mint and pool, and an SDK client that proves in the Web Worker and asks the
- * attestor service to attest proofs. Runs on localnet or devnet (chosen at build time,
+ * Carol), a fresh test mint and pool, and an SDK client that proves in the Web Worker; each proof is
+ * verified on-chain by the streaming verifier program (D-032). Runs on localnet or devnet (chosen at build time,
  * lib/cluster.ts); mainnet is refused. Keys are generated for the demo and kept in localStorage.
  * On devnet the session keypair is funded by the service faucet.
  */
@@ -20,7 +20,6 @@ import {
   AccountHandle,
   bufferSpace,
   createPqcbClient,
-  createRemoteAttestor,
   createTestMint,
   detectCluster,
   explorerUrl,
@@ -47,7 +46,8 @@ export const DEFAULT_CONFIG: DemoConfig = BUILD_DEFAULTS;
 
 export interface ServiceConfig {
   programId: Address;
-  attestor: Address;
+  /** Streaming verifier program (D-032). */
+  verifier: Address;
   auditorPublicKey: string; // b64
   verification: string;
   keyShares: string;
@@ -182,7 +182,7 @@ export class DemoSession {
 
   async fetchService(): Promise<ServiceConfig> {
     const r = await fetch(`${this.cfg.serviceUrl}/config`);
-    if (!r.ok) throw new Error(`auditor/attestor service not reachable at ${this.cfg.serviceUrl}`);
+    if (!r.ok) throw new Error(`auditor service not reachable at ${this.cfg.serviceUrl}`);
     const svc = (await r.json()) as ServiceConfig;
     if ((svc.cluster ?? "localnet") !== BUILD_CLUSTER) throw new Error(`service runs on ${svc.cluster}, this build on ${BUILD_CLUSTER}`);
     this.service = svc;
@@ -246,7 +246,7 @@ export class DemoSession {
       programId: svc.programId,
       core,
       payer: this.payer!,
-      attestor: createRemoteAttestor(`${this.cfg.serviceUrl}/attest`, svc.attestor),
+      verifierProgram: svc.verifier,
       prover: this.prover,
       store: localStorageStore(WALLET_LS),
       auditorPublicKey: fromB64(svc.auditorPublicKey),

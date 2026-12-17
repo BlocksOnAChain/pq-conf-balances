@@ -9,7 +9,7 @@ import { StatePanel } from "@/components/demo/state-panel";
 import { explorerTx, getSession, type DemoSession } from "@/lib/demo/session";
 import { LAST_STEP, flowComplete, frontier, isExplainer, landingStep, lockReason, progressCount, stepDone } from "@/lib/demo/flow";
 import { BUILD_CLUSTER, CLUSTER_LABEL } from "@/lib/cluster";
-import { AUTHORITY_LABEL } from "@pqcb/sdk";
+import { AUTHORITY_LABEL, VERIFICATION_LABEL } from "@pqcb/sdk";
 
 function useSession(): DemoSession | null {
   const [s, setS] = useState<DemoSession | null>(null);
@@ -210,7 +210,7 @@ export default function Demo() {
           <div className="mt-6 flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-surface/60 px-4 py-3 sm:flex-row sm:items-center sm:gap-4" data-testid="assumptions">
             <Micro className="shrink-0">Demo assumptions</Micro>
             <div className="flex flex-wrap gap-2 text-xs text-fg/85">
-              {["Verification: off-chain attestation (demo only)", AUTHORITY_LABEL, "Demo key shares"].map((t) => (
+              {[VERIFICATION_LABEL, AUTHORITY_LABEL, "Demo key shares"].map((t) => (
                 <span key={t} className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] px-2.5 py-0.5">
                   <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-warn" />
                   {t}
