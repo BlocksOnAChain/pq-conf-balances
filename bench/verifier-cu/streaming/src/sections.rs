@@ -10,9 +10,12 @@
 //!   head    commitments | opened_values | pcs_proof.0 (random-codeword openings)
 //!           | fri.batch_pow_witness | fri.commit_phase_commits | fri.commit_pow_witnesses
 //!           | varint(len(fri.input_openings))
-//!   in[b]   fri.input_openings[b]                       (BatchMultiOpening, b = 0..nb)
-//!   cp[r]   r = 0: varint(len(fri.commit_phase_openings)), then commit_phase_openings[0]
-//!           r > 0: commit_phase_openings[r]             (CommitPhaseMultiStep)
+//!   rows[b]  fri.input_openings[b].opened_values         (b = 0..nb)
+//!   iprf[b]  fri.input_openings[b].opening_proof         (salts, pruned Merkle paths)
+//!   sib[r]   r = 0: varint(len(fri.commit_phase_openings)), then
+//!            commit_phase_openings[0].sibling_values; r > 0: commit_phase_openings[r].sibling_values
+//!   cprf[r]  fri.commit_phase_openings[r].opening_proof
+
 //!   tail    fri.final_poly | fri.query_pow_witness | degree_bits | ood_pow_witness
 //! ```
 //!
@@ -54,8 +57,13 @@ pub struct Tail {
 
 pub type InputOpening = BatchMultiOpening<Val, ValMmcs>;
 pub type CommitStep = CommitPhaseMultiStep<Challenge, ChallengeMmcs>;
+pub type Rows = Vec<Vec<Vec<Val>>>;
+pub type InputProof = <ValMmcs as p3_commit::Mmcs<Val>>::MultiProof;
+pub type Siblings = Vec<Vec<Challenge>>;
+pub type CommitProof = <ChallengeMmcs as p3_commit::Mmcs<Challenge>>::MultiProof;
 
-/// Section ids in table order: 0 = head, 1..=nb = in[b], nb+1..=nb+nr = cp[r], nb+nr+1 = tail.
+/// Section ids in table order: head, then (rows[b], iprf[b]) for each batch, then
+/// (sib[r], cprf[r]) for each round, then tail.
 #[derive(Clone, Copy, Debug)]
 pub struct Layout {
     pub nb: usize,
@@ -64,19 +72,25 @@ pub struct Layout {
 
 impl Layout {
     pub fn n_sections(&self) -> usize {
-        self.nb + self.nr + 2
+        2 + 2 * self.nb + 2 * self.nr
     }
     pub fn head(&self) -> usize {
         0
     }
-    pub fn input(&self, b: usize) -> usize {
-        1 + b
+    pub fn rows(&self, b: usize) -> usize {
+        1 + 2 * b
     }
-    pub fn cp(&self, r: usize) -> usize {
-        1 + self.nb + r
+    pub fn iprf(&self, b: usize) -> usize {
+        2 + 2 * b
+    }
+    pub fn sib(&self, r: usize) -> usize {
+        1 + 2 * self.nb + 2 * r
+    }
+    pub fn cprf(&self, r: usize) -> usize {
+        2 + 2 * self.nb + 2 * r
     }
     pub fn tail(&self) -> usize {
-        1 + self.nb + self.nr
+        1 + 2 * self.nb + 2 * self.nr
     }
 }
 
@@ -103,12 +117,16 @@ pub fn parse_head(bytes: &[u8], nb: usize) -> Option<Head> {
     (len == nb && rest.is_empty()).then_some(head)
 }
 
-pub fn parse_input(bytes: &[u8]) -> Option<InputOpening> {
+pub fn parse_rows(bytes: &[u8]) -> Option<Rows> {
     exact(bytes)
 }
 
-/// cp[r]; for r = 0 the commit-phase-openings length comes first and must equal `nr`.
-pub fn parse_cp(bytes: &[u8], r: usize, nr: usize) -> Option<CommitStep> {
+pub fn parse_iprf(bytes: &[u8]) -> Option<InputProof> {
+    exact(bytes)
+}
+
+/// sib[r]; for r = 0 the commit-phase-openings length comes first and must equal `nr`.
+pub fn parse_sib(bytes: &[u8], r: usize, nr: usize) -> Option<Siblings> {
     if r == 0 {
         let (len, rest) = take_len(bytes)?;
         if len != nr {
@@ -120,31 +138,42 @@ pub fn parse_cp(bytes: &[u8], r: usize, nr: usize) -> Option<CommitStep> {
     }
 }
 
+pub fn parse_cprf(bytes: &[u8]) -> Option<CommitProof> {
+    exact(bytes)
+}
+
 pub fn parse_tail(bytes: &[u8]) -> Option<Tail> {
     exact(bytes)
 }
 
 /// Client side: the canonical section table of `proof` (offsets, len = n_sections + 1), or
-/// `None` if the bytes do not decode. Uses the same decoders section by section.
+/// `None` if the bytes do not decode. Uses the same decoders, field by field.
 pub fn compute_offsets(proof: &[u8]) -> Option<(Layout, Vec<u32>)> {
     let mut offs = vec![0u32];
+    let at = |rest: &[u8]| (proof.len() - rest.len()) as u32;
     let (_head, rest) = postcard::take_from_bytes::<Head>(proof).ok()?;
     let (nb, mut rest) = take_len(rest)?;
-    offs.push((proof.len() - rest.len()) as u32);
+    offs.push(at(rest));
     for _ in 0..nb {
-        let (_b, r) = postcard::take_from_bytes::<InputOpening>(rest).ok()?;
+        let (_r, r) = postcard::take_from_bytes::<Rows>(rest).ok()?;
+        offs.push(at(r));
+        let (_p, r) = postcard::take_from_bytes::<InputProof>(r).ok()?;
         rest = r;
-        offs.push((proof.len() - rest.len()) as u32);
+        offs.push(at(rest));
     }
     let (nr, r) = take_len(rest)?;
+    if nr == 0 {
+        return None;
+    }
     rest = r;
     for _ in 0..nr {
-        let (_c, r) = postcard::take_from_bytes::<CommitStep>(rest).ok()?;
+        let (_s, r) = postcard::take_from_bytes::<Siblings>(rest).ok()?;
+        offs.push(at(r));
+        let (_p, r) = postcard::take_from_bytes::<CommitProof>(r).ok()?;
         rest = r;
-        offs.push((proof.len() - rest.len()) as u32);
+        offs.push(at(rest));
     }
     let (_t, r) = postcard::take_from_bytes::<Tail>(rest).ok()?;
-    rest = r;
-    offs.push((proof.len() - rest.len()) as u32);
+    offs.push(at(r));
     Some((Layout { nb, nr }, offs))
 }

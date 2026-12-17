@@ -63,10 +63,11 @@ pub const CHUNK: usize = 3_800;
 pub const QPF: u8 = 6;
 
 /// Init instruction payload (after the tag byte).
-pub fn init_payload(proof: &[u8], pubs: &[F], layout: Layout, table: &[u32], chunk: usize, qpf: u8) -> Vec<u8> {
+pub fn init_payload(proof: &[u8], pubs: &[F], layout: Layout, table: &[u32], grid: Grid, qpf: u8) -> Vec<u8> {
     let mut d = Vec::new();
     d.push(KIND_WITHDRAW);
-    d.extend_from_slice(&(chunk as u32).to_le_bytes());
+    d.extend_from_slice(&(grid.cs as u32).to_le_bytes());
+    d.extend_from_slice(&(grid.first as u32).to_le_bytes());
     d.extend_from_slice(&(proof.len() as u32).to_le_bytes());
     d.extend_from_slice(&keccak_slices(&[proof]));
     d.push(layout.nb as u8);
@@ -79,8 +80,18 @@ pub fn init_payload(proof: &[u8], pubs: &[F], layout: Layout, table: &[u32], chu
     for p in pubs {
         d.extend_from_slice(&p.as_canonical_u32().to_le_bytes());
     }
+    d.extend_from_slice(&proof[..grid.first]);
     d
 }
+
+/// Uniform grid of `chunk`-byte chunks (no data in Init).
+pub fn uniform(len: usize, chunk: usize) -> Grid {
+    Grid { first: 0, cs: chunk, len }
+}
+
+/// Budget every WriteStep passes in the measured flows (1.4M limit minus a margin for the
+/// entrypoint, account access and the write itself).
+pub const BUDGET: u32 = 1_380_000;
 
 /// WriteStep payload (after the tag byte).
 pub fn step_payload(offset: usize, max_units: u8, budget: u32, bytes: &[u8]) -> Vec<u8> {
@@ -93,7 +104,7 @@ pub fn step_payload(offset: usize, max_units: u8, budget: u32, bytes: &[u8]) -> 
 }
 
 pub fn chunk_ranges(len: usize, chunk: usize) -> Vec<(usize, usize)> {
-    (0..len.div_ceil(chunk)).map(|i| (i * chunk, ((i + 1) * chunk).min(len))).collect()
+    uniform(len, chunk).ranges()
 }
 
 /// Outcome of a native streaming run.
@@ -110,20 +121,35 @@ pub enum Outcome {
 /// Run a session natively: Init with `table` (canonical if None), write the chunks listed in
 /// `order` (indices into the chunk list; chunks not listed are never written), then crank.
 pub fn run_native(proof: &[u8], pubs: &[F], table: Option<(Layout, Vec<u32>)>, order: &[usize]) -> (Outcome, Vec<StepReport>) {
+    let (o, reps, _) = run_native_with(proof, pubs, table, order, uniform(proof.len(), CHUNK), u32::MAX);
+    (o, reps)
+}
+
+/// As `run_native`, with a chunk grid (chunk 0 rides in Init when `grid.first > 0`; `order`
+/// then lists the other chunks) and the per-step CU budget the program schedules against.
+/// Returns the number of cranks (empty steps) needed after the last chunk.
+pub fn run_native_with(
+    proof: &[u8],
+    pubs: &[F],
+    table: Option<(Layout, Vec<u32>)>,
+    order: &[usize],
+    grid: Grid,
+    budget: u32,
+) -> (Outcome, Vec<StepReport>, usize) {
     let authority = [7u8; 32];
     let Some((layout, tbl)) = table.or_else(|| sections::compute_offsets(proof)) else {
-        return (Outcome::InitRefused, Vec::new());
+        return (Outcome::InitRefused, Vec::new(), 0);
     };
     let mut acc = alloc::vec![0u8; DATA_OFF + proof.len()];
-    if init_core(&mut acc, &authority, &init_payload(proof, pubs, layout, &tbl, CHUNK, QPF)).is_err() {
-        return (Outcome::InitRefused, Vec::new());
+    if init_core(&mut acc, &authority, &init_payload(proof, pubs, layout, &tbl, grid, QPF)).is_err() {
+        return (Outcome::InitRefused, Vec::new(), 0);
     }
-    let ranges = chunk_ranges(proof.len(), CHUNK);
+    let ranges = grid.ranges();
     let cfg = crate::processor::cfg();
     let mut reps = Vec::new();
     for &i in order {
         let (a, b) = ranges[i];
-        match write_step_core(Some(&cfg), &mut acc, &authority, &step_payload(a, 255, u32::MAX, &proof[a..b])) {
+        match write_step_core(Some(&cfg), &mut acc, &authority, &step_payload(a, 255, budget, &proof[a..b])) {
             Ok(r) => {
                 let st = r.status;
                 reps.push(r);
@@ -134,17 +160,19 @@ pub fn run_native(proof: &[u8], pubs: &[F], table: Option<(Layout, Vec<u32>)>, o
             Err(_) => break,
         }
     }
+    let mut cranks = 0;
     loop {
         if acc[O_STATUS] != ST_OPEN {
             break;
         }
-        match write_step_core(Some(&cfg), &mut acc, &authority, &step_payload(0, 255, u32::MAX, &[])) {
+        match write_step_core(Some(&cfg), &mut acc, &authority, &step_payload(0, 255, budget, &[])) {
             Ok(r) => {
                 let progressed = !r.ran.is_empty();
                 reps.push(r);
                 if !progressed {
                     break;
                 }
+                cranks += 1;
             }
             Err(_) => break,
         }
@@ -154,7 +182,59 @@ pub fn run_native(proof: &[u8], pubs: &[F], table: Option<(Layout, Vec<u32>)>, o
         ST_REJECTED => Outcome::Rejected { unit: acc[O_REJECT_UNIT] as u32, code: rd_u32(&acc, O_REJECT_CODE) },
         _ => Outcome::Incomplete,
     };
-    (out, reps)
+    (out, reps, cranks)
+}
+
+/// Client upload-order policy. The program's scheduler is deterministic (static unit costs,
+/// the step's budget), so the client can simulate it natively and pick the order.
+///   1. chunks holding head and tail (T's inputs), then chunks holding opened rows and FRI
+///      siblings (R and F inputs), in proof order;
+///   2. the Merkle-proof-only chunks; the one sent last is chosen, by simulation, so that no
+///      crank is needed after it (fewest cranks, then lowest chunk index, if none reaches 0).
+/// Returns (order, cranks the simulation needed).
+pub fn plan_order(proof: &[u8], pubs: &[F], grid: Grid, budget: u32) -> (Vec<usize>, usize) {
+    let (layout, tbl) = sections::compute_offsets(proof).expect("decodes");
+    let chunks_of = |s: usize| -> Vec<usize> {
+        let (a, b) = (tbl[s] as usize, tbl[s + 1] as usize);
+        (grid.chunk_of(a)..=grid.chunk_of(b - 1)).collect()
+    };
+    let start = if grid.first > 0 { 1 } else { 0 };
+    let mut order: Vec<usize> = Vec::new();
+    let mut push = |v: Vec<usize>, order: &mut Vec<usize>| {
+        for c in v {
+            if c >= start && !order.contains(&c) {
+                order.push(c);
+            }
+        }
+    };
+    push(chunks_of(layout.head()), &mut order);
+    push(chunks_of(layout.tail()), &mut order);
+    for b in 0..layout.nb {
+        push(chunks_of(layout.rows(b)), &mut order);
+    }
+    for r in 0..layout.nr {
+        push(chunks_of(layout.sib(r)), &mut order);
+    }
+    let n = grid.n_chunks();
+    push((start..n).collect(), &mut order);
+    // Candidates for the last chunk: those after the rows/siblings phase.
+    let mut best: Option<(usize, Vec<usize>)> = None;
+    for last in (start..n).rev() {
+        let mut o: Vec<usize> = order.iter().copied().filter(|&c| c != last).collect();
+        o.push(last);
+        let (out, _, cranks) = run_native_with(proof, pubs, None, &o, grid, budget);
+        if out != Outcome::Verified {
+            continue;
+        }
+        if best.as_ref().is_none_or(|(c, _)| cranks < *c) {
+            best = Some((cranks, o));
+        }
+        if cranks == 0 {
+            break;
+        }
+    }
+    let (c, o) = best.expect("some order verifies");
+    (o, c)
 }
 
 /// Every named proof field as a byte range, from re-serializing each field of each section
@@ -180,23 +260,27 @@ pub fn field_map(proof: &[u8]) -> Vec<(String, usize, usize)> {
     let l = t[1] - s;
     push("head.input_openings_len".into(), &mut s, l);
     for b in 0..layout.nb {
-        let i = layout.input(b);
-        let o = sections::parse_input(&proof[t[i]..t[i + 1]]).unwrap();
+        let i = layout.rows(b);
+        push(format!("in{b}.opened_rows"), &mut t[i].clone(), t[i + 1] - t[i]);
+        let i = layout.iprf(b);
+        let p = sections::parse_iprf(&proof[t[i]..t[i + 1]]).unwrap();
         let mut s = t[i];
-        push(format!("in{b}.opened_rows"), &mut s, ser(&o.opened_values));
-        push(format!("in{b}.salts"), &mut s, ser(&o.opening_proof.0));
+        push(format!("in{b}.salts"), &mut s, ser(&p.0));
         let l = t[i + 1] - s;
         push(format!("in{b}.merkle_nodes"), &mut s, l);
     }
     for r in 0..layout.nr {
-        let i = layout.cp(r);
-        let c = sections::parse_cp(&proof[t[i]..t[i + 1]], r, layout.nr).unwrap();
+        let i = layout.sib(r);
         let mut s = t[i];
         if r == 0 {
             push("cp.len".into(), &mut s, ser(&layout.nr));
         }
-        push(format!("cp{r}.sibling_values"), &mut s, ser(&c.sibling_values));
-        push(format!("cp{r}.salts"), &mut s, ser(&c.opening_proof.0));
+        let l = t[i + 1] - s;
+        push(format!("cp{r}.sibling_values"), &mut s, l);
+        let i = layout.cprf(r);
+        let p = sections::parse_cprf(&proof[t[i]..t[i + 1]]).unwrap();
+        let mut s = t[i];
+        push(format!("cp{r}.salts"), &mut s, ser(&p.0));
         let l = t[i + 1] - s;
         push(format!("cp{r}.merkle_nodes"), &mut s, l);
     }

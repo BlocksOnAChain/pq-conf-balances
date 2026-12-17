@@ -2,8 +2,9 @@
 //!
 //! ```text
 //! 0 Init       accounts: 0 authority (s) | 1 session (w, owned by this program, fresh)
-//!              data: kind u8 | chunk_size u32 | proof_len u32 | proof_hash [32] | nb u8 | nr u8
-//!                    | qpf u8 | table [u32; nb+nr+3] | n_pubs u16 | pubs [u32; n_pubs]
+//!              data: kind u8 | chunk_size u32 | first_len u32 | proof_len u32 | proof_hash [32] | nb u8 | nr u8
+//!                    | qpf u8 | table [u32; 2nb+2nr+3] | n_pubs u16 | pubs [u32; n_pubs]
+//!                    | chunk 0 bytes [first_len]   (first_len = 0: no data in Init, uniform grid)
 //! 1 WriteStep  accounts: 0 authority (s) | 1 session (w)
 //!              data: offset u32 | max_units u8 | cu_budget u32 | chunk bytes (empty = step only)
 //! 2 Close      accounts: 0 authority (s, w) | 1 session (w)          refunds all lamports
@@ -64,9 +65,11 @@ impl From<SvError> for ProgramError {
 pub const COST_T: u64 = 1_150_000;
 pub const COST_C: u64 = 750_000;
 /// Per input batch (withdraw: 0 = random codewords, 1 = trace, 2 = quotient chunks).
-pub const COST_M: [u64; MAX_NB] = [465_000, 815_000, 1_255_000, 1_255_000];
+/// R = reduced-opening terms from the opened rows, M = Merkle multi-opening check.
+pub const COST_R: [u64; MAX_NB] = [205_000, 525_000, 700_000, 700_000];
+pub const COST_M: [u64; MAX_NB] = [350_000, 430_000, 825_000, 825_000];
 /// Per fold unit, per query in it.
-pub const COST_F_BASE: u64 = 240_000;
+pub const COST_F_BASE: u64 = 175_000;
 pub const COST_F_PER_QUERY: u64 = 36_000;
 pub const COST_P: [u64; MAX_NR] = [360_000, 300_000, 360_000, 360_000, 360_000, 360_000, 360_000, 360_000];
 pub const COST_H: u64 = 70_000;
@@ -89,18 +92,14 @@ fn nf(h: &[u8]) -> usize {
     nq().div_ceil(qpf)
 }
 
-fn sec_len(h: &[u8], i: usize) -> usize {
-    table(h, i + 1) - table(h, i)
-}
-
 fn section<'a>(h: &[u8], data: &'a [u8], i: usize) -> &'a [u8] {
     &data[table(h, i)..table(h, i + 1)]
 }
 
 fn section_landed(h: &[u8], i: usize) -> bool {
-    let cs = rd_u32(h, O_CHUNK) as usize;
+    let g = Grid::of(h);
     let (a, b) = (table(h, i), table(h, i + 1));
-    (a / cs..=(b - 1) / cs).all(|c| chunk_set(h, c))
+    (g.chunk_of(a)..=g.chunk_of(b - 1)).all(|c| chunk_set(h, c))
 }
 
 fn all_chunks(h: &[u8]) -> bool {
@@ -111,6 +110,7 @@ fn all_chunks(h: &[u8]) -> bool {
 pub fn required_units(h: &[u8]) -> Vec<u32> {
     let l = layout(h);
     let mut v = alloc::vec![U_T];
+    v.extend((0..l.nb as u32).map(|b| U_R0 + b));
     v.extend((0..l.nb as u32).map(|b| U_M0 + b));
     v.push(U_C);
     v.extend((0..nf(h) as u32).map(|k| U_F0 + k));
@@ -126,19 +126,25 @@ fn all_done(h: &[u8], us: &[u32]) -> bool {
 /// Whether unit `u`'s inputs (sections and prerequisite units) are present.
 pub fn ready(h: &[u8], u: u32) -> bool {
     let l = layout(h);
-    let ms: Vec<u32> = (0..l.nb as u32).map(|b| U_M0 + b).collect();
+    let rs: Vec<u32> = (0..l.nb as u32).map(|b| U_R0 + b).collect();
     let fs: Vec<u32> = (0..nf(h) as u32).map(|k| U_F0 + k).collect();
     match u {
         U_T => section_landed(h, l.head()) && section_landed(h, l.tail()),
         U_C => unit_done(h, U_T),
         U_H => all_chunks(h),
+        _ if (U_R0..U_R0 + l.nb as u32).contains(&u) => {
+            unit_done(h, U_T) && section_landed(h, l.rows((u - U_R0) as usize))
+        }
         _ if (U_M0..U_M0 + l.nb as u32).contains(&u) => {
-            unit_done(h, U_T) && section_landed(h, l.input((u - U_M0) as usize))
+            let b = (u - U_M0) as usize;
+            unit_done(h, U_R0 + b as u32) && section_landed(h, l.iprf(b))
         }
         _ if (U_F0..U_F0 + nf(h) as u32).contains(&u) => {
-            unit_done(h, U_T) && all_done(h, &ms) && (0..l.nr).all(|r| section_landed(h, l.cp(r)))
+            unit_done(h, U_T) && all_done(h, &rs) && (0..l.nr).all(|r| section_landed(h, l.sib(r)))
         }
-        _ if (U_P0..U_P0 + l.nr as u32).contains(&u) => all_done(h, &fs),
+        _ if (U_P0..U_P0 + l.nr as u32).contains(&u) => {
+            all_done(h, &fs) && section_landed(h, l.cprf((u - U_P0) as usize))
+        }
         _ => false,
     }
 }
@@ -149,6 +155,7 @@ pub fn cost(h: &[u8], u: u32) -> u64 {
         U_T => COST_T,
         U_C => COST_C,
         U_H => COST_H,
+        _ if (U_R0..U_R0 + MAX_NB as u32).contains(&u) => COST_R[(u - U_R0) as usize],
         _ if (U_M0..U_M0 + MAX_NB as u32).contains(&u) => COST_M[(u - U_M0) as usize],
         _ if (U_F0..U_F0 + MAX_NF as u32).contains(&u) => {
             let k = (u - U_F0) as usize;
@@ -201,38 +208,46 @@ pub fn run_unit(cfg: &Cfg, h: &mut [u8], data: &[u8], u: u32) -> Result<(), Reje
             }
             Ok(())
         }
-        _ if (U_M0..U_M0 + l.nb as u32).contains(&u) => {
-            let b = (u - U_M0) as usize;
-            let opening = sections::parse_input(section(h, data, l.input(b))).ok_or(Reject(code::DECODE_INPUT))?;
+        _ if (U_R0..U_R0 + l.nb as u32).contains(&u) => {
+            let b = (u - U_R0) as usize;
+            let rows = sections::parse_rows(section(h, data, l.rows(b))).ok_or(Reject(code::DECODE_INPUT))?;
             let t = load_tout(h);
             let nh = t.heights_desc.len();
             let mut ro = read_chs(h, O_RO, nqv * nh);
-            units::unit_m(cfg, &t, b, &opening, &mut ro)?;
+            units::unit_r(cfg, &t, b, &rows, &mut ro)?;
             write_chs(h, O_RO, &ro);
             Ok(())
+        }
+        _ if (U_M0..U_M0 + l.nb as u32).contains(&u) => {
+            let b = (u - U_M0) as usize;
+            let rows = sections::parse_rows(section(h, data, l.rows(b))).ok_or(Reject(code::DECODE_INPUT))?;
+            let proof = sections::parse_iprf(section(h, data, l.iprf(b))).ok_or(Reject(code::DECODE_INPUT))?;
+            let t = load_tout(h);
+            units::unit_mb(cfg, &t, b, &rows, &proof)
         }
         _ if (U_F0..U_F0 + nf(h) as u32).contains(&u) => {
             let k = (u - U_F0) as usize;
             let qpf = h[O_QPF] as usize;
             let t = load_tout(h);
-            let mut cps = Vec::with_capacity(l.nr);
+            let mut sibs = Vec::with_capacity(l.nr);
             for r in 0..l.nr {
-                cps.push(sections::parse_cp(section(h, data, l.cp(r)), r, l.nr).ok_or(Reject(code::DECODE_CP))?);
+                sibs.push(sections::parse_sib(section(h, data, l.sib(r)), r, l.nr).ok_or(Reject(code::DECODE_CP))?);
             }
             let nh = t.heights_desc.len();
             let ro = read_chs(h, O_RO, nqv * nh);
             let mut folded = read_chs(h, O_FOLDED, l.nr * nqv);
             let qs = k * qpf..nqv.min((k + 1) * qpf);
-            units::unit_f(cfg, &t, qs, &cps, &ro, &mut folded)?;
+            units::unit_f(cfg, &t, qs, &sibs, &ro, &mut folded)?;
             write_chs(h, O_FOLDED, &folded);
             Ok(())
         }
         _ if (U_P0..U_P0 + l.nr as u32).contains(&u) => {
             let r = (u - U_P0) as usize;
-            let cp = sections::parse_cp(section(h, data, l.cp(r)), r, l.nr).ok_or(Reject(code::DECODE_CP))?;
+            let sib = sections::parse_sib(section(h, data, l.sib(r)), r, l.nr).ok_or(Reject(code::DECODE_CP))?;
+            let proof = sections::parse_cprf(section(h, data, l.cprf(r))).ok_or(Reject(code::DECODE_CP))?;
             let t = load_tout(h);
             let folded: Vec<Challenge> = read_chs(h, O_FOLDED, l.nr * nqv);
-            units::unit_p(cfg, &t, r, &cp, &folded)
+            units::unit_p(cfg, &t, r, &sib, &proof, &folded)
         }
         _ => unreachable!("not a unit of this session"),
     }
@@ -286,6 +301,7 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
     let mut r = Rd(data);
     let kind = r.u8()?;
     let chunk_size = r.u32()? as usize;
+    let first_len = r.u32()? as usize;
     let proof_len = r.u32()? as usize;
     let hash: [u8; 32] = r.take(32)?.try_into().unwrap();
     let nb = r.u8()? as usize;
@@ -297,11 +313,18 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
     if qpf == 0 || nq().div_ceil(qpf) > MAX_NF || nq() > MAX_NQ {
         return Err(SvError::BadInstruction);
     }
-    let n_chunks = proof_len.div_ceil(chunk_size);
+    if first_len >= proof_len && first_len != 0 {
+        return Err(SvError::BadInstruction);
+    }
+    let grid = Grid { first: first_len, cs: chunk_size, len: proof_len };
+    let n_chunks = grid.n_chunks();
     if n_chunks > MAX_CHUNKS || acc.len() < DATA_OFF + proof_len {
         return Err(SvError::BadAccount);
     }
-    let ns = nb + nr + 2;
+    let ns = 2 + 2 * nb + 2 * nr;
+    if ns > MAX_SECTIONS {
+        return Err(SvError::BadInstruction);
+    }
     let mut tbl = Vec::with_capacity(ns + 1);
     for _ in 0..=ns {
         tbl.push(r.u32()? as usize);
@@ -312,11 +335,16 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
         return Err(SvError::BadInstruction);
     }
     let p = read_pubs(&mut r)?;
-    if !r.0.is_empty() {
+    let chunk0 = r.0;
+    if chunk0.len() != first_len {
         return Err(SvError::BadInstruction);
     }
-    let h = &mut acc[..DATA_OFF];
+    let (h, d) = acc.split_at_mut(DATA_OFF);
     h.fill(0);
+    if first_len > 0 {
+        d[..first_len].copy_from_slice(chunk0);
+        set_chunk(h, 0);
+    }
     h[..8].copy_from_slice(&MAGIC);
     h[O_STATUS] = ST_OPEN;
     h[O_KIND] = kind;
@@ -328,6 +356,7 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
     h[O_HASH..O_HASH + 32].copy_from_slice(&hash);
     wr_u32(h, O_LEN, proof_len as u32);
     wr_u32(h, O_CHUNK, chunk_size as u32);
+    wr_u32(h, O_FIRST, first_len as u32);
     wr_u16(h, O_NCHUNKS, n_chunks as u16);
     for (i, t) in tbl.iter().enumerate() {
         wr_u32(h, O_TABLE + 4 * i, *t as u32);
@@ -368,13 +397,12 @@ pub fn write_step_core(cfg: Option<&Cfg>, acc: &mut [u8], authority: &[u8; 32], 
     let bytes = r.0;
     let (h, d) = acc.split_at_mut(DATA_OFF);
     if !bytes.is_empty() {
-        let cs = rd_u32(h, O_CHUNK) as usize;
-        let len = rd_u32(h, O_LEN) as usize;
-        if offset % cs != 0 || offset >= len {
+        let g = Grid::of(h);
+        if offset >= g.len {
             return Err(SvError::BadChunk);
         }
-        let idx = offset / cs;
-        if bytes.len() != cs.min(len - offset) {
+        let idx = g.chunk_of(offset);
+        if g.bounds(idx) != (offset, offset + bytes.len()) {
             return Err(SvError::BadChunk);
         }
         // Write-once: a chunk a unit may already have consumed can never change.
