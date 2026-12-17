@@ -10,13 +10,38 @@ fn all(proof: &[u8]) -> Vec<usize> {
     (0..chunk_ranges(proof.len(), CHUNK).len()).collect()
 }
 
+/// Corpus for the unpatched-crates.io cross-check (bench/verifier-cu/refcheck): every case's
+/// bytes, public values and verdicts, appended when SV_CORPUS names a file.
+fn record(proof: &[u8], pubs: &[pqcb_circuits::F], r: bool, s: bool) {
+    use p3_field::PrimeField32;
+    use std::io::Write;
+    let Ok(path) = std::env::var("SV_CORPUS") else { return };
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
+    let mut b = Vec::new();
+    b.extend((proof.len() as u32).to_le_bytes());
+    b.extend(proof);
+    b.extend((pubs.len() as u32).to_le_bytes());
+    for p in pubs {
+        b.extend(p.as_canonical_u32().to_le_bytes());
+    }
+    b.push(r as u8);
+    b.push(s as u8);
+    f.write_all(&b).unwrap();
+}
+
 fn check(name: &str, proof: &[u8], pubs: &[pqcb_circuits::F], counts: &mut (usize, usize, usize)) -> Outcome {
     let r = reference(proof, pubs);
     let (o, _) = run_native(proof, pubs, None, &all(proof));
     let s = o == Outcome::Verified;
+    record(proof, pubs, r, s);
     assert_eq!(r, s, "{name}: reference={r} streaming={o:?}");
     counts.0 += 1;
-    if r { counts.1 += 1 } else { counts.2 += 1 }
+    if r {
+        counts.1 += 1;
+        eprintln!("accepted-by-both: {name}");
+    } else {
+        counts.2 += 1
+    }
     o
 }
 
