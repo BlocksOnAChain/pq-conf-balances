@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # exp/pq-options experiments (measurement only, LiteSVM; nothing deployed). Builds:
-#   target/deploy       baseline (D-028 program + MODE_PARAMS/DESER_ONLY/HASH_CHAIN modes)
+#   target/deploy       baseline (D-030 program + MODE_PARAMS/DESER_ONLY/HASH_CHAIN modes)
 #   target/deploy-opt3  + fast-leaf, p3_keccak_syscall, p3_sparse_dot, p3_hoist_zv (digest-identical changes)
 # then runs harness-x: `sweep all` (CU vs proof parameters), `hashchain`, and `profile <kind> [target_bits]`
 # (flat instruction profile; symbolize with symbolize.py / callers.py against the unstripped .so).

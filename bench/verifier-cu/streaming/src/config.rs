@@ -2,7 +2,7 @@
 //!
 //! Identical to `pqcb_circuits::config::keccak::make` (verifier side) except the byte hasher:
 //! Keccak-256 is the `sol_keccak256` syscall on SBF (and `solana_program::keccak` natively).
-//! Both are legacy Keccak-256, so every digest is identical (D-028; checked again here by the
+//! Both are legacy Keccak-256, so every digest is identical (D-030; checked again here by the
 //! differential tests, which compare against `pqcb_circuits::verify_kind`).
 
 use p3_baby_bear::BabyBear;

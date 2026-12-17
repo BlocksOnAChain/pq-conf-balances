@@ -469,7 +469,7 @@ where
         if n == 0 {
             break;
         }
-        // pqcb D-028 patch: `<[MaybeUninit<u8>]>::assume_init_ref` is unstable on the SBF
+        // pqcb D-030 patch: `<[MaybeUninit<u8>]>::assume_init_ref` is unstable on the SBF
         // toolchain's rustc 1.89; this is the same cast it performs (first n elements initialised).
         func(unsafe { &*(buf.get_unchecked(..n) as *const [core::mem::MaybeUninit<u8>] as *const [u8]) });
     }
