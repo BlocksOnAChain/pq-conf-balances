@@ -516,3 +516,72 @@ Numbers: bench/results.json `onchain_verifier_cu` (commit a4feb48), written by
   - The probe runs enable the feature-gated `sol_remaining_compute_units`
     (`remaining_compute_units_syscall_enabled`, not in LiteSVM 0.18.4's mainnet list). The headline
     runs do not use it.
+
+## D-029 — Streaming on-chain verifier for withdraw (exp/streaming-verifier): go
+
+Prototype and measurement only, on branch `exp/streaming-verifier`. `programs/pqcb`, the
+circuits, the prover, the SDK, the apps and the proof format are unchanged. The kit stays on the
+D-013 attestation path until step 2 wires this in. Numbers: bench/results.json
+`streaming_verifier`, written by `bench/verifier-cu/exp-results/streaming-summary.py` from the
+measurement files under `bench/verifier-cu/exp-results/`.
+
+- **Deviation.** SPEC §10's fallbacks are 1 transaction, then 2 transactions, then off-chain
+  attestation. D-028 showed 1 and 2 are infeasible. This adds a third route that SPEC does not
+  list: the full `p3_uni_stark::verify` checks split into units, run by the proof-upload
+  transactions themselves, with state in a verification-session account (a ProofBuffer, D-012,
+  plus verifier state). No attestor.
+- **Method.** `bench/verifier-cu/streaming` (program, SBPF v3, platform-tools v1.54) and
+  `bench/verifier-cu/stream-harness` (LiteSVM 0.18.4, devnet feature set from a read-only
+  snapshot at slot 534067563, v1 transactions with 1.4M CU and a 256 KiB heap in the message
+  config). D-011 `DEFAULT_PARAMS`. The units reproduce `verify` (transcript, quotient and
+  constraint check, per-batch reduced openings and Merkle checks, FRI folding and final-poly
+  check, commit-phase Merkle checks), plus keccak(proof) = the hash declared at Init. Public
+  values are the 36 the program builds in `withdraw.rs`. The degree is pinned
+  (`withdraw_log_quotient_chunks`), checked against the symbolic derivation for degree_bits
+  0..=27.
+- **Result: go** on every criterion of the step-1 brief:
+  - max 1,246,847 CU per transaction (margin 153,153 to 1.4M);
+  - max heap peak 113,232 B (limit 262,144);
+  - max transaction 4,096 B (v1);
+  - program 703,800 B.
+- **Transactions.**
+  - 16 transactions to upload and fully verify a withdraw proof: Init carries chunk 0, then
+    15 chunk transactions, no extra crank. Verification finishes in the last chunk
+    transaction. 10 of 10 proofs, 57,659–60,156 B.
+  - The client must order the chunks: head and tail first, Merkle-proof bytes last.
+    `testkit::plan_order` simulates the deterministic scheduler to pick the order.
+  - Naive orders need 1–5 cranks: 18–22 transactions in total.
+  - The withdraw instruction itself is step 2. If it needs its own transaction, a withdraw
+    costs 17 transactions, against 18 today with attestation (`e2e_devnet_v1`). That figure is
+    an **estimate** until step 2 measures the withdraw instruction.
+- **Equivalence.** The verdicts match the reference in every run:
+  - native differential: 4,904 cases over 10 proofs, 0 mismatches. Cases cover flips in every
+    proof field, wrong public values, truncation, extension, chunk orders and missing chunks;
+  - SBF differential in LiteSVM: 310 cases, 0 mismatches, with the same rejecting unit and code
+    as native;
+  - unpatched crates.io p3 re-check of the native corpus: 4,824 cases, 0 mismatches.
+- **State machine.** 8 LiteSVM tests cover:
+  - authority-only access;
+  - one-shot Init;
+  - write-once grid chunks;
+  - no Verified while a chunk is missing;
+  - Consume bound to kind and public values, single use;
+  - Close refund for abandoned and rejected sessions;
+  - the hash binding;
+  - binding to the public inputs.
+- **Local validator.** The kit's Agave 3.1.14 test validator does not load the v3 build
+  ("Program is not deployed"). It also rejects v1 transactions: the RPC fails to deserialize
+  them. The same source built as SBPF v0 verified end to end there: 62–63 legacy 1,232-byte
+  transactions, 0 cranks, max 1,091,873 CU from transaction metadata, median confirmation
+  2.1 s.
+- **Plonky3 patches.** One new patch, in the bench workspace only: in p3-uni-stark,
+  `process_preprocessed_trace`, `OpeningClaims` and `prepare_opening_claims` become `pub`. It
+  changes visibility only. The D-028 patches are unchanged.
+- **Unverified.** These need a devnet run in step 2:
+  - a 4,096-byte v1 transaction with 1.4M CU and a 256 KiB heap on devnet;
+  - devnet validators' CU, which may differ from LiteSVM;
+  - per-account and per-block CU caps under load.
+
+  Also not done:
+  - blowup 128;
+  - the transfer and apply circuits.
