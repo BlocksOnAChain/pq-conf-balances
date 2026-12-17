@@ -273,7 +273,7 @@ Checks:
   with token-2022 v7.0.0. Not verified. Transfer/withdraw then fail for lack of balance.
 
 ## TODO (not blocking)
-- SBF Plonky3 verifier CU probe (D-013).
+- ~~SBF Plonky3 verifier CU probe (D-013).~~ Done, see "On-chain verifier CU" below (D-028).
 - Devnet deploy (Phase 8): done 2026-12-15 (see "Devnet").
 - Security contact in README/docs disclosure page; LICENSE file.
 
@@ -347,3 +347,28 @@ FAQ answer kept). The demo's dependent scenes (0, 3-7) are now strictly sequenti
 equals results.json); `test:site` PASSED (31 pages, 32 internal links); reduced-motion check 0
 animated elements on / and /demo; `test:demo` on localnet PASSED (47 checks, including the new
 locking checks and all five attacks rejected).
+
+## On-chain verifier CU (2026-12-17, D-028)
+
+The D-013 TODO, measured in LiteSVM. Nothing was deployed and no cluster was contacted.
+`bench/verifier-cu/run.sh` builds a separate SBF bench program. It runs the Plonky3 0.8.0
+verifier on real withdraw, transfer and apply proofs (`DEFAULT_PARAMS`, Keccak-256 via
+`sol_keccak256`, SBPF v0, 928,040-byte .so) and writes bench/results.json `onchain_verifier_cu`.
+- **At the real limits (1.4M CU, 256 KiB heap) no circuit verifies.** The heap runs out after
+  0.84M to 1.14M CU.
+- **Full cost** (raised CU limit, scratch-account memory; measurement only):
+  - withdraw: 14.8M CU, 281 KB peak live memory;
+  - transfer: 20.4M CU, 440 KB;
+  - apply: the unmodified verifier fails with "exceeded max BPF to BPF call depth" (symbolic
+    AIR pass).
+- **Variant with the AIR's quotient degree precomputed:** 9.2M / 11.1M / 15.0M CU. In
+  withdraw/transfer, symbolic degree inference alone is 5.6M / 9.4M CU. Keccak syscalls are about
+  1% of the total.
+- **Verdict:** 1-tx and 2-tx are both infeasible. Multi-tx needs at least 7 to 15 transactions,
+  plus a resumable verifier that does not exist yet. The attestation fallback (D-013) and its
+  label stay.
+- **Checks on SBF:** real proofs verify; a flipped proof byte and a changed public value are
+  rejected.
+- **Tests:** `cargo test --workspace --release` passes before and after (circuits 2+19,
+  crypto 7, program flow 2, prover 1). The bench program has its own workspace and does not change
+  the root workspace or CI.
