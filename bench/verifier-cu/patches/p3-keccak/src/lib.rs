@@ -521,9 +521,9 @@ mod tests {
 /// exp/pq-options: legacy Keccak-256 via the Solana `sol_keccak256` syscall.
 #[cfg(all(target_os = "solana", p3_keccak_syscall))]
 mod sbf_syscall {
-    unsafe extern "C" {
-        fn sol_keccak256(vals: *const u8, val_len: u64, hash_result: *mut u8) -> u64;
-    }
+    // Declared through Solana's own macro: an `extern "C"` symbol on SBPF v0, a static-syscall
+    // (murmur3 hash) call on SBPF v3. A bare `extern "C"` declaration recursed on v3.
+    solana_define_syscall::define_syscall!(fn sol_keccak256(vals: *const u8, val_len: u64, hash_result: *mut u8) -> u64);
     pub(crate) fn keccak(slices: &[&[u8]]) -> [u8; 32] {
         let mut out = [0u8; 32];
         // &[&[u8]] has the (ptr, len) layout the syscall reads.

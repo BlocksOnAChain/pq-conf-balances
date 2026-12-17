@@ -49,6 +49,9 @@ version = "0.8.0"
 [dependencies.p3-util]
 version = "0.8.0"
 
+[target.'cfg(target_os = "solana")'.dependencies.solana-define-syscall]
+version = "5.4.0"
+
 [dependencies.tiny-keccak]
 version = "2.0.2"
 features = ["keccak"]
