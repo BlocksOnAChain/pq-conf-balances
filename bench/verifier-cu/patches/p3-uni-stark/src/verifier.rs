@@ -506,7 +506,7 @@ where
     verify_inner(config, air, proof, public_values, preprocessed_vk, None)
 }
 
-/// pqcb D-028 patch (measurement variant, additive): identical to [`verify`] except that
+/// pqcb D-030 patch (measurement variant, additive): identical to [`verify`] except that
 /// `log_num_quotient_chunks`, a constant of the AIR alone (never of the proof), is supplied by
 /// the caller instead of being re-derived by symbolic evaluation of the AIR on every call.
 /// A caller must pass exactly what `get_log_num_quotient_chunks_for_domain` returns for this AIR

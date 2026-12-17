@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Measure the on-chain (SBF) cost of the Plonky3 verifier for the pqcb circuits in LiteSVM and
-# write bench/results.json `onchain_verifier_cu`. docs/DECISIONS.md D-028. LiteSVM only:
+# write bench/results.json `onchain_verifier_cu`. docs/DECISIONS.md D-030. LiteSVM only:
 # nothing is deployed and no cluster is contacted.
 set -euo pipefail
 cd "$(dirname "$0")"

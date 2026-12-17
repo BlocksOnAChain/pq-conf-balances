@@ -38,7 +38,7 @@ p3-util = { version = "=0.8.0", default-features = false }
 rand = { version = "0.10.1", default-features = false, features = ["std_rng"] }
 postcard = { version = "1", features = ["alloc"] }
 serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
-# SBF has no writable static data (D-028): compile all tracing levels out.
+# SBF has no writable static data (D-030): compile all tracing levels out.
 tracing = { version = "0.1.44", default-features = false, features = ["max_level_off"] }
 
 [dev-dependencies]

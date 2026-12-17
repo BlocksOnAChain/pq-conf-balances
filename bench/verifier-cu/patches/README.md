@@ -2,7 +2,7 @@
 
 Used only by `bench/verifier-cu` through `[patch.crates-io]`. The root workspace, the deployed
 program, the prover and the SDK keep using the unpatched crates.io releases. See
-docs/DECISIONS.md D-028.
+docs/DECISIONS.md D-030.
 
 | Crate | Change | Why | Effect on verification |
 | --- | --- | --- | --- |
