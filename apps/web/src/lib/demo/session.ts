@@ -2,7 +2,7 @@
 /**
  * Demo session: an ephemeral session keypair that pays fees and rent, three personas (Alice, Bob,
  * Carol), a fresh test mint and pool, and an SDK client that proves in the Web Worker; each proof is
- * verified on-chain by the streaming verifier program (D-032). Runs on localnet or devnet (chosen at build time,
+ * verified on-chain by the streaming verifier program (D-035). Runs on localnet or devnet (chosen at build time,
  * lib/cluster.ts); mainnet is refused. Keys are generated for the demo and kept in localStorage.
  * On devnet the session keypair is funded by the service faucet.
  */
@@ -46,7 +46,7 @@ export const DEFAULT_CONFIG: DemoConfig = BUILD_DEFAULTS;
 
 export interface ServiceConfig {
   programId: Address;
-  /** Streaming verifier program (D-032). */
+  /** Streaming verifier program (D-035). */
   verifier: Address;
   auditorPublicKey: string; // b64
   verification: string;

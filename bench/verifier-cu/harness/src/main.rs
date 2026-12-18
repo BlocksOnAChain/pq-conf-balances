@@ -1,4 +1,4 @@
-//! Measures the CU cost of the Plonky3 verifier inside an SBF program (docs/DECISIONS.md D-030).
+//! Measures the CU cost of the Plonky3 verifier inside an SBF program (docs/DECISIONS.md D-033).
 //!
 //! 1. Proves withdraw, transfer and apply with `pqcb_circuits` and `DEFAULT_PARAMS` (the same
 //!    prover the SDK/CLI use), and checks each proof with the native verifier.
@@ -447,7 +447,7 @@ fn main() {
     let out = json!({
         "generated_at": env("VCU_DATE"),
         "commit": env("VCU_COMMIT"),
-        "method": "LiteSVM 0.18.4 (mainnet feature list) ; bench/verifier-cu program runs unmodified p3_uni_stark::verify (Plonky3 0.8.0) for the pqcb AIRs with DEFAULT_PARAMS; Keccak-256 via sol_keccak256; proofs from pqcb_circuits::prove_kind; tx CU from meta.compute_units_consumed. Stage CU from sol_remaining_compute_units probes. Full cost measured with a raised LiteSVM compute limit when 1.4M is exceeded (measurement only). See docs/DECISIONS.md D-030.",
+        "method": "LiteSVM 0.18.4 (mainnet feature list) ; bench/verifier-cu program runs unmodified p3_uni_stark::verify (Plonky3 0.8.0) for the pqcb AIRs with DEFAULT_PARAMS; Keccak-256 via sol_keccak256; proofs from pqcb_circuits::prove_kind; tx CU from meta.compute_units_consumed. Stage CU from sol_remaining_compute_units probes. Full cost measured with a raised LiteSVM compute limit when 1.4M is exceeded (measurement only). See docs/DECISIONS.md D-033.",
         "config": DEFAULT_PARAMS.label(),
         "num_queries": DEFAULT_PARAMS.num_queries(),
         "tx_cu_limit": TX_CU_LIMIT,

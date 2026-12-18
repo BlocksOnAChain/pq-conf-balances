@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Build the streaming Plonky3 verifier program (bench/verifier-cu/streaming; D-031, D-032).
+# Build the streaming Plonky3 verifier program (bench/verifier-cu/streaming; D-034, D-035).
 #   (no argument)  SBPF v0, platform tools v1.54 -> target/deploy-verifier/        (localnet,
 #                  Agave 3.1.14 test validator, legacy transactions)
 #   devnet         SBPF v3, platform tools v1.54 -> target/deploy-verifier-devnet/ (devnet's format)
 # The verifier builds in its own workspace (bench/verifier-cu), which carries the Plonky3 patches
-# listed in bench/verifier-cu/patches (none changes verification semantics, D-030/D-031). The
+# listed in bench/verifier-cu/patches (none changes verification semantics, D-033/D-034). The
 # prover, the WASM core and the pqcb program use unpatched crates.io Plonky3.
 # cargo build-sbf writes <out>/pqcb_stream_verifier-keypair.json on the first build (the program
 # id); later builds keep it. Nothing is deployed here.

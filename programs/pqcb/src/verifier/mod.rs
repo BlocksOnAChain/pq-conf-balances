@@ -1,7 +1,7 @@
-//! Proof verification: ON-CHAIN (D-032). "Verification: on-chain STARK verifier (streaming)".
+//! Proof verification: ON-CHAIN (D-035). "Verification: on-chain STARK verifier (streaming)".
 //!
 //! The client uploads the proof into a verify session owned by the streaming verifier program
-//! (bench/verifier-cu/streaming, D-031/D-032). That program runs the unmodified Plonky3 0.8.0
+//! (bench/verifier-cu/streaming, D-034/D-035). That program runs the unmodified Plonky3 0.8.0
 //! verifier logic in steps across transactions, against the public values the client declared
 //! at Init, and marks the session Verified only if every check passes.
 //!

@@ -182,7 +182,7 @@ fn rej<T>(c: u32) -> Result<T, Reject> {
 
 /// log2(number of quotient chunks) for the pqcb AIRs (transfer, apply, withdraw: the same), which `verify` derives by symbolic
 /// evaluation of the AIR on every call. It depends only on the AIR and the trace height, so it
-/// is pinned here like a verifying-key entry (the D-030 `verify_with_log_quotient_chunks`
+/// is pinned here like a verifying-key entry (the D-033 `verify_with_log_quotient_chunks`
 /// variant). The test `logq_constant_matches_symbolic` checks this function equals the symbolic
 /// derivation for every degree the PCS admits (log heights 1..=27): 3, except base height 1.
 pub const LOG_QUOTIENT_CHUNKS: usize = 3;
@@ -395,7 +395,7 @@ fn fri_prefix(
 
 /// Unit T. Reproduces `verify_inner` (p3-uni-stark 0.8.0 verifier.rs:526-776, patched copy
 /// with line numbers shifted by the visibility comments) up to the constraint check, with
-/// `log_num_quotient_chunks` pinned (D-030), and the transcript part of the opening argument.
+/// `log_num_quotient_chunks` pinned (D-033), and the transcript part of the opening argument.
 pub fn unit_t<A: VAir>(
     cfg: &Cfg,
     air: &A,

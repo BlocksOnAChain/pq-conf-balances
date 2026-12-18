@@ -3,7 +3,7 @@
 # Localnet only: this script never talks to devnet or mainnet.
 #   target/deploy/pqcb_program.so         -> the real program
 #   target/deploy-forge/pqcb_program.so   -> TEST-ONLY build (feature "test-forge"), separate id
-#   target/deploy-verifier/pqcb_stream_verifier.so -> the streaming Plonky3 verifier (D-032)
+#   target/deploy-verifier/pqcb_stream_verifier.so -> the streaming Plonky3 verifier (D-035)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LEDGER="${LEDGER:-$ROOT/test-ledger}"

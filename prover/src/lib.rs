@@ -233,7 +233,7 @@ pub fn ctx_digest(program: &[u8], underlying_mint: &[u8], kind: u8, bound: &[u8]
     out.to_vec()
 }
 
-/// Section table of a proof for the on-chain streaming verifier (D-032): `[nb, nr, offsets...]`
+/// Section table of a proof for the on-chain streaming verifier (D-035): `[nb, nr, offsets...]`
 /// (see `pqcb_circuits::sections`). Client-side only; proving and the proof format are unchanged.
 #[wasm_bindgen(js_name = proofSections)]
 pub fn proof_sections(proof: &[u8]) -> Result<Vec<u32>, JsError> {

@@ -6,7 +6,7 @@
 //!   prover uses. Proving happens on the client only.
 //! - [`pda`]: program-derived addresses.
 //!
-//! - [`verifier`]: the streaming Plonky3 verifier program's instructions (D-032). A proof is
+//! - [`verifier`]: the streaming Plonky3 verifier program's instructions (D-035). A proof is
 //!   uploaded into a verify session, verified on-chain across transactions, and the
 //!   proof-bearing pqcb instruction consumes the Verified session.
 
@@ -54,7 +54,7 @@ pub mod ix {
         pub auditor_epoch: u32,
         pub auditor_key_hash: [u8; 32],
         pub freeze_authority: Pubkey,
-        /// The streaming verifier program whose Verified sessions the mint accepts (D-032).
+        /// The streaming verifier program whose Verified sessions the mint accepts (D-035).
         pub verifier: Pubkey,
         pub vk_hash: [u8; 96],
         pub requires_approval: bool,
@@ -249,7 +249,7 @@ pub mod ix {
 
 pub mod verifier {
     //! Instructions of the streaming Plonky3 verifier program (bench/verifier-cu/streaming,
-    //! D-031/D-032). Session account = `session::DATA_OFF + proof.len()` bytes, owned by the
+    //! D-034/D-035). Session account = `session::DATA_OFF + proof.len()` bytes, owned by the
     //! verifier program (System CreateAccount first).
     use super::*;
 

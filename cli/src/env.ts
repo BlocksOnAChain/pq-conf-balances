@@ -66,12 +66,12 @@ export function programIdFromKeypair(file: string): Address {
 export const PROGRAM_ID = (): Address =>
   (process.env.PQCB_PROGRAM_ID as Address) ?? (currentCluster() === "devnet" ? DEVNET_PROGRAM_ID : programIdFromKeypair(path.join(REPO, "target/deploy/pqcb_program-keypair.json")));
 /**
- * The streaming verifier program (D-032). Localnet: target/deploy-verifier (pnpm build:program).
+ * The streaming verifier program (D-035). Localnet: target/deploy-verifier (pnpm build:program).
  * Devnet: not deployed yet (step 3); set PQCB_VERIFIER_ID once it is.
  */
 export const VERIFIER_ID = (): Address => {
   if (process.env.PQCB_VERIFIER_ID) return process.env.PQCB_VERIFIER_ID as Address;
-  if (currentCluster() === "devnet") throw new Error("set PQCB_VERIFIER_ID: the streaming verifier is not deployed to devnet yet (D-032)");
+  if (currentCluster() === "devnet") throw new Error("set PQCB_VERIFIER_ID: the streaming verifier is not deployed to devnet yet (D-035)");
   return programIdFromKeypair(path.join(REPO, "target/deploy-verifier/pqcb_stream_verifier-keypair.json"));
 };
 /** The test-only build (feature "test-forge") is never deployed to devnet. */

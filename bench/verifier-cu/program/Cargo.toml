@@ -40,5 +40,5 @@ p3-uni-stark = { version = "=0.8.0", default-features = false }
 rand = { version = "0.10.1", default-features = false, features = ["std_rng"] }
 postcard = { version = "1", features = ["alloc"] }
 # SBF has no writable static data: tracing's span callsites (from p3's #[instrument]) put
-# statics in .data, which the loader rejects. Compile all tracing levels out (D-030).
+# statics in .data, which the loader rejects. Compile all tracing levels out (D-033).
 tracing = { version = "0.1.44", default-features = false, features = ["max_level_off"] }

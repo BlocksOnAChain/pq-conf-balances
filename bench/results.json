@@ -129,7 +129,7 @@
       "tx_count": 75,
       "tx_format": "legacy (1,232 B)",
       "verify_cu": 1267339,
-      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-032)",
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
       "verify_ms_native": 2.31
     },
     "transfer": {
@@ -145,7 +145,7 @@
       "tx_count": 70,
       "tx_format": "legacy (1,232 B)",
       "verify_cu": 1129060,
-      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-032)",
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
       "verify_ms_native": 1.44
     },
     "withdraw": {
@@ -161,7 +161,7 @@
       "tx_count": 62,
       "tx_format": "legacy (1,232 B)",
       "verify_cu": 1037513,
-      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-032)",
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
       "verify_ms_native": 0.95
     }
   },
@@ -206,7 +206,7 @@
       "withdraw": 74
     },
     "tx_count_note": "uniform grid, chunks in proof order, cranks until Verified, then the pqcb instruction alone (no planner; the SDK's planned counts are in e2e_localnet)",
-    "verification": "on-chain: streaming Plonky3 verifier program (target/deploy-verifier, SBPF v0), session consumed by the pqcb instruction (D-032)"
+    "verification": "on-chain: streaming Plonky3 verifier program (target/deploy-verifier, SBPF v0), session consumed by the pqcb instruction (D-035)"
   },
   "prover_machine": "macos aarch64 (native, release build)",
   "sweep": [
@@ -2486,7 +2486,7 @@
   "onchain_verifier_cu": {
     "generated_at": "2026-12-17T12:01:24Z",
     "commit": "a4feb48",
-    "method": "LiteSVM 0.18.4 (mainnet feature list) ; bench/verifier-cu program runs unmodified p3_uni_stark::verify (Plonky3 0.8.0) for the pqcb AIRs with DEFAULT_PARAMS; Keccak-256 via sol_keccak256; proofs from pqcb_circuits::prove_kind; tx CU from meta.compute_units_consumed. Stage CU from sol_remaining_compute_units probes. Full cost measured with a raised LiteSVM compute limit when 1.4M is exceeded (measurement only). See docs/DECISIONS.md D-030.",
+    "method": "LiteSVM 0.18.4 (mainnet feature list) ; bench/verifier-cu program runs unmodified p3_uni_stark::verify (Plonky3 0.8.0) for the pqcb AIRs with DEFAULT_PARAMS; Keccak-256 via sol_keccak256; proofs from pqcb_circuits::prove_kind; tx CU from meta.compute_units_consumed. Stage CU from sol_remaining_compute_units probes. Full cost measured with a raised LiteSVM compute limit when 1.4M is exceeded (measurement only). See docs/DECISIONS.md D-033.",
     "config": "keccak256-b32-g20-a8-c0-f3",
     "num_queries": 22,
     "tx_cu_limit": 1400000,
@@ -2710,7 +2710,7 @@
   "streaming_verifier": {
     "generated_at": "2026-12-17T13:41:23+00:00",
     "commit_measured": "87cd192",
-    "what": "Streaming on-chain verifier for the withdraw STARK (exp/streaming-verifier, D-031). Full p3_uni_stark::verify checks, split into units run by the proof-upload transactions. SBPF v3 (platform-tools v1.54), LiteSVM 0.18.4 with the devnet feature snapshot, v1 transactions (1.4M CU, 256 KiB heap in the message config). Not audited.",
+    "what": "Streaming on-chain verifier for the withdraw STARK (exp/streaming-verifier, D-034). Full p3_uni_stark::verify checks, split into units run by the proof-upload transactions. SBPF v3 (platform-tools v1.54), LiteSVM 0.18.4 with the devnet feature snapshot, v1 transactions (1.4M CU, 256 KiB heap in the message config). Not audited.",
     "params": "D-011 DEFAULT_PARAMS (Keccak-256 via syscall, blowup 32, 20 grinding bits, arity 8, final poly 8, 22 queries)",
     "go": true,
     "limits": {
@@ -3179,7 +3179,7 @@
       "tx_count": 19,
       "tx_format": "v1 (4,096 B)",
       "verify_cu": 1264837,
-      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-032)"
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)"
     },
     "transfer": {
       "cluster": "localnet",
@@ -3188,7 +3188,7 @@
       "tx_count": 19,
       "tx_format": "v1 (4,096 B)",
       "verify_cu": 1193335,
-      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-032)"
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)"
     },
     "withdraw": {
       "cluster": "localnet",
@@ -3197,7 +3197,7 @@
       "tx_count": 16,
       "tx_format": "v1 (4,096 B)",
       "verify_cu": 1094126,
-      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-032)"
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)"
     }
   }
 }

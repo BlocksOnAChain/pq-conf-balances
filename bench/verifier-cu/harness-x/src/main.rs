@@ -1,7 +1,7 @@
 //! Experiments for exp/pq-options (measurement only, LiteSVM; nothing deployed).
 //!
 //! `sweep`   : on-chain (SBF) verifier CU and proof bytes for several proof-parameter sets,
-//!             using bench program MODE_PARAMS (precomputed quotient degree, D-030 variant).
+//!             using bench program MODE_PARAMS (precomputed quotient degree, D-033 variant).
 //!             Also runs sets with fewer queries than 128-bit security needs, ONLY to fit the
 //!             per-query CU slope (labelled insecure in the output).
 //! `profile` : flat instruction profile (register tracing) of one verification; writes a PC

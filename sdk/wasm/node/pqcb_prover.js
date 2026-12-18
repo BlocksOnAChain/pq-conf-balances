@@ -392,7 +392,7 @@ function proofConfig() {
 exports.proofConfig = proofConfig;
 
 /**
- * Section table of a proof for the on-chain streaming verifier (D-032): `[nb, nr, offsets...]`
+ * Section table of a proof for the on-chain streaming verifier (D-035): `[nb, nr, offsets...]`
  * (see `pqcb_circuits::sections`). Client-side only; proving and the proof format are unchanged.
  * @param {Uint8Array | number[]} proof
  * @returns {Uint32Array}
