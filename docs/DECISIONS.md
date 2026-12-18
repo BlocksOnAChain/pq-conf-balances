@@ -848,3 +848,9 @@ devnet (the devnet keys in bench/results.json still describe the attestation bui
 - **Ports.** Another local validator used 8899 during this work, so `scripts/localnet.sh` now
   honours `RPC_PORT`, `FAUCET_PORT`, `GOSSIP_PORT`, `DYNAMIC_PORT_RANGE` (defaults unchanged), and
   `apps/docs/examples/ts/setup.ts` honours `PQCB_RPC` / `PQCB_WS` like the CLI.
+- **Ledger history.** `solana-test-validator` keeps 10,000 shreds by default. After e2e, attacks
+  and forge on one validator, `getFirstAvailableBlock` was 522 at slot 535 and the docs
+  examples' supply check found no early transactions. `scripts/localnet.sh` now passes
+  `--limit-ledger-size ${LIMIT_LEDGER_SIZE:-1000000}`.
+- **CI.** The `sbf` job builds the verifier (`scripts/build-verifier.sh`) before the program's
+  LiteSVM flow test, which now loads it.

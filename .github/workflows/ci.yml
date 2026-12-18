@@ -31,6 +31,8 @@ jobs:
           sh -c "$(curl -sSfL https://release.anza.xyz/v3.1.14/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> $GITHUB_PATH
       - run: cargo build-sbf --manifest-path programs/pqcb/Cargo.toml
+      # The flow test verifies proofs with the streaming verifier program (D-035).
+      - run: bash scripts/build-verifier.sh
       - run: cargo test -p pqcb-program --release
       - uses: actions/upload-artifact@v4
         with:
