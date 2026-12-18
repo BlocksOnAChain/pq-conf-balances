@@ -14,9 +14,9 @@
 | Program (accounts, instructions, cap, rate limit, attack checks) | Built; tested in LiteSVM, on a local validator and on Solana devnet |
 | Encryption, ratchet, auditor channel | Built |
 | Supply check | Built |
-| On-chain proof verification | Built: streaming Plonky3 verifier program, split across transactions (Verification: on-chain Plonky3 verifier (split across transactions)); tested on a local validator, not yet deployed to devnet, not audited |
+| On-chain proof verification | Built: streaming Plonky3 verifier program, split across transactions (Verification: on-chain Plonky3 verifier (split across transactions)); deployed on Solana devnet and tested on a local validator; not audited. The off-chain attestor of the first build is removed |
 | Threshold auditor | **Demo key shares** (2-of-3, held by one process) |
 | Post-quantum authorities | **Fallback: classical keypair (demo)** |
 | Larger transactions | **Projection** only |
 
-See [Known limitations](/docs/security/known-limitations/).
+See [Known limitations](/docs/security/known-limitations/) and [Status and roadmap](/docs/overview/roadmap/).

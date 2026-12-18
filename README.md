@@ -10,6 +10,14 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 
 - Design: [docs/design/implementation-design.md](docs/design/implementation-design.md) · Background: [docs/design/research-paper.md](docs/design/research-paper.md)
 - Build spec: [SPEC.md](SPEC.md) · Decisions and deviations: [docs/DECISIONS.md](docs/DECISIONS.md) · Build log: [PROGRESS.md](PROGRESS.md)
+- Where it's going: [docs/ROADMAP.md](docs/ROADMAP.md) · Research behind it: [docs/research/](docs/research/README.md) · How the first build was run: [docs/history/](docs/history/README.md)
+
+## Project status
+
+- **Stage 0 is done: every proof is verified on-chain.** Transfer, apply and withdraw proofs are checked by our streaming Plonky3 verifier program, split across the proof-upload transactions. The off-chain attestor is removed. The live demo runs this build on devnet (D-035, D-037).
+- **Stage 1 is in progress:** a parameter fix to a true 128-bit *conjectured* security level, fewer transactions per operation, lower compute, and an SDK that works at any transaction size. See the [roadmap](docs/ROADMAP.md) for Stages 2–4 (one-click transfers and a robust Apply, smaller proofs, aggregation).
+- **Main research conclusions** ([docs/research/](docs/research/README.md)): keep the architecture (hash commitments + client STARK + ML-KEM channels); no fully post-quantum, proof-verified transfer fits in one Solana transaction today or with any announced change, so the route to low cost is fewer transactions, one-click UX and, later, aggregation; the deployed proof parameters rate about 98–101 bits conjectured and 74 proven in Plonky3's own calculator, which Stage 1 fixes.
+- Not audited. Devnet and localnet only.
 
 ## What is real and what is a fallback
 
@@ -20,13 +28,13 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 | Hybrid ML-KEM + X25519 channels, ratchet, auditor channel, 24-word seed backup | Real |
 | Proving in the browser (WASM in a Web Worker) and in the CLI | Real |
 | Auditor decryption and supply check | Real |
-| On-chain proof verification | **Verification: on-chain Plonky3 verifier (split across transactions)** — streaming verifier program, localnet / local validator only, not audited (D-035). The devnet deployment below is still the attestation build (D-013) |
+| On-chain proof verification | **Verification: on-chain Plonky3 verifier (split across transactions)**: streaming verifier program on localnet and devnet, not audited (D-035, D-037). The off-chain attestor is removed |
 | Threshold auditor | **Demo key shares** (2-of-3, one process) |
 | Post-quantum authorities | **Authority: classical keypair (demo)** |
 | Q-day replay | **Simulation** |
-| 4 KB transactions | Measured on devnet (v1 transactions); still a **projection** on the local validator |
+| 4 KB transactions | Measured on devnet (v1 transactions) and on an Agave 4.4.2 local validator; the default local validator (Agave 3.1.14) uses 1,232-byte legacy transactions |
 | 8 KB transactions | **Projection** |
-| Devnet deployment | Done for the earlier attestation build (main): program on devnet, site + auditor/attestor + faucet on Vercel. This branch is not deployed (the verifier needs an SBPF v3 deploy and v1 transactions). The forged-balance scene stays localnet-only (the test build is not deployed) |
+| Devnet deployment | Done: pqcb program and streaming verifier on devnet (SBPF v3, v1 transactions), site + auditor service + faucet on Vercel (D-037). The earlier attestation build stays deployed for rollback. The forged-balance scene stays localnet-only (the test build is not deployed) |
 
 Every number shown by the site and the docs is read from [`bench/results.json`](bench/results.json), which the benchmarks and the localnet and devnet runs write.
 
@@ -106,6 +114,7 @@ The CLI reference is at `/docs/reference/cli/`.
 | `apps/web/` | Landing page, `/demo`, `/lab` (Next.js static export) |
 | `apps/docs/` | Docs site at `/docs`; `examples/` hold the tested TypeScript and CLI tabs |
 | `bench/` | `results.json` (the only source of displayed numbers) and the Token-2022 baseline script |
+| `docs/` | Design doc and research paper (`design/`), decisions log, [roadmap](docs/ROADMAP.md), [research reports](docs/research/README.md), [history](docs/history/README.md) of the first unattended build |
 
 ## Tests
 
@@ -128,13 +137,14 @@ CI (`.github/workflows/ci.yml`) runs these jobs on a local validator only; the d
 
 The full list is at `/docs/security/known-limitations/`. The main ones:
 
-1. The on-chain STARK verifier (a Plonky3 0.8.0 port with semantics-preserving patches, D-033/D-034/D-035) is not audited and runs only on localnet / a local validator so far. The pqcb program trusts the verifier program named in `MintConfig.verifier`. The pool cap and rate limit still bound what can leave the vault.
-2. Proofs are tens of kilobytes, so each proof-bearing operation needs dozens of 1,232-byte transactions on the local validator, or about 20 v1 (4,096-byte) transactions on devnet.
-3. Security is 128-bit under the ethSTARK conjecture; proven security is lower.
+1. Nothing is audited. The on-chain STARK verifier (a Plonky3 0.8.0 port with semantics-preserving patches, D-033/D-034/D-035) runs on devnet and localnet, not mainnet. The pqcb program trusts the verifier program named in `MintConfig.verifier`. The pool cap and rate limit still bound what can leave the vault.
+2. Proofs are tens of kilobytes, so each proof-bearing operation needs many transactions: on devnet with v1 (4,096-byte) transactions, apply 19–20, transfer 21 (including 3 to open a channel) and withdraw 16 (`e2e_devnet_v1`); dozens of 1,232-byte transactions on the default local validator. The [roadmap](docs/ROADMAP.md) lowers this in stages.
+3. Security is 128-bit under the ethSTARK conjecture; proven security is lower. A parameter fix to a true 128-bit conjectured level is in progress (see the [roadmap](docs/ROADMAP.md) and [docs/research/pq128-prep.md](docs/research/pq128-prep.md)).
 4. The in-circuit auditor cipher and the hybrid KEM combiner have not had external review.
 5. Authorities are classical keypairs; fee payers are Ed25519.
 6. Senders, recipients, deposit and withdrawal amounts are public.
 7. The Token-2022 comparison is only partly measured: on the local validator only configure works, and on devnet even configure fails with the tested spl-token CLIs (see PROGRESS.md and D-024).
+8. Receiving needs an Apply proof, at most 8 notes can be pending, and an Apply that is uploading fails if another transfer or deposit lands first (`apply_pending_balance.rs` requires `n == pending_count` and a matching chain). One spend per account can be in flight. Fixes are planned in roadmap Stage 2.
 
 ## Security
 
