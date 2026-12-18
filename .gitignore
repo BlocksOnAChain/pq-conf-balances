@@ -19,3 +19,11 @@ apps/docs/.examples-dist/
 apps/docs/public/sdk-api/
 # Vercel CLI link/env files (never commit)
 .vercel/
+# local secrets and keypairs (never commit)
+.env
+.env.*
+*-keypair.json
+id.json
+*.pem
+# operator log of the first unattended run (local paths; not part of the repo)
+RUN_REPORT.md

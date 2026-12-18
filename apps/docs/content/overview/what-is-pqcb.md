@@ -28,3 +28,4 @@ It keeps the account model and the five-step flow of Token-2022 Confidential Tra
 - [How does it work?](/docs/overview/how-it-works/): the flow with diagrams.
 - [Transfer guide](/docs/guides/transfer/): code in TypeScript, Rust and the CLI.
 - [Costs and limits](/docs/concepts/costs-and-limits/): measured bytes, transactions and compute units.
+- [Status and roadmap](/docs/overview/roadmap/): what is done and what comes next.

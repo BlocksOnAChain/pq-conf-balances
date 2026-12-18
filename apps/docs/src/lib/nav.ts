@@ -7,6 +7,7 @@ export const NAV: { section: string; pages: { slug: string; title: string }[] }[
       { slug: "overview/how-it-works", title: "How does it work?" },
       { slug: "overview/auditor-keys", title: "Auditor keys" },
       { slug: "overview/instructions", title: "Instruction table" },
+      { slug: "overview/roadmap", title: "Status and roadmap" },
     ],
   },
   {

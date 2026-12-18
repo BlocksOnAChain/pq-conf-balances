@@ -6,7 +6,7 @@ The protocol uses [Plonky3](https://github.com/Plonky3/Plonky3) 0.8.0 uni-STARKs
 
 {{config}}
 
-The configuration was chosen from a sweep as the smallest proof with Keccak-256 Merkle trees (Solana has a Keccak syscall). The 128-bit figure is **conjectured** security under the ethSTARK conjecture (log₂ blowup × queries + grinding bits). Proven security is lower; the BabyBear quartic extension gives a challenge field of about 124 bits.
+The configuration was chosen from a sweep as the smallest proof with Keccak-256 Merkle trees (Solana has a Keccak syscall). The 128-bit figure is **conjectured** security under the ethSTARK conjecture (log₂ blowup × queries + grinding bits). Proven security is lower; the BabyBear quartic extension gives a challenge field of about 124 bits. A parameter fix to a true 128-bit conjectured level is in progress (see the [roadmap](/docs/overview/roadmap/)).
 
 ## Circuits
 

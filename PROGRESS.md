@@ -1,6 +1,25 @@
 ALL PHASES DONE
 
-## Morning summary (2026-12-14, localnet only)
+## Current status (2026-12-18)
+
+- **SPEC phases 0–8: done** (2026-12-14 localnet, 2026-12-15 devnet). The morning summary below is
+  the record of that first build; its "Fallbacks" list is out of date where noted here.
+- **Stage 0 of the roadmap: done.** Proofs are verified on-chain by the streaming Plonky3 verifier;
+  the attestor (the D-013 fallback) is removed (D-033 to D-036). Devnet switched blue/green to the
+  on-chain-verified build: pqcb `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu`, verifier
+  `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd`; the attestation build stays deployed for rollback
+  (D-037). Devnet e2e (v1): apply 19, transfer 21 incl. 3 channel txs, apply 20, withdraw 16
+  transactions; all 5 attacks rejected (`e2e_devnet_v1`, `attacks_devnet_v1`).
+- **Stage 1: in progress** (128-bit conjectured parameter fix, quick win, compute cleanup,
+  size-agnostic SDK, corrected security wording). Plan and later stages: [docs/ROADMAP.md](docs/ROADMAP.md).
+  Research behind it: [docs/research/](docs/research/README.md).
+- **Still fallbacks:** demo auditor key shares (2-of-3 in one process), classical authority
+  keypairs, Q-day/CRQC is a simulation, 8 KB transactions are a projection, ephemeral session
+  keypairs in the demo.
+- **Open:** Token-2022 baseline beyond configure (see Blockers); security contact and LICENSE file
+  (see TODO); no audit.
+
+## Morning summary (2026-12-14, localnet only; historical)
 
 **What works**
 - Plonky3 circuits for transfer, apply and withdraw. Measured: transfer proof 69,222 B,
@@ -277,7 +296,7 @@ Checks:
 - Devnet deploy (Phase 8): done 2026-12-15 (see "Devnet").
 - Security contact in README/docs disclosure page; LICENSE file.
 
-## Devnet (2026-12-15)
+## Devnet (2026-12-15, attestation build; superseded by the 2026-12-18 switch below)
 
 **Program.** `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd` (programdata
 `CrPSahWGSMTmai3AzcoZBJsFvrJ171HLcFakYoTXHGJj`, upgrade authority = deployer

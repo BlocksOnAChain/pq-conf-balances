@@ -5,6 +5,7 @@ Read these before doing anything:
 - docs/design/implementation-design.md: the chosen design (accounts, circuits, encryption, security).
 - docs/design/research-paper.md: background and why other designs were rejected. Context only.
 - PROGRESS.md and docs/DECISIONS.md: where the build stands (created during the build).
+- docs/ROADMAP.md: where the project is going (stages, rules, not-doing list); research behind it in docs/research/.
 
 Standing rules:
 - Follow SPEC.md section 11 phase by phase; record results in PROGRESS.md; commit after each phase.
