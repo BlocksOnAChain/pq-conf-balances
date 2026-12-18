@@ -19,3 +19,6 @@ p3-uni-stark = { path = "patches/p3-uni-stark" }
 p3-keccak = { path = "patches/p3-keccak" }
 # exp/pq-options: zero-skipping columnwise_dot_product only with --cfg p3_sparse_dot.
 p3-matrix = { path = "patches/p3-matrix" }
+# Stage 1 (D-039): fmt-free pattern_hash only with --cfg p3_fast_pattern_hash (byte-identical,
+# tested in streaming/tests/pattern_render.rs).
+p3-challenger = { path = "patches/p3-challenger" }

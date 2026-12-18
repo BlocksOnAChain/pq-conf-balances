@@ -18,6 +18,9 @@ const TP: ProofParams = ProofParams {
     cap_height: 0,
     hash: MerkleHash::Keccak256,
     target_bits: 40,
+    batch_pow_bits: 0,
+    commit_pow_bits: 0,
+    ood_pow_bits: 0,
 };
 
 struct Rng(u64);

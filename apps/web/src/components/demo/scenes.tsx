@@ -1147,7 +1147,7 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
           items={[
             { label: "Proof", value: fmt(INS.transfer.proof_bytes), sub: "bytes" },
             { label: "Txs, legacy", value: fmt(INS.transfer.tx_count), sub: `${fmt(TX_SIZE.legacy)}-byte transactions, localnet` },
-            { label: "Txs, v1", value: fmt(INS_DEVNET_V1?.transfer?.tx_count), sub: `${fmt(TX_SIZE.v1)}-byte transactions, devnet (attestation build)` },
+            { label: "Txs, v1", value: fmt(INS_DEVNET_V1?.transfer?.tx_count), sub: `${fmt(TX_SIZE.v1)}-byte transactions, devnet` },
             { label: "Compute units", value: fmt(INS.transfer.verify_cu), sub: "largest verifier transaction" },
           ]}
         />

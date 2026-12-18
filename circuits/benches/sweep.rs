@@ -146,15 +146,20 @@ fn main() {
     }
     doc["config"] = json!({
         "field": "BabyBear",
-        "extension_degree": 4,
+        "extension_degree": <pqcb_circuits::config::Challenge as p3_field::BasedVectorSpace<F>>::DIMENSION,
+        "batch_pow_bits": d.batch_pow_bits,
+        "commit_pow_bits": d.commit_pow_bits,
+        "ood_pow_bits": d.ood_pow_bits,
         "blowup": 1usize << d.log_blowup,
         "grinding_bits": d.grinding_bits,
         "fri_arity": 1usize << d.max_log_arity,
+        "final_poly_len": 1usize << d.log_final_poly_len,
         "num_queries": d.num_queries(),
+        "label": d.label(),
         "merkle_hash": d.hash.name(),
         "poseidon2_out": params::OUT,
         "security_bits": d.target_bits,
-        "security_model": "ethSTARK conjecture (log_blowup * queries + grinding); proven bounds are lower",
+        "security_model": "target for the query count (ethSTARK formula); Plonky3 0.8.0 calculator gate in circuits/tests/security.rs (conjectured >= 128; proven is lower)",
         "zero_knowledge": true,
         "proof_serialization": "postcard(p3_uni_stark::Proof) 0.8.0",
     });

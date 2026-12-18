@@ -1,12 +1,22 @@
 # Proof system
 
-The protocol uses [Plonky3](https://github.com/Plonky3/Plonky3) 0.8.0 uni-STARKs over the BabyBear field with its quartic extension, FRI commitments with Keccak-256 Merkle trees, and zero knowledge (`HidingFriPcs`).
+The protocol uses [Plonky3](https://github.com/Plonky3/Plonky3) 0.8.0 uni-STARKs over the BabyBear field with a degree-5 extension for challenges, FRI commitments with Keccak-256 Merkle trees, and zero knowledge (`HidingFriPcs`).
 
 ## Configuration
 
 {{config}}
 
-The configuration was chosen from a sweep as the smallest proof with Keccak-256 Merkle trees (Solana has a Keccak syscall). The 128-bit figure is **conjectured** security under the ethSTARK conjecture (log₂ blowup × queries + grinding bits). Proven security is lower; the BabyBear quartic extension gives a challenge field of about 124 bits. A parameter fix to a true 128-bit conjectured level is in progress (see the [roadmap](/docs/overview/roadmap/)).
+Keccak-256 Merkle trees were chosen because Solana has a Keccak syscall.
+
+**Security.** Plonky3 0.8.0's own soundness calculator (`p3-uni-stark` `ConjecturedSecurity` / `ProvenSecurity`, run by `circuits/tests/security.rs` in CI) gives each circuit **128 bits conjectured** and **75 bits proven** at these parameters. The conjectured figure rests on the random-words conjecture for Reed–Solomon proximity gaps; the proven figure uses only results with a published proof (Johnson-bound list decoding). The calculator reports the minimum over its terms, and its collision-resistance input is 128 (Keccak-256), so "128" means at least 128 on every other term, with no claimed margin above it.
+
+How the parameters get there: the degree-5 field (about 154 bits) lifts the batch-combination and DEEP-ALI terms above 128. Blowup 128 with 16 queries and 20 bits of query grinding covers the low-degree test, and 8 bits of grinding at the batch-combination, FRI-commit and out-of-domain challenges cover the remaining terms. The test fails the build if any circuit drops below 128 bits conjectured.
+
+Earlier parameters (degree-4 field, blowup 32, 22 queries, no site grinding) were described here as "128-bit under the ethSTARK conjecture" (log₂ blowup × queries + grinding bits). The same calculator gives them 98–101 bits conjectured and 74 proven: the ethSTARK formula leaves out the batch-combination and DEEP-ALI terms, which the roughly 124-bit degree-4 field capped near 100 bits whatever the query count (D-038).
+
+**Cost of the 128-bit parameters.** Browser proving is slower: median of 5 runs in headless desktop Chrome, transfer 1.4 s, apply 2.6 s, withdraw 0.7 s, against 0.4 / 0.9 / 0.5 s with the earlier parameters on the same machine, and Chrome's memory rises by about 450 MB while proving, against about 130 MB (`browser_prove_bench` in `bench/results.json`). Proofs are slightly smaller and each operation takes fewer transactions (final FRI polynomial 32, D-039). Phones are not measured yet.
+
+**Proven 128 bits** needs a degree-8 field and 32 queries (128 / 128 in the same calculator). Proofs would be about twice as large (about 125–148 KB, measured off-chain only), which means roughly twice the transactions per operation, and the verifier's session layout would need to change. It is an optional upgrade on the [roadmap](/docs/overview/roadmap/), not adopted.
 
 ## Circuits
 

@@ -64,6 +64,8 @@ impl From<SvError> for ProgramError {
 // including the entrypoint, config construction and account access), plus about 6 %.
 pub struct Costs {
     pub t: u64,
+    /// Unit Z (periodic columns at zeta, D-038).
+    pub z: u64,
     pub c: u64,
     /// Per input batch (0 = random codewords, 1 = trace, 2 = quotient chunks).
     /// R = reduced-opening terms from the opened rows, M = Merkle multi-opening check.
@@ -76,38 +78,46 @@ pub struct Costs {
     pub h: u64,
 }
 
-/// Indexed by kind (0 transfer, 1 apply, 2 withdraw). Measured maxima: exp-results/
-/// streaming-units{-transfer,-apply,}.json.
+/// Indexed by kind (0 transfer, 1 apply, 2 withdraw). Each bound is the measured maximum over 5
+/// proofs per kind plus 6 %, rounded up to 5,000 CU (SBPF v3, LiteSVM, each unit alone in one
+/// transaction: `pqcb-stream-harness units 5`). D-038 (degree-5 field, blowup 128, 16 queries,
+/// unit Z) and D-039 (final polynomial 32, no verifier RNG, fmt-free pattern hash); logs in
+/// bench/stage1/. F units: `f_base + f_per_query * n`, fitted to the 6-query and 4-query units.
+/// Unused trailing entries repeat a used bound. `sdk/src/verifier-params.ts` is generated from
+/// these values (tests/sdk_params.rs, D-040).
 pub const COSTS: [Costs; 3] = [
     Costs {
-        t: 1_090_000,
-        c: 860_000,
-        r: [215_000, 660_000, 710_000, 710_000],
-        m: [375_000, 495_000, 850_000, 850_000],
-        f_base: 186_000,
-        f_per_query: 40_000,
-        p: [385_000, 325_000, 245_000, 385_000, 385_000, 385_000, 385_000, 385_000],
-        h: 75_000,
+        t: 895_000,
+        z: 370_000,
+        c: 995_000,
+        r: [235_000, 630_000, 730_000, 730_000],
+        m: [320_000, 405_000, 695_000, 695_000],
+        f_base: 120_000,
+        f_per_query: 45_000,
+        p: [330_000, 270_000, 330_000, 330_000, 330_000, 330_000, 330_000, 330_000],
+        h: 40_000,
     },
     Costs {
-        t: 1_340_000,
-        c: 1_030_000,
-        r: [220_000, 665_000, 715_000, 715_000],
-        m: [405_000, 520_000, 875_000, 875_000],
-        f_base: 204_000,
-        f_per_query: 49_000,
-        p: [410_000, 350_000, 275_000, 410_000, 410_000, 410_000, 410_000, 410_000],
-        h: 76_000,
+        t: 905_000,
+        z: 625_000,
+        c: 1_220_000,
+        r: [240_000, 640_000, 735_000, 735_000],
+        m: [335_000, 420_000, 710_000, 710_000],
+        f_base: 145_000,
+        f_per_query: 55_000,
+        p: [350_000, 305_000, 350_000, 350_000, 350_000, 350_000, 350_000, 350_000],
+        h: 40_000,
     },
     Costs {
-        t: 1_150_000,
-        c: 750_000,
-        r: [205_000, 525_000, 700_000, 700_000],
-        m: [350_000, 430_000, 825_000, 825_000],
-        f_base: 175_000,
-        f_per_query: 36_000,
-        p: [360_000, 300_000, 360_000, 360_000, 360_000, 360_000, 360_000, 360_000],
-        h: 70_000,
+        t: 830_000,
+        z: 290_000,
+        c: 855_000,
+        r: [220_000, 505_000, 715_000, 715_000],
+        m: [300_000, 355_000, 675_000, 675_000],
+        f_base: 110_000,
+        f_per_query: 35_000,
+        p: [310_000, 250_000, 310_000, 310_000, 310_000, 310_000, 310_000, 310_000],
+        h: 40_000,
     },
 ];
 
@@ -181,7 +191,7 @@ fn all_chunks(h: &[u8]) -> bool {
 /// Every unit the session needs, in the order the scheduler tries them.
 pub fn required_units(h: &[u8]) -> Vec<u32> {
     let l = layout(h);
-    let mut v = alloc::vec![U_T];
+    let mut v = alloc::vec![U_T, U_Z];
     v.extend((0..l.nb as u32).map(|b| U_R0 + b));
     v.extend((0..l.nb as u32).map(|b| U_M0 + b));
     v.push(U_C);
@@ -202,7 +212,8 @@ pub fn ready(h: &[u8], u: u32) -> bool {
     let fs: Vec<u32> = (0..nf(h) as u32).map(|k| U_F0 + k).collect();
     match u {
         U_T => section_landed(h, l.head()) && section_landed(h, l.tail()),
-        U_C => unit_done(h, U_T),
+        U_Z => unit_done(h, U_T),
+        U_C => unit_done(h, U_T) && unit_done(h, U_Z),
         U_H => all_chunks(h),
         _ if (U_R0..U_R0 + l.nb as u32).contains(&u) => {
             unit_done(h, U_T) && section_landed(h, l.rows((u - U_R0) as usize))
@@ -226,6 +237,7 @@ pub fn cost(h: &[u8], u: u32) -> u64 {
     let k = &COSTS[(h[O_KIND] as usize).min(2)];
     match u {
         U_T => k.t,
+        U_Z => k.z,
         U_C => k.c,
         U_H => k.h,
         _ if (U_R0..U_R0 + MAX_NB as u32).contains(&u) => k.r[(u - U_R0) as usize],
@@ -258,6 +270,17 @@ pub fn run_unit(cfg: &Cfg, h: &mut [u8], data: &[u8], u: u32) -> Result<(), Reje
             if t.indices.len() > MAX_NQ || t.heights_desc.len() > MAX_H {
                 return Err(Reject(code::FRI_PARAMS));
             }
+            let blob = postcard::to_allocvec(&t).map_err(|_| Reject(code::FRI_PARAMS))?;
+            if blob.len() > TOUT_CAP {
+                return Err(Reject(code::FRI_PARAMS));
+            }
+            h[O_TOUT..O_TOUT + blob.len()].copy_from_slice(&blob);
+            wr_u32(h, O_TOUT_LEN, blob.len() as u32);
+            Ok(())
+        }
+        U_Z => {
+            let mut t = load_tout(h);
+            with_air!(h[O_KIND], air, units::unit_z(cfg, &air, &mut t))?;
             let blob = postcard::to_allocvec(&t).map_err(|_| Reject(code::FRI_PARAMS))?;
             if blob.len() > TOUT_CAP {
                 return Err(Reject(code::FRI_PARAMS));

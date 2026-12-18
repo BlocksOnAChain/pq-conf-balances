@@ -24,8 +24,8 @@
 //!   204  reserved
 //!   208  pubs [u32; 128]    public values (canonical BabyBear), as the pqcb program builds them
 //!   720  tout_len u32, 724 tout [6144]   T's outputs (postcard)
-//!   6868 reserved, 6880 ro [32 queries][4 heights] Challenge (4 x u32)
-//!   8928 folded [8 rounds][32 queries] Challenge
+//!   6868 reserved, 6880 ro [24 queries][4 heights] Challenge (5 x u32)
+//!   8928 folded [8 rounds][24 queries] Challenge
 //!   13024 proof bytes [proof_len]
 //! ```
 
@@ -72,7 +72,8 @@ pub const DATA_OFF: usize = 13024;
 pub const MAX_CHUNKS: usize = 256;
 pub const MAX_SECTIONS: usize = 16;
 pub const MAX_PUBS: usize = 128;
-pub const MAX_NQ: usize = 32;
+/// D-038: 24 (was 32) so the degree-5 ro/folded arrays keep DATA_OFF (16 queries used).
+pub const MAX_NQ: usize = 24;
 pub const MAX_H: usize = 4;
 pub const MAX_NB: usize = 4;
 pub const MAX_NR: usize = 8;
@@ -86,10 +87,14 @@ pub const U_F0: u32 = 6; // .. 6 + MAX_NF
 pub const U_P0: u32 = 14; // .. 14 + MAX_NR
 pub const U_H: u32 = 22;
 pub const U_R0: u32 = 23; // .. 23 + MAX_NB  reduced-opening terms of input batch b
+/// D-038: periodic columns at zeta (split out of T).
+pub const U_Z: u32 = 27;
 
 const _: () = assert!(O_TOUT + TOUT_CAP <= O_RO);
-const _: () = assert!(O_RO + MAX_NQ * MAX_H * 16 <= O_FOLDED);
-const _: () = assert!(O_FOLDED + MAX_NR * MAX_NQ * 16 <= DATA_OFF);
+/// Bytes of one Challenge in the session state (4 bytes per base coefficient).
+pub const CH_BYTES: usize = 4 * <Challenge as BasedVectorSpace<Val>>::DIMENSION;
+const _: () = assert!(O_RO + MAX_NQ * MAX_H * CH_BYTES <= O_FOLDED);
+const _: () = assert!(O_FOLDED + MAX_NR * MAX_NQ * CH_BYTES <= DATA_OFF);
 const _: () = assert!(O_TABLE + 4 * (MAX_SECTIONS + 1) <= O_PUBS);
 const _: () = assert!(O_PUBS + 4 * MAX_PUBS <= O_TOUT_LEN);
 
@@ -117,11 +122,11 @@ pub fn wr_ch(d: &mut [u8], o: usize, v: Challenge) {
 }
 
 pub fn read_chs(d: &[u8], o: usize, n: usize) -> Vec<Challenge> {
-    (0..n).map(|i| rd_ch(d, o + 16 * i)).collect()
+    (0..n).map(|i| rd_ch(d, o + CH_BYTES * i)).collect()
 }
 pub fn write_chs(d: &mut [u8], o: usize, v: &[Challenge]) {
     for (i, c) in v.iter().enumerate() {
-        wr_ch(d, o + 16 * i, *c);
+        wr_ch(d, o + CH_BYTES * i, *c);
     }
 }
 

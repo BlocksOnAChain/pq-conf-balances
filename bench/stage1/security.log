@@ -1,0 +1,84 @@
+   Compiling serde_core v1.0.230
+   Compiling serde v1.0.230
+   Compiling syn v3.0.10
+   Compiling cfg-if v1.0.5
+   Compiling num-traits v0.2.19
+   Compiling rand_core v0.10.1
+   Compiling chacha20 v0.10.2
+   Compiling either v1.19.0
+   Compiling tracing-core v0.1.37
+   Compiling num-integer v0.1.47
+   Compiling pin-project-lite v0.2.19
+   Compiling p3-maybe-rayon v0.8.0
+   Compiling num-bigint v0.5.1
+   Compiling itertools v0.15.0
+   Compiling thiserror v2.0.21
+   Compiling rand v0.10.5
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling crunchy v0.2.4
+   Compiling libc v0.2.191
+   Compiling spin v0.12.3
+   Compiling typenum v1.20.1
+   Compiling tiny-keccak v2.0.2
+   Compiling libm v0.2.16
+   Compiling cpufeatures v0.3.2
+   Compiling hybrid-array v0.4.16
+   Compiling serde_derive v1.0.230
+   Compiling tracing-attributes v0.1.32
+   Compiling thiserror-impl v2.0.21
+   Compiling block-buffer v0.12.2
+   Compiling crypto-common v0.2.2
+   Compiling tracing v0.1.44
+   Compiling byteorder v1.5.1
+   Compiling hash32 v0.2.1
+   Compiling heapless v0.7.17
+   Compiling digest v0.11.3
+   Compiling getrandom v0.4.4
+   Compiling zmij v1.0.23
+   Compiling stable_deref_trait v1.2.1
+   Compiling sha2 v0.11.3
+   Compiling cobs v0.3.0
+   Compiling p3-util v0.8.0
+   Compiling serde_json v1.0.157
+   Compiling p3-field v0.8.0
+   Compiling postcard v1.2.0
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling p3-matrix v0.8.0
+   Compiling p3-symmetric v0.8.0
+   Compiling p3-keccak v0.8.0
+   Compiling p3-sha256 v0.8.0
+   Compiling p3-challenger v0.8.0
+   Compiling p3-dft v0.8.0
+   Compiling p3-air v0.8.0
+   Compiling p3-mds v0.8.0
+   Compiling p3-commit v0.8.0
+   Compiling p3-poseidon2 v0.8.0
+   Compiling p3-poseidon1 v0.8.0
+   Compiling p3-security v0.8.0
+   Compiling p3-merkle-tree v0.8.0
+   Compiling p3-monty-31 v0.8.0
+   Compiling p3-uni-stark v0.8.0
+   Compiling p3-fri v0.8.0
+   Compiling p3-baby-bear v0.8.0
+   Compiling pqcb-circuits v0.1.0 (<repo>/circuits)
+    Finished `release` profile [optimized] target(s) in 12.58s
+     Running tests/security.rs (target/release/build/pqcb-circuits/90beea44b8ea24d4/out/security-90beea44b8ea24d4)
+
+running 2 tests
+config keccak256-b128-g20-a8-c0-f5-p8.8.8 | ext degree 5 | modulus bits 154 | queries 16 | random codewords 5
+transfer log_rows  9 degree_bits 10 | conjectured 128 | proven  75 (UDR 35, LDR 75)
+transfer old ext4 b32 q22      : conjectured  99 proven  74
+transfer tier ext8 b128 q32 g20: conjectured 128 proven 128
+apply    old ext4 b32 q22      : conjectured  98 proven  74
+apply    tier ext8 b128 q32 g20: conjectured 128 proven 128
+apply    log_rows 10 degree_bits 11 | conjectured 128 | proven  75 (UDR 35, LDR 75)
+withdraw old ext4 b32 q22      : conjectured 101 proven  74
+withdraw tier ext8 b128 q32 g20: conjectured 128 proven 128
+test old_and_proven_tiers_for_reference ... ok
+withdraw log_rows  8 degree_bits  9 | conjectured 128 | proven  75 (UDR 35, LDR 75)
+test configured_params_reach_128_bits_conjectured ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.68s
+

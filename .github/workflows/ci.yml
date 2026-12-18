@@ -34,6 +34,10 @@ jobs:
       # The flow test verifies proofs with the streaming verifier program (D-035).
       - run: bash scripts/build-verifier.sh
       - run: cargo test -p pqcb-program --release
+      # D-039/D-040: the SDK's copy of the verifier constants is generated from the Rust source and
+      # must be current; the fmt-free transcript pattern rendering must equal core::fmt's bytes.
+      - run: cargo test --release -p pqcb-stream-verifier --test sdk_params --test pattern_render
+        working-directory: bench/verifier-cu
       - uses: actions/upload-artifact@v4
         with:
           name: program

@@ -10,9 +10,13 @@ ALL PHASES DONE
   `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd`; the attestation build stays deployed for rollback
   (D-037). Devnet e2e (v1): apply 19, transfer 21 incl. 3 channel txs, apply 20, withdraw 16
   transactions; all 5 attacks rejected (`e2e_devnet_v1`, `attacks_devnet_v1`).
-- **Stage 1: in progress** (128-bit conjectured parameter fix, quick win, compute cleanup,
-  size-agnostic SDK, corrected security wording). Plan and later stages: [docs/ROADMAP.md](docs/ROADMAP.md).
-  Research behind it: [docs/research/](docs/research/README.md).
+- **Stage 1 of the roadmap: done** (D-038 to D-041). Proof parameters at 128 bits conjectured /
+  75 proven in Plonky3 0.8.0's calculator (CI test), final polynomial 32, verifier compute
+  cleanup, size-agnostic SDK, always-fold. Devnet runs the new verifier
+  `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp` with the same pqcb program; the Stage 0 verifier
+  `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd` stays deployed for rollback. Devnet e2e (v1):
+  apply 17, transfer 20 incl. 3 channel txs, apply 17, withdraw 15; all 5 attacks rejected.
+  Plan and later stages: [docs/ROADMAP.md](docs/ROADMAP.md). Research: [docs/research/](docs/research/README.md).
 - **Still fallbacks:** demo auditor key shares (2-of-3 in one process), classical authority
   keypairs, Q-day/CRQC is a simulation, 8 KB transactions are a projection, ephemeral session
   keypairs in the demo.
@@ -443,3 +447,26 @@ Merged main (D-030..D-032) into exp/onchain-verify, then deployed blue/green on 
   BlockhashNotFound; `minContextSlot` floors after uploads and session steps.
 - Local suites (cargo, clippy, verifier, SBF differential, SDK, site, localnet CLI flows,
   test:demo, Agave 4.4.2 v1 e2e) pass on the merge and after the SDK fixes.
+
+## Stage 1: honest, leaner proofs (2026-12-18, D-038 to D-041)
+
+- **Security:** degree-5 extension, blowup 128, 16 queries, grinding 20 + 8/8/8. Plonky3 0.8.0
+  calculator: 128 conjectured / 75 proven for transfer, apply and withdraw (was 99 / 98 / 101
+  conjectured, 74 proven). `circuits/tests/security.rs` runs in CI. Proof transcript domain is now
+  `pqcb/v2/<kind>`, so old and new proofs cannot be confused.
+- **Quick win and C1:** final polynomial 32; verifier without RNG and without `core::fmt` in the
+  pattern hash; CU bounds refit. Equivalence: native differential 5,358 cases, SBF differential 186,
+  unpatched refcheck 5,286, all 0 mismatches.
+- **SDK:** transaction size from feature gates, chunks measured from real transactions, verifier
+  costs generated from Rust (`sdk/src/verifier-params.ts`, checked in CI), always fold.
+- **Transactions (v1 4 KB, proof operations):** localnet Agave 4.4.2: apply 17, transfer 16 (+3
+  channel), apply 17, withdraw 15; devnet: 17 / 17 (+3) / 17 / 15 (Stage 0 devnet: 19 / 18 (+3) /
+  20 / 16). Legacy localnet, several runs: apply 67, transfer 64–65 (+4), withdraw 57–58 (Stage 0
+  `instructions_stage0`: 76 / 72 / 61). Counts vary by one between runs (proofs are randomized).
+  LiteSVM planned max grid: 4 KB 16–17 / 17 / 14–15, 8 KB 9 / 10–11 / 8, 12 KB 7–8 / 8 / 7.
+- **Suites:** cargo build/clippy/tests, verifier tests, SDK, site, landing, localnet CLI e2e /
+  attacks / forge / reconcile, docs examples, Agave 4.4.2 v1 e2e and attacks, test:demo on
+  localnet and against a local devnet build, devnet e2e / attacks / reconcile: all pass.
+- **Devnet rollout:** new verifier only (pqcb build byte-identical, reused). `H5wk…`, `Ekhb…`,
+  `FxX2…` untouched. Old-key results kept as `*_stage0` in `bench/results.json`.
+

@@ -15,8 +15,8 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 ## Project status
 
 - **Stage 0 is done: every proof is verified on-chain.** Transfer, apply and withdraw proofs are checked by our streaming Plonky3 verifier program, split across the proof-upload transactions. The off-chain attestor is removed. The live demo runs this build on devnet (D-035, D-037).
-- **Stage 1 is in progress:** a parameter fix to a true 128-bit *conjectured* security level, fewer transactions per operation, lower compute, and an SDK that works at any transaction size. See the [roadmap](docs/ROADMAP.md) for Stages 2–4 (one-click transfers and a robust Apply, smaller proofs, aggregation).
-- **Main research conclusions** ([docs/research/](docs/research/README.md)): keep the architecture (hash commitments + client STARK + ML-KEM channels); no fully post-quantum, proof-verified transfer fits in one Solana transaction today or with any announced change, so the route to low cost is fewer transactions, one-click UX and, later, aggregation; the deployed proof parameters rate about 98–101 bits conjectured and 74 proven in Plonky3's own calculator, which Stage 1 fixes.
+- **Stage 1 is done: honest, leaner proofs.** New proof parameters (degree-5 extension field, blowup 128, 16 queries, grinding at four points) reach 128 bits *conjectured* and 75 bits *proven* in Plonky3's own soundness calculator, checked in CI (D-038). Fewer transactions per operation on devnet: apply 17, transfer 17, withdraw 15 (Stage 0: 19–20, 18, 16; transfer excludes the one-time channel opening), lower verifier compute (D-039), and an SDK that reads the transaction size from the cluster (D-040). Devnet runs a new verifier next to the old one (D-041). See the [roadmap](docs/ROADMAP.md) for Stages 2–4 (one-click transfers and a robust Apply, smaller proofs, aggregation).
+- **Main research conclusions** ([docs/research/](docs/research/README.md)): keep the architecture (hash commitments + client STARK + ML-KEM channels); no fully post-quantum, proof-verified transfer fits in one Solana transaction today or with any announced change, so the route to low cost is fewer transactions, one-click UX and, later, aggregation; the earlier proof parameters rated only 98–101 bits conjectured and 74 proven in Plonky3's own calculator; Stage 1 raised them to 128 conjectured / 75 proven (D-038).
 - Not audited. Devnet and localnet only.
 
 ## What is real and what is a fallback
@@ -69,7 +69,7 @@ Measured on a fresh `git clone` (`node scripts/fresh-clone-check.mjs`, Apple Sil
 
 The hosted demo runs on Solana devnet. Mainnet is refused by the SDK, the CLI and the service (genesis-hash check).
 
-- Program `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu` and streaming verifier `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd`, both built for SBPF v3 (`pnpm build:program:devnet`; devnet rejects the default v0 build) and deployed with `node scripts/deploy-devnet.mjs` (D-021, D-037). Proofs are verified on-chain.
+- Program `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu` and streaming verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp` (Stage 1 parameters), both built for SBPF v3 (`pnpm build:program:devnet`; devnet rejects the default v0 build) (D-021, D-037, D-041). The Stage 0 verifier `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd` stays deployed for rollback. Proofs are verified on-chain.
 - The earlier attestation build `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd` is still deployed but no longer used by this code (D-037).
 - Site and service: Vercel, configured by `vercel.json`. The build needs no Rust (the WASM prover is committed). `/api/*` is one Node function (`api/index.ts`).
 - Faucet: each burner wallet gets 0.25 devnet SOL, at most 3 payouts per IP per 24 h and 4 payouts per hour overall; the last scene returns the leftover SOL (D-023).
@@ -139,7 +139,7 @@ The full list is at `/docs/security/known-limitations/`. The main ones:
 
 1. Nothing is audited. The on-chain STARK verifier (a Plonky3 0.8.0 port with semantics-preserving patches, D-033/D-034/D-035) runs on devnet and localnet, not mainnet. The pqcb program trusts the verifier program named in `MintConfig.verifier`. The pool cap and rate limit still bound what can leave the vault.
 2. Proofs are tens of kilobytes, so each proof-bearing operation needs many transactions: on devnet with v1 (4,096-byte) transactions, apply 19–20, transfer 21 (including 3 to open a channel) and withdraw 16 (`e2e_devnet_v1`); dozens of 1,232-byte transactions on the default local validator. The [roadmap](docs/ROADMAP.md) lowers this in stages.
-3. Security is 128-bit under the ethSTARK conjecture; proven security is lower. A parameter fix to a true 128-bit conjectured level is in progress (see the [roadmap](docs/ROADMAP.md) and [docs/research/pq128-prep.md](docs/research/pq128-prep.md)).
+3. Security: Plonky3 0.8.0's own soundness calculator puts every circuit at 128 bits *conjectured* (random-words conjecture for Reed–Solomon proximity gaps) and 75 bits *proven* (Johnson-bound list decoding). Proven 128 bits needs a degree-8 challenge field and about twice the proof size (measured off-chain, not adopted). `circuits/tests/security.rs` checks the conjectured figure on every CI run (D-038).
 4. The in-circuit auditor cipher and the hybrid KEM combiner have not had external review.
 5. Authorities are classical keypairs; fee payers are Ed25519.
 6. Senders, recipients, deposit and withdrawal amounts are public.

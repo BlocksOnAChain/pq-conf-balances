@@ -18,7 +18,7 @@ Rules that hold at every stage: nothing elliptic-curve in the trust path, no tru
 ## Where it stands
 
 - **Done: proofs are verified on-chain.** Transfer, apply and withdraw proofs are checked by the streaming Plonky3 verifier program, split across the proof-upload transactions. The off-chain attestor of the first build is removed, and the live demo runs this build on Solana devnet.
-- **In progress: honest, leaner proofs.** The current parameters are labelled 128-bit under the ethSTARK conjecture; Plonky3's own soundness calculator rates them lower. A parameter fix to a true 128-bit conjectured level is being built, together with fewer transactions per operation, lower compute, and an SDK that adapts to the transaction size of the cluster. Browser proving becomes slower with the fix.
+- **Done: honest, leaner proofs.** The proof parameters reach 128 bits conjectured and 75 bits proven in Plonky3's own soundness calculator, and a CI test fails the build below 128 conjectured; the earlier parameters, labelled "128-bit under the ethSTARK conjecture", rated 98–101 conjectured. The same stage cut the transactions per operation, lowered verifier compute, and made the SDK read the transaction size from the cluster. Browser proving is slower with the new parameters (see [Proof system](/docs/concepts/proof-system/)).
 
 ## What comes next
 

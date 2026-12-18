@@ -238,7 +238,7 @@ fn run_t(so: &[u8], data: &[u8], ix: Vec<u8>, prof: Option<Arc<Profiler>>, tr: O
 }
 
 fn pp(lb: usize, g: usize, a: usize, f: usize, t: usize) -> ProofParams {
-    ProofParams { log_blowup: lb, grinding_bits: g, max_log_arity: a, log_final_poly_len: f, cap_height: 0, hash: MerkleHash::Keccak256, target_bits: t }
+    ProofParams { log_blowup: lb, grinding_bits: g, max_log_arity: a, log_final_poly_len: f, cap_height: 0, hash: MerkleHash::Keccak256, target_bits: t, batch_pow_bits: 0, commit_pow_bits: 0, ood_pow_bits: 0 }
 }
 
 fn ix_for(p: &ProofParams, logq: usize) -> Vec<u8> {

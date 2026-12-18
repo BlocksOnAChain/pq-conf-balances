@@ -21,8 +21,13 @@ export const MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9
  * test-forge build), deployed next to the earlier attestation build (D-037).
  */
 export const DEVNET_PROGRAM_ID = "Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu" as Address;
-/** The streaming Plonky3 verifier deployed on devnet (SBPF v3), called by DEVNET_PROGRAM_ID (D-035, D-037). */
-export const DEVNET_VERIFIER_ID = "H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd" as Address;
+/**
+ * The streaming Plonky3 verifier deployed on devnet (SBPF v3) for the Stage 1 proof parameters
+ * (128 bits conjectured, D-038..D-041). Each MintConfig names its verifier; DEVNET_PROGRAM_ID is unchanged.
+ */
+export const DEVNET_VERIFIER_ID = "3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp" as Address;
+/** The Stage 0 verifier (degree-4 parameters, D-037). Left deployed for rollback; it rejects Stage 1 proofs. */
+export const DEVNET_VERIFIER_ID_STAGE0 = "H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd" as Address;
 /** The earlier devnet deployment with off-chain attestation (D-021). Left in place, not used by this code. */
 export const DEVNET_ATTESTATION_PROGRAM_ID = "FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd" as Address;
 

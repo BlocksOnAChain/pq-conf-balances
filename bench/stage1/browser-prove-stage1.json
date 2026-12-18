@@ -1,0 +1,73 @@
+{
+  "label": "stage1",
+  "browser": "Chrome/148.0.7778.168",
+  "measured_at": "2026-12-18T19:04:32.374Z",
+  "source": "apps/web/scripts/browser-prove-bench.mjs (/lab, Web Worker, headless Chrome)",
+  "runs": [
+    {
+      "run": 0,
+      "timings_ms": {
+        "transfer": 1373,
+        "apply": 2423,
+        "withdraw": 634
+      },
+      "verified": true,
+      "transfer_proof_bytes": 60604,
+      "rss_idle_kib": 798496,
+      "rss_peak_kib": 1253088,
+      "rss_delta_kib": 454592
+    },
+    {
+      "run": 1,
+      "timings_ms": {
+        "transfer": 1528,
+        "apply": 2461,
+        "withdraw": 563
+      },
+      "verified": true,
+      "transfer_proof_bytes": 60284,
+      "rss_idle_kib": 805504,
+      "rss_peak_kib": 1258160,
+      "rss_delta_kib": 452656
+    },
+    {
+      "run": 2,
+      "timings_ms": {
+        "transfer": 1320,
+        "apply": 2918,
+        "withdraw": 681
+      },
+      "verified": true,
+      "transfer_proof_bytes": 60764,
+      "rss_idle_kib": 807760,
+      "rss_peak_kib": 1257632,
+      "rss_delta_kib": 449872
+    },
+    {
+      "run": 3,
+      "timings_ms": {
+        "transfer": 1465,
+        "apply": 2729,
+        "withdraw": 945
+      },
+      "verified": true,
+      "transfer_proof_bytes": 60444,
+      "rss_idle_kib": 808288,
+      "rss_peak_kib": 1261248,
+      "rss_delta_kib": 452960
+    },
+    {
+      "run": 4,
+      "timings_ms": {
+        "transfer": 1236,
+        "apply": 2613,
+        "withdraw": 873
+      },
+      "verified": true,
+      "transfer_proof_bytes": 59804,
+      "rss_idle_kib": 809728,
+      "rss_peak_kib": 1263440,
+      "rss_delta_kib": 453712
+    }
+  ]
+}

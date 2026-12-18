@@ -27,6 +27,7 @@ import {
 import { ERRORS, type PqcbErrorName } from "./constants.js";
 import { bufferSpace, closeProofBufferIx, createAccountIx, initProofBufferIx, writeProofChunkIx } from "./instructions.js";
 import { VERIFIER_ERRORS } from "./stream.js";
+import { baseTxBytes, LEGACY_TX_BYTES, V1_TX_BYTES } from "./txsize.js";
 
 export type SolanaRpc = Rpc<SolanaRpcApi>;
 export type SolanaRpcSubscriptions = RpcSubscriptions<SolanaRpcSubscriptionsApi>;
@@ -103,9 +104,9 @@ function describe(err: unknown, programId: Address, logs: string[], verifierId?:
 }
 
 /**
- * Transaction format. "legacy": 1,232-byte transactions (every cluster). 1: v1 transactions,
- * 4,096 bytes (SPEC section 6), accepted by devnet but not by the local Agave 3.1.14 validator
- * (D-012, D-021).
+ * Transaction format. "legacy": 1,232-byte transactions (every cluster). 1: v1 transactions
+ * (SPEC section 6), 4,096 bytes today and larger once a size gate activates (txsize.ts, D-040);
+ * accepted by devnet but not by the local Agave 3.1.14 validator (D-012, D-021).
  */
 export type TxVersion = "legacy" | 1;
 
@@ -183,9 +184,44 @@ export class Sender {
     return (await this.build(ixs, V1_MAX_CU, !!opts.heavy)).bytes;
   }
 
-  /** Largest transaction this sender may send: 1,232 bytes (legacy) or 4,096 bytes (v1). */
+  private maxBytes?: number;
+
+  /**
+   * Largest transaction this sender may send: 1,232 bytes (legacy), and for v1 4,096 bytes or
+   * what `setMaxTxBytes` set from the cluster's feature gates (txsize.ts `detectMaxTxBytes`).
+   */
   get maxTxBytes(): number {
-    return this.version === 1 ? 4096 : 1232;
+    return this.maxBytes ?? baseTxBytes(this.version);
+  }
+
+  /** Set the cluster's transaction size limit (D-040). Legacy is fixed at 1,232 bytes; v1 is at least 4,096. */
+  setMaxTxBytes(bytes: number): void {
+    if (!Number.isInteger(bytes)) throw new Error(`pqcb: invalid transaction size ${bytes}`);
+    if (this.version !== 1 && bytes !== LEGACY_TX_BYTES) throw new Error(`pqcb: legacy transactions are ${LEGACY_TX_BYTES} bytes, not ${bytes}`);
+    if (this.version === 1 && bytes < V1_TX_BYTES) throw new Error(`pqcb: v1 transactions are at least ${V1_TX_BYTES} bytes, not ${bytes}`);
+    this.maxBytes = bytes;
+  }
+
+  /**
+   * Bytes of instruction data that can be appended to `ixs[grow]` (default: the last
+   * instruction) so the transaction is as large as possible within `maxTxBytes`. Measured from
+   * real serializations (signed, not sent), so it holds for any transaction format and any
+   * encoding of the data length (D-040).
+   */
+  async room(ixs: Instruction[], opts: { heavy?: boolean; grow?: number } = {}): Promise<number> {
+    const g = opts.grow ?? ixs.length - 1;
+    const withExtra = (n: number) => ixs.map((ix, i) => (i === g ? { ...ix, data: concatBytes(ix.data ?? new Uint8Array(0), new Uint8Array(n)) } : ix));
+    const max = this.maxTxBytes;
+    const base = await this.measure(ixs, opts);
+    let n = max - base;
+    if (n <= 0) return n;
+    for (let i = 0; i < 8; i++) {
+      const size = await this.measure(withExtra(n), opts);
+      if (size <= max) return n;
+      n -= size - max;
+      if (n <= 0) return n;
+    }
+    throw new Error("pqcb: could not size the transaction");
   }
 
   async send(ixs: Instruction[], opts: SendOpts = {}): Promise<SentTx> {
@@ -373,4 +409,11 @@ export class Sender {
       }
     }
   }
+}
+
+function concatBytes(a: ArrayLike<number>, b: Uint8Array): Uint8Array {
+  const out = new Uint8Array(a.length + b.length);
+  out.set(a, 0);
+  out.set(b, a.length);
+  return out;
 }

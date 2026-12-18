@@ -1,0 +1,39 @@
+proof 0 max grid Grid { first: 11409, cs: 12058, len: 64252, short: 65535 }; planned cranks: uniform 0, max 2
+proof 0 planned-max-grid txs  8 (cranks 2) verified true all_ok true max_cu 1184308 max_heap 231424 max_tx_bytes 12288 total_cu 7269376
+proof 0 planned          txs 18 (cranks 0) verified true all_ok true max_cu 1168074 max_heap 230032 max_tx_bytes 4030 total_cu 7366438
+proof 0 in-order         txs 24 (cranks 6) verified true all_ok true max_cu 1183942 max_heap 231424 max_tx_bytes 4030 total_cu 7404440
+proof 0 head-tail-first  txs 19 (cranks 1) verified true all_ok true max_cu 1198651 max_heap 230032 max_tx_bytes 4030 total_cu 7369564
+proof 0 reverse          txs 24 (cranks 6) verified true all_ok true max_cu 1183942 max_heap 231424 max_tx_bytes 4030 total_cu 7400126
+proof 1 max grid Grid { first: 11409, cs: 12058, len: 64252, short: 65535 }; planned cranks: uniform 0, max 2
+proof 1 planned-max-grid txs  8 (cranks 2) verified true all_ok true max_cu 1183233 max_heap 231424 max_tx_bytes 12288 total_cu 7268686
+proof 1 planned          txs 18 (cranks 0) verified true all_ok true max_cu 1168400 max_heap 230032 max_tx_bytes 4030 total_cu 7365748
+proof 1 in-order         txs 24 (cranks 6) verified true all_ok true max_cu 1182867 max_heap 231424 max_tx_bytes 4030 total_cu 7403750
+proof 1 head-tail-first  txs 19 (cranks 1) verified true all_ok true max_cu 1198977 max_heap 230032 max_tx_bytes 4030 total_cu 7368874
+proof 1 reverse          txs 24 (cranks 6) verified true all_ok true max_cu 1182867 max_heap 231424 max_tx_bytes 4030 total_cu 7399436
+proof 2 max grid Grid { first: 11409, cs: 12058, len: 62652, short: 65535 }; planned cranks: uniform 0, max 2
+proof 2 planned-max-grid txs  8 (cranks 2) verified true all_ok true max_cu 1183699 max_heap 231424 max_tx_bytes 12288 total_cu 7225888
+proof 2 planned          txs 18 (cranks 0) verified true all_ok true max_cu 1167689 max_heap 230032 max_tx_bytes 4030 total_cu 7316726
+proof 2 in-order         txs 24 (cranks 6) verified true all_ok true max_cu 1183319 max_heap 231424 max_tx_bytes 4030 total_cu 7360951
+proof 2 head-tail-first  txs 19 (cranks 1) verified true all_ok true max_cu 1197396 max_heap 230032 max_tx_bytes 4030 total_cu 7326288
+proof 2 reverse          txs 24 (cranks 6) verified true all_ok true max_cu 1183319 max_heap 231424 max_tx_bytes 4030 total_cu 7356637
+proof 3 max grid Grid { first: 11409, cs: 12058, len: 63612, short: 65535 }; planned cranks: uniform 0, max 2
+proof 3 planned-max-grid txs  8 (cranks 2) verified true all_ok true max_cu 1183484 max_heap 231424 max_tx_bytes 12288 total_cu 7252652
+proof 3 planned          txs 18 (cranks 0) verified true all_ok true max_cu 1169718 max_heap 230032 max_tx_bytes 4030 total_cu 7343547
+proof 3 in-order         txs 24 (cranks 6) verified true all_ok true max_cu 1183104 max_heap 231424 max_tx_bytes 4030 total_cu 7387790
+proof 3 head-tail-first  txs 19 (cranks 1) verified true all_ok true max_cu 1199905 max_heap 230032 max_tx_bytes 4030 total_cu 7353109
+proof 3 reverse          txs 24 (cranks 6) verified true all_ok true max_cu 1183104 max_heap 231424 max_tx_bytes 4030 total_cu 7383476
+proof 4 max grid Grid { first: 11409, cs: 12058, len: 64252, short: 65535 }; planned cranks: uniform 0, max 2
+proof 4 planned-max-grid txs  8 (cranks 2) verified true all_ok true max_cu 1183133 max_heap 231424 max_tx_bytes 12288 total_cu 7267884
+proof 4 planned          txs 18 (cranks 0) verified true all_ok true max_cu 1166806 max_heap 230032 max_tx_bytes 4030 total_cu 7364946
+proof 4 in-order         txs 24 (cranks 6) verified true all_ok true max_cu 1182767 max_heap 231424 max_tx_bytes 4030 total_cu 7402948
+proof 4 head-tail-first  txs 19 (cranks 1) verified true all_ok true max_cu 1197383 max_heap 230032 max_tx_bytes 4030 total_cu 7368072
+proof 4 reverse          txs 24 (cranks 6) verified true all_ok true max_cu 1182767 max_heap 231424 max_tx_bytes 4030 total_cu 7398634
+head-tail-first  txs min 19 max 19 (n=5)
+in-order         txs min 24 max 24 (n=5)
+planned          txs min 18 max 18 (n=5)
+planned-max-grid txs min 8 max 8 (n=5)
+reverse          txs min 24 max 24 (n=5)
+
+thread 'main' (21312655) panicked at stream-harness/src/main.rs:150:112:
+called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

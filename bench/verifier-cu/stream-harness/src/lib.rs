@@ -21,7 +21,12 @@ use solana_transaction::versioned::VersionedTransaction;
 
 pub const CU_LIMIT: u32 = 1_400_000;
 pub const HEAP: u32 = 256 * 1024;
-pub const V1_MAX: usize = 4096;
+pub const V1_MAX_DEFAULT: usize = 4096;
+/// SV_TX_MAX overrides the per-transaction size the grid fills (default 4,096 =
+/// SIMD-0385). Used to try 8,192 (SIMD-0742, Draft).
+pub fn v1_max() -> usize {
+    std::env::var("SV_TX_MAX").ok().and_then(|v| v.parse().ok()).unwrap_or(V1_MAX_DEFAULT)
+}
 /// v1 transactions default this limit to 0 (solana-message 4.6.0 v1/config.rs), so it is set.
 pub const LOADED_DATA_LIMIT: u32 = 1 << 20;
 
@@ -147,7 +152,7 @@ impl Env {
             self.tx_size(&[ix], &[&auth])
         };
         let mut cs = 1;
-        while cs < proof.len() && wsize(cs + 1) <= V1_MAX {
+        while cs < proof.len() && wsize(cs + 1) <= v1_max() {
             cs += 1;
         }
         let isize = |first: usize| {
@@ -156,7 +161,7 @@ impl Env {
             self.tx_size(&ixs, &[&auth, &session])
         };
         let mut first = 1;
-        while first + 1 < proof.len() && isize(first + 1) <= V1_MAX {
+        while first + 1 < proof.len() && isize(first + 1) <= v1_max() {
             first += 1;
         }
         Grid { first, cs, len: proof.len(), short: SHORT_LAST }
@@ -321,6 +326,7 @@ pub fn unit_name(u: u32) -> String {
     match u {
         U_T => "T".into(),
         U_C => "C".into(),
+        U_Z => "Z".into(),
         U_H => "H".into(),
         _ if (U_M0..U_F0).contains(&u) => format!("M{}", u - U_M0),
         _ if (U_F0..U_P0).contains(&u) => format!("F{}", u - U_F0),

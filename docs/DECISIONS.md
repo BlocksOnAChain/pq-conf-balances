@@ -896,3 +896,133 @@ devnet (the devnet keys in bench/results.json still describe the attestation bui
   `bench/results.json` (`e2e_devnet_v1`, `attacks_devnet_v1`, `instructions_devnet_v1`,
   `devnet_deploy`). The attestation-build numbers are kept as `*_attestation`. `demo forge`
   stays localnet-only (test-forge build).
+
+## D-038 — 128-bit conjectured security per Plonky3's own calculator (Stage 1; supersedes D-011's security claim)
+
+D-011 called blowup 32 / 22 queries / 20-bit grinding over the degree-4 BabyBear extension
+"128-bit conjectured (ethSTARK)". Plonky3 0.8.0's soundness calculator (`p3-uni-stark`
+`ConjecturedSecurity` / `ProvenSecurity`), which also counts the batch-combination and DEEP-ALI
+terms, gives those parameters 99 / 98 / 101 bits conjectured and 74 proven (transfer / apply /
+withdraw). The roughly 124-bit degree-4 field capped two terms near 100 bits whatever the query
+count. D-011 stays as history; this entry replaces its security claim.
+
+- **Parameters** (`circuits/src/params.rs` `DEFAULT_PARAMS`, `circuits/src/config.rs`): degree-5
+  challenge field (`BinomialExtensionField<BabyBear, 5>`, about 154 bits), `NUM_RANDOM_CODEWORDS`
+  5 (p3-fri 0.8.0 `HidingFriPcs` needs at least the extension degree), blowup 128, 16 queries,
+  20-bit query proof-of-work, 8-bit proof-of-work at the batch-combination, FRI-commit and
+  out-of-domain challenges. Result: **128 bits conjectured, 75 proven** for all three circuits
+  (`bench/stage1/security.log`).
+- **CI gate.** `circuits/tests/security.rs` runs the calculator per circuit from a real proof's
+  degree and fails if any circuit is below 128 conjectured. `cargo test --workspace` (CI `rust`
+  job) runs it. The calculator reports the minimum over its terms and its collision input is 128
+  (Keccak-256), so 128 means "at least 128", with no claimed margin.
+- **Proof format and transcript.** The transcript domain is now `pqcb/v2/<circuit>` (was v1).
+  Old proofs fail under the new parameters anyway; the bump makes the break explicit. The HKDF
+  salt "pqcb/v1" in `crypto/` is unrelated and unchanged.
+- **Verifier changes (no check removed).**
+  - Unit Z: the AIR's periodic columns at zeta moved out of unit T (they read only zeta and the
+    AIR, never the challenger). With the degree-5 field, T alone measured 1,493,896 CU for apply,
+    over 1.4M (exp/pq128-prep). C now waits for T and Z.
+  - Session state stride follows the challenge degree (`CH_BYTES = 4·D`). `read_chs`/`write_chs`
+    had a hard-coded 16-byte stride that would have overlapped entries at degree 5 (latent bug).
+    `MAX_NQ` 32 → 24 keeps `DATA_OFF` = 13,024 (16 queries used; Init rejects more than 24).
+  - Static CU bounds refit (see D-039 for the final values).
+- **Equivalence** (bench/stage1/): native differential 5,358 cases / 0 mismatches (also with the
+  patched `p3_hoist_zv` + `p3_fast_pattern_hash` paths enabled natively), SBF differential 186
+  cases / 0 mismatches, unpatched crates.io refcheck 5,286 cases / 0 mismatches, verifier
+  security tests 8/8.
+- **Cost.** Browser proving is slower: blowup 128 means a 4× larger low-degree extension than
+  blowup 32, plus degree-5 arithmetic and extra grinding. Measured numbers: `wasm_prover`,
+  `instructions.*.prove_ms_*` in bench/results.json, against the `*_stage0` keys.
+- **Not adopted: proven 128 bits.** Degree-8 field, blowup 128, 32 queries gives 128 / 128 in the
+  same calculator (`security.log` reference rows), at 141,342 / 147,870 / 125,109 B per proof
+  (one proof each, final polynomial 8, exp/pq-alternatives `bench/pq-alternatives/README.md`).
+  It would need a session-layout change (32 queries × 4 heights × 32 B exceeds the ro area) and
+  about twice the transactions. On the roadmap as an optional upgrade.
+
+## D-039 — Final FRI polynomial 32 and verifier compute cleanup (Stage 1)
+
+- **Final polynomial 8 → 32** (`log_final_poly_len` 3 → 5). Smaller proofs, same calculator
+  result (128 conjectured / 75 proven, `bench/stage1/security.log`); transfer now has 2 FRI
+  rounds instead of 3. Updates D-011's final-polynomial choice.
+- **No RNG in the verifier** (`bench/verifier-cu/streaming/src/config.rs` `VerifierNoRng`). In
+  p3-merkle-tree 0.8.0 and p3-fri 0.8.0 the RNG of the hiding MMCS/PCS is read only by the
+  prover (`commit`, `commit_quotient`, `get_opt_randomization_poly_commitment`); `Clone`
+  reseeds it, which with ChaCha cost about 25k CU in every unit on SBF. The verifier now uses a
+  type that returns zeros and is never used to prove.
+- **Transcript pattern hash without `core::fmt`** (new local patch `patches/p3-challenger`, only
+  with `--cfg p3_fast_pattern_hash`, set by `scripts/build-verifier.sh`). p3-challenger 0.8.0
+  `pattern_hash` renders the transcript pattern with `format!("{p:#}")` on every call (about a
+  quarter of unit T on SBF). The patch writes the identical bytes directly; the native test
+  `streaming/tests/pattern_render.rs` checks byte equality and runs in CI. The digest is the same
+  Keccak-256 of the same bytes, so the transcript is unchanged.
+- **CU bounds refit** to the measured maxima over 5 proofs per kind + 6 %
+  (`processor.rs` COSTS, `bench/stage1/units_*.log`). Largest unit: apply C 1,148,792 CU (bound
+  1,220,000). Peak heap 230,032 B (apply) of 262,144. Total verify CU per proof
+  6.50–6.55M / 7.26–7.30M / 5.74–5.78M (transfer / apply / withdraw).
+- **LiteSVM flows** (SBPF v3, devnet feature set, 4,096 B v1, 5 proofs each, planned max grid,
+  every flow verified, every tx OK): transfer 16–17, apply 17, withdraw 14–15 transactions;
+  largest tx 1,249,450 CU. Same verifier at 8,192 B (`SV_TX_MAX=8192`, SIMD-0742 is a Draft with
+  no gate): 9 / 10–11 / 8 (`bench/stage1/flow8k_*.log`). LiteSVM executes 8 KB transactions;
+  cluster acceptance is not modelled.
+
+## D-040 — SDK independent of transaction size; one source for verifier costs; always fold (Stage 1)
+
+- **No hard-coded 4,096 or chunk sizes.** `sdk/src/constants.ts` no longer exports
+  `V1_CHUNK_BYTES` / `LEGACY_CHUNK_BYTES` (`sdk/test/v1size.test.mjs` removed). The new
+  `sdk/src/txsize.ts` gives the base limit per transaction format (legacy 1,232; v1 4,096) and
+  `detectMaxTxBytes(rpc, version, gates)`, which reads the Feature accounts in `TX_SIZE_GATES`
+  (today only SIMD-0385 `txv1aq4pp281K9um3tnPgkfX8UqtFT6wcVW3hNezGLL` → 4,096) and returns the
+  largest active size. If the RPC call fails, it falls back to the base size. SIMD-0742 (8 KB) is a
+  Draft with no gate, so there is no 8,192 entry yet; adding one row turns it on. A client can still
+  force a size with `maxTxBytes` in its config (validated by `Sender.setMaxTxBytes`).
+- **Chunks measured from real transactions.** `Sender.room()` builds the actual signed
+  transaction, then pads the growing instruction until the size is exactly the limit (it replaces a
+  `-2` heuristic that was one byte off). Measured payload per chunk: legacy upload 1,023 / verify
+  970; v1 3,875 / 3,866; 8 KB 7,971 / 7,962 (`sdk/test/txsize.test.mjs`).
+- **One source for verifier costs.** `sdk/src/verifier-params.ts` (COSTS, unit IDs, LIMITS,
+  session layout, NUM_QUERIES, QPF, STEP_BUDGET) is generated from the Rust constants by
+  `bench/verifier-cu/streaming/tests/sdk_params.rs`; the test fails if the file and the Rust
+  constants differ (`PQCB_WRITE_SDK_PARAMS=1` rewrites it). CI runs it with `pattern_render`
+  (`.github/workflows/ci.yml`, sbf job).
+- **Always fold the pqcb instruction into the last verify transaction when it fits.** The client
+  computes the unfolded plan and folded plans with n and n+1 body chunks, then keeps the one with
+  fewest transactions; on a tie it keeps the folded plan. Apply (deposit) now folds too.
+  `FINAL_STEP_BUDGET` 1,250,000 → 1,330,000: the pqcb instruction measured 10.7–21.1k CU on
+  SBPF v3 (localnet and devnet e2e; the high end is withdraw on devnet) and 20–23k on legacy, so
+  1.33M + 23k stays under 1.4M. Largest folded transaction seen: 1,247,267 CU (devnet withdraw).
+- **CLI** prints the detected size (`client.maxTxBytes()`), not a constant.
+- **Demo test race (not an app bug).** "step 2 CRQC" failed once in step 3. On unmodified
+  963a17d, `test:demo` passed 168 / 0 including that check, so it is flaky: the click could land
+  while the D-030 smooth `scrollIntoView` was still moving the page. `apps/web/scripts/demo-test.mjs`
+  now waits until the scroll position has been still for 10 frames before clicking. Two more
+  read-right-after-click races showed up in Stage 1 runs and are fixed the same way: the attack
+  lock check reads the busy marker and the button states in one evaluate (the queue-limit replay
+  fails at setup and can finish between two reads), and "revisit step 3" waits up to 10 s for the
+  three outcomes to render.
+
+## D-041 — Stage 1 on devnet: new verifier next to the old one (green rollout)
+
+- **What was deployed.** Only the streaming verifier, at a new program id
+  `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp` (SBPF v3, 767,192 B, sha256 `ce0bb326…0ee7`;
+  the on-chain programdata was dumped and matches). The pqcb program is reused: the Stage 1 devnet
+  build is byte-identical to the deployed `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu`
+  (sha256 `45a1a5f1…9327fb`), because each MintConfig names its verifier (D-035). The Stage 0
+  verifier `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd` and the attestation build
+  `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd` were not upgraded or closed. Stage 0 proofs
+  cannot pass the new verifier and Stage 1 proofs cannot pass the old one (different field,
+  parameters and transcript domain `pqcb/v2`), so the two can run side by side without confusion.
+- **Deviation from the D-037 tooling.** Deployed with the Agave 4.4.2 CLI (`solana program deploy
+  --use-rpc`), which parses SBPF v3, instead of `scripts/deploy-devnet.mjs`. Same loader, same result.
+- **Devnet runs** (v1, `PQCB_VERIFIER_ID` set to the new id): e2e passed (apply 17, transfer 20
+  incl. 3 channel txs, apply 17, withdraw 15; largest transaction 1,247,267 CU), all 5 attacks
+  rejected with the expected errors, auditor reconcile ok. Numbers and signatures:
+  `e2e_devnet_v1`, `attacks_devnet_v1`, `devnet_deploy` in `bench/results.json`; Stage 0 values kept
+  as `*_stage0`.
+- **Site.** `test:demo` passed against a local build of the devnet site, with a local service
+  configured like production but pointing at the new verifier. A Vercel preview of the commit was
+  built for validation; previews are behind Vercel SSO, so it was not exercised end to end.
+- **Switching production** needs the `PQCB_VERIFIER_ID` production variable set to the new id
+  before the push to main (Vercel bakes env into each deployment). Rollback: promote the previous
+  production deployment again (it keeps the old variable and talks to `H5wk…`).
+- `sdk/src/cluster.ts`: `DEVNET_VERIFIER_ID` is the new id; `DEVNET_VERIFIER_ID_STAGE0` names the old one.

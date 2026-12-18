@@ -57,7 +57,21 @@ pub struct ProofParams {
     /// Merkle / Fiat-Shamir hash.
     pub hash: MerkleHash,
     /// Conjectured security target (ethSTARK conjecture: log_blowup * queries + grinding).
+    /// Only sets the query count; the security claim comes from Plonky3's calculator
+    /// (`tests/security.rs`).
     pub target_bits: usize,
+    /// Proof-of-work bits ground before the FRI batch-combination challenge (p3-fri 0.8.0
+    /// `FriParameters::batch_proof_of_work_bits`).
+    #[serde(default)]
+    pub batch_pow_bits: usize,
+    /// Proof-of-work bits ground before each FRI commit-phase folding challenge
+    /// (`FriParameters::commit_proof_of_work_bits`).
+    #[serde(default)]
+    pub commit_pow_bits: usize,
+    /// Proof-of-work bits ground before the out-of-domain point zeta
+    /// (p3-uni-stark 0.8.0 `StarkConfig::with_ood_proof_of_work_bits`).
+    #[serde(default)]
+    pub ood_pow_bits: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -83,7 +97,7 @@ impl ProofParams {
     }
 
     pub fn label(&self) -> String {
-        format!(
+        let mut s = format!(
             "{}-b{}-g{}-a{}-c{}-f{}",
             self.hash.name(),
             1usize << self.log_blowup,
@@ -91,20 +105,33 @@ impl ProofParams {
             1usize << self.max_log_arity,
             self.cap_height,
             self.log_final_poly_len
-        )
+        );
+        if self.batch_pow_bits + self.commit_pow_bits + self.ood_pow_bits > 0 {
+            s.push_str(&format!("-p{}.{}.{}", self.batch_pow_bits, self.commit_pow_bits, self.ood_pow_bits));
+        }
+        s
     }
 }
 
-/// The configuration the program, SDK and demo use (chosen from the Phase 1 sweep; see
-/// docs/DECISIONS.md).
+/// The configuration the program, SDK and demo use.
+///
+/// D-038: blowup 128 (log 7), 16 queries (ceil((128 - 20) / 7)), 20 query-PoW bits,
+/// 8 PoW bits at the batch-combination, FRI-commit and out-of-domain sites, with the degree-5
+/// challenge field (`config::Challenge`). Plonky3 0.8.0's own calculator gives >= 128 bits
+/// conjectured for all three circuits (tests/security.rs). Before: blowup 32, 22 queries, no
+/// site grinding, degree-4 field: about 99-101 bits conjectured (Phase 1 sweep, D-011).
+/// D-039: final FRI polynomial 32 (log 5, was 8): smaller proofs, same calculator result.
 pub const DEFAULT_PARAMS: ProofParams = ProofParams {
-    log_blowup: 5,
+    log_blowup: 7,
     grinding_bits: 20,
     max_log_arity: 3,
-    log_final_poly_len: 3,
+    log_final_poly_len: 5,
     cap_height: 0,
     hash: MerkleHash::Keccak256,
     target_bits: 128,
+    batch_pow_bits: 8,
+    commit_pow_bits: 8,
+    ood_pow_bits: 8,
 };
 
 /// The settings sweep: blowup 16 vs 32, grinding 16/20/24, Keccak vs SHA-256, FRI arity 2 vs 8,
@@ -123,6 +150,9 @@ pub fn sweep() -> Vec<ProofParams> {
                         cap_height: 0,
                         hash,
                         target_bits: 128,
+                        batch_pow_bits: 0,
+                        commit_pow_bits: 0,
+                        ood_pow_bits: 0,
                     });
                 }
             }
@@ -142,6 +172,9 @@ pub fn sweep() -> Vec<ProofParams> {
                     cap_height,
                     hash: MerkleHash::Keccak256,
                     target_bits: 128,
+                    batch_pow_bits: 0,
+                    commit_pow_bits: 0,
+                    ood_pow_bits: 0,
                 });
             }
         }

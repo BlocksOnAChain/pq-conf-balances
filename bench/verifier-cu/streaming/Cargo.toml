@@ -17,7 +17,7 @@ custom-heap = []
 custom-panic = []
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))', 'cfg(p3_keccak_syscall)', 'cfg(p3_sparse_dot)', 'cfg(p3_hoist_zv)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))', 'cfg(p3_keccak_syscall)', 'cfg(p3_sparse_dot)', 'cfg(p3_hoist_zv)', 'cfg(p3_fast_pattern_hash)'] }
 
 [dependencies]
 solana-program = "3"
