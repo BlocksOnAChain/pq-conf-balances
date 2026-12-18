@@ -12,6 +12,7 @@
 //!      authority (`check_session`);
 //!   3. CPIs the verifier's Consume, which re-checks kind and public values and closes the
 //!      session (single use; rent goes back to the authority).
+//!
 //! There is no attestor, no Ed25519 signature and no trusted off-chain service.
 
 use solana_program::{
