@@ -854,3 +854,45 @@ devnet (the devnet keys in bench/results.json still describe the attestation bui
   `--limit-ledger-size ${LIMIT_LEDGER_SIZE:-1000000}`.
 - **CI.** The `sbf` job builds the verifier (`scripts/build-verifier.sh`) before the program's
   LiteSVM flow test, which now loads it.
+
+## D-037 — Devnet switch to the on-chain-verified build (step 3), blue/green
+
+- **Blue/green.** The verified build and the streaming verifier are deployed at NEW program ids;
+  the attestation build `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd` and its mint config are
+  left as they are (not upgraded, not closed), so switching back only needs the old site env.
+  - pqcb (verified): `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu`, programdata
+    `EuUjnqpLQgYJ9p8kimjTc6uqS8Pn7uSV8F2c8S4jakfH`, 124,112 B ELF, sha256 `45a1a5f1…49327fb`,
+    deploy tx `ufxdtVqp…77Bue` (slot 534,446,348).
+  - verifier: `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd`, programdata
+    `9UJsvCfE7GXtNeHvA27mhYHaTEqh27uEmGZZ95DHZaaz`, 778,224 B ELF, sha256 `a91c1d59…62116f4b`,
+    deploy tx `mQTyv1SH…oSFR` (slot 534,446,213).
+  - The on-chain programdata hashes equal the local `pnpm build:program:devnet` artifacts.
+  - Cost (deployer): verifier 2,008,709,575 + pqcb 321,101,175 lamports. Devnet charges
+    `getMinimumBalanceForRentExemption` ≈ 2,575 lamports per byte, not the 6,960 default.
+  - SDK/CLI defaults: `DEVNET_PROGRAM_ID` = Ekhb…, new `DEVNET_VERIFIER_ID` = H5wk…;
+    `DEVNET_ATTESTATION_PROGRAM_ID` names the old one. `PQCB_PROGRAM_ID` / `PQCB_VERIFIER_ID`
+    still override them.
+- **Deploy precheck.** `scripts/deploy-devnet.mjs` required buffer + program + programdata rent
+  up front. DeployWithMaxDataLen drains the buffer to the payer before it pays the programdata
+  (solana-bpf-loader-program 4.4.1 `src/lib.rs:282-288`), so the peak is
+  max(buffer, programdata) + program rent + fees.
+- **Devnet RPC lag (three SDK fixes, found by the first devnet runs).** The Helius devnet RPC is
+  load-balanced; nodes can be a few slots apart. Localnet (one node) cannot show this.
+  1. A verifier step was re-signed with a CU limit from its simulation (14,154 CU) and failed
+     on-chain with "exceeded CUs meter" (tx `39PvhwprRVRkmJe5cdHv…`): the simulating node saw less
+     session state than the leader. Verifier (`heavy`) transactions now keep the full 1.4M
+     limit. With no CU price set, the limit does not change the fee.
+  2. A simulation returned `BlockhashNotFound` for a blockhash another node had returned. Sender
+     now drops the cached blockhash and re-simulates (up to 5 tries, `BLOCKHASH_TRIES`).
+     Simulation sends nothing, so this is safe.
+  3. `configureAccount` simulated as `BufferIncomplete` on a node that had not seen all key
+     chunks. `upload()` now returns `lastSlot` (highest slot of its writes), and instructions that
+     consume a buffer (configure, auditor channel, channel open) or a verify session (every
+     step after Init, cranks, the pqcb instruction) simulate with `minContextSlot` = the highest
+     slot landed so far, retried on JSON-RPC -32016 like chunk writes (D-031).
+- **Devnet runs** (v1 transactions, faucet wallet as `PQCB_FUNDER`, swept back): e2e passed
+  (configure 6, deposit 1, apply 19, transfer 21 incl. 3 channel txs, apply 20, withdraw 16;
+  reconcile ok); all 5 attacks rejected with the expected errors. Numbers and signatures in
+  `bench/results.json` (`e2e_devnet_v1`, `attacks_devnet_v1`, `instructions_devnet_v1`,
+  `devnet_deploy`). The attestation-build numbers are kept as `*_attestation`. `demo forge`
+  stays localnet-only (test-forge build).

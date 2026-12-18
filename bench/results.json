@@ -2318,9 +2318,9 @@
     }
   },
   "attacks_devnet_v1": {
-    "generated_at": "2026-12-15T12:28:32.261Z",
+    "generated_at": "2026-12-18T14:28:46.331Z",
     "cluster": "devnet",
-    "program_id": "FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd",
+    "program_id": "Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu",
     "all_rejected": true,
     "results": [
       {
@@ -2328,51 +2328,51 @@
         "expected": "ProofInvalid",
         "got": "ProofInvalid",
         "rejected": true,
-        "signature": "5N5aPHnD9Agbw1zSn5dRHfY67hXjon9DoWBmdKNUt19uY6HUFPP95CRwtEFtZHhFNkjACG7shrk3UTkmK7bZJtBv"
+        "signature": "5GubejsPzSwv3JMG3iQFTCEE51X8AEUjkx3KBTQXamZJNNaoFWM9za2nEhAnts1zbwV5VWSzZwzEMpmJTyhipw7f"
       },
       {
         "attack": "replay",
         "expected": "StaleCommitment",
         "got": "StaleCommitment",
         "rejected": true,
-        "signature": "2rBVTZMrW4KUuPMzt88Emb8TES3c6SgXdmRahFgnLoZkk1ZxEk1dU7BvpgMWjbcXDie3CWi6jPcJmAp7BtwS9mxD"
+        "signature": "59TjuLNDgzpiakDgv9BtLfzVXcqhLuNXZCoPyuKzdCg6cv8hnZmrMgZ8vxzo1HC6U986rsPHJXnVhXtvC6UGCzfU"
       },
       {
         "attack": "redirect",
         "expected": "WrongRecipient",
         "got": "WrongRecipient",
         "rejected": true,
-        "signature": "3UsxanrggC9TeLQ8NvYq9zYiUJj85Nh2rxJs1rAmQ91TVBZRV8atDkFH1Df9yQ9uzhjdzxevsAydgMzSqcFBuAaE"
+        "signature": "49a2x9qpAujhvF8qA2TyjVGPGcCJWW9sSksvLcSfoDs1rNWi9RJgdinXp9tquV7A1dBigtghfzaCdSSjBkEmvEFW"
       },
       {
         "attack": "drain",
         "expected": "CapExceeded",
         "got": "CapExceeded",
         "rejected": true,
-        "signature": "4HRtrhMKsh1eNSXXLSqfYwuFgLiJpbFyqCC7kVBGJAr98VTKigazdtSYJJL8MXmD6s9dJ63YPf4xByQxHuTwE9dJ"
+        "signature": "4QsRpqNd3PF1gtYEP2v5tFFWKca8MqtyoFbj1D4NXrHkrh7MxjsmkzhsoZTULjm5v6Piw8RMnm18MyeD7PFX9Gj8"
       },
       {
         "attack": "tooFast",
         "expected": "RateLimited",
         "got": "RateLimited",
         "rejected": true,
-        "signature": "3GTBop6V9YW1cpxvj4RuGyhYkQmPat8gjP6M81D5mbyXWKJNGTpvmL8s7eMiCNEtopETDXwcjX9rS3Ffed6BaybD"
+        "signature": "2o2YcEQEkKBJvNHYMDPDyJB3fFroeHVy3J9wba6RYqPu6sG6TiTteZAEya3PLwFft2YeFJYstKTS8jwgEe9ae5Dg"
       }
     ],
-    "sol_cost_lamports": "8873925"
+    "sol_cost_lamports": "8753925"
   },
   "e2e_devnet_v1": {
-    "generated_at": "2026-12-15T12:32:16.156Z",
+    "generated_at": "2026-12-18T14:25:44.619Z",
     "cluster": "devnet",
-    "program_id": "FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd",
+    "program_id": "Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu",
     "source": "pqcb demo e2e (cli/src/demo.ts) on Solana devnet, v1 4,096-byte txs, WASM prover in Node",
-    "verification": "Verification: off-chain attestation (demo only)",
+    "verification": "Verification: on-chain Plonky3 verifier (split across transactions)",
     "steps": [
       {
         "step": "configure",
         "tx_count": 6,
         "total_tx_bytes": null,
-        "compute_units": 16117,
+        "compute_units": 16122,
         "proof_bytes": 0,
         "prove_ms_wasm_node": 0
       },
@@ -2386,90 +2386,125 @@
       },
       {
         "step": "apply (deposit)",
-        "tx_count": 22,
-        "total_tx_bytes": 78195,
-        "compute_units": 41514,
-        "proof_bytes": 72838,
-        "prove_ms_wasm_node": 892
+        "tx_count": 19,
+        "total_tx_bytes": 77392,
+        "compute_units": 424165,
+        "proof_bytes": 72198,
+        "prove_ms_wasm_node": 809,
+        "verify_max_cu_per_tx": 1264655,
+        "pqcb_instruction_cu": 10853,
+        "state_change_folded_into_last_verify_tx": true,
+        "cranks": 0,
+        "chunk_bytes": 3841
       },
       {
         "step": "transfer",
-        "tx_count": 23,
-        "total_tx_bytes": 74968,
-        "compute_units": 40107,
-        "proof_bytes": 67750,
-        "prove_ms_wasm_node": 685
+        "tx_count": 21,
+        "total_tx_bytes": 74985,
+        "compute_units": 836204,
+        "proof_bytes": 67878,
+        "prove_ms_wasm_node": 466,
+        "verify_max_cu_per_tx": 1193709,
+        "pqcb_instruction_cu": 10791,
+        "state_change_folded_into_last_verify_tx": true,
+        "cranks": 0,
+        "chunk_bytes": 3814
       },
       {
         "step": "apply (note)",
-        "tx_count": 22,
-        "total_tx_bytes": 77779,
-        "compute_units": 41578,
-        "proof_bytes": 72390,
-        "prove_ms_wasm_node": 632
+        "tx_count": 20,
+        "total_tx_bytes": 78422,
+        "compute_units": 370665,
+        "proof_bytes": 72966,
+        "prove_ms_wasm_node": 912,
+        "verify_max_cu_per_tx": 1265848,
+        "pqcb_instruction_cu": 11144,
+        "state_change_folded_into_last_verify_tx": true,
+        "cranks": 0,
+        "chunk_bytes": 3672
       },
       {
         "step": "withdraw",
-        "tx_count": 18,
-        "total_tx_bytes": 63808,
-        "compute_units": 46887,
-        "proof_bytes": 59163,
-        "prove_ms_wasm_node": 303
+        "tx_count": 16,
+        "total_tx_bytes": 64728,
+        "compute_units": 825187,
+        "proof_bytes": 60316,
+        "prove_ms_wasm_node": 203,
+        "verify_max_cu_per_tx": 1137781,
+        "pqcb_instruction_cu": 16670,
+        "state_change_folded_into_last_verify_tx": true,
+        "cranks": 0,
+        "chunk_bytes": 3809
       }
     ],
     "transfer_channel_open_tx_count": 3,
     "reconcile_ok": true,
-    "mint_config": "DuiqDEyzbKbbfNmiYqnSkjwdvJswip97NSybYSn1KENG",
-    "final_signature": "KDYY3KscpAAXxyoVBEPdKhgV3y7F35zPGo933GxQzov8Ydd1dGHDHa4EJxPc7WmXBbQrTLKdY7s66nTJqx5a8yS",
-    "sol_cost_lamports": "6630200",
+    "mint_config": "9DR7M24yrkXWbWDETUkT4bLe6qJ5FApMHbTzTgvPKgr8",
+    "final_signature": "4Ue9WQegKonKqkD2FLhmgDggTxszhe1mXZESNEKsRYqbYRRVMwbyLooZ6pLtBGtTBNcLLZeTfbmL2qLRgX45p9Bh",
+    "sol_cost_lamports": "6565200",
     "sol_cost_note": "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
-    "elapsed_s": 59
+    "elapsed_s": 106
   },
   "instructions_devnet_v1": {
     "apply": {
-      "tx_count": 22,
-      "total_tx_bytes": 77779,
-      "verify_cu": 41578,
-      "verify_cu_note": "attestation check (D-013)",
+      "tx_count": 20,
+      "total_tx_bytes": 78422,
+      "verify_cu": 1265848,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
+      "folded": true,
       "cluster": "devnet",
       "tx_format": "v1 (4,096 B)"
     },
     "withdraw": {
-      "tx_count": 18,
-      "total_tx_bytes": 63808,
-      "verify_cu": 46887,
-      "verify_cu_note": "attestation check (D-013)",
+      "tx_count": 16,
+      "total_tx_bytes": 64728,
+      "verify_cu": 1137781,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
+      "folded": true,
       "cluster": "devnet",
       "tx_format": "v1 (4,096 B)"
     },
     "transfer": {
-      "tx_count": 20,
-      "total_tx_bytes": 72871,
-      "verify_cu": 40107,
-      "verify_cu_note": "attestation check (D-013)",
+      "tx_count": 18,
+      "total_tx_bytes": 72888,
+      "verify_cu": 1193709,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
+      "folded": true,
       "cluster": "devnet",
       "tx_format": "v1 (4,096 B)"
     }
   },
   "devnet_deploy": {
     "cluster": "devnet",
-    "program_id": "FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd",
-    "programdata": "CrPSahWGSMTmai3AzcoZBJsFvrJ171HLcFakYoTXHGJj",
-    "upgrade_authority": "AKfSF7SEDDHPiwJdp4MfWMV5tis8qp84TAnXRJ1Qdipw",
-    "deploy_signature": "5NwbPYdsqwD546LBEVocYeeVAfHtqVj4mCKSF6xShEVA3f4RqqXLPDrvCFFYp8x4LQ2VmEAQHtRJZXsaFGn223Rv",
-    "deploy_slot": 533339903,
-    "elf_bytes": 126200,
-    "elf_sha256": "ce1da49337e7e35aa4f8587355f6f02bff1d976af08052fa0beaadc4488e8dd2",
-    "sbpf": "v3 (cargo build-sbf --arch v3, platform-tools v1.54); devnet rejected the SBPF v0 build (D-021)",
-    "deploy_cost_lamports": 326487775,
-    "deploy_cost_note": "programdata rent 325,410,475 + program account rent 422,300 + 131 tx fees (5,000 each); buffer rent refunded",
+    "generated_at": "2026-12-18T14:10:00Z",
+    "note": "On-chain-verified build and streaming verifier, deployed blue/green next to the attestation build (D-037). Programdata sha256 checked against the local artifacts.",
     "tool": "scripts/deploy-devnet.mjs",
-    "v1_transactions": {
-      "accepted": true,
-      "probe_signature": "4BGCKD4NRBPTX8wVxfpamQxp4aHw3EePoMVHnfcPX5g6nGC7Av9gopYfQpWbtFBbjPXvC9euc7N3hY8dwJENTRJ8",
-      "probe_wire_bytes": 3182,
-      "note": "one v1 memo transaction (3,182 bytes) finalized on devnet; then the full e2e ran with v1 transactions (e2e_devnet_v1)"
-    }
+    "sbpf": "v3 (cargo build-sbf --arch v3, platform-tools v1.54); devnet rejected the SBPF v0 build (D-021)",
+    "programs": [
+      {
+        "name": "pqcb (verified)",
+        "program_id": "Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu",
+        "programdata": "EuUjnqpLQgYJ9p8kimjTc6uqS8Pn7uSV8F2c8S4jakfH",
+        "elf_bytes": 124112,
+        "elf_sha256": "45a1a5f1a415809dc7afb7a8b027d82212cb45eff6cf74e627f766e9249327fb",
+        "deploy_signature": "ufxdtVqpzq9gexGhBcpmBW2z51wr2DFc7o8uWVDmM6h6tkgu4rjPvK46VCjFrDZ3T6xU1FordBf2ChiDMQ77Bue",
+        "deploy_slot": 534446348,
+        "deploy_cost_lamports": 321101175,
+        "write_txs": 125
+      },
+      {
+        "name": "streaming verifier",
+        "program_id": "H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd",
+        "programdata": "9UJsvCfE7GXtNeHvA27mhYHaTEqh27uEmGZZ95DHZaaz",
+        "elf_bytes": 778224,
+        "elf_sha256": "a91c1d59570d82c3166ed1fc2a618dbd07a696846503c0cdf24793c362116f4b",
+        "deploy_signature": "mQTyv1SH61NshrALEfju1pvQAXFfx2wMRXGpZFnthMC46dRbFCW5SDuAyBg8ces46mXB8aMXm8PHDM5Z4rHSoFR",
+        "deploy_slot": 534446213,
+        "deploy_cost_lamports": 2008709575,
+        "write_txs": 779
+      }
+    ],
+    "deploy_cost_note": "programdata rent + program account rent 422,300 + tx fees; buffer rent refunded at deploy (loader drains the buffer to the payer)"
   },
   "demo_browser_devnet": {
     "measured_at": "2026-12-15T12:59:40Z",
