@@ -69,7 +69,7 @@ export interface PqcbClientConfig {
   core: PqcbCore;
   /** Fee payer for every transaction (and buffer / verify-session rent). */
   payer: TransactionSigner;
-  /** The streaming verifier program (MintConfig.verifier; D-032). */
+  /** The streaming verifier program (MintConfig.verifier; D-035). */
   verifierProgram: Address;
   prover?: Prover;
   store?: Store;
@@ -157,7 +157,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
   }
 
   /**
-   * Verify a proof on-chain and run the pqcb instruction that consumes it (D-032).
+   * Verify a proof on-chain and run the pqcb instruction that consumes it (D-035).
    * 1 transaction creates the verify session (Init carries the first bytes), then one
    * WriteStep transaction per chunk; the planned order makes verification finish in the last
    * one, which also carries `mainIx` when it fits ("folded"). If the verifier rejects the proof

@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Signature } from "@solana/kit";
 import { ATTACKS, ATTACK_EXPECTED, toHex, encryptSeed, type AttackName, type PqcbEvent } from "@pqcb/sdk";
 import { Button, Label, LockIcon, Mono, type LabelKind } from "@/components/ui";
-import { Action, Addr, Details, Hex, KV, Metrics, Micro, Panel, REF, RunStatus, Stages, Step, WriteMetrics, toOutcome, type ActionState, type Busy, type RunFn, type WriteOutcome } from "@/components/demo/kit";
+import { Action, Addr, Hex, KV, Metrics, Micro, Panel, REF, RunStatus, Stages, Step, WriteMetrics, toOutcome, type ActionState, type Busy, type RunFn, type WriteOutcome } from "@/components/demo/kit";
 import { type DemoSession } from "@/lib/demo/session";
 import { STEP_TITLES } from "@/lib/demo/flow";
 import { BASELINE, BASELINE_DEVNET, E2E, INS, INS_DEVNET_V1, META, T22, TX_SIZE, dash, fmt, projectTxCount } from "@/lib/results";
@@ -38,23 +38,6 @@ const cluster = BUILD_CLUSTER === "devnet" ? "Solana devnet" : "a local validato
 /** The amount Alice sends Bob in step 4 unless changed there (base units of the 6-decimal test mint). */
 const DEMO_AMOUNT = "250000";
 
-/** One-line provenance note per step (D-029): where what the step shows comes from. */
-const PROV = {
-  session: <>Transactions go to {cluster}. The session keypair and the three demo accounts are generated in this browser and kept in its local storage.</>,
-  today: <>A Token-2022 confidential account recorded on {T22.cluster ?? "localnet"} by bench/token2022-baseline.mjs, not created in this session.</>,
-  harvest: <>Simulation: no quantum attack is run. The amount is one the demo already knows.</>,
-  setup: <>Three confidential accounts under this session&apos;s pool on {cluster}. Keys are derived and kept in this browser.</>,
-  transfer: <>Proved in this browser in a Web Worker, then verified on {cluster} by the on-chain Plonky3 verifier, split across transactions.</>,
-  views: <>Read from the program&apos;s events on {cluster} and from the demo auditor service. No transaction is sent.</>,
-  apply: <>Proved in this browser. Bob&apos;s balance is read with his local opening; on-chain only his commitment changes.</>,
-  attacks: <>Each attack is sent to {cluster} and lands as a failed transaction carrying the program&apos;s error.</>,
-  cost: (
-    <>
-      Figures from bench/results.json, generated {META.generatedAt}, commit {META.commit}.
-    </>
-  ),
-};
-
 // ------------------------------------------------------------------ 0 Session
 
 export function Session({ s, run, busy, err }: SceneProps) {
@@ -63,7 +46,6 @@ export function Session({ s, run, busy, err }: SceneProps) {
   const pooled = s.done("pool");
   const conn = s.outcome<{ signature: string; lamports: string }>("connect");
   const pool = s.outcome<{ signature: string; computeUnits: number }>("pool");
-  const faucet = s.service?.faucet;
   return (
     <Step
         basis={
@@ -81,11 +63,10 @@ export function Session({ s, run, busy, err }: SceneProps) {
         ]}
         lead={
           <>
-        Every action in this demo is an ordinary transaction on {cluster}. This step creates what the later steps use: an <b className="font-semibold text-fg">ephemeral session keypair</b>{" "}
-        that pays fees, and a new test token wrapped by a new pool.
+            Creates what the later steps use: an <b className="font-semibold text-fg">ephemeral session keypair</b> that pays fees on {cluster}, and a new test token wrapped by a new
+            pool.
           </>
         }
-        provenance={PROV.session}
 
         actions={
           <>
@@ -101,18 +82,9 @@ export function Session({ s, run, busy, err }: SceneProps) {
             </span>
           }
           description={
-            <>
-              {BUILD_CLUSTER === "devnet"
-                ? "A proof upload takes many transactions, each of which a browser wallet would ask you to sign, so the demo generates a keypair in this browser and funds it from the demo faucet."
-                : "Browser wallets would need v1 (4,096-byte) transaction support, which this localnet build does not use, so the demo generates a keypair in this browser and funds it by airdrop."}{" "}
-              Alice, Bob and Carol are separate keypairs, also local.
-              {faucet && (
-                <span className="mt-1 block text-xs text-subtle" data-testid="faucet-terms">
-                  Faucet: {Number(faucet.lamports) / 1e9} devnet SOL per session keypair; at most {faucet.perIpPerDay} per IP address per 24 hours and {faucet.globalPerHour} per hour
-                  for all visitors. Devnet SOL has no monetary value.
-                </span>
-              )}
-            </>
+            BUILD_CLUSTER === "devnet"
+              ? "Stands in for a wallet, which would ask you to sign every proof-upload transaction. Funded from the demo faucet."
+              : "Stands in for a wallet, which would need v1 transaction support. Funded by airdrop."
           }
           control={
             <Button testid="connect" disabled={!!busy} onClick={() => run("connect", BUILD_CLUSTER === "devnet" ? "Funding from the faucet" : "Requesting airdrop", () => s.connect())}>
@@ -136,7 +108,7 @@ export function Session({ s, run, busy, err }: SceneProps) {
           n={2}
           testid="action-pool"
           state={stateOf("pool", pooled, connected && !!s.client, busy)}
-          reason={connected ? connecting(s) : "Create the session keypair first"}
+          reason={connected ? connecting(s) : null}
           error={errFor(err, "pool")}
           busy={busy}
           title={
@@ -144,7 +116,7 @@ export function Session({ s, run, busy, err }: SceneProps) {
               Create a test mint and pool <Label kind="onchain" />
             </span>
           }
-          description="A new SPL mint (6 decimals) with 5,000,000 base units for Alice, then InitializeMint: the pool account (MintConfig) and its vault, with a withdrawal rate limit of 5% of the pool per hour."
+          description="A new SPL mint (6 decimals, 5,000,000 base units for Alice), then InitializeMint: the pool account (MintConfig) and its vault, rate-limited to 5% of the pool withdrawn per hour."
           control={
             <Button testid="pool" disabled={!!busy || !connected || !s.client} onClick={() => run("pool", "Creating mint and pool", () => s.createPool())}>
               Create mint and pool
@@ -168,9 +140,13 @@ export function Session({ s, run, busy, err }: SceneProps) {
           </>
         }
 
+        testid="details-0"
+        meta={(() => {
+          const n = [s.service?.programId, s.service?.verifier, s.payer?.address, s.mint, s.mintConfig].filter(Boolean).length;
+          return n ? `${n} accounts and keys` : null;
+        })()}
         details={
           <>
-      <Details testid="details-0" meta={(() => { const n = [s.service?.programId, s.service?.verifier, s.payer?.address, s.mint, s.mintConfig].filter(Boolean).length; return n ? `${n} accounts and keys` : "Recorded after Create the session keypair"; })()}>
         <KV
           rows={[
             ["Cluster", BUILD_CLUSTER === "devnet" ? "Solana devnet, checked by genesis hash; mainnet is refused" : "localnet (loopback RPC only)"],
@@ -194,15 +170,13 @@ export function Session({ s, run, busy, err }: SceneProps) {
               ))}
             </div>
             <p className="text-xs leading-5 text-subtle">
-              Start them with <Mono>pnpm validator</Mono> and <Mono>pnpm auditor</Mono> (after <Mono>pnpm pqcb demo e2e</Mono> once, which writes the service keys). This build refuses
-              non-local RPC URLs.
+              <Mono>pnpm validator</Mono> and <Mono>pnpm auditor</Mono> (after one <Mono>pnpm pqcb demo e2e</Mono>). Non-local RPC URLs are refused.
             </p>
             <Button variant="secondary" disabled={!!busy || connected} onClick={() => s.setConfig(cfg)}>
               Save endpoints
             </Button>
           </div>
         )}
-      </Details>
           </>
         }
       />
@@ -228,25 +202,23 @@ export function TodaysDesign({ s }: SceneProps) {
     <Step
         basis={
           <>
-            Deployed standard: the Token-2022 Confidential Transfer extension. The account below was recorded on {where} by <Mono>bench/token2022-baseline.mjs</Mono>; the quantum
-            exposure follows the research paper, section 2.2.
+            Deployed standard: the Token-2022 Confidential Transfer extension, read by <Mono>bench/token2022-baseline.mjs</Mono>. Quantum exposure per the research paper, section 2.2.
           </>
         }
         refs={[REF.paperExposure, REF.paperThreat, REF.docsThreat]}
         lead={
           <>
         A Token-2022 confidential account stores twisted ElGamal ciphertexts. Their confidentiality, and the soundness of the proofs that keep the supply honest, rest on the
-        discrete-logarithm problem. Shor&apos;s algorithm solves that problem on a <b className="font-semibold text-fg">cryptographically relevant quantum computer (CRQC)</b>.
+        discrete-logarithm problem. Shor&apos;s algorithm solves that problem on a <b className="font-semibold text-fg">cryptographically relevant quantum computer (CRQC)</b>. Ciphertexts
+            written today stay on the ledger and cannot be re-encrypted after the fact.
           </>
         }
-        provenance={PROV.today}
 
         exhibit={
           <>
-      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-surface">
+      <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-ink/30">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
           <h2 className="text-sm font-semibold">What one confidential account stores</h2>
-          <Label kind="sample" text={`Recorded on ${where}`} />
         </div>
         <table className="w-full text-left text-sm">
           <thead className="hidden text-[11px] uppercase tracking-[0.1em] text-subtle sm:table-header-group">
@@ -267,15 +239,13 @@ export function TodaysDesign({ s }: SceneProps) {
           </tbody>
         </table>
       </div>
-      <p className="max-w-3xl text-sm leading-6 text-muted">
-        Ciphertexts written today stay on the ledger. Once a CRQC exists, every amount sent this way can be decrypted, and they cannot be re-encrypted after the fact.
-      </p>
           </>
         }
 
+        testid="details-1"
+        meta={`2 accounts · ${T22_FIELDS.length} fields`}
         details={
           <>
-      <Details testid="details-1" meta={`2 accounts · ${T22_FIELDS.length} fields`}>
         <KV
           rows={[
             ["Account", <Addr key="a" s={s} value={T22.account} explorer={false} />],
@@ -285,10 +255,8 @@ export function TodaysDesign({ s }: SceneProps) {
           ]}
         />
         <p className="text-xs text-subtle">
-          The account was freshly configured, so its ElGamal balance ciphertexts are all-zero bytes (no deposit or transfer reached it: the baseline&apos;s later steps failed on localnet, see
-          Cost summary). The ElGamal public key is the account&apos;s real key. The localnet ledger is not public, so there is no explorer link.
+          Freshly configured on {where}: the balance ciphertexts are all-zero bytes; the ElGamal public key is the account&apos;s real key. No public explorer for {where}.
         </p>
-      </Details>
           </>
         }
       />
@@ -312,23 +280,21 @@ export function Harvest({ s }: SceneProps) {
     <Step
         basis={
           <>
-            Simulation. No quantum attack is run. The amount is illustrative: the {fmt(amount)} base units Alice sends Bob in step 4{sent ? " (your transfer)" : ""}. The demo knows it,
-            so it can show what a CRQC would reveal. The public key is the real key of the Token-2022 account from step 1. The threat model is the research paper&apos;s harvesting
-            adversary (goal G1).
+            Simulation: no quantum attack is run. The amount is the {fmt(amount)} base units Alice sends Bob in step 4{sent ? " (your transfer)" : ""}; the public key is the real key of
+            the step 1 account. Threat model: the research paper&apos;s harvesting adversary (goal G1).
           </>
         }
         refs={[REF.paperThreat, REF.designSecurity, REF.designEncryption, REF.docsThreat]}
         lead={
           <>
-        Anything published on-chain can be copied today and kept. What matters is what that copy reveals once a CRQC exists. Switch between the two states to compare today&apos;s design
-        with this proposal.
+        Anything published on-chain can be copied today and kept. What matters is what that copy reveals once a CRQC exists.
           </>
         }
-        provenance={PROV.harvest}
 
+        testid="details-2"
         exhibit={
           <>
-      <div className="rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-6">
+      <div className="rounded-xl border border-white/[0.08] bg-ink/30 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div role="radiogroup" aria-label="Point in time" className="inline-flex rounded-full border border-white/10 bg-ink p-1">
             <button role="radio" aria-checked={!crqc} data-testid="state-today" className={seg(!crqc)} onClick={() => pick(false)}>
@@ -340,14 +306,10 @@ export function Harvest({ s }: SceneProps) {
           </div>
           <Label kind="simulation" />
         </div>
-        <p className="mt-3 text-xs leading-5 text-subtle">
-          {crqc ? "Same recorded data, read by an adversary who now has a CRQC." : "An observer records both ledgers today. Neither amount is readable."}
-        </p>
-
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <div className={`min-w-0 rounded-xl border p-5 ${crqc ? "border-bad/50 bg-bad/[0.06]" : "border-white/[0.08] bg-ink/50"}`} data-testid="panel-t22">
             <div className="text-xs font-medium text-subtle">Token-2022 Confidential Transfer</div>
-            <div className="mt-0.5 text-[11px] text-subtle">Amount encrypted to this twisted ElGamal public key (step 1 account)</div>
+            <div className="mt-0.5 text-[11px] text-subtle">Twisted ElGamal public key (step 1 account)</div>
             <Mono className="mt-2 block truncate text-[11px] text-muted">{pub || "-"}</Mono>
             <div className={`mt-4 font-mono text-2xl ${crqc ? "text-bad" : "text-fg"}`} data-testid="t22-amount">
               {crqc ? fmt(amount) : "hidden"}
@@ -360,8 +322,8 @@ export function Harvest({ s }: SceneProps) {
           </div>
           <div className="min-w-0 rounded-xl border border-ok/30 bg-ink/50 p-5" data-testid="panel-pq">
             <div className="text-xs font-medium text-subtle">This proposal</div>
-            <div className="mt-0.5 text-[11px] text-subtle">Poseidon2 note commitment cm = H(v ‖ r_o){cm ? ", from your transfer in step 4" : ""}</div>
-            <Mono className="mt-2 block truncate text-[11px] text-muted">{cm ?? "32 bytes; your own commitment from step 4 appears here when you revisit this step"}</Mono>
+            <div className="mt-0.5 text-[11px] text-subtle">Poseidon2 note commitment cm = H(v ‖ r_o)</div>
+            <Mono className="mt-2 block truncate text-[11px] text-muted">{cm ?? "32-byte hash"}</Mono>
             <div className="mt-4 font-mono text-2xl text-fg" data-testid="pq-amount">
               hidden
             </div>
@@ -447,7 +409,6 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
         into her hidden balance.
           </>
         }
-        provenance={PROV.setup}
 
         actions={
           <>
@@ -455,7 +416,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
           n={1}
           testid="action-configure"
           state={stateOf("configure", configured, ready, busy)}
-          reason={connecting(s) ?? "Create the pool in Session first"}
+          reason={connecting(s)}
           error={errFor(err, "configure")}
           busy={busy}
           title={
@@ -516,7 +477,6 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
                           >
                             Encrypt seed in this browser
                           </Button>
-                          <span className="text-xs text-subtle">Optional; does not affect the next action.</span>
                         </>
                       )}
                     </div>
@@ -530,7 +490,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
           n={2}
           testid="action-deposit"
           state={stateOf("deposit", deposited, configured && !!s.client, busy)}
-          reason={configured ? connecting(s) : "Configure the accounts first"}
+          reason={configured ? connecting(s) : null}
           error={errFor(err, "deposit")}
           busy={busy}
           title={
@@ -538,7 +498,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
               Deposit 1,000,000 <Label kind="onchain" />
             </span>
           }
-          description="Moves 1,000,000 base units of the test token into the vault. The amount is public and needs no proof; the program adds it to the deposit counter D and to Alice's pending deposits."
+          description="Public amount, no proof: tokens move into the vault and the program adds them to the deposit counter D and Alice's pending deposits."
           control={
             <Button
               testid="deposit"
@@ -569,7 +529,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
           n={3}
           testid="action-apply-alice"
           state={stateOf("applyAlice", applied, deposited && !!s.client, busy)}
-          reason={deposited ? connecting(s) : "Deposit first"}
+          reason={deposited ? connecting(s) : null}
           error={errFor(err, "applyAlice")}
           busy={busy}
           title={
@@ -577,7 +537,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
               Apply pending balance <Label kind="onchain" />
             </span>
           }
-          description="Folds the pending deposit into Alice's balance commitment C. The STARK is proved in this browser, in a Web Worker; no key leaves the page."
+          description="Folds the pending deposit into Alice's balance commitment C. The STARK is proved in this browser."
           control={
             <Button
               testid="apply-alice"
@@ -608,9 +568,10 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
           </>
         }
 
+        testid="details-3"
+        meta={conf ? `${Object.keys(conf.accounts).length} accounts · ${conf.txCount + (dep ? 1 : 0) + (app?.txCount ?? 0)} transactions` : null}
         details={
           <>
-      <Details testid="details-3" meta={conf ? `${Object.keys(conf.accounts).length} accounts · ${conf.txCount + (dep ? 1 : 0) + (app?.txCount ?? 0)} transactions` : "Recorded after Configure accounts"}>
         <KV
           rows={[
             ["Account size", "About 150 bytes per confidential account (implementation design, On-chain state)"],
@@ -620,7 +581,6 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
             ...(app?.signatures ? [["Apply transactions", `${fmt(app.signatures.length)} (proof buffer, chunks, final instruction)`] as [ReactNode, ReactNode]] : []),
           ]}
         />
-      </Details>
           </>
         }
       />
@@ -667,7 +627,6 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
         note commitment to Bob&apos;s pending chain. The proof shows:
           </>
         }
-        provenance={PROV.transfer}
 
         actions={
           <>
@@ -675,7 +634,7 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
         n={1}
         testid="action-transfer"
         state={stateOf("transfer", sent, !!s.client && !!s.personas.Bob?.account, busy)}
-        reason={connecting(s) ?? "Complete Account setup first"}
+        reason={connecting(s)}
         error={errFor(err, "transfer")}
         busy={busy}
         title={
@@ -685,8 +644,8 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
         }
         description={
           BUILD_CLUSTER === "devnet" && BUILD_TX_VERSION === 1 && INS_DEVNET_V1
-            ? `The proof (benchmark: ${fmt(INS.transfer.proof_bytes)} bytes) does not fit one transaction, so it is uploaded to a proof buffer in chunks: ${fmt(INS_DEVNET_V1.transfer?.tx_count)} v1 transactions in the recorded devnet run. The first transfer to Bob also opens the channel to him.`
-            : `The proof (benchmark: ${fmt(INS.transfer.proof_bytes)} bytes) does not fit one transaction, so it is uploaded to a proof buffer in chunks: about ${fmt(INS.transfer.tx_count)} legacy transactions on localnet. The first transfer to Bob also opens the channel to him.`
+            ? `The ${fmt(INS.transfer.proof_bytes)}-byte proof (benchmark) is uploaded to a proof buffer in chunks: ${fmt(INS_DEVNET_V1.transfer?.tx_count)} v1 transactions in the benchmarked devnet run. The first transfer to Bob also opens his channel.`
+            : `The ${fmt(INS.transfer.proof_bytes)}-byte proof (benchmark) is uploaded to a proof buffer in chunks: about ${fmt(INS.transfer.tx_count)} legacy transactions. The first transfer to Bob also opens his channel.`
         }
         control={
           <div className="flex flex-wrap items-end gap-3">
@@ -713,7 +672,7 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
             <div className="space-y-3" data-testid="outcome-transfer">
               <Stages complete />
               <p className="text-sm text-muted">
-                Sent <span className="font-mono text-fg">{fmt(Number(out.amount))}</span> base units. On-chain, the amount appears only inside a commitment and two ciphertexts.
+                Sent <span className="font-mono text-fg">{fmt(Number(out.amount))}</span> base units. On-chain it exists only inside a commitment and two ciphertexts.
               </p>
               <WriteMetrics r={out} s={s} />
             </div>
@@ -723,9 +682,10 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
           </>
         }
 
+        testid="details-4"
+        meta={out ? `${fmt(out.signatures?.length ?? out.txCount)} transactions · 1 commitment` : null}
         details={
           <>
-      <Details testid="details-4" meta={out ? `${fmt(out.signatures?.length ?? out.txCount)} transactions · 1 commitment` : "Recorded after the transfer"}>
         <KV
           rows={[
             ["Note commitment cm", out?.cm ? <Hex key="cm">{out.cm}</Hex> : "-"],
@@ -745,7 +705,6 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
             </ul>
           </div>
         )}
-      </Details>
           </>
         }
       />
@@ -815,10 +774,9 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
         ]}
         lead={
           <>
-        One transfer, three observers. This step reads the program&apos;s events and asks the auditor service; it sends no transactions.
+        One transfer, three observers. Reads the program&apos;s events and the auditor service; sends no transaction.
           </>
         }
-        provenance={PROV.views}
 
         actions={
           <>
@@ -826,7 +784,7 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
         n={1}
         testid="action-views"
         state={stateOf("views", loaded, !!s.client && !!s.personas.Bob?.account, busy)}
-        reason={connecting(s) ?? "Complete Private transfer first"}
+        reason={connecting(s)}
         error={errFor(err, "views")}
         busy={busy}
         title="Load the three views of the transfer"
@@ -843,7 +801,7 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
           <>
       {loaded && v && (
         <div className="grid gap-4 md:grid-cols-3" data-testid="outcome-views">
-          <div className="rounded-2xl border border-white/[0.08] bg-surface p-5">
+          <div className="rounded-xl border border-white/[0.08] bg-ink/30 p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Public chain</h2>
               <Label kind="onchain" />
@@ -863,17 +821,17 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
               </p>
             )}
           </div>
-          <div className="rounded-2xl border border-white/[0.08] bg-surface p-5">
+          <div className="rounded-xl border border-white/[0.08] bg-ink/30 p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Recipient (Bob)</h2>
               <Label kind="onchain" />
             </div>
-            <p className="mt-3 text-xs leading-5 text-muted">Decrypted locally from the logged payload; checked against cm.</p>
+            <p className="mt-3 text-xs leading-5 text-muted">Opened locally from the logged payload; checked against cm.</p>
             <div className="mt-4 font-mono text-3xl text-fg" data-testid="view-recipient">
               {v.recipient}
             </div>
           </div>
-          <div className="rounded-2xl border border-white/[0.08] bg-surface p-5">
+          <div className="rounded-xl border border-white/[0.08] bg-ink/30 p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Auditor</h2>
               <Label kind="onchain" />
@@ -891,13 +849,9 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
           </>
         }
 
-        details={
-          <>
-      <Details testid="details-5" meta={v ? `${v.fields.length} on-chain fields` : "Recorded after Load views"}>
-        {v ? <KV rows={v.fields.map(([k, hex]) => [k, <Hex key={k}>{hex}</Hex>] as [ReactNode, ReactNode])} /> : <p className="text-sm text-muted">Load the views to see the raw values.</p>}
-      </Details>
-          </>
-        }
+        testid="details-5"
+        meta={v ? `${v.fields.length} on-chain fields` : null}
+        details={v ? <KV rows={v.fields.map(([k, hex]) => [k, <Hex key={k}>{hex}</Hex>] as [ReactNode, ReactNode])} /> : undefined}
       />
   );
 }
@@ -927,7 +881,6 @@ export function Apply({ s, run, busy, err }: SceneProps) {
         Incoming transfers wait in Bob&apos;s pending chain until he folds them into his balance commitment, as in Token-2022&apos;s apply step.
           </>
         }
-        provenance={PROV.apply}
 
         actions={
           <>
@@ -935,7 +888,7 @@ export function Apply({ s, run, busy, err }: SceneProps) {
         n={1}
         testid="action-apply-bob"
         state={stateOf("applyBob", applied, !!s.client && !!s.personas.Bob?.account, busy)}
-        reason={connecting(s) ?? "Complete Three views first"}
+        reason={connecting(s)}
         error={errFor(err, "applyBob")}
         busy={busy}
         title={
@@ -972,7 +925,7 @@ export function Apply({ s, run, busy, err }: SceneProps) {
                 {fmt(Number(out.before))} <span className="text-subtle">→</span> <span className="text-ok">{fmt(Number(out.after))}</span>
                 <span className="text-sm text-muted">(+{fmt(Number(out.credited))})</span>
               </div>
-              <p className="text-xs text-subtle">Bob&apos;s balance, decrypted in this browser from his local opening; on-chain only the commitment changed.</p>
+              <p className="text-xs text-subtle">Read in this browser from Bob&apos;s local opening; on-chain only his commitment changed.</p>
               <WriteMetrics r={out} s={s} />
             </div>
           ) : null
@@ -981,22 +934,18 @@ export function Apply({ s, run, busy, err }: SceneProps) {
           </>
         }
 
+        testid="details-6"
+        meta={out?.signatures ? `${fmt(out.signatures.length)} transactions` : null}
         details={
-          <>
-      <Details testid="details-6" meta={out?.signatures ? `${fmt(out.signatures.length)} transactions` : "Recorded after the apply"}>
-        {out?.signatures ? (
-          <ul className="max-h-48 space-y-1 overflow-auto pr-2">
-            {out.signatures.map((sig) => (
-              <li key={sig}>
-                <Addr s={s} value={sig} kind="tx" />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted">Transaction list appears after the apply.</p>
-        )}
-      </Details>
-          </>
+          out?.signatures ? (
+            <ul className="max-h-48 space-y-1 overflow-auto pr-2">
+              {out.signatures.map((sig) => (
+                <li key={sig}>
+                  <Addr s={s} value={sig} kind="tx" />
+                </li>
+              ))}
+            </ul>
+          ) : undefined
         }
       />
   );
@@ -1036,8 +985,6 @@ type AttackOutcome = { got: string; rejected: boolean; rejectedSignature?: strin
 
 export function AttackLab({ s, run, busy, err }: SceneProps) {
   const ready = !!s.client && !!s.personas.Carol?.account && !!s.personas.Alice?.account;
-  const allDone = ATTACKS.every((a) => s.done(`attack:${a}`));
-  const next = ATTACKS.find((a) => !s.done(`attack:${a}`));
   const returned = s.done("returned");
   const rejected = ATTACKS.filter((a) => s.outcome<AttackOutcome>(`attack:${a}`)?.rejected).length;
   return (
@@ -1051,19 +998,15 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
         refs={[REF.designSecurity, REF.designCircuits, REF.docsDefence, REF.docsErrors]}
         lead={
           <>
-        Five transactions built to break the rules. Each one lands on-chain as a failed transaction carrying the program&apos;s error. The attacks are independent of each other; the first
-        pass runs them in a fixed order so each result can be read in turn. After all five have run, any of them can be run again.
+        Five transactions built to break the rules. Each lands on-chain as a failed transaction carrying the program&apos;s error.
           </>
         }
-        provenance={PROV.attacks}
 
+        testid="details-7"
         exhibit={
           <Panel testid="scoreboard">
             <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.06] px-5 py-5">
-              <div className="min-w-0">
-                <h2 className="text-base font-semibold text-fg">Five rules, five attack transactions</h2>
-                <p className="mt-1 max-w-xl text-[13px] leading-5 text-muted">One row per rule: what the attack tries, the error the program must return, and the failed transaction once it has run.</p>
-              </div>
+              <h2 className="min-w-0 text-base font-semibold text-fg">Five rules, five attack transactions</h2>
               <div className="text-right">
                 <div className="font-mono text-4xl leading-none text-fg" data-testid="attack-count">
                   {rejected}
@@ -1078,19 +1021,13 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
                 const ran = s.done(id);
                 const r = s.outcome<AttackOutcome>(id);
                 const running = busy?.id === id;
-                const firstPassLocked = !allDone && !ran && a !== next;
-                const state: ActionState = running ? "running" : !allDone && ran ? "done" : firstPassLocked || !ready || returned ? "locked" : allDone ? "rerun" : "next";
-                const reason = returned
-                  ? "The session keypair's SOL was returned to the faucet; restart the demo to run attacks again."
-                  : !ready
-                    ? (connecting(s) ?? "Complete the earlier steps first")
-                    : firstPassLocked
-                      ? `Runs after ${ATTACK_TEXT[ATTACKS[ATTACKS.indexOf(a) - 1]!].title}`
-                      : null;
+                // Any order (D-031): every attack is available once the step is open; one runs at a time (busy).
+                const state: ActionState = running ? "running" : !ready || returned ? "locked" : ran ? "rerun" : "next";
+                const reason = returned ? "The session keypair's SOL was returned to the faucet; restart the demo to run attacks again." : !ready ? connecting(s) : null;
                 const error = errFor(err, id);
                 const status = running ? "Running" : r ? (r.rejected ? "Rejected" : "Not rejected") : state === "next" ? "Ready" : "Waiting";
                 return (
-                  <li key={a} data-testid={`action-attack-${a}`} data-state={state} className={`px-5 py-4 ${state === "next" || running ? "bg-accent/[0.04]" : ""}`}>
+                  <li key={a} data-testid={`action-attack-${a}`} data-state={state} className={`px-5 py-4 ${running ? "bg-accent/[0.04]" : ""}`}>
                     <div className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[1.75rem_minmax(0,1fr)_auto]">
                       <span className="pt-0.5 font-mono text-[11px] text-subtle">{String(i + 1).padStart(2, "0")}</span>
                       <div className="min-w-0">
@@ -1107,19 +1044,19 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
                       </div>
                       <div className="col-start-2 mt-3 flex flex-wrap items-center gap-3 sm:col-start-3 sm:row-start-1 sm:mt-0 sm:justify-end">
                         <span
-                          className={`inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] ${r?.rejected && !running ? "text-ok" : r && !running ? "text-bad" : state === "next" || running ? "text-accent" : "text-subtle"}`}
+                          className={`inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] ${r?.rejected && !running ? "text-ok" : r && !running ? "text-bad" : running ? "text-accent" : "text-subtle"}`}
                         >
                           {state === "locked" && !r ? <LockIcon className="h-3 w-3" /> : <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />}
                           {status}
                         </span>
-                        {state !== "done" && (
+                        {(
                           <Button
                             testid={`attack-${a}`}
-                            variant={ran ? "secondary" : state === "next" ? "primary" : "secondary"}
+                            variant={ran ? "secondary" : "primary"}
                             disabled={(state !== "next" && state !== "rerun") || !!busy}
                             onClick={() =>
                               run(id, `Running attack: ${ATTACK_TEXT[a].title}`, async () => {
-                                if (ran) await s.checkFeePayer(); // re-runs: the session keypair must still be able to pay
+                                await s.checkFeePayer(); // every run: the session keypair must be able to pay rent and fees
                                 const alice = await s.handle("Alice");
                                 if (a !== "tamperedProof" && a !== "drain") await s.client!.ensureChannel(alice!, s.personas.Alice!.owner, s.personas.Bob!.account!);
                                 const res = await (await import("@pqcb/sdk")).runAttack(
@@ -1198,7 +1135,6 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
         proposal pays in proof size for privacy and soundness that hold once a CRQC exists.
           </>
         }
-        provenance={PROV.cost}
 
         exhibit={
           <>
@@ -1216,7 +1152,7 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
           ]}
         />
       </div>
-      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-surface">
+      <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-ink/30">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
           <h2 className="text-sm font-semibold">Per instruction</h2>
           <Label kind="measured" />
@@ -1252,7 +1188,7 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-surface">
+      <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-ink/30">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
           <h2 className="text-sm font-semibold">Token-2022 Confidential Transfers, measured on {BASELINE?.cluster ?? "localnet"}</h2>
           <Label kind="measured" />
@@ -1300,8 +1236,7 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
           End of the demo
         </h2>
         <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">
-          Every step can now be reopened to review it, and the attacks can be run again.{" "}
-          {BUILD_CLUSTER === "devnet" ? "When you are done, return the session keypair's leftover devnet SOL so the faucet can fund the next visitor. After that no on-chain action can run in this session." : ""}
+          {BUILD_CLUSTER === "devnet" ? "Return the session keypair's leftover devnet SOL to the faucet when you are done. On-chain actions stop after that." : "Every step stays open, and the attacks can be run again."}
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           {BUILD_CLUSTER === "devnet" &&
@@ -1332,8 +1267,11 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
       </section>
           </>
         }
+        testid="details-8"
+        meta={`3 instructions · 2 projected columns${s.txs.length ? ` · ${s.txs.length} session transactions` : ""}`}
         details={
-      <Details testid="details-8" title="Wire bytes, native prove time and projections" meta="3 instructions · 2 projected columns">
+          <>
+        <Micro>Wire bytes, native prove time and projections</Micro>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[620px] text-left text-sm">
             <thead className="text-xs text-subtle">
@@ -1384,7 +1322,23 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
             . {dash(BASELINE_DEVNET.source)}
           </p>
         )}
-      </Details>
+        {s.txs.length > 0 && (
+          <div className="space-y-2 border-t border-white/[0.06] pt-4" data-testid="session-log">
+            <Micro>Session transactions · {s.txs.length}</Micro>
+            <ul className="max-h-72 divide-y divide-white/[0.06] overflow-auto text-xs">
+              {s.txs.map((t) => (
+                <li key={t.signature + t.at} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+                  <span className="text-fg/90">{t.label}</span>
+                  <span className="flex items-center gap-3">
+                    {t.cu !== undefined && <span className="font-mono text-subtle">{t.cu.toLocaleString()} CU</span>}
+                    <Addr s={s} value={t.signature} kind="tx" />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+          </>
         }
       />
   );
@@ -1409,10 +1363,3 @@ export function explainError(message: string): string {
     return `The session keypair cannot pay the transaction fee (${/InvalidAccountForFee|AccountNotFound|InsufficientFundsForFee/.exec(message)?.[0] ?? "no SOL"}). Its SOL was spent or returned to the faucet; restart the demo for a funded session.`;
   return message;
 }
-
-/** Shown under the header so each step's on-chain label is explained once. */
-export const LABEL_KEY: ReactNode = (
-  <>
-    <Label kind="onchain" /> sends or reads transactions on {CLUSTER_LABEL}. <Label kind="simulation" /> and <Label kind="projection" /> are not measured.
-  </>
-);

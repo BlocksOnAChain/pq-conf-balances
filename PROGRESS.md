@@ -362,7 +362,17 @@ second Apply) reproduced on the deployed pre-fix site and fixed (D-028). Correct
 sample account holds no transfer (only configure succeeded on localnet); the demo no longer says
 otherwise. Check results are in the commit message and the run report.
 
-## On-chain verifier CU (2026-12-17, D-030)
+## Named program errors (2026-12-17, D-032)
+
+Failed instructions now log `Program log: Error: <Name> (<code>)` before the runtime's
+`custom program error: 0x…`, so explorers name the error. Success-path CU unchanged: the new
+`PQCB_AB_SO` mode of `tests/flow.rs` replays every flow transaction against the previous build
+and found 0 CU differences (798 successful transactions on the v3 build, 788 on v0).
+`cargo test -p pqcb-program --release` 2/2 pass (attack errors also checked for the log line).
+Devnet program upgraded in place (same id and authority; ProgramData extended, then upgraded;
+net 0.0102 SOL); a failing devnet transaction shows `Error: InvalidInstruction (12)`.
+
+## On-chain verifier CU (2026-12-17, D-033)
 
 The D-013 TODO, measured in LiteSVM. Nothing was deployed and no cluster was contacted.
 `bench/verifier-cu/run.sh` builds a separate SBF bench program. It runs the Plonky3 0.8.0
@@ -387,10 +397,10 @@ verifier on real withdraw, transfer and apply proofs (`DEFAULT_PARAMS`, Keccak-2
   crypto 7, program flow 2, prover 1). The bench program has its own workspace and does not change
   the root workspace or CI.
 
-## On-chain verification in the flow (2026-12-17, exp/onchain-verify, D-032 / D-033)
+## On-chain verification in the flow (2026-12-17, exp/onchain-verify, D-035 / D-036)
 
 The attestor is removed. Transfer, apply and withdraw proofs are verified on-chain by the
-streaming Plonky3 verifier program (D-031, extended to all three circuits). The pqcb
+streaming Plonky3 verifier program (D-034, extended to all three circuits). The pqcb
 instruction consumes a Verified session bound to kind, public values and signer. Localnet and
 local validator only; devnet still runs the attestation build from main.
 - **v1 + SBPF v3** (Agave 4.4.2 test validator in `.localenv`, `e2e_localnet_v1`): transfer 19,

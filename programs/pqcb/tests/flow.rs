@@ -158,7 +158,20 @@ impl Env {
         signers.extend_from_slice(extra);
         let msg = Message::new(ixs, Some(&self.payer.pubkey()));
         let tx = Transaction::new(&signers, msg, self.svm.latest_blockhash());
+        // Optional A/B check (D-032): PQCB_AB_SO=<other .so> replays every transaction against a
+        // clone of the current state running the other build and asserts equal CU on success.
+        let ab = std::env::var("PQCB_AB_SO").ok().map(|so| {
+            let mut alt = self.svm.clone();
+            alt.add_program_from_file(self.program, so).unwrap();
+            // Keep only the CU; box the failure so the Result stays small (clippy::result_large_err).
+            alt.send_transaction(tx.clone()).map(|m| m.compute_units_consumed).map_err(Box::new)
+        });
         let r = self.svm.send_transaction(tx);
+        if let (Some(alt), Ok(m)) = (&ab, &r) {
+            let alt_cu = *alt.as_ref().expect("A/B build failed where this build succeeded");
+            assert_eq!(alt_cu, m.compute_units_consumed, "A/B CU differs");
+            println!("PQCB_AB_CU {} {}", m.compute_units_consumed, alt_cu);
+        }
         self.svm.expire_blockhash();
         match r {
             Ok(m) => Ok(m.compute_units_consumed),
@@ -534,7 +547,13 @@ fn submit_withdraw(env: &mut Env, u: &User, pr: &Prepared, dest: &Address, how: 
 fn expect_err(r: Result<u64, (Option<u32>, Vec<String>)>, e: PqcbError) {
     match r {
         Ok(_) => panic!("expected {:?}, got success", e),
-        Err((code, logs)) => assert_eq!(code, Some(e as u32), "expected {:?}; logs: {:#?}", e, logs),
+        Err((code, logs)) => {
+            assert_eq!(code, Some(e as u32), "expected {:?}; logs: {:#?}", e, logs);
+            // D-032: the failure path logs the error name next to the code.
+            let line = format!("Program log: Error: {:?} ({})", e, e as u32);
+            assert!(logs.contains(&line), "missing {:?}; logs: {:#?}", line, logs);
+            assert_eq!(PqcbError::name(e as u32), format!("{:?}", e));
+        }
     }
 }
 

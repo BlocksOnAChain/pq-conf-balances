@@ -2,7 +2,7 @@
 import { address, type Address } from "@solana/kit";
 
 export const PQCB_BADGE = "Proposal · devnet demo · not audited";
-/** D-032: proofs are verified by the streaming Plonky3 verifier program, split across transactions. */
+/** D-035: proofs are verified by the streaming Plonky3 verifier program, split across transactions. */
 export const VERIFICATION_LABEL = "Verification: on-chain Plonky3 verifier (split across transactions)";
 /** SPEC §10 fallback label; on devnet too the authorities are plain keypairs (D-021). */
 export const AUTHORITY_LABEL = "Authority: classical keypair (demo)";

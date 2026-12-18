@@ -37,7 +37,7 @@ export interface InitializeMintArgs {
   auditorEpoch: number;
   auditorKeyHash: Uint8Array;
   freezeAuthority: Address;
-  /** The streaming verifier program whose Verified sessions this mint accepts (D-032). */
+  /** The streaming verifier program whose Verified sessions this mint accepts (D-035). */
   verifier: Address;
   vkHash: Uint8Array; // 96 bytes
   requiresApproval: boolean;
@@ -85,7 +85,7 @@ export function depositIx(programId: Address, owner: TransactionSigner, mintConf
   return ix(programId, concat(u8(TAG.Deposit), u64(amount)), [s(owner), w(mintConfig), w(account), w(source), ro(underlyingMint), w(vault), ro(tokenProgram)]);
 }
 
-/** The verify session the proof-bearing instructions consume (D-032). */
+/** The verify session the proof-bearing instructions consume (D-035). */
 export interface SessionArgs {
   /** Verify session account (owned by the verifier program), Verified for this statement. */
   session: Address;

@@ -1,5 +1,5 @@
 /**
- * On-chain proof verification with the streaming verifier program (D-031, D-032).
+ * On-chain proof verification with the streaming verifier program (D-034, D-035).
  *
  * The proof is uploaded into a verify session (an account owned by the verifier program). Each
  * WriteStep transaction lands one chunk and runs as many verification units as fit its compute
