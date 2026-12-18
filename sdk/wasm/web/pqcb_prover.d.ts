@@ -65,7 +65,7 @@ export function openNote(chain0: Uint8Array | number[], sealed: Uint8Array | num
 export function proofConfig(): string;
 
 /**
- * Section table of a proof for the on-chain streaming verifier (D-032): `[nb, nr, offsets...]`
+ * Section table of a proof for the on-chain streaming verifier (D-035): `[nb, nr, offsets...]`
  * (see `pqcb_circuits::sections`). Client-side only; proving and the proof format are unchanged.
  */
 export function proofSections(proof: Uint8Array | number[]): Uint32Array;

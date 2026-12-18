@@ -1,4 +1,4 @@
-//! Section table of a serialized proof, for the on-chain streaming verifier (D-032).
+//! Section table of a serialized proof, for the on-chain streaming verifier (D-035).
 //!
 //! Client side only: proving and the proof format are unchanged. The proof bytes produced by
 //! `prove_kind` (postcard of `p3_uni_stark::Proof<KeccakConfig>`) are the concatenation of

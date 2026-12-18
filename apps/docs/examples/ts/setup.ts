@@ -24,7 +24,7 @@ export async function localnet(): Promise<Ctx> {
   const core = loadNodeCore();
   const kp = Uint8Array.from(JSON.parse(readFileSync(path.join(repo, "target/deploy/pqcb_program-keypair.json"), "utf8")) as number[]);
   const programId = getAddressDecoder().decode(kp.slice(32, 64)) as Address;
-  // Streaming verifier program (pnpm build:program; D-032) and the auditor shares written by
+  // Streaming verifier program (pnpm build:program; D-035) and the auditor shares written by
   // `pnpm pqcb demo e2e` (localnet throwaway keys).
   const vk = Uint8Array.from(JSON.parse(readFileSync(path.join(repo, "target/deploy-verifier/pqcb_stream_verifier-keypair.json"), "utf8")) as number[]);
   const verifierProgram = getAddressDecoder().decode(vk.slice(32, 64)) as Address;

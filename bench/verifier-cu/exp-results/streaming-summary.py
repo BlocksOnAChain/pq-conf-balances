@@ -80,7 +80,7 @@ commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], cap
 out = {
     "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
     "commit_measured": commit,
-    "what": "Streaming on-chain verifier for the withdraw STARK (exp/streaming-verifier, D-031). Full p3_uni_stark::verify checks, split into units run by the proof-upload transactions. SBPF v3 (platform-tools v1.54), LiteSVM 0.18.4 with the devnet feature snapshot, v1 transactions (1.4M CU, 256 KiB heap in the message config). Not audited.",
+    "what": "Streaming on-chain verifier for the withdraw STARK (exp/streaming-verifier, D-034). Full p3_uni_stark::verify checks, split into units run by the proof-upload transactions. SBPF v3 (platform-tools v1.54), LiteSVM 0.18.4 with the devnet feature snapshot, v1 transactions (1.4M CU, 256 KiB heap in the message config). Not audited.",
     "params": "D-011 DEFAULT_PARAMS (Keccak-256 via syscall, blowup 32, 20 grinding bits, arity 8, final poly 8, 22 queries)",
     "go": go,
     "limits": {"cu_per_tx": CU_LIMIT, "heap_bytes": HEAP_LIMIT, "v1_tx_bytes": V1_MAX},

@@ -1,5 +1,5 @@
 //! Full flow in LiteSVM with real Plonky3 proofs verified ON-CHAIN by the streaming verifier
-//! program (D-032): configure -> deposit -> apply -> transfer -> apply -> withdraw, CU per
+//! program (D-035): configure -> deposit -> apply -> transfer -> apply -> withdraw, CU per
 //! instruction, the five attack-lab cases, and the verify-session binding checks that replace
 //! the attestation checks. Requires `pnpm build:program` first (loads target/deploy/*.so and
 //! target/deploy-verifier/*.so, SBPF v0 as on the local validator).
@@ -297,7 +297,7 @@ impl Env {
         d.extend_from_slice(&1u32.to_le_bytes()); // auditor epoch
         d.extend_from_slice(&[7u8; 32]); // auditor key hash
         d.extend_from_slice(self.authority.pubkey().as_ref()); // freeze authority
-        d.extend_from_slice(self.verifier.as_ref()); // MintConfig.verifier (D-032)
+        d.extend_from_slice(self.verifier.as_ref()); // MintConfig.verifier (D-035)
         d.extend_from_slice(&[1u8; 96]); // vk hashes
         d.push(0);
         let ix = self.ix(
@@ -702,7 +702,7 @@ fn full_flow_and_attack_lab() {
     let mut root: serde_json::Value = std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| serde_json::json!({}));
     root["onchain"] = serde_json::json!({
         "source": "programs/pqcb/tests/flow.rs (LiteSVM 0.18.4, program built with cargo build-sbf)",
-        "verification": "on-chain: streaming Plonky3 verifier program (target/deploy-verifier, SBPF v0), session consumed by the pqcb instruction (D-032)",
+        "verification": "on-chain: streaming Plonky3 verifier program (target/deploy-verifier, SBPF v0), session consumed by the pqcb instruction (D-035)",
         "cu": env.cu,
         "tx_count_legacy_1232": honest_tx_counts,
         "tx_count_note": "uniform grid, chunks in proof order, cranks until Verified, then the pqcb instruction alone (no planner; the SDK's planned counts are in e2e_localnet)",

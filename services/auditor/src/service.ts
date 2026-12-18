@@ -7,7 +7,7 @@
  *   GET  /config                 cluster, program id, verifier program id, auditor public key, faucet terms
  *   GET  /reconcile?mint=<cfg>   supply check: { vault, rebuiltTotal, ok, flagged, accounts }
  *   GET  /transfers?mint=<cfg>   auditor-decrypted transfer amounts
- *   (no /attest: proofs are verified on-chain by the streaming verifier program, D-032)
+ *   (no /attest: proofs are verified on-chain by the streaming verifier program, D-035)
  *   POST /faucet                 { address } → a fixed amount of devnet SOL for a demo burner (devnet only)
  *
  * Faucet rate limits are kept on-chain, so they hold across stateless function instances: every
@@ -62,7 +62,7 @@ export interface ServiceConfig {
   cluster: Cluster;
   rpcUrl: string;
   programId: Address;
-  /** The streaming verifier program the mint accepts (published in /config for clients; D-032). */
+  /** The streaming verifier program the mint accepts (published in /config for clients; D-035). */
   verifierId: Address;
   /** The three 2-of-3 auditor key shares, hex (demo: one process holds all three). */
   auditorShares: string[];

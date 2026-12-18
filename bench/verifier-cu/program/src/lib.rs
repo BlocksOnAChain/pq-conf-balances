@@ -1,4 +1,4 @@
-//! pqcb verifier CU bench (measurement only, docs/DECISIONS.md D-030). Not deployed.
+//! pqcb verifier CU bench (measurement only, docs/DECISIONS.md D-033). Not deployed.
 //!
 //! Runs the unmodified Plonky3 0.8.0 `p3_uni_stark::verify` for the pqcb circuits
 //! (`pqcb_circuits::{transfer,apply,withdraw}` AIRs) inside an SBF program, with the default
@@ -229,7 +229,7 @@ pub const MODE_PROBE_CALIBRATE: u8 = 4;
 pub const MODE_PLAIN: u8 = 5;
 /// Like MODE_FULL, but the allocator measures its own CU (every alloc/dealloc/realloc probed).
 pub const MODE_PROBE_ALLOC: u8 = 6;
-/// Variant (D-030): like MODE_PLAIN but via `verify_with_log_quotient_chunks` with the AIR's
+/// Variant (D-033): like MODE_PLAIN but via `verify_with_log_quotient_chunks` with the AIR's
 /// quotient-chunk count given in data[1] (precomputed off-chain), skipping symbolic AIR evaluation.
 pub const MODE_PRECOMPUTED_DEGREE: u8 = 7;
 /// Experiment (exp/pq-options): like MODE_PRECOMPUTED_DEGREE, but the proof parameters come from

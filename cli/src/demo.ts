@@ -202,11 +202,11 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
       ...(r.verify ? { verify_max_cu_per_tx: r.verify.maxComputeUnits, pqcb_instruction_cu: r.verify.programComputeUnits, state_change_folded_into_last_verify_tx: r.verify.folded, cranks: r.verify.cranks, chunk_bytes: r.verify.chunkBytes } : {}),
     }));
     // SPEC schema fields per instruction. verify_cu = the largest CU of one transaction of the
-    // on-chain streaming verifier (D-032); the proof is verified across tx_count transactions.
+    // on-chain streaming verifier (D-035); the proof is verified across tx_count transactions.
     const perIns = (prev: Record<string, Record<string, unknown>>) => {
       const ins = { ...prev };
       const put = (k: string, r: Row, extraTx = 0, extraBytes = 0) => {
-        ins[k] = { ...(ins[k] ?? {}), tx_count: r.txCount - extraTx, total_tx_bytes: (r.txBytes ?? 0) - extraBytes, verify_cu: r.verify?.maxComputeUnits ?? r.computeUnits, verify_cu_note: "max CU of one transaction of the on-chain streaming verifier (D-032)", folded: r.verify?.folded ?? null, cluster: cl, tx_format: v1 ? "v1 (4,096 B)" : "legacy (1,232 B)" };
+        ins[k] = { ...(ins[k] ?? {}), tx_count: r.txCount - extraTx, total_tx_bytes: (r.txBytes ?? 0) - extraBytes, verify_cu: r.verify?.maxComputeUnits ?? r.computeUnits, verify_cu_note: "max CU of one transaction of the on-chain streaming verifier (D-035)", folded: r.verify?.folded ?? null, cluster: cl, tx_format: v1 ? "v1 (4,096 B)" : "legacy (1,232 B)" };
       };
       put("apply", rows.find((r) => r.step === "apply (note)")!);
       put("withdraw", rows.find((r) => r.step === "withdraw")!);
@@ -214,7 +214,7 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
       return ins;
     };
     if (cl === "localnet") {
-      // v1 needs a newer local validator than the kit's 3.1.14 (Agave 4.4.2 in .localenv, D-032):
+      // v1 needs a newer local validator than the kit's 3.1.14 (Agave 4.4.2 in .localenv, D-035):
       // those runs go to their own keys so the default localnet numbers stay legacy.
       const agave = (await s.client.sender.rpc.getVersion().send())["solana-core"];
       const sfx = v1 ? "_v1" : "";

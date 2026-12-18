@@ -20,7 +20,7 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 | Hybrid ML-KEM + X25519 channels, ratchet, auditor channel, 24-word seed backup | Real |
 | Proving in the browser (WASM in a Web Worker) and in the CLI | Real |
 | Auditor decryption and supply check | Real |
-| On-chain proof verification | **Verification: on-chain Plonky3 verifier (split across transactions)** — streaming verifier program, localnet / local validator only, not audited (D-032). The devnet deployment below is still the attestation build (D-013) |
+| On-chain proof verification | **Verification: on-chain Plonky3 verifier (split across transactions)** — streaming verifier program, localnet / local validator only, not audited (D-035). The devnet deployment below is still the attestation build (D-013) |
 | Threshold auditor | **Demo key shares** (2-of-3, one process) |
 | Post-quantum authorities | **Authority: classical keypair (demo)** |
 | Q-day replay | **Simulation** |
@@ -127,7 +127,7 @@ CI (`.github/workflows/ci.yml`) runs these jobs on a local validator only; the d
 
 The full list is at `/docs/security/known-limitations/`. The main ones:
 
-1. The on-chain STARK verifier (a Plonky3 0.8.0 port with semantics-preserving patches, D-030/D-031/D-032) is not audited and runs only on localnet / a local validator so far. The pqcb program trusts the verifier program named in `MintConfig.verifier`. The pool cap and rate limit still bound what can leave the vault.
+1. The on-chain STARK verifier (a Plonky3 0.8.0 port with semantics-preserving patches, D-033/D-034/D-035) is not audited and runs only on localnet / a local validator so far. The pqcb program trusts the verifier program named in `MintConfig.verifier`. The pool cap and rate limit still bound what can leave the vault.
 2. Proofs are tens of kilobytes, so each proof-bearing operation needs dozens of 1,232-byte transactions on the local validator, or about 20 v1 (4,096-byte) transactions on devnet.
 3. Security is 128-bit under the ethSTARK conjecture; proven security is lower.
 4. The in-circuit auditor cipher and the hybrid KEM combiner have not had external review.
