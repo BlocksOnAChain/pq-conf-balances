@@ -1023,6 +1023,6 @@ count. D-011 stays as history; this entry replaces its security claim.
   configured like production but pointing at the new verifier. A Vercel preview of the commit was
   built for validation; previews are behind Vercel SSO, so it was not exercised end to end.
 - **Switching production** needs the `PQCB_VERIFIER_ID` production variable set to the new id
-  before the push to main (Vercel bakes env into each deployment). Rollback: promote the previous
+  before the push to main (Vercel docs, Environment variables: "Existing deployments keep their original values, even when a function reads the variable at runtime"). Rollback: promote the previous
   production deployment again (it keeps the old variable and talks to `H5wk…`).
 - `sdk/src/cluster.ts`: `DEVNET_VERIFIER_ID` is the new id; `DEVNET_VERIFIER_ID_STAGE0` names the old one.
