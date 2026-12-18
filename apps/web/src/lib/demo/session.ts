@@ -18,7 +18,6 @@ import {
 } from "@solana/kit";
 import {
   AccountHandle,
-  bufferSpace,
   createPqcbClient,
   createTestMint,
   detectCluster,
@@ -28,6 +27,7 @@ import {
   fundTokens,
   loadAccount,
   localStorageStore,
+  sessionSpace,
   toHex,
   type PqcbClient,
   type PqcbCore,
@@ -343,14 +343,14 @@ export class DemoSession {
   }
 
   /**
-   * Lamports an attack needs up front: rent for one proof buffer of the largest measured proof
-   * (bench/results.json) plus base fees for every transaction of a replay (two uploads), with two
-   * signatures each. The buffer rent is refunded when the buffer is closed.
+   * Lamports an attack needs up front: rent for one verify session of the largest measured proof
+   * (bench/results.json; D-035) plus base fees for every transaction of a replay (two uploads),
+   * with two signatures each. The session rent is refunded when the session is consumed or closed.
    */
   async attackBudget(): Promise<bigint> {
     const proof = Math.max(...Object.values(INS).map((i) => i.proof_bytes ?? 0));
     const txs = Math.max(...Object.values(INS).map((i) => i.tx_count ?? 0));
-    const rent = await this.client!.sender.rpc.getMinimumBalanceForRentExemption(BigInt(bufferSpace(proof))).send();
+    const rent = await this.client!.sender.rpc.getMinimumBalanceForRentExemption(BigInt(sessionSpace(proof))).send();
     return BigInt(rent) + LAMPORTS_PER_SIGNATURE * 2n * BigInt(2 * txs + 4);
   }
 
@@ -361,7 +361,7 @@ export class DemoSession {
     const need = await this.attackBudget();
     const { value } = await this.client.sender.rpc.getBalance(this.payer.address, { commitment: "confirmed" }).send();
     if (BigInt(value) < need)
-      throw new Error(`The session keypair holds ${Number(value) / 1e9} SOL; this action needs about ${Number(need) / 1e9} SOL (proof buffer rent, refunded afterwards, plus fees). Restart the demo for a funded session.`);
+      throw new Error(`The session keypair holds ${Number(value) / 1e9} SOL; this action needs about ${Number(need) / 1e9} SOL (verify-session rent, refunded afterwards, plus fees). Restart the demo for a funded session.`);
   }
 
   /** Forget the session keypair, personas, progress and outcomes; the page reloads at step 0. */
