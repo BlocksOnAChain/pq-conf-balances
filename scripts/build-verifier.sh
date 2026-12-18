@@ -15,6 +15,6 @@ case "${1:-localnet}" in
   devnet) OUT="$ROOT/target/deploy-verifier-devnet"; ARCH=(--arch v3) ;;
   *) echo "usage: build-verifier.sh [devnet]" >&2; exit 2 ;;
 esac
-RUSTFLAGS='--cfg getrandom_backend="unsupported" --cfg p3_keccak_syscall --cfg p3_sparse_dot --cfg p3_hoist_zv' \
+RUSTFLAGS='--cfg getrandom_backend="unsupported" --cfg p3_keccak_syscall --cfg p3_sparse_dot --cfg p3_hoist_zv --cfg p3_fast_pattern_hash' \
   cargo build-sbf --manifest-path "$ROOT/bench/verifier-cu/streaming/Cargo.toml" --tools-version v1.54 ${ARCH[@]+"${ARCH[@]}"} --sbf-out-dir "$OUT"
 echo "verifier program id: $(solana-keygen pubkey "$OUT/pqcb_stream_verifier-keypair.json")"

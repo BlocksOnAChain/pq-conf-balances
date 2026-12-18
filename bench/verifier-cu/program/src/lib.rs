@@ -135,7 +135,7 @@ impl CryptographicHasher<u8, [u8; 32]> for SolKeccak256 {
 // Configuration: identical to pqcb_circuits::config::keccak except ByteHash.
 
 pub type Val = BabyBear;
-pub type Challenge = BinomialExtensionField<Val, 4>;
+pub type Challenge = BinomialExtensionField<Val, 5>;
 pub type Dft = Radix2DitParallel<Val>;
 pub type ByteHash = SolKeccak256;
 #[cfg(not(feature = "fast-leaf"))]
@@ -201,8 +201,8 @@ pub fn make(p: &ProofParams, domain: &[u8], byte_hash: ByteHash) -> Config {
         log_final_poly_len: p.log_final_poly_len,
         max_log_arity: p.max_log_arity,
         num_queries: p.num_queries(),
-        batch_proof_of_work_bits: 0,
-        commit_proof_of_work_bits: 0,
+        batch_proof_of_work_bits: p.batch_pow_bits,
+        commit_proof_of_work_bits: p.commit_pow_bits,
         query_proof_of_work_bits: p.grinding_bits,
         mmcs: challenge_mmcs,
     };
@@ -214,7 +214,7 @@ pub fn make(p: &ProofParams, domain: &[u8], byte_hash: ByteHash) -> Config {
         StdRng::from_seed(s2),
     );
     let challenger = Challenger::from_hasher(domain.to_vec(), byte_hash);
-    Config::new(pcs, challenger)
+    Config::new(pcs, challenger).with_ood_proof_of_work_bits(p.ood_pow_bits)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -344,6 +344,7 @@ fn params_from(data: &[u8]) -> Result<ProofParams, ProgramError> {
         cap_height: 0,
         hash: pqcb_circuits::params::MerkleHash::Keccak256,
         target_bits: g(6)?,
+        ..DEFAULT_PARAMS
     })
 }
 

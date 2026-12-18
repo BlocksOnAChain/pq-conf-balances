@@ -10,10 +10,10 @@ against it before merging one. The research behind each item is in [`docs/resear
 - **Stage 0 is done.** Every transfer, apply and withdraw proof is verified on-chain by our
   streaming Plonky3 verifier program, and the off-chain attestor is gone. The live demo at
   <https://pqcb-demo.vercel.app> runs this build on devnet (D-035, D-037).
-- **Stage 1 is in progress** (128-bit parameter fix, quick win, compute cleanup, size-agnostic SDK,
-  honest security wording). Until it lands, the deployed proof parameters rate about 98–101 bits
-  *conjectured* and about 74 bits *proven* in Plonky3 0.8.0's own soundness calculator, not the
-  128 bits that parts of the docs still state (see [`research/pq128-prep.md`](research/pq128-prep.md)).
+- **Stage 1 is done.** The proof parameters now reach 128 bits *conjectured* (75 *proven*) in
+  Plonky3 0.8.0's own soundness calculator, checked in CI; earlier parameters rated about 98–101
+  conjectured and 74 proven. Fewer transactions, lower verifier compute and a size-agnostic SDK
+  came with it. Devnet runs a new verifier next to the Stage 0 one (D-038 to D-041).
 - Nothing is audited. Everything runs on devnet or localnet only.
 
 ## The goal
@@ -73,25 +73,28 @@ writes the numbers to `bench/results.json`.
 transactions), apply 20, withdraw 16; all five attacks rejected (`e2e_devnet_v1`,
 `attacks_devnet_v1` in `bench/results.json`; D-037).
 
-### Stage 1: honest, leaner proofs (in progress, about 1–1.5 weeks)
+### Stage 1: honest, leaner proofs (done)
 
-| Item | Type | Evidence today |
+| Item | Type | Status |
 |---|---|---|
-| 128-bit fix: degree-5 extension field, blowup 128, 16 queries, grinding at three points | 🛡 | Built and tested on an experimental branch. Conjectured 128 bits on Plonky3's calculator, proven about 75 [measured, experimental branch] |
-| Security test in CI that fails below 128 bits conjectured | 🛡 | Built on an experimental branch [measured] |
-| Corrected security wording on the site and in the docs: conjectured against proven | 🛡 | Draft written |
-| Quick win: final FRI polynomial 8 → 32, chunk size 3,866 B | ⚙ | Still 128 bits conjectured [measured, experimental branch] |
-| Compute cleanup: remove the unused RNG and the runtime string formatting | ⚙ | 7–9% less CU [measured, experimental branch] |
-| SDK works at any transaction size; chunks sized from real transactions | ⚙ | 8 KB transactions tested in LiteSVM [measured, experimental branch] |
+| 128-bit fix: degree-5 extension field, blowup 128, 16 queries, grinding at four points (queries 20 bits; batch combination, FRI commit and out-of-domain 8 bits each) | 🛡 | **Done.** 128 bits conjectured, 75 proven, per Plonky3 0.8.0's calculator, for all three circuits (D-038) |
+| Security test in CI that fails below 128 bits conjectured | 🛡 | **Done.** `circuits/tests/security.rs` |
+| Corrected security wording on the site and in the docs: conjectured against proven | 🛡 | **Done.** Proof system, known limitations, README, design doc |
+| Quick win: final FRI polynomial 8 → 32; chunk size from real transactions (3,866 B per verify chunk at 4 KB) | ⚙ | **Done** (D-039, D-040) |
+| Compute cleanup C1: no RNG in the verifier, transcript pattern hash without string formatting | ⚙ | **Done.** Differential tests: 5,358 native and 186 SBF cases, 0 mismatches (D-039) |
+| SDK works at any transaction size: size read from feature gates, chunks sized from real transactions, verifier costs generated from the Rust constants | ⚙ | **Done.** 8 KB tested in LiteSVM (D-040) |
+| Fold the state change into the last verify transaction, always when it fits (apply too) | ⚙ | **Done** (D-040) |
 
-**Target:** about **16 / 17 / 14–15** transactions (transfer / apply / withdraw) at 4 KB, down from
-18 / 18 / 15 with the 128-bit fix alone [measured locally, experimental branch]. Ready for 8 KB
-transactions on the day Solana activates them (9 / 10–11 / 8, measured in LiteSVM).
-**Known cost:** browser proving is about 2–3× slower, with roughly 440 MB peak memory [measured,
-desktop Chrome]. Phones are not measured yet.
-**Done when:** devnet runs the new verifier, all suites pass, `bench/results.json` is updated, and
-the site claims match the measured security.
-Research: [`pq128-prep.md`](research/pq128-prep.md), [`tx-reduction.md`](research/tx-reduction.md).
+**Result on devnet** (v1, new verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp`, pqcb
+unchanged): apply 17, transfer 20 (including 3 channel-open transactions), apply 17, withdraw 15;
+was 19 / 21 / 20 / 16. All five attacks rejected (`e2e_devnet_v1`, `attacks_devnet_v1`; D-041).
+LiteSVM at 4 KB: 16–17 / 17 / 14–15; at 8 KB: 9 / 10–11 / 8 (D-039).
+**Known cost:** slower browser proving. Median of 5 runs, headless desktop Chrome, same machine:
+transfer 1.4 s, apply 2.6 s, withdraw 0.7 s, against 0.4 / 0.9 / 0.5 s for Stage 0; Chrome's memory
+rises by about 450 MB while proving, against about 130 MB (`browser_prove_bench` in
+`bench/results.json`). Phones are not measured yet.
+Research: [`pq128-prep.md`](research/pq128-prep.md), [`tx-reduction.md`](research/tx-reduction.md),
+[`tx-size-12kb.md`](research/tx-size-12kb.md).
 
 ### Stage 2: user experience and robustness, plus ideas from Helius (about 2–3 weeks)
 
@@ -150,6 +153,11 @@ Research: [`pq-elgamal-replacement.md`](research/pq-elgamal-replacement.md) §1(
 - Phone proving time (measure before deciding whether Stage 3 has to come sooner).
 - Single-transaction calls from other programs, by consuming an already-verified session.
 - Combined "receive and pay" proof (about 36 → about 18 transactions for an active user, estimated).
+- Init transaction also runs verification units. It carries a full chunk of proof but runs no unit
+  today; about 1 transaction less per operation, estimated. Helps at every transaction size
+  ([`tx-size-12kb.md`](research/tx-size-12kb.md)).
+- Re-plan the tail units (F→P chain) to remove crank transactions. About 1 transaction less per
+  operation, estimated. Helps at every transaction size ([`tx-size-12kb.md`](research/tx-size-12kb.md)).
 
 ## Deviations to write up
 
@@ -167,6 +175,7 @@ In [`docs/research/`](research/README.md):
 - [`pq-design-comparison.md`](research/pq-design-comparison.md)
 - [`single-tx-pq-transfer.md`](research/single-tx-pq-transfer.md)
 - [`pq-elgamal-replacement.md`](research/pq-elgamal-replacement.md)
+- [`tx-size-12kb.md`](research/tx-size-12kb.md) (what-if: 12 KB transactions)
 
 Stage 0 build record: `docs/DECISIONS.md` D-033 to D-037 and the "On-chain verification" sections
 of [`PROGRESS.md`](../PROGRESS.md).

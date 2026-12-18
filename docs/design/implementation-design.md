@@ -110,11 +110,11 @@ The program rejects any proof whose C\_old is not the account's current commitme
 | Setting | Choice | Why |
 | --- | --- | --- |
 | Library | Plonky3: AIR circuits with a FRI polynomial commitment | Configurable field, hash and FRI; audited; actively used |
-| Field | BabyBear (31-bit), with a degree-4 extension for challenges. Measure KoalaBear as the alternative | Products fit in 64-bit registers on Solana, so no 128-bit emulation is needed |
+| Field | BabyBear (31-bit), with a degree-5 extension for challenges (was degree 4; D-038). Measure KoalaBear as the alternative | Products fit in 64-bit registers on Solana, so no 128-bit emulation is needed |
 | Hash inside the circuit | Poseidon2 over the field | Standard arithmetic-friendly hash for small fields |
 | Hash for the verifier's Merkle checks and Fiat-Shamir | Keccak-256 through `sol_keccak256` | Priced the same as SHA-256 today: 85 CU, plus the larger of 10 CU or 1 CU per 2 bytes per input slice \[9\]. The planned Keccak-p1600 syscall (SIMD-0579) should lower it further \[4\]. Switching to SHA-256 is a configuration change |
 | FRI settings | Blowup 16–32; proof-of-work grinding of 20+ bits; batched Merkle openings | Fewer queries, which means a smaller proof and fewer hashes |
-| Security target | 128-bit; record conjectured and proven levels separately | Stated up front so auditors can check it |
+| Security target | 128-bit conjectured, checked with Plonky3's own calculator in CI (`circuits/tests/security.rs`); proven level recorded separately (75 bits at the deployed parameters; D-038) | Stated up front so auditors can check it |
 | Fiat-Shamir transcript | Plonky3's own challenger, never hand-written | Both ZK ElGamal bugs were omissions from the Fiat-Shamir transcript \[5\] |
 | On-chain verifier | A port of the Plonky3 verifier to a Solana program; split across 2 transactions if it exceeds 1.4M CU | Keeps verification within today's compute limits |
 

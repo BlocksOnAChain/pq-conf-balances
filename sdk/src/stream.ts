@@ -18,41 +18,20 @@
  */
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 import { u32 } from "./bytes.js";
+import { COSTS, LIMITS, NUM_QUERIES, QPF, SESSION, STEP_BUDGET, UNIT } from "./verifier-params.js";
 
 export const VERIFIER_IX = { Init: 0, WriteStep: 1, Close: 2, Consume: 3 } as const;
-/** Verify-session layout (bench/verifier-cu/streaming/src/state.rs). */
-export const SESSION = {
-  MAGIC: "PQCBVS01",
-  O_STATUS: 8,
-  O_KIND: 9,
-  O_REJECT_UNIT: 13,
-  O_REJECT_CODE: 96,
-  DATA_OFF: 13_024,
-  OPEN: 1,
-  VERIFIED: 2,
-  REJECTED: 3,
-} as const;
+// Session layout, unit ids, static CU bounds and the query count come from the verifier's Rust
+// source through a generated file (one source of truth, D-040).
+export { COSTS, LIMITS, NUM_QUERIES, QPF, SESSION, STEP_BUDGET, UNIT };
+export type { Costs } from "./verifier-params.js";
 /** Verifier instruction errors (custom program error N), streaming/src/processor.rs SvError. */
 export const VERIFIER_ERRORS = ["", "BadInstruction", "BadAccount", "Unauthorized", "NotOpen", "ChunkAlreadyWritten", "BadChunk", "NotVerified", "StatementMismatch", "AlreadyInitialized"] as const;
 
 export const SHORT_LAST = 0xffff;
-/** Queries per fold unit (the value the measurements used, testkit.rs QPF). */
-export const QPF = 6;
-/** FRI queries of DEFAULT_PARAMS: ceil((128 - 20) / 5) (circuits/src/params.rs). */
-export const NUM_QUERIES = 22;
-/** WriteStep budget for chunk transactions (testkit.rs BUDGET; the transaction limit is 1.4M). */
-export const STEP_BUDGET = 1_380_000;
 export const MAX_UNITS = 255;
 
-const U_T = 0, U_C = 1, U_M0 = 2, U_F0 = 6, U_P0 = 14, U_H = 22, U_R0 = 23;
-
-interface Costs { t: number; c: number; r: number[]; m: number[]; fBase: number; fQ: number; p: number[]; h: number }
-/** processor.rs COSTS, indexed by kind (0 transfer, 1 apply, 2 withdraw). */
-export const COSTS: Costs[] = [
-  { t: 1_090_000, c: 860_000, r: [215_000, 660_000, 710_000, 710_000], m: [375_000, 495_000, 850_000, 850_000], fBase: 186_000, fQ: 40_000, p: [385_000, 325_000, 245_000, 385_000, 385_000, 385_000, 385_000, 385_000], h: 75_000 },
-  { t: 1_340_000, c: 1_030_000, r: [220_000, 665_000, 715_000, 715_000], m: [405_000, 520_000, 875_000, 875_000], fBase: 204_000, fQ: 49_000, p: [410_000, 350_000, 275_000, 410_000, 410_000, 410_000, 410_000, 410_000], h: 76_000 },
-  { t: 1_150_000, c: 750_000, r: [205_000, 525_000, 700_000, 700_000], m: [350_000, 430_000, 825_000, 825_000], fBase: 175_000, fQ: 36_000, p: [360_000, 300_000, 360_000, 360_000, 360_000, 360_000, 360_000, 360_000], h: 70_000 },
-];
+const { T: U_T, C: U_C, M0: U_M0, F0: U_F0, P0: U_P0, H: U_H, R0: U_R0, Z: U_Z } = UNIT;
 
 /** Chunk grid: optional chunk 0 carried by Init (`first` bytes), then chunks of `cs` bytes with one short chunk at index `short`. */
 export class Grid {
@@ -109,7 +88,7 @@ class SimState {
   }
   allChunks() { for (let c = 0; c < this.grid.nChunks(); c++) if (!this.chunks.has(c)) return false; return true; }
   required(): number[] {
-    const v = [U_T];
+    const v: number[] = [U_T, U_Z];
     for (let b = 0; b < this.s.nb; b++) v.push(U_R0 + b);
     for (let b = 0; b < this.s.nb; b++) v.push(U_M0 + b);
     v.push(U_C);
@@ -121,7 +100,8 @@ class SimState {
   ready(u: number): boolean {
     const s = this.s, nb = s.nb, d = this.done;
     if (u === U_T) return this.landed(head(s)) && this.landed(tailS(s));
-    if (u === U_C) return d.has(U_T);
+    if (u === U_Z) return d.has(U_T);
+    if (u === U_C) return d.has(U_T) && d.has(U_Z);
     if (u === U_H) return this.allChunks();
     if (u >= U_R0 && u < U_R0 + nb) return d.has(U_T) && this.landed(rowsS(s, u - U_R0));
     if (u >= U_M0 && u < U_M0 + nb) return d.has(U_R0 + (u - U_M0)) && this.landed(iprfS(s, u - U_M0));
@@ -140,16 +120,17 @@ class SimState {
   cost(u: number): number {
     const k = COSTS[Math.min(this.kind, 2)]!;
     if (u === U_T) return k.t;
+    if (u === U_Z) return k.z;
     if (u === U_C) return k.c;
     if (u === U_H) return k.h;
-    if (u >= U_R0 && u < U_R0 + 4) return k.r[u - U_R0]!;
-    if (u >= U_M0 && u < U_M0 + 4) return k.m[u - U_M0]!;
-    if (u >= U_F0 && u < U_F0 + 8) {
+    if (u >= U_R0 && u < U_R0 + LIMITS.MAX_NB) return k.r[u - U_R0]!;
+    if (u >= U_M0 && u < U_M0 + LIMITS.MAX_NB) return k.m[u - U_M0]!;
+    if (u >= U_F0 && u < U_F0 + LIMITS.MAX_NF) {
       const f = u - U_F0;
       const nqk = Math.max(0, Math.min(NUM_QUERIES, (f + 1) * this.qpf) - f * this.qpf);
       return k.fBase + k.fQ * nqk;
     }
-    if (u >= U_P0 && u < U_P0 + 8) return k.p[u - U_P0]!;
+    if (u >= U_P0 && u < U_P0 + LIMITS.MAX_NR) return k.p[u - U_P0]!;
     return Infinity;
   }
   /** processor.rs `schedule` with a `run` that always succeeds. */

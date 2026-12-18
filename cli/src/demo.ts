@@ -123,10 +123,12 @@ async function withSetup<T>(opts: Parameters<typeof setup>[0], body: (s: Setup) 
 
 export async function e2e(): Promise<boolean> {
   log(`pqcb demo e2e — ${PQCB_BADGE}`);
-  log(`${VERIFICATION_LABEL} · ${AUTHORITY_LABEL} · ${rpcLabel()} · ${txVersion() === 1 ? "v1 (4,096-byte)" : "legacy (1,232-byte)"} transactions`);
-  log();
   const t0 = Date.now();
-  return withSetup({ label: "e2e" }, (s) => e2eBody(s, t0));
+  return withSetup({ label: "e2e" }, async (s) => {
+    log(`${VERIFICATION_LABEL} · ${AUTHORITY_LABEL} · ${rpcLabel()} · ${txVersion() === 1 ? "v1" : "legacy"} (${(await s.client.maxTxBytes()).toLocaleString("en-US")}-byte) transactions`);
+    log();
+    return e2eBody(s, t0);
+  });
 }
 
 async function e2eBody(s: Setup, t0: number): Promise<boolean> {
@@ -192,6 +194,8 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
     const res = JSON.parse(readFileSync(resultsPath, "utf8")) as Record<string, unknown>;
     const cl = currentCluster();
     const v1 = txVersion() === 1;
+    // The size the SDK used: detected from the cluster's feature gates (D-040).
+    const maxTx = (await s.client.maxTxBytes()).toLocaleString("en-US");
     const stepRows = rows.map((r) => ({
       step: r.step,
       tx_count: r.txCount,
@@ -206,7 +210,7 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
     const perIns = (prev: Record<string, Record<string, unknown>>) => {
       const ins = { ...prev };
       const put = (k: string, r: Row, extraTx = 0, extraBytes = 0) => {
-        ins[k] = { ...(ins[k] ?? {}), tx_count: r.txCount - extraTx, total_tx_bytes: (r.txBytes ?? 0) - extraBytes, verify_cu: r.verify?.maxComputeUnits ?? r.computeUnits, verify_cu_note: "max CU of one transaction of the on-chain streaming verifier (D-035)", folded: r.verify?.folded ?? null, cluster: cl, tx_format: v1 ? "v1 (4,096 B)" : "legacy (1,232 B)" };
+        ins[k] = { ...(ins[k] ?? {}), tx_count: r.txCount - extraTx, total_tx_bytes: (r.txBytes ?? 0) - extraBytes, verify_cu: r.verify?.maxComputeUnits ?? r.computeUnits, verify_cu_note: "max CU of one transaction of the on-chain streaming verifier (D-035)", folded: r.verify?.folded ?? null, cluster: cl, tx_format: `${v1 ? "v1" : "legacy"} (${maxTx} B)` };
       };
       put("apply", rows.find((r) => r.step === "apply (note)")!);
       put("withdraw", rows.find((r) => r.step === "withdraw")!);
@@ -220,7 +224,7 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
       const sfx = v1 ? "_v1" : "";
       res[`e2e_localnet${sfx}`] = {
         generated_at: new Date().toISOString(),
-        source: `pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave ${agave}), ${v1 ? "v1 4,096-byte" : "legacy 1,232-byte"} txs, WASM prover in Node`,
+        source: `pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave ${agave}), ${v1 ? "v1" : "legacy"} ${maxTx}-byte txs, WASM prover in Node`,
         verification: VERIFICATION_LABEL,
         steps: stepRows,
         transfer_channel_open_tx_count: tr.channelTxCount,
@@ -234,7 +238,7 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
         generated_at: new Date().toISOString(),
         cluster: "devnet",
         program_id: s.client.programId,
-        source: `pqcb demo e2e (cli/src/demo.ts) on Solana devnet, ${v1 ? "v1 4,096-byte" : "legacy 1,232-byte"} txs, WASM prover in Node`,
+        source: `pqcb demo e2e (cli/src/demo.ts) on Solana devnet, ${v1 ? "v1" : "legacy"} ${maxTx}-byte txs, WASM prover in Node`,
         verification: VERIFICATION_LABEL,
         steps: stepRows,
         transfer_channel_open_tx_count: tr.channelTxCount,

@@ -40,6 +40,7 @@ public plan, docs and code at the cited commits. Helius has not published a PQ d
 | Report | Question it answers | Status |
 |---|---|---|
 | [`tx-reduction.md`](tx-reduction.md) | What sets the number of transactions per operation, and which levers reduce it at 4 KB and 8 KB transaction sizes? | Current. Its revision section (R1–R5) overrides its first version. Its stage names differ from the roadmap's (explained at its top) |
+| [`tx-size-12kb.md`](tx-size-12kb.md) | What would 12 KB transactions (against today's 4 KB) change for transaction count, compute, proven-128 security and aggregation, and what would we need to build? | Current. A what-if: no Solana proposal goes above 8 KB. Written for readers without project context |
 | [`pq-verification-options.md`](pq-verification-options.md) | How can every proof be verified on-chain within Solana's per-transaction limits? | Historical. It chose the streaming verifier, which Stage 0 shipped (D-034, D-035, D-037) |
 
 ## Alternatives and competitors

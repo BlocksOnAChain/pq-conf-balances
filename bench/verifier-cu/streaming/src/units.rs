@@ -510,9 +510,10 @@ pub fn unit_t<A: VAir>(
     let checked: Result<_, Reject> = transcript.delegate(|challenger| {
         let OpeningClaims { periodic_values: hidden_periodic, mut claims } = prepared.map_err(|_| Reject(code::OPENING_CLAIMS))?;
         debug_assert!(hidden_periodic.is_empty());
-        let periodic_values = periodic_at(init_trace_domain, &air.periodic_columns(), zeta)?;
+        // D-038: the periodic values at zeta moved to unit Z (they read only zeta and
+        // the AIR, never the challenger), so T fits 1.4M CU with the degree-5 field.
         let fri = pcs_prefix(cfg, &mut claims, head, tail, challenger, preprocessed_index, nr_table)?;
-        Ok((periodic_values, claims, fri))
+        Ok((Vec::new(), claims, fri))
     });
     transcript.finish();
     let (periodic_values, claims, fri) = checked?;
@@ -575,6 +576,19 @@ pub fn unit_t<A: VAir>(
         heights_desc: heights,
         alpha_pow_len,
     })
+}
+
+/// Unit Z (D-038): the AIR's periodic columns at zeta, `periodic_at` over the initial
+/// trace domain, exactly as T computed them before the split (same function, same inputs:
+/// `t.zeta` and `t.degree_bits` that T wrote). Writes them into `t.periodic_values` for C.
+pub fn unit_z<A: VAir>(cfg: &Cfg, air: &A, t: &mut TOut) -> Result<(), Reject> {
+    let config = &cfg.config;
+    let pcs = config.pcs();
+    let degree = 1usize << t.degree_bits;
+    let init_trace_domain =
+        <PcsT as Pcs<Challenge, Challenger>>::natural_domain_for_degree(pcs, degree >> config.is_zk());
+    t.periodic_values = periodic_at(init_trace_domain, &air.periodic_columns(), t.zeta)?;
+    Ok(())
 }
 
 /// Unit C: the end of `verify_inner` (recompose the quotient at zeta, check the constraints).

@@ -76,10 +76,28 @@ try {
   };
   const refs = new Set();
   const collectRefs = async () => (await page.$$eval("[data-testid=refs] a", (a) => a.map((x) => x.getAttribute("href")))).forEach((h) => refs.add(h));
+  // A step change smooth-scrolls the step card to the top (D-030). Puppeteer clicks at an
+  // element's coordinates, so a click during that scroll can land beside its target; wait until
+  // the page has not scrolled for 10 animation frames.
+  const settle = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          let last = window.scrollY, still = 0, frames = 0;
+          const tick = () => {
+            still = window.scrollY === last ? still + 1 : 0;
+            last = window.scrollY;
+            if (still >= 10 || ++frames > 600) resolve();
+            else requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }),
+    );
   const cont = async (expectHeading) => {
     await page.waitForSelector("[data-testid=continue]:not([disabled])", { timeout: 10_000 });
     await page.click("[data-testid=continue]");
     await page.waitForFunction((h) => document.querySelector("main h1")?.textContent === h, { timeout: 10_000 }, expectHeading);
+    await settle();
     check(`${expectHeading}: focus moves to the step title`, await page.evaluate(() => document.activeElement?.id === "step-title"));
     await collectRefs();
   };
@@ -203,9 +221,18 @@ try {
     const t0 = Date.now();
     await page.click(`[data-testid=attack-${a}]`);
     await page.waitForSelector("[data-testid=busy]", { timeout: 10_000 });
-    const others = await Promise.all(ATTACKS.filter((x) => x !== a).map((x) => disabled(`[data-testid=attack-${x}]`)));
-    check(`attack ${label}: other attacks disabled while it runs`, others.every((d) => d === true), JSON.stringify(others));
-    check(`attack ${label}: navigation disabled while it runs`, (await disabled("[data-testid=continue]")) === true && (await disabled("[data-testid=scene-6]")) === true);
+    // Read the busy marker and the lock state in one evaluate: an attack that fails at setup (the
+    // queue-limit replay) can finish between separate reads, which made this check flaky (D-040).
+    const lock = await page.evaluate((ids) => {
+      const dis = (sel) => document.querySelector(sel)?.disabled ?? null;
+      return { busy: !!document.querySelector("[data-testid=busy]"), others: ids.map((x) => dis(`[data-testid=attack-${x}]`)), nav: dis("[data-testid=continue]") === true && dis("[data-testid=scene-6]") === true };
+    }, ATTACKS.filter((x) => x !== a));
+    if (lock.busy) {
+      check(`attack ${label}: other attacks disabled while it runs`, lock.others.every((d) => d === true), JSON.stringify(lock.others));
+      check(`attack ${label}: navigation disabled while it runs`, lock.nav);
+    } else {
+      console.log(`NOTE attack ${label}: finished before the lock could be sampled (no lock check)`);
+    }
     await page.waitForFunction(() => !document.querySelector("[data-testid=busy]"), { timeout: 300_000, polling: 250 });
     const err = await page.$eval("[data-testid=error]", (e) => e.textContent).catch(() => null);
     return { err, secs: ((Date.now() - t0) / 1000).toFixed(1) };
@@ -280,7 +307,12 @@ try {
   check("note 9: after completion Apply shows its outcome and cannot be clicked", (await exists("[data-testid=outcome-apply-bob]")) && !(await exists("[data-testid=apply-bob]")));
   await shot("6-revisited-complete");
   await page.click("[data-testid=scene-3]");
-  check("revisit step 3 after completion: all three outcomes shown", (await exists("[data-testid=outcome-configure]")) && (await exists("[data-testid=outcome-deposit]")) && (await exists("[data-testid=outcome-apply-alice]")));
+  // Wait for the step to render instead of reading right after the click (it raced once on devnet, D-040).
+  const step3Outcomes = await page
+    .waitForFunction(() => ["configure", "deposit", "apply-alice"].every((x) => document.querySelector(`[data-testid=outcome-${x}]`)), { timeout: 10_000, polling: 100 })
+    .then(() => true)
+    .catch(() => false);
+  check("revisit step 3 after completion: all three outcomes shown", step3Outcomes);
   await page.click("[data-testid=scene-2]");
   check("revisit step 2: opens in the state last viewed", (await amt()) === "250,000");
 

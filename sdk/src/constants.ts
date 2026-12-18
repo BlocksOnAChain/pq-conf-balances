@@ -73,10 +73,5 @@ export const FLAG = { frozen: 1, approved: 2, creditsDisabled: 4 } as const;
 export const BUF_HDR = 49;
 export const MAX_PENDING = 8;
 export const VIEW_PK_LEN = 1216;
-/** Bytes of buffer data per WriteProofChunk in a 1,232-byte legacy transaction (D-012). */
-export const LEGACY_CHUNK_BYTES = 1000;
-/**
- * Bytes of buffer data per WriteProofChunk in a 4,096-byte v1 transaction (D-021): the largest
- * chunk whose serialized v1 transaction still fits 4,096 bytes (checked by sdk/test).
- */
-export const V1_CHUNK_BYTES = 3_800;
+// Chunk sizes are no longer constants: Sender.room measures the most that fits the cluster's
+// transaction size from a real serialization (D-040; was 1,000 legacy / 3,800 v1, D-012, D-021).

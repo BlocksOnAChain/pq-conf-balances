@@ -1,0 +1,7 @@
+   Compiling pqcb-circuits v0.1.0 (<repo>/circuits)
+    Finished `bench` profile [optimized] target(s) in 4.35s
+     Running benches/sweep.rs (target/release/build/pqcb-circuits/70ff665e298fe996/out/sweep-70ff665e298fe996)
+{"blowup":128,"circuit":"transfer","config":"keccak256-b128-g20-a8-c0-f5-p8.8.8","conjectured_bits_ethstark":132,"fri_arity":8,"grinding_bits":20,"hash":"keccak256","num_queries":16,"proof_bytes":60924,"proof_bytes_min":58844,"prove_ms_native":382.8,"reps":5,"trace_rows":512,"trace_width":79,"verify_ms_native":1.33}
+{"blowup":128,"circuit":"apply","config":"keccak256-b128-g20-a8-c0-f5-p8.8.8","conjectured_bits_ethstark":132,"fri_arity":8,"grinding_bits":20,"hash":"keccak256","num_queries":16,"proof_bytes":64252,"proof_bytes_min":62812,"prove_ms_native":740.4,"reps":5,"trace_rows":1024,"trace_width":79,"verify_ms_native":2.22}
+{"blowup":128,"circuit":"withdraw","config":"keccak256-b128-g20-a8-c0-f5-p8.8.8","conjectured_bits_ethstark":132,"fri_arity":8,"grinding_bits":20,"hash":"keccak256","num_queries":16,"proof_bytes":55740,"proof_bytes_min":53819,"prove_ms_native":179.3,"reps":5,"trace_rows":256,"trace_width":55,"verify_ms_native":0.98}
+wrote <repo>/circuits/../bench/results.json

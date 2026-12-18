@@ -15,11 +15,42 @@ use p3_merkle_tree::MerkleTreeHidingMmcs;
 use p3_symmetric::{CompressionFunctionFromHasher, CryptographicHasher};
 use p3_uni_stark::StarkConfig;
 use pqcb_circuits::params::ProofParams;
-use rand::rngs::StdRng;
 use rand::SeedableRng;
 
+/// The RNG type parameter of the hiding MMCS and PCS, for the verifier (D-039).
+///
+/// In p3-merkle-tree 0.8.0 and p3-fri 0.8.0 the RNG is read only on the prover side: salts in
+/// `MerkleTreeHidingMmcs::commit`, random codewords and masks in `HidingFriPcs::commit`,
+/// `commit_quotient` and `get_opt_randomization_poly_commitment`. `verify_batch` and `verify`
+/// never touch it, but `Clone` reseeds it (`R::from_rng`), which with ChaCha12 cost about
+/// 25k CU per verification unit on SBF. This type returns zeros and exists only to satisfy the
+/// type bounds. It must never be used to prove.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct VerifierNoRng;
+impl rand::TryRng for VerifierNoRng {
+    type Error = core::convert::Infallible;
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+        Ok(0)
+    }
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        Ok(0)
+    }
+    fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
+        dst.fill(0);
+        Ok(())
+    }
+}
+impl rand::TryCryptoRng for VerifierNoRng {}
+impl SeedableRng for VerifierNoRng {
+    type Seed = [u8; 32];
+    fn from_seed(_seed: Self::Seed) -> Self {
+        VerifierNoRng
+    }
+}
+
 pub type Val = BabyBear;
-pub type Challenge = BinomialExtensionField<Val, 4>;
+pub type Challenge = BinomialExtensionField<Val, 5>;
+const _: () = assert!(core::mem::size_of::<Challenge>() == core::mem::size_of::<pqcb_circuits::config::Challenge>());
 pub type Dft = Radix2DitParallel<Val>;
 
 /// Keccak-256 byte hasher (syscall on SBF).
@@ -104,14 +135,14 @@ pub type ValMmcs = MerkleTreeHidingMmcs<
     u8,
     FieldHash,
     Compress,
-    StdRng,
+    VerifierNoRng,
     2,
     32,
     { pqcb_circuits::config::SALT_ELEMS },
 >;
 pub type ChallengeMmcs = ExtensionMmcs<Val, Challenge, ValMmcs>;
 pub type Challenger = SerializingChallenger32<Val, HashChallenger<u8, ByteHash, 32>>;
-pub type Pcs = HidingFriPcs<Val, Dft, ValMmcs, ChallengeMmcs, StdRng>;
+pub type Pcs = HidingFriPcs<Val, Dft, ValMmcs, ChallengeMmcs, VerifierNoRng>;
 pub type Config = StarkConfig<Pcs, Challenge, Challenger>;
 pub type Com = <ValMmcs as p3_commit::Mmcs<Val>>::Commitment;
 pub type Domain = p3_field::coset::TwoAdicMultiplicativeCoset<Val>;
@@ -125,23 +156,20 @@ pub struct Cfg {
     pub num_random_codewords: usize,
 }
 
-/// Same construction as `pqcb_circuits::config::keccak::make` (verifier side, seed unused).
+/// Same construction as `pqcb_circuits::config::keccak::make` (verifier side; no RNG, D-039).
 pub fn make(p: &ProofParams, domain: &[u8]) -> Cfg {
-    let seed = [0u8; 32];
     let byte_hash = SolKeccak256;
     let field_hash = FieldHash::new(byte_hash);
     let compress = Compress::new(byte_hash);
-    let mut s2 = seed;
-    s2[0] ^= 0x5a;
-    let val_mmcs = ValMmcs::new(field_hash, compress, p.cap_height, StdRng::from_seed(seed));
+    let val_mmcs = ValMmcs::new(field_hash, compress, p.cap_height, VerifierNoRng);
     let challenge_mmcs = ChallengeMmcs::new(val_mmcs.clone());
     let fri_params = FriParameters {
         log_blowup: p.log_blowup,
         log_final_poly_len: p.log_final_poly_len,
         max_log_arity: p.max_log_arity,
         num_queries: p.num_queries(),
-        batch_proof_of_work_bits: 0,
-        commit_proof_of_work_bits: 0,
+        batch_proof_of_work_bits: p.batch_pow_bits,
+        commit_proof_of_work_bits: p.commit_pow_bits,
         query_proof_of_work_bits: p.grinding_bits,
         mmcs: challenge_mmcs.clone(),
     };
@@ -150,8 +178,8 @@ pub fn make(p: &ProofParams, domain: &[u8]) -> Cfg {
         log_final_poly_len: p.log_final_poly_len,
         max_log_arity: p.max_log_arity,
         num_queries: p.num_queries(),
-        batch_proof_of_work_bits: 0,
-        commit_proof_of_work_bits: 0,
+        batch_proof_of_work_bits: p.batch_pow_bits,
+        commit_proof_of_work_bits: p.commit_pow_bits,
         query_proof_of_work_bits: p.grinding_bits,
         mmcs: challenge_mmcs,
     };
@@ -160,11 +188,11 @@ pub fn make(p: &ProofParams, domain: &[u8]) -> Cfg {
         val_mmcs.clone(),
         fri_params,
         pqcb_circuits::config::NUM_RANDOM_CODEWORDS,
-        StdRng::from_seed(s2),
+        VerifierNoRng,
     );
     let challenger = Challenger::from_hasher(domain.to_vec(), byte_hash);
     Cfg {
-        config: Config::new(pcs, challenger),
+        config: Config::new(pcs, challenger).with_ood_proof_of_work_bits(p.ood_pow_bits),
         val_mmcs,
         fri: fri_copy,
         num_random_codewords: pqcb_circuits::config::NUM_RANDOM_CODEWORDS,

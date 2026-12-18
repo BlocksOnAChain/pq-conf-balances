@@ -1,5 +1,6 @@
-//! Plonky3 STARK configurations: BabyBear, degree-4 extension, zero-knowledge (hiding) FRI,
-//! Keccak-256 or SHA-256 for Merkle trees and the Fiat-Shamir transcript.
+//! Plonky3 STARK configurations: BabyBear, degree-5 extension (D-038; was degree 4),
+//! zero-knowledge (hiding) FRI, Keccak-256 or SHA-256 for Merkle trees and the Fiat-Shamir
+//! transcript.
 
 use p3_baby_bear::BabyBear;
 use p3_challenger::{HashChallenger, SerializingChallenger32};
@@ -18,12 +19,15 @@ use rand::SeedableRng;
 use crate::params::ProofParams;
 
 pub type Val = BabyBear;
-pub type Challenge = BinomialExtensionField<Val, 4>;
+/// Degree-5 binomial extension of BabyBear (~154-bit challenge field). Degree 4 (~124 bits)
+/// capped Plonky3's calculated soundness near 100 bits (batch combination, DEEP-ALI terms).
+pub type Challenge = BinomialExtensionField<Val, 5>;
 pub type Dft = Radix2DitParallel<Val>;
 /// Field elements of Merkle-leaf salt (zero-knowledge hiding).
 pub const SALT_ELEMS: usize = 4;
-/// Random codewords added by the hiding PCS.
-pub const NUM_RANDOM_CODEWORDS: usize = 4;
+/// Random codewords added by the hiding PCS. p3-fri 0.8.0 `HidingFriPcs` requires at least the
+/// extension degree (hiding_pcs.rs:158, 325).
+pub const NUM_RANDOM_CODEWORDS: usize = 5;
 
 macro_rules! hash_config {
     ($name:ident, $mod:ident, $H:ty, $mk:expr) => {
@@ -53,14 +57,14 @@ macro_rules! hash_config {
                     log_final_poly_len: p.log_final_poly_len,
                     max_log_arity: p.max_log_arity,
                     num_queries: p.num_queries(),
-                    batch_proof_of_work_bits: 0,
-                    commit_proof_of_work_bits: 0,
+                    batch_proof_of_work_bits: p.batch_pow_bits,
+                    commit_proof_of_work_bits: p.commit_pow_bits,
                     query_proof_of_work_bits: p.grinding_bits,
                     mmcs: challenge_mmcs,
                 };
                 let pcs = Pcs::new(Dft::default(), val_mmcs, fri_params, NUM_RANDOM_CODEWORDS, StdRng::from_seed(s2));
                 let challenger = Challenger::from_hasher(domain.to_vec(), byte_hash);
-                Config::new(pcs, challenger)
+                Config::new(pcs, challenger).with_ood_proof_of_work_bits(p.ood_pow_bits)
             }
         }
         pub use $mod::Config as $name;
@@ -78,6 +82,11 @@ pub fn os_seed() -> [u8; 32] {
 }
 
 /// Fiat-Shamir domain separator per circuit kind (the challenger's initial state).
+///
+/// The version is the proof format: `v2` since D-038 (degree-5 field, blowup 128, site grinding,
+/// final polynomial 32). `v1` proofs (degree-4 field) do not verify under these parameters
+/// anyway; the bump makes the break explicit in the transcript. Not related to the HKDF salt
+/// "pqcb/v1" in `crypto/`, which stays.
 pub fn domain(kind: crate::Kind) -> Vec<u8> {
-    format!("pqcb/v1/{}", kind.name()).into_bytes()
+    format!("pqcb/v2/{}", kind.name()).into_bytes()
 }

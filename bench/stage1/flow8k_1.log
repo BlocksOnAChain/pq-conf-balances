@@ -1,0 +1,86 @@
+proof 0 max grid Grid { first: 7313, cs: 7962, len: 64252, short: 65535 }; planned cranks: uniform 0, max 1
+proof 0 planned-max-grid txs 10 (cranks 1) verified true all_ok true max_cu 1198481 max_heap 230032 max_tx_bytes 8192 total_cu 7300555
+proof 0 planned          txs 18 (cranks 0) verified true all_ok true max_cu 1168074 max_heap 230032 max_tx_bytes 4030 total_cu 7366438
+proof 0 in-order         txs 24 (cranks 6) verified true all_ok true max_cu 1183942 max_heap 231424 max_tx_bytes 4030 total_cu 7404440
+proof 0 head-tail-first  txs 19 (cranks 1) verified true all_ok true max_cu 1198651 max_heap 230032 max_tx_bytes 4030 total_cu 7369564
+proof 0 reverse          txs 24 (cranks 6) verified true all_ok true max_cu 1183942 max_heap 231424 max_tx_bytes 4030 total_cu 7400126
+proof 0 random0          txs 20 (cranks 2) verified true all_ok true max_cu 1184922 max_heap 230032 max_tx_bytes 4030 total_cu 7383160
+proof 0 random1          txs 20 (cranks 2) verified true all_ok true max_cu 1271163 max_heap 230032 max_tx_bytes 4030 total_cu 7387809
+proof 0 random2          txs 20 (cranks 2) verified true all_ok true max_cu 1275643 max_heap 231424 max_tx_bytes 4030 total_cu 7361870
+proof 0 random3          txs 24 (cranks 6) verified true all_ok true max_cu 1183942 max_heap 231424 max_tx_bytes 4030 total_cu 7400222
+proof 0 random4          txs 22 (cranks 4) verified true all_ok true max_cu 1184493 max_heap 231424 max_tx_bytes 4030 total_cu 7384688
+proof 0 random5          txs 24 (cranks 6) verified true all_ok true max_cu 1183942 max_heap 231424 max_tx_bytes 4030 total_cu 7401598
+proof 0 random6          txs 23 (cranks 5) verified true all_ok true max_cu 1220964 max_heap 231424 max_tx_bytes 4030 total_cu 7392140
+proof 0 random7          txs 20 (cranks 2) verified true all_ok true max_cu 1184429 max_heap 231424 max_tx_bytes 4030 total_cu 7365569
+proof 0 random8          txs 21 (cranks 3) verified true all_ok true max_cu 1154117 max_heap 231424 max_tx_bytes 4030 total_cu 7381501
+proof 0 random9          txs 20 (cranks 2) verified true all_ok true max_cu 1275643 max_heap 231424 max_tx_bytes 4030 total_cu 7367056
+proof 1 max grid Grid { first: 7313, cs: 7962, len: 63292, short: 65535 }; planned cranks: uniform 0, max 2
+proof 1 planned-max-grid txs 11 (cranks 2) verified true all_ok true max_cu 1152163 max_heap 230032 max_tx_bytes 8192 total_cu 7285260
+proof 1 planned          txs 18 (cranks 0) verified true all_ok true max_cu 1168270 max_heap 230032 max_tx_bytes 4030 total_cu 7331810
+proof 1 in-order         txs 24 (cranks 6) verified true all_ok true max_cu 1182937 max_heap 231424 max_tx_bytes 4030 total_cu 7376035
+proof 1 head-tail-first  txs 19 (cranks 1) verified true all_ok true max_cu 1198297 max_heap 230032 max_tx_bytes 4030 total_cu 7341372
+proof 1 reverse          txs 24 (cranks 6) verified true all_ok true max_cu 1182937 max_heap 231424 max_tx_bytes 4030 total_cu 7371721
+proof 1 random0          txs 18 (cranks 0) verified true all_ok true max_cu 1275497 max_heap 230032 max_tx_bytes 4030 total_cu 7338759
+proof 1 random1          txs 24 (cranks 6) verified true all_ok true max_cu 1182937 max_heap 231424 max_tx_bytes 4030 total_cu 7372033
+proof 1 random2          txs 20 (cranks 2) verified true all_ok true max_cu 1153041 max_heap 230032 max_tx_bytes 4030 total_cu 7359398
+proof 1 random3          txs 22 (cranks 4) verified true all_ok true max_cu 1183526 max_heap 231424 max_tx_bytes 4030 total_cu 7356295
+proof 1 random4          txs 23 (cranks 5) verified true all_ok true max_cu 1219465 max_heap 231424 max_tx_bytes 4030 total_cu 7363631
+proof 1 random5          txs 21 (cranks 3) verified true all_ok true max_cu 1183502 max_heap 231424 max_tx_bytes 4030 total_cu 7348310
+proof 1 random6          txs 21 (cranks 3) verified true all_ok true max_cu 1153515 max_heap 231424 max_tx_bytes 4030 total_cu 7350712
+proof 1 random7          txs 23 (cranks 5) verified true all_ok true max_cu 1219465 max_heap 231424 max_tx_bytes 4030 total_cu 7363645
+proof 1 random8          txs 23 (cranks 5) verified true all_ok true max_cu 1219465 max_heap 231424 max_tx_bytes 4030 total_cu 7364116
+proof 1 random9          txs 23 (cranks 5) verified true all_ok true max_cu 1219465 max_heap 231424 max_tx_bytes 4030 total_cu 7363885
+proof 2 max grid Grid { first: 7313, cs: 7962, len: 63612, short: 65535 }; planned cranks: uniform 0, max 2
+proof 2 planned-max-grid txs 11 (cranks 2) verified true all_ok true max_cu 1152308 max_heap 230032 max_tx_bytes 8192 total_cu 7298264
+proof 2 planned          txs 18 (cranks 0) verified true all_ok true max_cu 1168811 max_heap 230032 max_tx_bytes 4030 total_cu 7344487
+proof 2 in-order         txs 24 (cranks 6) verified true all_ok true max_cu 1183676 max_heap 231424 max_tx_bytes 4030 total_cu 7388730
+proof 2 head-tail-first  txs 19 (cranks 1) verified true all_ok true max_cu 1198998 max_heap 230032 max_tx_bytes 4030 total_cu 7354049
+proof 2 reverse          txs 24 (cranks 6) verified true all_ok true max_cu 1183676 max_heap 231424 max_tx_bytes 4030 total_cu 7384416
+proof 2 random0          txs 20 (cranks 2) verified true all_ok true max_cu 1153694 max_heap 231424 max_tx_bytes 4030 total_cu 7359990
+proof 2 random1          txs 24 (cranks 6) verified true all_ok true max_cu 1183676 max_heap 231424 max_tx_bytes 4030 total_cu 7385316
+proof 2 random2          txs 23 (cranks 5) verified true all_ok true max_cu 1220364 max_heap 231424 max_tx_bytes 4030 total_cu 7376590
+proof 2 random3          txs 19 (cranks 1) verified true all_ok true max_cu 1229365 max_heap 230032 max_tx_bytes 4030 total_cu 7361323
+proof 2 random4          txs 21 (cranks 3) verified true all_ok true max_cu 1229405 max_heap 230032 max_tx_bytes 4030 total_cu 7377651
+proof 2 random5          txs 21 (cranks 3) verified true all_ok true max_cu 1184177 max_heap 231424 max_tx_bytes 4030 total_cu 7360861
+proof 2 random6          txs 24 (cranks 6) verified true all_ok true max_cu 1183676 max_heap 231424 max_tx_bytes 4030 total_cu 7385608
+proof 2 random7          txs 21 (cranks 3) verified true all_ok true max_cu 1276176 max_heap 230032 max_tx_bytes 4030 total_cu 7377662
+proof 2 random8          txs 23 (cranks 5) verified true all_ok true max_cu 1220364 max_heap 231424 max_tx_bytes 4030 total_cu 7376123
+proof 2 random9          txs 19 (cranks 1) verified true all_ok true max_cu 1184724 max_heap 230032 max_tx_bytes 4030 total_cu 7366189
+proof 3 max grid Grid { first: 7313, cs: 7962, len: 62972, short: 65535 }; planned cranks: uniform 0, max 2
+proof 3 planned-max-grid txs 10 (cranks 2) verified true all_ok true max_cu 1152022 max_heap 230032 max_tx_bytes 8192 total_cu 7275070
+proof 3 planned          txs 18 (cranks 0) verified true all_ok true max_cu 1168408 max_heap 230032 max_tx_bytes 4030 total_cu 7329756
+proof 3 in-order         txs 24 (cranks 6) verified true all_ok true max_cu 1184580 max_heap 231424 max_tx_bytes 4030 total_cu 7373981
+proof 3 head-tail-first  txs 19 (cranks 1) verified true all_ok true max_cu 1198275 max_heap 230032 max_tx_bytes 4030 total_cu 7339318
+proof 3 reverse          txs 24 (cranks 6) verified true all_ok true max_cu 1184580 max_heap 231424 max_tx_bytes 4030 total_cu 7369667
+proof 3 random0          txs 23 (cranks 5) verified true all_ok true max_cu 1220948 max_heap 231424 max_tx_bytes 4030 total_cu 7361494
+proof 3 random1          txs 22 (cranks 4) verified true all_ok true max_cu 1276098 max_heap 231424 max_tx_bytes 4030 total_cu 7356367
+proof 3 random2          txs 19 (cranks 1) verified true all_ok true max_cu 1154702 max_heap 230032 max_tx_bytes 4030 total_cu 7347948
+proof 3 random3          txs 22 (cranks 4) verified true all_ok true max_cu 1185081 max_heap 231424 max_tx_bytes 4030 total_cu 7355687
+proof 3 random4          txs 22 (cranks 4) verified true all_ok true max_cu 1185284 max_heap 231424 max_tx_bytes 4030 total_cu 7357510
+proof 3 random5          txs 23 (cranks 5) verified true all_ok true max_cu 1220948 max_heap 231424 max_tx_bytes 4030 total_cu 7361590
+proof 3 random6          txs 19 (cranks 1) verified true all_ok true max_cu 1198275 max_heap 230032 max_tx_bytes 4030 total_cu 7342269
+proof 3 random7          txs 20 (cranks 2) verified true all_ok true max_cu 1164458 max_heap 230032 max_tx_bytes 4030 total_cu 7352143
+proof 3 random8          txs 20 (cranks 2) verified true all_ok true max_cu 1154750 max_heap 230032 max_tx_bytes 4030 total_cu 7362937
+proof 3 random9          txs 20 (cranks 2) verified true all_ok true max_cu 1154750 max_heap 230032 max_tx_bytes 4030 total_cu 7361484
+proof 4 max grid Grid { first: 7313, cs: 7962, len: 62012, short: 65535 }; planned cranks: uniform 0, max 2
+proof 4 planned-max-grid txs 10 (cranks 2) verified true all_ok true max_cu 1152303 max_heap 230032 max_tx_bytes 8192 total_cu 7247352
+proof 4 planned          txs 18 (cranks 0) verified true all_ok true max_cu 1166654 max_heap 230032 max_tx_bytes 4030 total_cu 7305380
+proof 4 in-order         txs 24 (cranks 6) verified true all_ok true max_cu 1183785 max_heap 231424 max_tx_bytes 4030 total_cu 7346223
+proof 4 head-tail-first  txs 19 (cranks 1) verified true all_ok true max_cu 1197689 max_heap 230032 max_tx_bytes 4030 total_cu 7311133
+proof 4 reverse          txs 24 (cranks 6) verified true all_ok true max_cu 1183785 max_heap 231424 max_tx_bytes 4030 total_cu 7341909
+proof 4 random0          txs 20 (cranks 2) verified true all_ok true max_cu 1258323 max_heap 230032 max_tx_bytes 4030 total_cu 7330183
+proof 4 random1          txs 24 (cranks 6) verified true all_ok true max_cu 1183785 max_heap 231424 max_tx_bytes 4030 total_cu 7341909
+proof 4 random2          txs 22 (cranks 4) verified true all_ok true max_cu 1184374 max_heap 231424 max_tx_bytes 4030 total_cu 7326527
+proof 4 random3          txs 24 (cranks 6) verified true all_ok true max_cu 1183785 max_heap 231424 max_tx_bytes 4030 total_cu 7342149
+proof 4 random4          txs 20 (cranks 2) verified true all_ok true max_cu 1275883 max_heap 230032 max_tx_bytes 4030 total_cu 7329129
+proof 4 random5          txs 24 (cranks 6) verified true all_ok true max_cu 1183785 max_heap 231424 max_tx_bytes 4030 total_cu 7343963
+proof 4 random6          txs 20 (cranks 2) verified true all_ok true max_cu 1164352 max_heap 230032 max_tx_bytes 4030 total_cu 7330048
+proof 4 random7          txs 20 (cranks 2) verified true all_ok true max_cu 1184322 max_heap 231424 max_tx_bytes 4030 total_cu 7311127
+proof 4 random8          txs 20 (cranks 2) verified true all_ok true max_cu 1211606 max_heap 230032 max_tx_bytes 4030 total_cu 7326550
+proof 4 random9          txs 20 (cranks 2) verified true all_ok true max_cu 1154983 max_heap 230032 max_tx_bytes 4030 total_cu 7332722
+head-tail-first  txs min 19 max 19 (n=5)
+in-order         txs min 24 max 24 (n=5)
+planned          txs min 18 max 18 (n=5)
+planned-max-grid txs min 10 max 11 (n=5)
+random           txs min 18 max 24 (n=50)
+reverse          txs min 24 max 24 (n=5)

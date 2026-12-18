@@ -18,7 +18,7 @@ import {
   type MintConfig,
 } from "./accounts.js";
 import { addrBytes, concat, eq, fromB64, fromHex, toHex, u32, words } from "./bytes.js";
-import { ATA_PROGRAM, BUFFER_KIND, LEGACY_CHUNK_BYTES, MAX_PENDING, V1_CHUNK_BYTES, SYSTEM_PROGRAM, TOKEN_PROGRAM, type ProofKind } from "./constants.js";
+import { ATA_PROGRAM, BUFFER_KIND, MAX_PENDING, SYSTEM_PROGRAM, TOKEN_PROGRAM, type ProofKind } from "./constants.js";
 import { decodeAmountAndRand, type PqcbCore, type ProofOut } from "./core.js";
 import { parseEvents, type PqcbEvent } from "./events.js";
 import {
@@ -33,10 +33,12 @@ import {
   transferIx,
   withdrawIx,
   createAccountIx,
+  writeProofChunkIx,
   type SessionArgs,
 } from "./instructions.js";
 import { closeSessionIx, Grid, parseSections, plan, QPF, SESSION, sessionSpace, SHORT_LAST, STEP_BUDGET, triggers, verifierInitData, verifierInitIx, writeStepIx, type Plan, type Sections } from "./stream.js";
 import { PqcbTxError, Sender, type SolanaRpc, type SolanaRpcSubscriptions, type TxVersion } from "./tx.js";
+import { detectMaxTxBytes } from "./txsize.js";
 import { AccountHandle, loadAccount, memoryStore, saveAccount, type Store } from "./wallet.js";
 
 export type Stage = "prepare" | "prove" | "upload" | "verify" | "submit" | "done";
@@ -73,9 +75,14 @@ export interface PqcbClientConfig {
   verifierProgram: Address;
   prover?: Prover;
   store?: Store;
-  /** Transaction format: "legacy" (1,232 bytes, default) or 1 (v1, 4,096 bytes; devnet, D-021). */
+  /** Transaction format: "legacy" (1,232 bytes, default) or 1 (v1; devnet, D-021). */
   txVersion?: TxVersion;
-  /** Buffer bytes per chunk transaction. Default 1,000 for legacy (D-012), V1_CHUNK_BYTES for v1. */
+  /**
+   * Largest transaction the cluster accepts. Default: detected once from the cluster's feature
+   * gates (txsize.ts `detectMaxTxBytes`; v1 4,096 bytes today). Set it to skip the RPC read.
+   */
+  maxTxBytes?: number;
+  /** Buffer bytes per chunk-write transaction. Default: the most that fits `maxTxBytes`, measured from a real serialization (D-040). */
   chunkBytes?: number;
   concurrency?: number;
   /** The mint auditor's viewing public key (1,216 bytes); checked against MintConfig.auditorKeyHash. */
@@ -99,9 +106,14 @@ export interface WriteResult {
   verify?: { txCount: number; maxComputeUnits: number; folded: boolean; cranks: number; chunkBytes: number; programComputeUnits: number | null };
 }
 
-/** WriteStep budget of the transaction that also carries the pqcb instruction (the rest of the
- *  1.4M CU limit is left for it; a pqcb instruction measured 40-46k CU, D-015). */
-export const FINAL_STEP_BUDGET = 1_250_000;
+/**
+ * WriteStep budget of the transaction that also carries the pqcb instruction. The rest of the
+ * 1.4M CU limit (70,000 CU) is left for that instruction: since on-chain verification it measured
+ * 10.7k-13.6k CU on SBPF v3 and 20-23k CU on the legacy v0 localnet including the withdraw token
+ * transfer (D-035, bench/results.json `instructions*`). It was 1,250,000 when the instruction
+ * still verified an Ed25519 attestation (40-46k CU, D-015). D-040.
+ */
+export const FINAL_STEP_BUDGET = 1_330_000;
 
 export type Progress = (stage: Stage, pct: number, info?: { signature?: Signature; done?: number; total?: number }) => void;
 
@@ -112,9 +124,35 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
   const prover = cfg.prover ?? inThreadProver(core);
   const store = cfg.store ?? memoryStore();
   const txVersion: TxVersion = cfg.txVersion ?? "legacy";
-  const chunk = cfg.chunkBytes ?? (txVersion === 1 ? V1_CHUNK_BYTES : LEGACY_CHUNK_BYTES);
   const verifier = cfg.verifierProgram;
   const tx = new Sender(rpc, cfg.rpcSubscriptions, cfg.payer, programId, txVersion, verifier);
+
+  // The cluster's transaction size, once: given, or detected from its feature gates (D-040).
+  let sized: Promise<number> | null = null;
+  function txSize(): Promise<number> {
+    sized ??= (async () => {
+      if (cfg.maxTxBytes !== undefined) {
+        tx.setMaxTxBytes(cfg.maxTxBytes);
+      } else {
+        const d = await detectMaxTxBytes(rpc, txVersion);
+        if (d.error) console.warn(`[pqcb] could not read transaction-size feature gates (${d.error}); using ${d.bytes} bytes`);
+        tx.setMaxTxBytes(d.bytes);
+      }
+      return tx.maxTxBytes;
+    })();
+    return sized;
+  }
+  // Buffer bytes per chunk-write transaction: given, or the most that fits, measured.
+  let chunkP: Promise<number> | null = null;
+  function uploadChunk(): Promise<number> {
+    chunkP ??= (async () => {
+      if (cfg.chunkBytes !== undefined) return cfg.chunkBytes;
+      await txSize();
+      const probe = (await generateKeyPairSigner()).address;
+      return tx.room([writeProofChunkIx(programId, cfg.payer, probe, 0, new Uint8Array(0))]);
+    })();
+    return chunkP;
+  }
   const txCache = new Map<string, { slot: bigint; events: PqcbEvent[] }>();
 
   async function fetchData(a: Address): Promise<Uint8Array | null> {
@@ -173,7 +211,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     const session = await generateKeyPairSigner();
     const auth = cfg.payer;
     const v: SessionArgs = { session: session.address, authority: auth, verifier };
-    const max = tx.maxTxBytes;
+    await txSize();
     const len = proof.length;
     const none = new Uint8Array(0);
     const space = sessionSpace(len);
@@ -181,29 +219,37 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     const hash = core.keccak(proof);
     const initIxs = (grid: Grid, chunk0: Uint8Array) => [createAccountIx(cfg.payer, session, lamports, space, verifier), verifierInitIx(verifier, auth, session.address, verifierInitData({ kind: k, grid, proofHash: hash, sections, qpf: QPF, pubs, chunk0 }))];
     // Sizes from real serializations with no chunk bytes: body chunk, Init chunk 0, and the last
-    // chunk next to mainIx. Minus 2: the instruction-data length prefix (compact-u16) grows from
-    // 1 to 2 bytes once the data passes 127 bytes.
-    const room = async (ixs: Instruction[], heavy: boolean) => max - (await tx.measure(ixs, { heavy })) - 2;
+    // chunk next to mainIx (Sender.room; any transaction size, D-040).
+    const room = (ixs: Instruction[], heavy: boolean, grow?: number) => tx.room(ixs, { heavy, grow });
     const cs = await room([writeStepIx(verifier, auth, session.address, 0, none, STEP_BUDGET)], true);
     const first = Math.max(0, Math.min(len - 1, await room(initIxs(new Grid(0, cs, len, SHORT_LAST), none), false)));
-    const capLast = await room([writeStepIx(verifier, auth, session.address, 0, none, FINAL_STEP_BUDGET), mainIx(v)], true);
-    // Folded plan: shrink the chunk size (same chunk count) so the short chunk fits capLast.
-    let p: Plan | null = null;
+    const capLast = await room([writeStepIx(verifier, auth, session.address, 0, none, FINAL_STEP_BUDGET), mainIx(v)], true, 0);
+    // Plans, fewest transactions first (D-040). Unfolded: chunks + cranks, then mainIx alone.
+    // Folded: the short chunk (shrunk to fit next to mainIx) goes last and verification must
+    // finish in it, with no crank. A folded plan is tried with the fewest body chunks that leave
+    // room for mainIx and with one more (shorter chunks give the planner more freedom over what
+    // lands last). Ties go to the folded plan: verification and the state change land together.
+    const unfolded = plan(k, sections, new Grid(first, cs, len, SHORT_LAST), STEP_BUDGET, STEP_BUDGET, null);
+    let p: Plan | null = unfolded;
     let folded = false;
+    let best = unfolded ? unfolded.grid.nChunks() - unfolded.grid.k0() + unfolded.cranks + 1 : Infinity;
     if (capLast > 0) {
       const body = len - first;
-      const n = Math.max(1, Math.ceil((body - capLast) / cs) + 1);
-      const csF = n > 1 ? Math.ceil((body - capLast) / (n - 1)) : cs;
-      const g = new Grid(first, csF, len, SHORT_LAST);
-      if (csF <= cs && g.valid() && g.bodyChunks() === n) {
+      const n0 = Math.max(1, Math.ceil((body - capLast) / cs) + 1);
+      for (const n of [n0, n0 + 1]) {
+        if (n > best) break;
+        const csF = n > 1 ? Math.ceil((body - capLast) / (n - 1)) : cs;
+        const g = new Grid(first, csF, len, SHORT_LAST);
+        if (csF > cs || !g.valid() || g.bodyChunks() !== n) continue;
         const pf = plan(k, sections, g, STEP_BUDGET, FINAL_STEP_BUDGET, capLast);
-        if (pf && pf.cranks === 0) {
+        if (pf && pf.cranks === 0 && n <= best) {
           p = pf;
           folded = true;
+          best = n;
+          break;
         }
       }
     }
-    if (!p) p = plan(k, sections, new Grid(first, cs, len, SHORT_LAST), STEP_BUDGET, STEP_BUDGET, null);
     if (!p) throw new Error("pqcb: no upload plan for this proof");
     const grid = p.grid;
     const trig = triggers(k, sections, p, STEP_BUDGET, folded ? FINAL_STEP_BUDGET : STEP_BUDGET);
@@ -396,13 +442,13 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const account = await confidentialAccountAddress(programId, mintConfig, a.owner.address);
       const sigs: Signature[] = [];
       a.onProgress?.("upload", 0);
-      const keys = await tx.upload(BUFFER_KIND.keys, core.viewPublicKey(seed), chunk, cfg.concurrency);
+      const keys = await tx.upload(BUFFER_KIND.keys, core.viewPublicKey(seed), await uploadChunk(), cfg.concurrency);
       sigs.push(...keys.signatures);
       const cfgTx = await tx.sendAfter([configureAccountIx(programId, cfg.payer, a.owner, mintConfig, account, keys.buffer, core.spendKeyCommitment(sk))], keys.lastSlot, { readCu: true });
       sigs.push(cfgTx.signature);
       const ka = core.auditorKey(seed, addrBytes(mintConfig), m.auditorEpoch);
       const payload = core.sealAuditorChannel(auditorPk, ka, concat(addrBytes(account), u32(m.auditorEpoch)));
-      const ch = await tx.upload(BUFFER_KIND.channel, payload, chunk, cfg.concurrency);
+      const ch = await tx.upload(BUFFER_KIND.channel, payload, await uploadChunk(), cfg.concurrency);
       sigs.push(...ch.signatures);
       const audTx = await tx.sendAfter([openAuditorChannelIx(programId, a.owner, mintConfig, account, ch.buffer, cfg.payer.address, core.auditorKeyCommitment(ka), m.auditorEpoch)], ch.lastSlot, { readCu: true });
       sigs.push(audTx.signature);
@@ -514,7 +560,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const enc = core.encapsulate(pk);
       const ct = enc.slice(0, enc.length - 32);
       const chain0 = enc.slice(enc.length - 32);
-      const up = await tx.upload(BUFFER_KIND.channel, ct, chunk, cfg.concurrency);
+      const up = await tx.upload(BUFFER_KIND.channel, ct, await uploadChunk(), cfg.concurrency);
       const r = await tx.sendAfter([openChannelIx(programId, owner, h.address, to, up.buffer, cfg.payer.address)], up.lastSlot);
       h.state.out[to] = { chain0: toHex(chain0), next: 0 };
       await saveAccount(store, h);
@@ -651,7 +697,10 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     /** Verify a proof on-chain and send the instruction that consumes the session (attack lab, tools). */
     verifyAndSubmit,
     verifierProgram: verifier,
-    chunkBytes: chunk,
+    /** The cluster's transaction size limit (detected once, D-040). */
+    maxTxBytes: txSize,
+    /** Buffer bytes per chunk-write transaction (measured once, D-040). */
+    uploadChunkBytes: uploadChunk,
     words,
   };
   return client;
