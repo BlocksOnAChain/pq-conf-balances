@@ -22,7 +22,7 @@
     }
   },
   "cluster": "localnet + devnet (each section names its cluster)",
-  "commit": "83b9c69",
+  "commit": "e2ddce7",
   "config": {
     "blowup": 128,
     "extension_degree": 5,
@@ -6038,7 +6038,7 @@
     "source": "apps/web/scripts/browser-prove-bench.mjs (/lab page, Web Worker, single thread, headless Chrome, fresh page per run); raw runs in bench/stage1/browser-prove-*.json. RSS = whole Chrome process tree, sampled every 50 ms; delta = peak - idle, a proxy for prover memory. Same machine, same session.",
     "machine": "macos aarch64 (native, release build)",
     "stage1": {
-      "commit": "stage1",
+      "commit": "e2ddce7",
       "runs": 5,
       "browser": "Chrome/148.0.7778.168",
       "measured_at": "2026-12-18T19:04:32.374Z",
