@@ -533,7 +533,101 @@ fee-payer check) are unchanged. `test:demo` assertions are unchanged and pass.
   explaining Measured. "Transactions in this session" is renamed "Session log" (it lists one entry
   per recorded action, not per transaction).
 
-## D-030 — On-chain verifier CU measured (the D-013 TODO): not 1-tx, not 2-tx
+## D-030 — Demo trim: less text, Continue last, one technical section (2026-12-17)
+On the user's feedback on `/demo` after D-029. Cosmetic: program, SDK, transactions, attacks, step
+locking, restart and recorded outcomes are unchanged; status chips (Devnet/Localnet, Simulation,
+Projection, Recorded sample, Fallback, the badge and the Demo assumptions row) stay visible.
+- **Continue is last.** Each step is one card: heading, key message, points, actions, exhibit, one
+  "Technical details" disclosure, then Back and Continue. Steps 1 and 2 no longer put content below
+  the button.
+- **Scroll and focus.** Changing step scrolls the card under the sticky header (`scroll-mt-24`) and
+  focuses its title (`#step-title`, tabIndex -1); smooth only without prefers-reduced-motion.
+- **One pointer.** The review notice and its "Go to the current step" link are removed; Continue
+  and the stepper remain.
+- **Removed explainers.** Lock-hint line, footer label legend, per-step provenance box, faucet
+  terms (faucet errors still surface through the action error, session.ts `devnet faucet: ...`),
+  "Optional", "Switch between the two states", order-based lock reasons ("... first", "Runs
+  after ..."), placeholders ("Recorded after ...", "Available after ..."). Continue's lock reason is
+  a tooltip, except step 2's "Switch to “A CRQC exists”" gate. Locked stepper segments carry
+  `data-state="locked"` and an aria-label with the reason.
+- **Session state** shows only viewpoints, rows and tiles that have a value; one "No state yet"
+  at the start.
+- **One technical section per step** holding the raw values, then Basis and Sources (all
+  references still linked). The global session log moves into the Cost summary's section.
+- **Tests.** `test:demo` assertions on removed text now check the same behaviour another way:
+  revisit keeps the current step reachable (stepper `data-state`), the devnet funded amount is
+  read from the connect outcome, the cost summary's Projection chip is checked with its disclosure
+  open. New: focus lands on the step title after Continue.
+
+## D-031 — Proof-upload robustness; attacks in any order (2026-12-17)
+Root cause of the failed production replay (D-030 run): chunk simulations ran at `confirmed`
+without `minContextSlot`, so a lagging RPC node had not seen the new buffer (`owned` → InvalidAccount,
+util.rs:53); `upload` threw, other chunks kept landing and the buffer's rent was stranded, leaving the
+session too poor for the next attacks. Program, instruction encodings and attack semantics unchanged.
+- **Up-to-date view (sdk/src/tx.ts).** `send` takes `minContextSlot` (Solana RPC simulateTransaction
+  config; @solana/rpc-api 8.6 `minContextSlot?: Slot`). `upload` reads the create tx's slot
+  (getSignatureStatuses) and passes it to every chunk; a chunk whose simulation fails with
+  InvalidAccount or JSON-RPC -32016 (min context slot not reached) is retried, 3 tries, 300/500 ms.
+  Failed simulations log their context slot. Chunk size, concurrency and CU sizing unchanged.
+- **No stranded buffer.** On any chunk failure the other workers stop, the buffer is closed
+  (CloseProofBuffer, best effort, same retry) and an `UploadError` carrying the buffer is thrown.
+- **Attacks (sdk/src/attacks.ts).** Only the final transaction's error is the program's answer;
+  earlier failures throw `AttackSetupError` with the real error instead of "Not rejected with X".
+  The replay's first buffer joins the leftovers; leftovers are also closed after a setup failure.
+  Preflight (nothing sent): Alice's saved opening must match her on-chain C. Each replay lands a
+  real transfer to Bob, and transfer.rs checks PendingFull (MAX_PENDING 8) before the attestation,
+  so a full queue would turn tamperedProof's ProofInvalid into PendingFull: a replay runs only if it
+  leaves one slot free (7 replays per session), and Alice's balance must be ≥ 1.
+- **Attack lab UI.** `checkFeePayer()` before every attack run. Attacks run in any order from the
+  start, one at a time (all buttons and navigation are disabled while one runs); each can be run
+  again. Step 7 still completes when all five have run (flow.ts unchanged).
+- **Tests.** SDK unit test `sdk/test/upload.test.mjs` (mocked RPC). `test:demo` runs the attacks in
+  the order drain, replay, tamperedProof, tooFast, redirect, repeats replay and drain, and on
+  localnet reloads, reruns tooFast and tamperedProof, runs 7 replays, checks the 8th shows the
+  limit message and tamperedProof still gets ProofInvalid.
+
+## D-032 — Program logs the error name on failure (2026-12-17)
+Explorers showed failed pqcb transactions only as `custom program error: 0x5`. The program now
+writes one log line first, e.g. `Program log: Error: CapExceeded (5)`.
+- **Where.** `programs/pqcb/src/lib.rs`: the `entrypoint!` macro is replaced by its expansion
+  (solana-program-entrypoint 3.1.1 lib.rs:125-139, plus `custom_heap_default!` /
+  `custom_panic_default!`). The result is converted to the u64 exactly as before; when it is not
+  `SUCCESS`, a `#[cold] #[inline(never)]` `log_error` decodes it (`ProgramError::from(u64)`) and,
+  for `Custom(code)`, logs `PqcbError::name(code)` with `msg!` (solana-msg 3.1.0, `sol_log` of a
+  `format!` string). Error codes, instruction formats, account layouts and checks are unchanged.
+- **Compute units unchanged on success.** Two simpler shapes were measured and rejected: wrapping
+  `process_instruction` (+2 CU per successful instruction, v0) and logging inside
+  `From<PqcbError> for ProgramError` (changed CU, -3 to -11, because it reshapes every handler).
+  Passing the `ProgramError` to a cold function cost +2 CU on the v3 build. The chosen shape is
+  checked with a new A/B mode in `tests/flow.rs`: `PQCB_AB_SO=<old .so>` replays every transaction
+  of the flow test on a clone of the LiteSVM state running the old build and asserts equal CU when
+  it succeeds. Result: 0 differences over 798 successful transactions (v3, against the deployed
+  ELF ce1da493…) and 788 (v0, against the HEAD build 778eb967…). Both baselines were rebuilt from
+  HEAD and are byte-identical to the deployed / previous artefacts. bench/results.json CU numbers
+  therefore stay valid and were not re-stamped.
+- **Test.** `expect_err` in `tests/flow.rs` now also requires the log line
+  `Program log: Error: <Name> (<code>)` for every attack in the flow (ProofInvalid 1,
+  StaleCommitment 0, WrongRecipient 4, CapExceeded 5, RateLimited 6, AccountFrozen 7).
+- **Devnet upgrade.** The devnet ELF grew from 126,200 to 129,888 bytes, so ProgramData had to be
+  extended first. Devnet rejects `ExtendProgram` below 10,240 bytes (SIMD-0431, loader log:
+  "ExtendProgram requires a minimum of 10240 additional bytes"), so it was extended by 10,240
+  (`3xxP8VDTXYNox3WLS4GYvJZKg82M4DvYmxqMSyh9TxguuvY2eyZCS7batJcuXtbxA7fMrGaMYrZCLtPWBtKJQ5u4`),
+  then buffer + 130 writes + `Upgrade`
+  (`5HJk6ZmYjY2xxiwRJBxbvdgrXknHXan6Y8QDGgJN48QWGvijgK8HMFekhhU36jnnAKrL8fz7756QahV7mC5mdFLc`).
+  After the upgrade ProgramData is 129,933 bytes (45 + ELF), so the loader shrank it back and
+  refunded the excess. Net cost 10,166,600 lamports (deployer 2,760,711,550 → 2,750,544,950);
+  buffer closed by the upgrade. On-chain ELF sha256 5c51952c… equals the local
+  `target/deploy-devnet` build. Done with a one-off @solana/kit script (same loader calls as
+  `scripts/deploy-devnet.mjs`, which only does first deploys); not committed.
+  `bench/results.json devnet_deploy` still describes the original deploy (elf_sha256 ce1da493…,
+  126,200 bytes); it was not edited.
+- **Devnet check.** A transaction with an unknown tag
+  (`3Kt1HozJdhPcQ72rfVZ16qPnePM9jmDHyHv35j9xzrzTdnQu6Auher8vZfHS7qxgaGcGe3MKsfkj4WHJrRrDcBFY`,
+  fee 5,000 lamports) logs `Program log: Error: InvalidInstruction (12)` before
+  `custom program error: 0xc`. The five attack errors were checked in LiteSVM with the same v3
+  ELF, not on devnet.
+
+## D-033 — On-chain verifier CU measured (the D-013 TODO): not 1-tx, not 2-tx
 
 Measurement only. `programs/pqcb`, the circuits, the prover, the SDK and the proof format are
 unchanged. Verification stays on the D-013 attestation fallback, now backed by a measurement.
@@ -627,7 +721,7 @@ Numbers: bench/results.json `onchain_verifier_cu` (commit a4feb48), written by
     (`remaining_compute_units_syscall_enabled`, not in LiteSVM 0.18.4's mainnet list). The headline
     runs do not use it.
 
-## D-031 — Streaming on-chain verifier for withdraw (exp/streaming-verifier): go
+## D-034 — Streaming on-chain verifier for withdraw (exp/streaming-verifier): go
 
 Prototype and measurement only, on branch `exp/streaming-verifier`. `programs/pqcb`, the
 circuits, the prover, the SDK, the apps and the proof format are unchanged. The kit stays on the
@@ -636,7 +730,7 @@ D-013 attestation path until step 2 wires this in. Numbers: bench/results.json
 measurement files under `bench/verifier-cu/exp-results/`.
 
 - **Deviation.** SPEC §10's fallbacks are 1 transaction, then 2 transactions, then off-chain
-  attestation. D-030 showed 1 and 2 are infeasible. This adds a third route that SPEC does not
+  attestation. D-033 showed 1 and 2 are infeasible. This adds a third route that SPEC does not
   list: the full `p3_uni_stark::verify` checks split into units, run by the proof-upload
   transactions themselves, with state in a verification-session account (a ProofBuffer, D-012,
   plus verifier state). No attestor.
@@ -686,7 +780,7 @@ measurement files under `bench/verifier-cu/exp-results/`.
   2.1 s.
 - **Plonky3 patches.** One new patch, in the bench workspace only: in p3-uni-stark,
   `process_preprocessed_trace`, `OpeningClaims` and `prepare_opening_claims` become `pub`. It
-  changes visibility only. The D-030 patches are unchanged.
+  changes visibility only. The D-033 patches are unchanged.
 - **Unverified.** These need a devnet run in step 2:
   - a 4,096-byte v1 transaction with 1.4M CU and a 256 KiB heap on devnet;
   - devnet validators' CU, which may differ from LiteSVM;
@@ -696,11 +790,11 @@ measurement files under `bench/verifier-cu/exp-results/`.
   - blowup 128;
   - the transfer and apply circuits.
 
-## D-032 — On-chain STARK verification replaces the attestation (exp/onchain-verify, step 2)
+## D-035 — On-chain STARK verification replaces the attestation (exp/onchain-verify, step 2)
 
 Supersedes D-013 on this branch. The pqcb program no longer trusts an attestor key: every
 transfer, apply and withdraw proof is verified on-chain by the streaming Plonky3 verifier of
-D-031, now extended to all three circuits. Localnet / LiteSVM only; nothing is deployed to
+D-034, now extended to all three circuits. Localnet / LiteSVM only; nothing is deployed to
 devnet (the devnet keys in bench/results.json still describe the attestation build on main).
 
 - **Two programs.** `bench/verifier-cu/streaming` builds the verifier program
@@ -721,13 +815,13 @@ devnet (the devnet keys in bench/results.json still describe the attestation bui
 - **Trust.** `MintConfig.attestor` became `MintConfig.verifier` (same 32 bytes in
   InitializeMint). The issuer chooses the verifier program at mint creation; a production
   build would hardcode it. The verifier is a port of Plonky3 0.8.0 with the semantics-preserving
-  patches listed in D-030/D-031; it is not audited.
+  patches listed in D-033/D-034; it is not audited.
 - **Folding.** The SDK plans the upload (`sdk/src/stream.ts`, a port of `testkit::plan`,
   checked against a Rust fixture) and, when the plan allows it, puts the pqcb instruction in
   the same transaction as the last chunk ("folded"). The last chunk is the grid's short chunk,
   sized to leave room for the pqcb instruction.
 - **Label (deviation from SPEC §10).** SPEC fallback 1 is "split across 2 transactions"; the
-  measured cost (D-030) needs many. The label is "Verification: on-chain Plonky3 verifier
+  measured cost (D-033) needs many. The label is "Verification: on-chain Plonky3 verifier
   (split across transactions)" (`VERIFICATION_LABEL`), and the old "off-chain attestation"
   label is gone from the UI.
 - **Interfaces.** Removed: the attestor service endpoint `/attest`, `attestationMessage` (WASM),
@@ -742,7 +836,7 @@ devnet (the devnet keys in bench/results.json still describe the attestation bui
 - **Numbers** (bench/results.json, written by `pqcb demo e2e` and programs/pqcb/tests/flow.rs):
   see `e2e_localnet`, `e2e_localnet_v1`, `instructions`, `instructions_localnet_v1`, `onchain`.
 
-## D-033 — Planner stall bug, localnet ports (step 2 tooling)
+## D-036 — Planner stall bug, localnet ports (step 2 tooling)
 
 - **Planner bug found in the localnet e2e.** `testkit::simulate` (and its TS port) counted a
   schedule that stalls before Verified (a unit that fits no remaining budget) as "0 cranks".

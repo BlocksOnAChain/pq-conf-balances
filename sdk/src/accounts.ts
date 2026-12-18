@@ -21,7 +21,7 @@ export interface MintConfig {
   requiresApproval: boolean;
   bump: number;
   authority: Address;
-  /** Streaming verifier program whose Verified sessions the mint accepts (D-032). */
+  /** Streaming verifier program whose Verified sessions the mint accepts (D-035). */
   verifier: Address;
   vaultBump: number;
   decimals: number;
