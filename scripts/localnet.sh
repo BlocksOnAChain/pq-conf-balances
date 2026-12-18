@@ -11,6 +11,10 @@ LEDGER="${LEDGER:-$ROOT/test-ledger}"
 # Ports: RPC_PORT (default 8899; WebSocket = RPC_PORT + 1). FAUCET_PORT, GOSSIP_PORT and
 # DYNAMIC_PORT_RANGE are passed through when set (to run next to another local validator).
 ARGS=(--ledger "$LEDGER" --reset --quiet --rpc-port "${RPC_PORT:-8899}" --bind-address 127.0.0.1)
+# Ledger history: the auditor and the SDK read transaction history (getSignaturesForAddress /
+# getTransaction). solana-test-validator keeps 10,000 shreds by default, which a long localnet
+# session (e2e + attacks + forge + docs examples) can exceed; keep 1,000,000 (D-036).
+ARGS+=(--limit-ledger-size "${LIMIT_LEDGER_SIZE:-1000000}")
 [ -n "${FAUCET_PORT:-}" ] && ARGS+=(--faucet-port "$FAUCET_PORT")
 [ -n "${GOSSIP_PORT:-}" ] && ARGS+=(--gossip-port "$GOSSIP_PORT")
 [ -n "${DYNAMIC_PORT_RANGE:-}" ] && ARGS+=(--dynamic-port-range "$DYNAMIC_PORT_RANGE")
