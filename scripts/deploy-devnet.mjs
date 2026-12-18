@@ -70,7 +70,11 @@ console.log(`programdata  ${programData}`);
 console.log(`elf          ${elf.length} bytes, ${writes} write txs`);
 console.log(`rent         buffer ${bufferRent} (refunded at deploy) + program ${programRent} + programdata ${programDataRent} lamports`);
 console.log(`payer        ${payer.address} balance ${before} lamports`);
-if (before < bufferRent + programRent + programDataRent + BigInt((writes + 10) * 5000)) throw new Error("payer cannot cover deploy cost");
+// Peak need: the buffer rent is held until DeployWithMaxDataLen, which drains the buffer to the payer
+// before it pays the programdata rent (solana-bpf-loader-program 4.4.1 src/lib.rs:282-288), so the payer
+// needs max(buffer, programdata) + program rent + fees, not their sum (D-037).
+const peak = (bufferRent > programDataRent ? bufferRent : programDataRent) + programRent + BigInt((writes + 10) * 5000);
+if (before < peak) throw new Error(`payer cannot cover deploy cost (needs ${peak} lamports at peak)`);
 
 async function send(ixs) {
   const { value: bh } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
