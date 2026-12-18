@@ -3,7 +3,7 @@
 > [!WARNING]
 > **Proposal · devnet demo · not audited.** No part of the protocol has been audited. Do not use it with mainnet funds.
 
-- It runs on Solana devnet (program `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd`) and on a local validator. There is no mainnet deployment, and the code refuses mainnet RPCs.
+- It runs on Solana devnet (program `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu`, verifier `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd`) and on a local validator. There is no mainnet deployment, and the code refuses mainnet RPCs.
 - These pages are not official Solana documentation and are not endorsed by the Solana Foundation.
 
 ## What is built and what is a fallback

@@ -16,7 +16,7 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 | Part | Status |
 | --- | --- |
 | Circuits (transfer, apply, withdraw), zero-knowledge proofs | Real |
-| On-chain program: accounts, all instructions, pool cap, rate limit, attack checks | Real (localnet and devnet `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd`) |
+| On-chain program: accounts, all instructions, pool cap, rate limit, attack checks | Real (localnet and devnet `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu`) |
 | Hybrid ML-KEM + X25519 channels, ratchet, auditor channel, 24-word seed backup | Real |
 | Proving in the browser (WASM in a Web Worker) and in the CLI | Real |
 | Auditor decryption and supply check | Real |
@@ -61,7 +61,8 @@ Measured on a fresh `git clone` (`node scripts/fresh-clone-check.mjs`, Apple Sil
 
 The hosted demo runs on Solana devnet. Mainnet is refused by the SDK, the CLI and the service (genesis-hash check).
 
-- Program `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd`, built for SBPF v3 (`pnpm build:program:devnet`; devnet rejects the default v0 build) and deployed with `node scripts/deploy-devnet.mjs` (D-021).
+- Program `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu` and streaming verifier `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd`, both built for SBPF v3 (`pnpm build:program:devnet`; devnet rejects the default v0 build) and deployed with `node scripts/deploy-devnet.mjs` (D-021, D-037). Proofs are verified on-chain.
+- The earlier attestation build `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd` is still deployed but no longer used by this code (D-037).
 - Site and service: Vercel, configured by `vercel.json`. The build needs no Rust (the WASM prover is committed). `/api/*` is one Node function (`api/index.ts`).
 - Faucet: each burner wallet gets 0.25 devnet SOL, at most 3 payouts per IP per 24 h and 4 payouts per hour overall; the last scene returns the leftover SOL (D-023).
 
@@ -72,7 +73,7 @@ Vercel environment variables (production):
 | `NEXT_PUBLIC_PQCB_RPC` | build, public | Devnet RPC URL used by the browser (the only key allowed in the bundle) |
 | `PQCB_RPC` | secret | Devnet RPC URL used by the service |
 | `PQCB_CLUSTER`, `PQCB_PROGRAM_ID` | plain | `devnet`, program id |
-| `PQCB_VERIFIER_ID` | plain | Streaming verifier program id (this branch; not deployed to devnet yet) |
+| `PQCB_VERIFIER_ID` | plain | Streaming verifier program id |
 | `PQCB_AUDITOR_SHARES` | secret | Demo 2-of-3 auditor shares |
 | `PQCB_FAUCET_KEYPAIR`, `PQCB_FAUCET_IP_SALT` | secret | Faucet wallet, salt for the hashed IP in the rate-limit memo |
 | `PQCB_FAUCET_LAMPORTS`, `PQCB_FAUCET_PER_IP_PER_DAY`, `PQCB_FAUCET_GLOBAL_PER_HOUR` | plain | Faucet terms |

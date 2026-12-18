@@ -29,7 +29,7 @@ import {
   type Address,
   type KeyPairSigner,
 } from "@solana/kit";
-import { DEVNET_PROGRAM_ID, detectCluster, explorerUrl, fromHex, redactUrl, toHex, wsUrlFor, type Cluster, type PqcbCore } from "@pqcb/sdk";
+import { DEVNET_PROGRAM_ID, DEVNET_VERIFIER_ID, detectCluster, explorerUrl, fromHex, redactUrl, toHex, wsUrlFor, type Cluster, type PqcbCore } from "@pqcb/sdk";
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const RPC_URL = process.env.PQCB_RPC ?? "http://127.0.0.1:8899";
@@ -67,11 +67,11 @@ export const PROGRAM_ID = (): Address =>
   (process.env.PQCB_PROGRAM_ID as Address) ?? (currentCluster() === "devnet" ? DEVNET_PROGRAM_ID : programIdFromKeypair(path.join(REPO, "target/deploy/pqcb_program-keypair.json")));
 /**
  * The streaming verifier program (D-035). Localnet: target/deploy-verifier (pnpm build:program).
- * Devnet: not deployed yet (step 3); set PQCB_VERIFIER_ID once it is.
+ * Devnet: DEVNET_VERIFIER_ID (D-037). PQCB_VERIFIER_ID overrides either.
  */
 export const VERIFIER_ID = (): Address => {
   if (process.env.PQCB_VERIFIER_ID) return process.env.PQCB_VERIFIER_ID as Address;
-  if (currentCluster() === "devnet") throw new Error("set PQCB_VERIFIER_ID: the streaming verifier is not deployed to devnet yet (D-035)");
+  if (currentCluster() === "devnet") return DEVNET_VERIFIER_ID;
   return programIdFromKeypair(path.join(REPO, "target/deploy-verifier/pqcb_stream_verifier-keypair.json"));
 };
 /** The test-only build (feature "test-forge") is never deployed to devnet. */

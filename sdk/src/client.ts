@@ -223,10 +223,20 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       onProgress?.("upload", sigs.length / total, { signature: r.signature, done: sigs.length, total });
     };
     const [a0, b0] = grid.bounds(0);
-    record(await tx.send(initIxs(grid, grid.first > 0 ? proof.subarray(a0, b0) : none)));
+    // Every later transaction reads session state written by earlier ones. Its simulation must
+    // run on an RPC node that has seen them: `floor` is the highest slot landed so far, passed as
+    // minContextSlot (load-balanced devnet RPCs lag by a few slots between nodes, D-037).
+    let floor: bigint | undefined;
+    const advance = async (signatures: Signature[]) => {
+      const s = await tx.lastSlotOf(signatures);
+      if (s !== undefined && (floor === undefined || s > floor)) floor = s;
+    };
+    const init = await tx.send(initIxs(grid, grid.first > 0 ? proof.subarray(a0, b0) : none));
+    record(init);
+    await advance([init.signature]);
     const step = (i: number, budget: number, extra: Instruction[] = [], o: { readCu?: boolean; landFailures?: boolean } = {}) => {
       const [a, b] = grid.bounds(i);
-      return tx.send([writeStepIx(verifier, auth, session.address, a, proof.subarray(a, b), budget), ...extra], { heavy: true, ...o });
+      return tx.sendAfter([writeStepIx(verifier, auth, session.address, a, proof.subarray(a, b), budget), ...extra], floor, { heavy: true, ...o });
     };
     const last = p.order.length - 1;
     const concurrency = cfg.concurrency ?? 8;
@@ -248,7 +258,9 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
             main = await step(p.order[i]!, FINAL_STEP_BUDGET, [mainIx(v)], { readCu: true, landFailures: opts.landFailures });
             record(main);
           } else {
-            record(await step(p.order[i]!, STEP_BUDGET));
+            const r = await step(p.order[i]!, STEP_BUDGET);
+            record(r);
+            await advance([r.signature]);
           }
           i++;
           continue;
@@ -257,24 +269,30 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         while (j < last && !trig[j]) j++;
         const run = p.order.slice(i, j);
         let next = 0;
+        const runSigs: Signature[] = [];
         const worker = async () => {
           while (next < run.length) {
             const c = run[next++]!;
-            record(await step(c, STEP_BUDGET));
+            const r = await step(c, STEP_BUDGET);
+            record(r);
+            runSigs.push(r.signature);
           }
         };
         await Promise.all(Array.from({ length: Math.min(concurrency, run.length) }, worker));
+        await advance(runSigs);
         i = j;
       }
       // Not folded: crank until Verified (or Rejected), then the pqcb instruction alone.
       for (let c = 0; !main && !rejected && c < 8; c++) {
         const st = (await fetchData(session.address))?.[SESSION.O_STATUS];
         if (st !== SESSION.OPEN) break;
-        record(await tx.send([writeStepIx(verifier, auth, session.address, 0, none, STEP_BUDGET)], { heavy: true }));
+        const r = await tx.sendAfter([writeStepIx(verifier, auth, session.address, 0, none, STEP_BUDGET)], floor, { heavy: true });
+        record(r);
+        await advance([r.signature]);
       }
       if (!main) {
         onProgress?.("submit", 0);
-        main = await tx.send([mainIx(v)], { readCu: true, landFailures: opts.landFailures });
+        main = await tx.sendAfter([mainIx(v)], floor, { readCu: true, landFailures: opts.landFailures });
         record(main);
       }
     } catch (e) {
@@ -380,13 +398,13 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       a.onProgress?.("upload", 0);
       const keys = await tx.upload(BUFFER_KIND.keys, core.viewPublicKey(seed), chunk, cfg.concurrency);
       sigs.push(...keys.signatures);
-      const cfgTx = await tx.send([configureAccountIx(programId, cfg.payer, a.owner, mintConfig, account, keys.buffer, core.spendKeyCommitment(sk))], { readCu: true });
+      const cfgTx = await tx.sendAfter([configureAccountIx(programId, cfg.payer, a.owner, mintConfig, account, keys.buffer, core.spendKeyCommitment(sk))], keys.lastSlot, { readCu: true });
       sigs.push(cfgTx.signature);
       const ka = core.auditorKey(seed, addrBytes(mintConfig), m.auditorEpoch);
       const payload = core.sealAuditorChannel(auditorPk, ka, concat(addrBytes(account), u32(m.auditorEpoch)));
       const ch = await tx.upload(BUFFER_KIND.channel, payload, chunk, cfg.concurrency);
       sigs.push(...ch.signatures);
-      const audTx = await tx.send([openAuditorChannelIx(programId, a.owner, mintConfig, account, ch.buffer, cfg.payer.address, core.auditorKeyCommitment(ka), m.auditorEpoch)], { readCu: true });
+      const audTx = await tx.sendAfter([openAuditorChannelIx(programId, a.owner, mintConfig, account, ch.buffer, cfg.payer.address, core.auditorKeyCommitment(ka), m.auditorEpoch)], ch.lastSlot, { readCu: true });
       sigs.push(audTx.signature);
       const h = new AccountHandle({
         address: account,
@@ -497,7 +515,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const ct = enc.slice(0, enc.length - 32);
       const chain0 = enc.slice(enc.length - 32);
       const up = await tx.upload(BUFFER_KIND.channel, ct, chunk, cfg.concurrency);
-      const r = await tx.send([openChannelIx(programId, owner, h.address, to, up.buffer, cfg.payer.address)]);
+      const r = await tx.sendAfter([openChannelIx(programId, owner, h.address, to, up.buffer, cfg.payer.address)], up.lastSlot);
       h.state.out[to] = { chain0: toHex(chain0), next: 0 };
       await saveAccount(store, h);
       return { signatures: [...up.signatures, r.signature], txBytes: up.txBytes + r.bytes };

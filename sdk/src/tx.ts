@@ -114,6 +114,8 @@ export const V1_MAX_CU = 1_400_000;
 export const V1_LOADED_ACCOUNTS_DATA_LIMIT = 64 * 1024 * 1024;
 /** Heap frame requested by verifier transactions ("heavy"): the 256 KiB maximum. */
 export const HEAVY_HEAP = 256 * 1024;
+/** Simulations retried with a fresh blockhash when the RPC node reports BlockhashNotFound (D-037). */
+export const BLOCKHASH_TRIES = 5;
 
 export interface SendOpts {
   readCu?: boolean;
@@ -189,19 +191,34 @@ export class Sender {
   async send(ixs: Instruction[], opts: SendOpts = {}): Promise<SentTx> {
     const heavy = !!opts.heavy;
     const build = (cu: number) => this.build(ixs, cu, heavy);
-    let { tx, wire, bytes } = await build(V1_MAX_CU);
-    const sim = await this.rpc
-      .simulateTransaction(wire, {
-        encoding: "base64",
-        commitment: "confirmed",
-        replaceRecentBlockhash: false,
-        sigVerify: false,
-        ...(opts.minContextSlot !== undefined ? { minContextSlot: opts.minContextSlot as never } : {}),
-      })
-      .send();
+    type Built = Awaited<ReturnType<typeof build>>;
+    let tx: Built["tx"], wire: Built["wire"], bytes: number;
+    let sim;
+    // A load-balanced RPC can simulate on a node that has not seen the blockhash another node
+    // returned ("BlockhashNotFound"; seen on devnet, D-037). Simulation sends nothing, so drop
+    // the cached blockhash and retry a few times before treating it as a failure.
+    for (let attempt = 0; ; attempt++) {
+      ({ tx, wire, bytes } = await build(V1_MAX_CU));
+      sim = await this.rpc
+        .simulateTransaction(wire, {
+          encoding: "base64",
+          commitment: "confirmed",
+          replaceRecentBlockhash: false,
+          sigVerify: false,
+          ...(opts.minContextSlot !== undefined ? { minContextSlot: opts.minContextSlot as never } : {}),
+        })
+        .send();
+      if (sim.value.err !== "BlockhashNotFound" || attempt >= BLOCKHASH_TRIES - 1) break;
+      this.blockhash = undefined;
+      await new Promise((r) => setTimeout(r, 1_000));
+    }
     const logs = (sim.value.logs ?? []) as string[];
-    // v1: re-sign with a CU limit sized from the simulation (same byte length).
-    if (this.version === 1 && !sim.value.err) ({ tx, wire, bytes } = await build(Math.min(V1_MAX_CU, Math.ceil(Number(sim.value.unitsConsumed ?? 0) * 1.2) + 5_000)));
+    // v1: re-sign with a CU limit sized from the simulation (same byte length). Not for verifier
+    // transactions: their work depends on the session state, and a simulation on an RPC node that
+    // lags behind can see less work than the transaction does when it lands (devnet: a step sized
+    // at 14,154 CU failed with "exceeded CUs meter", D-037). They keep the full limit; with no CU
+    // price set the limit does not change the fee.
+    if (this.version === 1 && !heavy && !sim.value.err) ({ tx, wire, bytes } = await build(Math.min(V1_MAX_CU, Math.ceil(Number(sim.value.unitsConsumed ?? 0) * 1.2) + 5_000)));
     if (sim.value.err) {
       const err = describe(sim.value.err, this.programId, logs, this.verifierId);
       if (!opts.landFailures) console.warn(`[pqcb] simulation failed at slot ${String(sim.context?.slot)}: ${err.message}`);
@@ -246,7 +263,7 @@ export class Sender {
    * other failure the remaining writes stop, the buffer is closed (best effort) to refund its rent,
    * and an UploadError carrying the buffer address is thrown.
    */
-  async upload(kind: number, bytes: Uint8Array, chunk: number, concurrency = 8, onChunk?: (done: number, total: number, sig: Signature) => void): Promise<{ buffer: Address; signatures: Signature[]; txBytes: number }> {
+  async upload(kind: number, bytes: Uint8Array, chunk: number, concurrency = 8, onChunk?: (done: number, total: number, sig: Signature) => void): Promise<{ buffer: Address; signatures: Signature[]; txBytes: number; lastSlot?: bigint }> {
     const buf = await generateKeyPairSigner();
     const space = bufferSpace(bytes.length);
     const lamports = await this.rpc.getMinimumBalanceForRentExemption(BigInt(space)).send();
@@ -292,7 +309,41 @@ export class Sender {
     };
     await Promise.allSettled(Array.from({ length: Math.min(concurrency, offsets.length) }, worker));
     if (failure) throw new UploadError(buf.address, await this.tryClose(buf.address, minContextSlot), (failure as { e: unknown }).e);
-    return { buffer: buf.address, signatures: sigs, txBytes };
+    return { buffer: buf.address, signatures: sigs, txBytes, lastSlot: await this.lastSlotOf(sigs) };
+  }
+
+  /**
+   * Highest slot among confirmed transactions. The instruction that consumes an uploaded buffer
+   * passes it as `minContextSlot`, so its simulation runs on a node that has seen every chunk
+   * (devnet: a configure simulated as BufferIncomplete on a lagging node, D-037).
+   */
+  async lastSlotOf(signatures: Signature[]): Promise<bigint | undefined> {
+    try {
+      let max: bigint | undefined;
+      for (let i = 0; i < signatures.length; i += 256) {
+        const { value } = await this.rpc.getSignatureStatuses(signatures.slice(i, i + 256)).send();
+        for (const v of value) if (v?.slot !== undefined && v?.slot !== null && (max === undefined || BigInt(v.slot) > max)) max = BigInt(v.slot);
+      }
+      return max;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Send an instruction that reads state written by earlier transactions up to `minContextSlot`.
+   * The simulating node must have reached that slot; if it has not (JSON-RPC -32016), wait and
+   * retry (CHUNK_TRIES), as for chunk writes (D-031, D-037).
+   */
+  async sendAfter(ixs: Instruction[], minContextSlot: bigint | undefined, opts: SendOpts = {}): Promise<SentTx> {
+    for (let t = 1; ; t++) {
+      try {
+        return await this.send(ixs, { ...opts, minContextSlot });
+      } catch (e) {
+        if (t >= CHUNK_TRIES || !isSolanaError(e, SOLANA_ERROR__JSON_RPC__SERVER_ERROR_MIN_CONTEXT_SLOT_NOT_REACHED)) throw e;
+        await sleep(chunkBackoff(t));
+      }
+    }
   }
 
   /** Slot at which a confirmed transaction was processed (undefined if the RPC does not report it). */

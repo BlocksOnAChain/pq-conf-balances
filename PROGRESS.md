@@ -412,3 +412,15 @@ local validator only; devnet still runs the attestation build from main.
 - **Equivalence:** native differential 8,804 cases, SBF differential 396, unpatched refcheck
   8,684, all 0 mismatches.
 - All suites pass before and after; see the step-2 report for counts.
+
+## Devnet switch to on-chain verification (2026-12-18, step 3, D-037)
+
+Merged main (D-030..D-032) into exp/onchain-verify, then deployed blue/green on devnet: pqcb
+`Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu` and verifier
+`H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd`. The attestation build `FxX2…` is untouched.
+- **Devnet (v1):** e2e passed (apply 19, transfer 21 incl. 3 channel txs, apply 20, withdraw 16
+  transactions; reconcile ok), all 5 attacks rejected. See `e2e_devnet_v1`, `attacks_devnet_v1`.
+- **SDK fixes for a load-balanced RPC:** verifier transactions keep the full CU limit; retry on
+  BlockhashNotFound; `minContextSlot` floors after uploads and session steps.
+- Local suites (cargo, clippy, verifier, SBF differential, SDK, site, localnet CLI flows,
+  test:demo, Agave 4.4.2 v1 e2e) pass on the merge and after the SDK fixes.

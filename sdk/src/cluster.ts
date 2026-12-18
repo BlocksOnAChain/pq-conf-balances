@@ -16,8 +16,15 @@ export const DEVNET_GENESIS_HASH = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG
 /** Genesis hash of mainnet-beta. Listed only so the refusal message can name it. */
 export const MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 
-/** The pqcb program deployed on devnet (production build, not the test-forge build). */
-export const DEVNET_PROGRAM_ID = "FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd" as Address;
+/**
+ * The pqcb program deployed on devnet: the on-chain-verified build (production build, not the
+ * test-forge build), deployed next to the earlier attestation build (D-037).
+ */
+export const DEVNET_PROGRAM_ID = "Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu" as Address;
+/** The streaming Plonky3 verifier deployed on devnet (SBPF v3), called by DEVNET_PROGRAM_ID (D-035, D-037). */
+export const DEVNET_VERIFIER_ID = "H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd" as Address;
+/** The earlier devnet deployment with off-chain attestation (D-021). Left in place, not used by this code. */
+export const DEVNET_ATTESTATION_PROGRAM_ID = "FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd" as Address;
 
 const LOOPBACK = ["127.0.0.1", "localhost", "::1", "[::1]"];
 
