@@ -1232,3 +1232,110 @@ Numbering: D-043 is used on the unmerged `docs-stage2` branch, so Stage 2b start
   `Hvm838UzGfQvPKDs6dCZNFnCEefGQ5fm61as26VKb7hA`: restored wallet's second transfer 16 transactions,
   0 channel-open; the disclosure verified in a fresh `pqcb verify-disclosure` process, and a copy
   with the amount changed was refused (`restore_devnet_v1`). Auditor reconcile ok.
+
+## D-048 — One-click operations with a per-operation session key (Stage 2c, backend)
+
+A user with a wallet approves once and a whole apply, transfer or withdraw completes.
+Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
+`ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv` and verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp` stay.
+
+- **Security check (before building).** The session key gains no power beyond paying fees and rent:
+  - Transfer, Apply and Withdraw do not check the account owner. They require a Verified session whose
+    authority is the signer (`verifier/mod.rs:97-109`), whose public values the program rebuilds from
+    on-chain state, and which binds the recipient (`transfer.rs:66`, ctx) or the amount and destination
+    (`withdraw.rs:71-77`). Spend authority is the STARK (knowledge of sk with H(sk) = K). Any fee payer
+    could already submit these; the session key is in the same position as today's keypair payer.
+  - Owner-only instructions check `account.owner == signer`: `deposit.rs:26`, `open_channel.rs:23`,
+    `open_auditor_channel.rs:29`, `close_account.rs`, `credits.rs`; ConfigureAccount derives the account
+    PDA from the owner (`configure_account.rs:33`).
+  - Another key's verify session: the verifier refuses Init-ed sessions of another authority for
+    WriteStep, Close and Consume (`bench/verifier-cu/streaming/src/processor.rs:469-476`), and pqcb's
+    `consume_session` compares the session authority with the signer (`verifier/mod.rs:109`).
+  - Another payer's proof buffer: `proof_buffer.rs:47` (write), `util.rs:138` (close; the rent goes
+    only to the buffer's payer).
+  - Tested in LiteSVM, `programs/pqcb/tests/flow.rs` `session_key_powers`.
+  - What a leaked session key can do: spend its own budget, withhold or close its own sessions and
+    buffers (the operation then fails), and overwrite its own channel buffer before OpenChannel lands
+    (the wallet's OpenChannel signature does not bind the buffer's bytes). It lives in the same client
+    process as the seed, so whoever can read it can also read the seed.
+- **Session key.** `generateKeyPairSigner()` (@solana/kit 8.6: WebCrypto `crypto.subtle.generateKey`
+  Ed25519, extractable = false, `@solana/keys` `generateKeyPair`). One per operation, memory only, never
+  stored, never derived from a wallet signature or the seed.
+- **Which transactions need the wallet.** Only the funding transfer, and for a first transfer to a new
+  recipient, OpenChannel (the owner must sign it). Of open_channel's 3 transactions only the last
+  (OpenChannel) needs the owner: CreateAccount + InitProofBuffer and WriteProofChunk need the buffer's
+  payer (`proof_buffer.rs:23,43`), which is the session key. OpenChannel names the buffer by address only,
+  so the SDK picks the buffer keypair first, builds OpenChannel (fee payer = wallet, rent recipient =
+  session key) and puts it in the same wallet request as the funding transfer.
+- **One request.** The wallet-standard `solana:signTransaction` feature takes several inputs in one call
+  (`signTransaction(...inputs)`, @solana/wallet-standard-features 1.5.0 `signTransaction.d.ts`).
+  `walletStandardSigner` makes exactly one such call per request. @solana/react 8.7's
+  `useWalletAccountTransactionSigner` signs one transaction per call
+  (`SOLANA_ERROR__SIGNER__WALLET_MULTISIGN_UNIMPLEMENTED` for more), so the SDK takes the feature itself.
+  Whether a wallet shows one pop-up for a multi-input request is the wallet's UI; the spec does not
+  say. Wallet transactions are legacy (every wallet lists it in `supportedTransactionVersions`); the
+  session key's own transactions keep the client's format (v1 on devnet). Wallet-paid transactions
+  are paid by the wallet, so a wallet that modifies them (priority fee, guard instructions) cannot
+  drain the budget.
+- **Blockhash lifetime.** A transaction is processed only while its blockhash is among the last 150
+  (`MAX_PROCESSING_AGE = MAX_RECENT_BLOCKHASHES / 2`, solana-clock 4.0.0 `lib.rs:150-155`). The
+  pre-signed OpenChannel lands after the funding and the channel-buffer transactions (3 on legacy,
+  2 on v1), seconds after the approval. If it expires anyway (or the funding does, because the approval took too long), the SDK
+  asks the wallet once more and counts it (`walletRequests`); the funding never landed in that case.
+  Durable nonces do not help: the nonce value is set from the blockhash at InitializeNonceAccount
+  (solana-system-program 4.3.2 `system_instruction.rs:190-191`), so the wallet cannot sign against it in
+  the same first request. Pre-signing all ~60 upload transactions with the wallet is rejected for the
+  same 150-block limit and because the session key makes it unnecessary.
+- **Budget.** `total = lamports_per_signature × (planned + cleanup + 1 sweep + 10 margin) + peak rent +
+  rent-exempt minimum of a 0-byte account`. Fee = signatures × lamports_per_signature + prioritization fee
+  (solana-fee 4.3.2 `lib.rs:29-56`); the SDK sets no compute-unit price, so the second term is 0.
+  lamports_per_signature is read from the cluster (`getFeeForMessage` of the one-signature funding
+  message). Planned signatures come from the upload plan (`planVerify`, the D-040 single source of
+  verifier costs) computed after proving, before the wallet is asked. Peak rent is the larger of the
+  verify session and the channel buffer: OpenChannel closes the buffer (rent back to the session key)
+  before the verify session is created. The floor is needed because an account may not go from
+  rent-exempt to rent-paying (agave svm-rent-collector 2.2.1 `svm_rent_collector.rs:117-136`, litesvm
+  0.18.4 `utils/rent.rs:134-151`); moving to 0 lamports is allowed, which is what the sweep does. The
+  margin (50,000 lamports at 5,000 per signature) covers cranks beyond the plan (at most 8) and a
+  landed failed transaction. Unit test: a ledger replay over folded, unfolded + 8 cranks, channel and
+  failure plans never drops below the floor (`sdk/test/oneclick.test.mjs`).
+- **Sweep.** The session key builds a one-transfer message, asks the cluster its fee, and sends balance −
+  fee to the wallet, so it ends at 0. Balances are read with `minContextSlot` of its last transaction
+  (D-037 lagging nodes).
+- **Failure and page close.** Memory only, as the user chose. On any error or `AbortSignal`, the session
+  key closes its verify session and channel buffer (if they exist) and sweeps, and the SDK throws
+  `OneClickError` with the report. If the page closes mid-operation nothing comes back: the verify session
+  can be closed only by its authority (`processor.rs` Close requires the authority signature) and a proof
+  buffer only by its payer, so with the key gone the program offers no recovery path (D-031's "never strand
+  a buffer" cannot be met here without a program change; not made). **Maximum loss = the budget**, almost
+  all of it verify-session rent (localnet legacy: budget 481,852,800 lamports, wallet net cost 481,857,800 with
+  the funding fee, `oneclick_localnet.abandoned`).
+  A program change that lets the owner reclaim an abandoned session is a design decision for the user.
+- **Post-quantum note.** The session key is an ordinary Ed25519 key like every Solana wallet and
+  transaction signature today. It adds no new quantum weakness: it holds only the budget, lives for one
+  operation, and spend authority stays in the hash-based STARK.
+- **API.** `transfer / applyPending / withdraw({ …, oneClick: { wallet, onSession?, signal? } })`;
+  `owner` is optional for a one-click transfer (the wallet must be the owner when a channel is opened).
+  `walletStandardSigner({ account, feature, chain })`; `keypairWalletStandard(signer)` for tests and
+  scripts only. Results carry `oneClick` (wallet requests, budget, funded, spent, refunded, final
+  session-key balance, signatures). Keypair-payer flows are unchanged (`verifyAndSubmit` = `planVerify`
+  + `runVerify` with the client's payer). The CLI keeps one keypair, which already signs everything;
+  `pqcb demo oneclick` exercises the one-click path with a test wallet.
+- **Not covered.** ConfigureAccount (owner + KEYS buffer) and an auditor-epoch change
+  (OpenAuditorChannel) are not one-click; deposit is one wallet-signed transaction already.
+- **Localnet result (legacy 1,232-byte, `oneclick_localnet`).** One wallet request for apply,
+  transfer to a new recipient (2 transactions signed in it), transfer to an existing recipient, apply
+  of notes and withdraw. Each session key ended at 0 lamports; spend 300,000–350,000 lamports of fees
+  per operation against fee budgets of 355,000–405,000; the wallet's net cost per operation was the
+  session key's fees plus its own funding (and OpenChannel) fee. Abort after 3 upload transactions:
+  session closed, 481,802,800 of 481,852,800 lamports swept back.
+- **Devnet result (v1 4,096-byte session-key transactions, live program, no deploy,
+  `oneclick_devnet_v1`).** One wallet request per operation (2 transactions signed in it for the
+  transfer to a new recipient); every session key ended at 0 lamports. Budget vs spend per operation:
+  apply 194,438,900 / 95,000; transfer to a new recipient 188,768,300 / 105,000; transfer to an existing
+  recipient 191,220,300 / 90,000; apply of notes 198,970,900 / 95,000; withdraw 177,042,500 / 85,000
+  (wallet net cost 90,000–115,000 per operation). Abort: 177,429,500 of 177,454,500 swept back. The five
+  attacks were rejected again on the same program (`attacks_devnet_v1`; Stage 2b values kept as
+  `attacks_devnet_v1_stage2b`) and the auditor reconcile was OK. The abandoned-page test runs on localnet
+  only.
+

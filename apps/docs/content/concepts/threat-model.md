@@ -9,6 +9,7 @@
 | Quantum attacker with Ed25519 keys | Signs as any Ed25519 key | Cannot spend: spending needs knowledge of sk with H(sk) = K, proved in the STARK. Can censor fee-paying transactions until post-quantum fee payers exist |
 | Malicious sender | Crafts proofs and payloads | Cannot inflate (range checks, W ≤ D), cannot lie to the auditor (ct_aud bound to cm in the proof) |
 | Thief of the seed | Holds the account's 32-byte seed | Can read every note on the account's channels (the seed re-derives every channel root). With the balance opening (b, r) as well, can spend; the SDK's stored wallet state holds both. See [Known limitations](/docs/security/known-limitations/) |
+| Thief of a one-click session key | Holds the in-memory key of one operation | Can spend that operation's budget (fees and rent) and make the operation fail; cannot move a balance, change a recipient or amount, or use another key's verify session (D-048). Whoever can read it can also read the seed in the same client |
 | Circuit or verifier bug | Accepts a false proof | Limited by the [defence-in-depth layers](/docs/concepts/defence-in-depth/): cap, rate limit, supply check |
 
 ## Assumptions

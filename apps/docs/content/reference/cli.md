@@ -25,6 +25,7 @@
 | `pqcb demo forge` | Test-only build: a forged balance must be flagged by the auditor (localnet only: the test build is not deployed to devnet) |
 | `pqcb demo race` | An Apply survives a transfer and a deposit that land during its upload |
 | `pqcb demo restore` | Alice pays Bob, her wallet is rebuilt from the seed in an empty store, she pays Bob again without a new channel, and one transfer is disclosed and verified; writes the disclosure to `.pqcb/disclosure-<cluster>.json` and, when it passes, measured numbers to `bench/results.json` |
+| `pqcb demo oneclick` | One-click apply, transfer (new and existing recipient) and withdraw with a keypair-backed test wallet that counts wallet requests; then an aborted operation (cleaned up and swept) and, on localnet, an abandoned one; writes budget, spend and refunds to `bench/results.json`. The other CLI commands sign everything with one keypair, so they need no one-click mode |
 | `pqcb reconcile` | Supply check for the demo pool |
 
 State lives in `.pqcb/` (git-ignored): `cli.json` (`cli-devnet.json` on devnet) for the CLI pool and named accounts, `wallets-cli.json` (`wallets-cli-devnet.json`) for seeds and openings, `localnet.json` / `devnet.json` for the demo's verifier program id and auditor shares. These keys exist only for the demo and hold nothing of value.
