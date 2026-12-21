@@ -116,6 +116,25 @@ try {
   // ---------------------------------------------------------------- fresh session: everything locked
   check("fresh: opens on step 0", (await heading()) === "Session", await heading());
   check("fresh: steps 1-8 locked, explainers included", JSON.stringify(await lockedSteps()) === JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]), JSON.stringify(await lockedSteps()));
+  // Stage 2b (D-047): a session saved by an older build (no format marker; Stage 2a keys and
+  // channels) is discarded at load, so the demo starts at step 0 instead of resuming it.
+  {
+    const cl = devnet ? "devnet" : "localnet";
+    const errs = [];
+    const onErr = (e) => errs.push(e.message);
+    page.on("pageerror", onErr);
+    await page.evaluate((cl) => {
+      localStorage.setItem(`pqcb-demo:${cl}:state`, JSON.stringify({ payer: "11".repeat(32), personas: { Alice: { ownerHex: "22".repeat(32), account: "11111111111111111111111111111111" } } }));
+      localStorage.setItem(`pqcb-demo:${cl}:progress`, JSON.stringify({ connect: true, pool: true, configure: true }));
+      localStorage.setItem(`${cl === "localnet" ? "pqcb-demo-wallet:" : "pqcb-demo-wallet:devnet:"}account:11111111111111111111111111111111`, "{}");
+    }, cl);
+    await page.reload({ waitUntil: "networkidle0" });
+    await settle();
+    const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("pqcb-demo")));
+    const locked = await lockedSteps();
+    page.off("pageerror", onErr);
+    check("old saved session (before Stage 2b) is reset to step 0", errs.length === 0 && !left.some((k) => k.endsWith(":state") || k.endsWith(":progress") || k.includes("account:")) && JSON.stringify(locked) === JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]), `left [${left}], locked ${JSON.stringify(locked)}, page errors ${errs.length}`);
+  }
   check("fresh: only the first action is enabled", (await disabled("[data-testid=connect]")) === false && (await disabled("[data-testid=pool]")) === true);
   check("fresh: continue is disabled", (await disabled("[data-testid=continue]")) === true);
   check("fresh: no restart before anything ran", !(await exists("[data-testid=restart]")));

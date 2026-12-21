@@ -21,23 +21,27 @@ test("shares: any two of three rebuild the auditor seed", () => {
   assert.deepEqual(core.combineShares(part(2), part(1)), s);
 });
 
-test("hybrid channel + ratchet + note", () => {
+test("X-Wing channel + pair secret + ratchet + note (format v2)", () => {
   const bob = core.newSeed();
   const pk = core.viewPublicKey(bob);
   assert.equal(pk.length, 1216);
-  const enc = core.encapsulate(pk);
-  const ct = enc.slice(0, 1120);
-  const chain0 = enc.slice(1120);
-  assert.deepEqual(core.decapsulate(bob, ct), chain0);
+  const [mint, from, to] = [1, 2, 3].map((x) => new Uint8Array(32).fill(x));
+  const chain0 = core.pairSecret(core.newSeed(), mint, from, to, core.keccak(pk));
+  const payload = core.sealChannel(pk, chain0, mint, from, to);
+  assert.equal(payload.length, 1169);
+  assert.deepEqual(core.openChannel(bob, payload, mint, from, to), chain0);
+  assert.throws(() => core.openChannel(core.newSeed(), payload, mint, from, to)); // AES-GCM rejects
   const r = core.randomElems();
   const cm = core.commitNote(250000n, r);
   const sealed = core.sealNote(chain0, 5, 250000n, r, cm);
+  assert.equal(sealed.length, 61);
   assert.equal(core.sealedIndex(sealed), 5);
   const o = decodeAmountAndRand(core.openNote(chain0, sealed, cm));
   assert.equal(o.v, 250000n);
   assert.deepEqual(o.r, r);
-  const eve = core.newSeed();
-  assert.notDeepEqual(core.decapsulate(eve, ct), chain0);
+  const kn = core.noteKey(chain0, 5, cm);
+  assert.equal(decodeAmountAndRand(core.openNoteWithKey(kn, sealed, cm)).v, 250000n);
+  assert.throws(() => core.openNoteWithKey(core.noteKey(chain0, 4, cm), sealed, cm));
 });
 
 test("transfer proof in WASM: verifies; recipient and auditor decrypt the amount", () => {
@@ -69,7 +73,8 @@ test("event parsing and error table", () => {
   const acct = new Uint8Array(32).fill(3);
   const amt = new Uint8Array(8);
   new DataView(amt.buffer).setBigUint64(0, 42n, true);
-  const ev = parseEvents([`Program data: ${b64(Buffer.from("pqcb"))} ${b64([4])} ${b64(acct)} ${b64(amt)} ${b64(amt)}`]);
+  const P = "11111111111111111111111111111111";
+  const ev = parseEvents([`Program ${P} invoke [1]`, `Program data: ${b64(Buffer.from("pqcb"))} ${b64([4])} ${b64(acct)} ${b64(amt)} ${b64(amt)}`, `Program ${P} success`], P);
   assert.equal(ev[0].type, "Deposited");
   assert.equal(ev[0].amount, 42n);
   assert.equal(ERRORS[0], "StaleCommitment");

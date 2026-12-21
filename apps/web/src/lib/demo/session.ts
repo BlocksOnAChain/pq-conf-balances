@@ -98,6 +98,25 @@ export interface TxRecord {
 const LS = `pqcb-demo:${BUILD_CLUSTER}:`;
 const WALLET_LS = BUILD_CLUSTER === "localnet" ? "pqcb-demo-wallet:" : `pqcb-demo-wallet:${BUILD_CLUSTER}:`;
 const save = (k: string, v: unknown) => localStorage.setItem(LS + k, JSON.stringify(v));
+/**
+ * Saved-session format. 2 = Stage 2b: X-Wing keys, seed-derived channels, format-2 payloads
+ * (D-044..D-047). A session saved by an older build holds keys and channels the current SDK cannot
+ * use (and a pool configured with the old auditor key), so it is discarded and the demo starts at
+ * step 0.
+ */
+const SESSION_FORMAT = 2;
+function dropOldSession() {
+  const s = localStorage.getItem(LS + "state");
+  if (!s) return;
+  let format: unknown;
+  try {
+    format = (JSON.parse(s) as { format?: unknown }).format;
+  } catch {
+    format = undefined;
+  }
+  if (format === SESSION_FORMAT) return;
+  for (const k of Object.keys(localStorage)) if (k.startsWith(LS) || k.startsWith(WALLET_LS)) localStorage.removeItem(k);
+}
 const load = <T,>(k: string): T | null => {
   const s = localStorage.getItem(LS + k);
   return s ? (JSON.parse(s) as T) : null;
@@ -129,6 +148,7 @@ export class DemoSession {
   listeners = new Set<() => void>();
 
   constructor() {
+    dropOldSession();
     // Only the localnet build lets visitors point the demo at other local endpoints.
     this.cfg = (BUILD_CLUSTER === "localnet" ? load<DemoConfig>("config") : null) ?? DEFAULT_CONFIG;
     this.prover = getWorkerProver();
@@ -223,6 +243,7 @@ export class DemoSession {
   persist() {
     if (!this.payer) return;
     save("state", {
+      format: SESSION_FORMAT,
       payer: this.payerHex,
       personas: Object.fromEntries(Object.entries(this.personas).map(([k, p]) => [k, { ownerHex: p!.ownerHex, token: p!.token, account: p!.account }])),
       mint: this.mint,

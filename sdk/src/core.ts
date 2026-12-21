@@ -18,12 +18,19 @@ export interface PqcbCore {
   auditorKeyCommitment(ka: Uint32Array): Uint8Array;
   viewPublicKey(seed: Uint8Array): Uint8Array;
   randomElems(): Uint32Array;
-  encapsulate(recipientPk: Uint8Array): Uint8Array;
-  decapsulate(seed: Uint8Array, ct: Uint8Array): Uint8Array;
+  /** Stateless pair secret chain_0 = HKDF(seed, "pqcb/pair/v2" ‖ mint ‖ from ‖ to ‖ toViewingKeyHash) (D-045). */
+  pairSecret(seed: Uint8Array, mint: Uint8Array, from: Uint8Array, to: Uint8Array, toVkHash: Uint8Array): Uint8Array;
+  /** OpenChannel payload (1,169 bytes): version ‖ X-Wing ct ‖ AES-256-GCM(chain_0), bound to (mint, from, to). */
+  sealChannel(recipientPk: Uint8Array, chain0: Uint8Array, mint: Uint8Array, from: Uint8Array, to: Uint8Array): Uint8Array;
+  /** chain_0 from an OpenChannel payload addressed to `seed`'s viewing key; throws otherwise. */
+  openChannel(seed: Uint8Array, payload: Uint8Array, mint: Uint8Array, from: Uint8Array, to: Uint8Array): Uint8Array;
   chainAt(chain0: Uint8Array, n: number): Uint8Array;
   sealNote(chain0: Uint8Array, n: number, v: bigint, rO: Uint32Array, cm: Uint8Array): Uint8Array;
   sealedIndex(sealed: Uint8Array): number;
   openNote(chain0: Uint8Array, sealed: Uint8Array, cm: Uint8Array): Uint32Array;
+  /** Per-note key k_n = HKDF(chain_n, "pqcb/msg/v2" ‖ cm): the single-transfer disclosure key (D-046). */
+  noteKey(chain0: Uint8Array, n: number, cm: Uint8Array): Uint8Array;
+  openNoteWithKey(kn: Uint8Array, sealed: Uint8Array, cm: Uint8Array): Uint32Array;
   sealAuditorChannel(auditorPk: Uint8Array, ka: Uint32Array, aad: Uint8Array): Uint8Array;
   openAuditorChannel(auditorSeed: Uint8Array, payload: Uint8Array, aad: Uint8Array): Uint32Array;
   auditorDecrypt(ka: Uint32Array, cOld: Uint8Array, ct: Uint32Array): Uint32Array;
@@ -54,7 +61,7 @@ export interface PqcbCore {
   proofConfig(): string;
 }
 
-/** Decode [v_lo, v_hi, r × 8] returned by openNote / auditorDecrypt. */
+/** Decode [v_lo, v_hi, r × 8] returned by openNote / openNoteWithKey / auditorDecrypt. */
 export function decodeAmountAndRand(x: Uint32Array): { v: bigint; r: Uint32Array } {
   return { v: BigInt(x[0]!) | (BigInt(x[1]!) << 32n), r: x.slice(2, 10) };
 }

@@ -240,52 +240,6 @@ function ctxDigest(program, underlying_mint, kind, bound, epoch) {
 exports.ctxDigest = ctxDigest;
 
 /**
- * chain_0 for a channel addressed to the holder of `seed`.
- * @param {Uint8Array | number[]} seed
- * @param {Uint8Array | number[]} ct
- * @returns {Uint8Array}
- */
-function decapsulate(seed, ct) {
-    let ptr0, len0, ptr1, len1;
-    try {
-        ptr0 = passArray8ToWasm0(seed, wasm.__wbindgen_malloc);
-        len0 = WASM_VECTOR_LEN;
-        ptr1 = passArray8ToWasm0(ct, wasm.__wbindgen_malloc);
-        len1 = WASM_VECTOR_LEN;
-    } catch (e) {
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
-        throw e;
-    }
-    const ret = wasm.decapsulate(ptr0, len0, ptr1, len1);
-    if (ret[3]) {
-        throw takeFromExternrefTable0(ret[2]);
-    }
-    var v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-    return v3;
-}
-exports.decapsulate = decapsulate;
-
-/**
- * Returns hybrid ciphertext (1,120 bytes) ‖ chain_0 (32 bytes).
- * @param {Uint8Array | number[]} recipient_pk
- * @returns {Uint8Array}
- */
-function encapsulate(recipient_pk) {
-    const ptr0 = passArray8ToWasm0(recipient_pk, wasm.__wbindgen_malloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.encapsulate(ptr0, len0);
-    if (ret[3]) {
-        throw takeFromExternrefTable0(ret[2]);
-    }
-    var v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-    return v2;
-}
-exports.encapsulate = encapsulate;
-
-/**
  * @param {Uint8Array | number[]} data
  * @returns {Uint8Array}
  */
@@ -309,6 +263,36 @@ function newSeed() {
     return v1;
 }
 exports.newSeed = newSeed;
+
+/**
+ * Per-note key k_n = HKDF(chain_n, "pqcb/msg/v2" ‖ cm): the single-transfer disclosure key (D-046).
+ * @param {Uint8Array | number[]} chain0
+ * @param {number} n
+ * @param {Uint8Array | number[]} cm
+ * @returns {Uint8Array}
+ */
+function noteKey(chain0, n, cm) {
+    const val3 = +n;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArray8ToWasm0(chain0, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(cm, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.noteKey(ptr0, len0, val3, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v4 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v4;
+}
+exports.noteKey = noteKey;
 
 /**
  * @param {Uint8Array | number[]} auditor_seed
@@ -342,6 +326,47 @@ function openAuditorChannel(auditor_seed, payload, aad) {
 exports.openAuditorChannel = openAuditorChannel;
 
 /**
+ * chain_0 from an OpenChannel payload addressed to the holder of `seed`. Throws if the payload is
+ * not for this key or this (mint, from, to), was modified, or has another format version.
+ * @param {Uint8Array | number[]} seed
+ * @param {Uint8Array | number[]} payload
+ * @param {Uint8Array | number[]} mint
+ * @param {Uint8Array | number[]} from
+ * @param {Uint8Array | number[]} to
+ * @returns {Uint8Array}
+ */
+function openChannel(seed, payload, mint, from, to) {
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4;
+    try {
+        ptr0 = passArray8ToWasm0(seed, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(payload, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray8ToWasm0(mint, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passArray8ToWasm0(from, wasm.__wbindgen_malloc);
+        len3 = WASM_VECTOR_LEN;
+        ptr4 = passArray8ToWasm0(to, wasm.__wbindgen_malloc);
+        len4 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr4) { wasm.__wbindgen_free(ptr4, len4 * 1, 1); }
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.openChannel(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v6 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v6;
+}
+exports.openChannel = openChannel;
+
+/**
  * Returns [v_lo, v_hi, r_o × 8] as u32s (v = v_lo + 2^32 v_hi).
  * @param {Uint8Array | number[]} chain0
  * @param {Uint8Array | number[]} sealed
@@ -372,6 +397,79 @@ function openNote(chain0, sealed, cm) {
     return v4;
 }
 exports.openNote = openNote;
+
+/**
+ * Open one sealed note with its key k_n alone. Returns [v_lo, v_hi, r_o × 8] or throws.
+ * @param {Uint8Array | number[]} kn
+ * @param {Uint8Array | number[]} sealed
+ * @param {Uint8Array | number[]} cm
+ * @returns {Uint32Array}
+ */
+function openNoteWithKey(kn, sealed, cm) {
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArray8ToWasm0(kn, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(sealed, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray8ToWasm0(cm, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.openNoteWithKey(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v4 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v4;
+}
+exports.openNoteWithKey = openNoteWithKey;
+
+/**
+ * Stateless pair secret chain_0 for the channel (from → to), from the sender's seed:
+ * HKDF(seed, "pqcb/pair/v2" ‖ mintConfig ‖ from ‖ to ‖ toViewingKeyHash).
+ * @param {Uint8Array | number[]} seed
+ * @param {Uint8Array | number[]} mint
+ * @param {Uint8Array | number[]} from
+ * @param {Uint8Array | number[]} to
+ * @param {Uint8Array | number[]} to_vk_hash
+ * @returns {Uint8Array}
+ */
+function pairSecret(seed, mint, from, to, to_vk_hash) {
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4;
+    try {
+        ptr0 = passArray8ToWasm0(seed, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(mint, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray8ToWasm0(from, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passArray8ToWasm0(to, wasm.__wbindgen_malloc);
+        len3 = WASM_VECTOR_LEN;
+        ptr4 = passArray8ToWasm0(to_vk_hash, wasm.__wbindgen_malloc);
+        len4 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr4) { wasm.__wbindgen_free(ptr4, len4 * 1, 1); }
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.pairSecret(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v6 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v6;
+}
+exports.pairSecret = pairSecret;
 
 /**
  * Proof configuration label (e.g. "keccak256-b32-g20-a8-c0-f3").
@@ -591,6 +689,46 @@ function sealAuditorChannel(auditor_pk, ka, aad) {
 exports.sealAuditorChannel = sealAuditorChannel;
 
 /**
+ * OpenChannel payload (1,169 bytes): version ‖ X-Wing ct ‖ AES-256-GCM(chain_0), bound to (mint, from, to).
+ * @param {Uint8Array | number[]} recipient_pk
+ * @param {Uint8Array | number[]} chain0
+ * @param {Uint8Array | number[]} mint
+ * @param {Uint8Array | number[]} from
+ * @param {Uint8Array | number[]} to
+ * @returns {Uint8Array}
+ */
+function sealChannel(recipient_pk, chain0, mint, from, to) {
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4;
+    try {
+        ptr0 = passArray8ToWasm0(recipient_pk, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(chain0, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray8ToWasm0(mint, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passArray8ToWasm0(from, wasm.__wbindgen_malloc);
+        len3 = WASM_VECTOR_LEN;
+        ptr4 = passArray8ToWasm0(to, wasm.__wbindgen_malloc);
+        len4 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr4) { wasm.__wbindgen_free(ptr4, len4 * 1, 1); }
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.sealChannel(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v6 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v6;
+}
+exports.sealChannel = sealChannel;
+
+/**
  * @param {Uint8Array | number[]} chain0
  * @param {number} n
  * @param {bigint} v
@@ -749,7 +887,7 @@ function verify(kind, proof, pubs) {
 exports.verify = verify;
 
 /**
- * Viewing public key (ML-KEM-768 ek ‖ X25519 pk), 1,216 bytes.
+ * Viewing public key (X-Wing encapsulation key: ML-KEM-768 ek ‖ X25519 pk), 1,216 bytes.
  * @param {Uint8Array | number[]} seed
  * @returns {Uint8Array}
  */

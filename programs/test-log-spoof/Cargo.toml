@@ -1,0 +1,23 @@
+[package]
+name = "pqcb-test-log-spoof"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# TEST-ONLY, never deployed: a program that is NOT pqcb but writes pqcb-formatted event logs.
+# tests/flow.rs `event_spoof_from_another_program` uses it to show why the SDK must attribute
+# "Program data:" lines to the pqcb program id (D-046 / sdk/src/events.ts).
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+# Referenced by solana_program::entrypoint! (as in programs/pqcb).
+custom-heap = []
+custom-panic = []
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
+
+[dependencies]
+solana-program = "3"

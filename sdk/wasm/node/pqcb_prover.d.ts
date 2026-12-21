@@ -38,26 +38,38 @@ export function commitNote(v: bigint, r: Uint32Array | number[]): Uint8Array;
  */
 export function ctxDigest(program: Uint8Array | number[], underlying_mint: Uint8Array | number[], kind: number, bound: Uint8Array | number[], epoch: number): Uint8Array;
 
-/**
- * chain_0 for a channel addressed to the holder of `seed`.
- */
-export function decapsulate(seed: Uint8Array | number[], ct: Uint8Array | number[]): Uint8Array;
-
-/**
- * Returns hybrid ciphertext (1,120 bytes) ‖ chain_0 (32 bytes).
- */
-export function encapsulate(recipient_pk: Uint8Array | number[]): Uint8Array;
-
 export function keccak(data: Uint8Array | number[]): Uint8Array;
 
 export function newSeed(): Uint8Array;
 
+/**
+ * Per-note key k_n = HKDF(chain_n, "pqcb/msg/v2" ‖ cm): the single-transfer disclosure key (D-046).
+ */
+export function noteKey(chain0: Uint8Array | number[], n: number, cm: Uint8Array | number[]): Uint8Array;
+
 export function openAuditorChannel(auditor_seed: Uint8Array | number[], payload: Uint8Array | number[], aad: Uint8Array | number[]): Uint32Array;
+
+/**
+ * chain_0 from an OpenChannel payload addressed to the holder of `seed`. Throws if the payload is
+ * not for this key or this (mint, from, to), was modified, or has another format version.
+ */
+export function openChannel(seed: Uint8Array | number[], payload: Uint8Array | number[], mint: Uint8Array | number[], from: Uint8Array | number[], to: Uint8Array | number[]): Uint8Array;
 
 /**
  * Returns [v_lo, v_hi, r_o × 8] as u32s (v = v_lo + 2^32 v_hi).
  */
 export function openNote(chain0: Uint8Array | number[], sealed: Uint8Array | number[], cm: Uint8Array | number[]): Uint32Array;
+
+/**
+ * Open one sealed note with its key k_n alone. Returns [v_lo, v_hi, r_o × 8] or throws.
+ */
+export function openNoteWithKey(kn: Uint8Array | number[], sealed: Uint8Array | number[], cm: Uint8Array | number[]): Uint32Array;
+
+/**
+ * Stateless pair secret chain_0 for the channel (from → to), from the sender's seed:
+ * HKDF(seed, "pqcb/pair/v2" ‖ mintConfig ‖ from ‖ to ‖ toViewingKeyHash).
+ */
+export function pairSecret(seed: Uint8Array | number[], mint: Uint8Array | number[], from: Uint8Array | number[], to: Uint8Array | number[], to_vk_hash: Uint8Array | number[]): Uint8Array;
 
 /**
  * Proof configuration label (e.g. "keccak256-b32-g20-a8-c0-f3").
@@ -87,6 +99,11 @@ export function randomElems(): Uint32Array;
 
 export function sealAuditorChannel(auditor_pk: Uint8Array | number[], ka: Uint32Array | number[], aad: Uint8Array | number[]): Uint8Array;
 
+/**
+ * OpenChannel payload (1,169 bytes): version ‖ X-Wing ct ‖ AES-256-GCM(chain_0), bound to (mint, from, to).
+ */
+export function sealChannel(recipient_pk: Uint8Array | number[], chain0: Uint8Array | number[], mint: Uint8Array | number[], from: Uint8Array | number[], to: Uint8Array | number[]): Uint8Array;
+
 export function sealNote(chain0: Uint8Array | number[], n: number, v: bigint, r_o: Uint32Array | number[], cm: Uint8Array | number[]): Uint8Array;
 
 export function sealedIndex(sealed: Uint8Array | number[]): number;
@@ -108,7 +125,7 @@ export function splitShares(secret: Uint8Array | number[]): Uint8Array;
 export function verify(kind: string, proof: Uint8Array | number[], pubs: Uint8Array | number[]): boolean;
 
 /**
- * Viewing public key (ML-KEM-768 ek ‖ X25519 pk), 1,216 bytes.
+ * Viewing public key (X-Wing encapsulation key: ML-KEM-768 ek ‖ X25519 pk), 1,216 bytes.
  */
 export function viewPublicKey(seed: Uint8Array | number[]): Uint8Array;
 

@@ -39,12 +39,11 @@ async function runLab(amount: bigint, measureAll: boolean): Promise<LabResult> {
   const aliceAccount = new Uint8Array(32).fill(1);
   const epoch = 1;
 
-  // Channels: sender → recipient (hybrid KEM), account → auditor (k_a).
+  // Channels: sender → recipient (seed-derived pair secret, delivered under X-Wing), account → auditor (k_a).
   const bobPk = await c<Uint8Array>("viewPublicKey", bob);
   const auditorPk = await c<Uint8Array>("viewPublicKey", auditor);
-  const enc = await c<Uint8Array>("encapsulate", bobPk);
-  const ct = enc.slice(0, enc.length - 32);
-  const chain0 = enc.slice(enc.length - 32);
+  const chain0 = await c<Uint8Array>("pairSecret", alice, mint, aliceAccount, bobAccount, await c<Uint8Array>("keccak", bobPk));
+  const channel = await c<Uint8Array>("sealChannel", bobPk, chain0, mint, aliceAccount, bobAccount);
   const ka = await c<Uint32Array>("auditorKey", alice, mint, epoch);
   const aad = new Uint8Array([...aliceAccount, epoch, 0, 0, 0]);
   const audPayload = await c<Uint8Array>("sealAuditorChannel", auditorPk, ka, aad);
@@ -64,8 +63,8 @@ async function runLab(amount: bigint, measureAll: boolean): Promise<LabResult> {
   const cm = pubs.slice(96, 128);
   const sealed = await c<Uint8Array>("sealNote", chain0, 0, amount, rO, cm);
 
-  // Recipient: decapsulate the channel with Bob's own keys, open the note.
-  const bobChain0 = await c<Uint8Array>("decapsulate", bob, ct);
+  // Recipient: open the channel payload with Bob's own keys, open the note.
+  const bobChain0 = await c<Uint8Array>("openChannel", bob, channel, mint, aliceAccount, bobAccount);
   const note = decodeAmountAndRand(await c<Uint32Array>("openNote", bobChain0, sealed, cm));
   const noteOpensCm = eq(await c<Uint8Array>("commitNote", note.v, note.r), cm);
 
@@ -135,7 +134,7 @@ export default function Lab() {
       <Badge />
       <h1 className="text-3xl font-semibold tracking-tight">Prover lab</h1>
       <p className="text-sm leading-relaxed text-muted">
-        Proves a confidential transfer in your browser (Plonky3 compiled to WASM, running in a Web Worker). Then the recipient opens the note with its ML-KEM-768 + X25519 channel key, and
+        Proves a confidential transfer in your browser (Plonky3 compiled to WASM, running in a Web Worker). Then the recipient opens the note with its X-Wing (ML-KEM-768 + X25519) channel key, and
         the auditor decrypts the amount from the ciphertext the proof binds. Nothing is sent to a server.
       </p>
       <div className="flex flex-wrap items-center gap-3">

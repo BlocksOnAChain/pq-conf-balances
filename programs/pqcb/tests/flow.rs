@@ -326,7 +326,7 @@ impl Env {
             .unwrap();
         let sk = rand_elems(seed);
         let ka = rand_elems(seed + 1000);
-        // Viewing keys (ML-KEM-768 pk 1184 B + X25519 32 B). Real keys come from the SDK
+        // Viewing keys (X-Wing encapsulation key, 1,216 B). Real keys come from the SDK
         // (Phase 3); the program only hashes and logs them, so test bytes suffice here.
         let keys: Vec<u8> = (0..1216).map(|i| (i as u8) ^ (seed as u8)).collect();
         let (buf, _) = self.upload(buffer_kind::KEYS, &keys);
@@ -379,9 +379,15 @@ impl Env {
     }
 
     fn deposit(&mut self, u: &User, amount: u64) -> u64 {
+        let ix = self.deposit_ix(u, amount);
+        let k = u.kp.insecure_clone();
+        self.send(&[ix], &[&k]).expect("deposit")
+    }
+
+    fn deposit_ix(&self, u: &User, amount: u64) -> Instruction {
         let mut d = vec![tag::DEPOSIT];
         d.extend_from_slice(&amount.to_le_bytes());
-        let ix = self.ix(
+        self.ix(
             d,
             vec![
                 AccountMeta::new_readonly(u.kp.pubkey(), true),
@@ -392,9 +398,17 @@ impl Env {
                 AccountMeta::new(self.vault, false),
                 AccountMeta::new_readonly(TOKEN, false),
             ],
-        );
-        let k = u.kp.insecure_clone();
-        self.send(&[ix], &[&k]).expect("deposit")
+        )
+    }
+
+    /// Send and return the transaction's log lines (panics on failure).
+    fn send_logs(&mut self, ixs: &[Instruction], extra: &[&Keypair]) -> Vec<String> {
+        let mut signers: Vec<&Keypair> = vec![&self.payer];
+        signers.extend_from_slice(extra);
+        let tx = Transaction::new(&signers, Message::new(ixs, Some(&self.payer.pubkey())), self.svm.latest_blockhash());
+        let r = self.svm.send_transaction(tx).expect("transaction");
+        self.svm.expire_blockhash();
+        r.logs
     }
 }
 
@@ -884,4 +898,75 @@ fn apply_pending_slots_race_and_negatives() {
     assert_pending(&env, &bob, &cms, 7, 0);
     assert_eq!(bob.b, 185_000 + 1_000 + 1_001 + 1_002);
     assert_eq!(env.account(&bob).c, elems_to_bytes(&commit_balance(bob.b, &bob.r)));
+}
+
+fn b64(b: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut o = String::new();
+    for c in b.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for (i, sh) in [18, 12, 6, 0].into_iter().enumerate() {
+            o.push(if i <= c.len() { T[(n >> sh & 63) as usize] as char } else { '=' });
+        }
+    }
+    o
+}
+
+/// Event attribution (D-046, sdk/src/events.ts). Any program can call `sol_log_data`, so a
+/// "Program data:" line that starts with "pqcb" and names real pqcb accounts is easy to forge.
+/// Here a second program (programs/test-log-spoof, never deployed) writes a pqcb-formatted
+/// ChannelOpened(Alice → Bob) in a transaction that lists Bob's account (so it shows up in Bob's
+/// signature history), once alone and once next to a real pqcb Deposit. The transactions succeed;
+/// the SDK must ignore the forged lines. With PQCB_WRITE_FIXTURES=1 the real logs are written to
+/// sdk/test/fixtures/event-spoof.json, which sdk/test/events.test.mjs parses.
+#[test]
+fn event_spoof_from_another_program() {
+    let mut env = Env::new();
+    let spoof = Address::new_unique();
+    env.svm
+        .add_program_from_file(spoof, concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/deploy-spoof/pqcb_test_log_spoof.so"))
+        .expect("build the spoof program first: pnpm build:program");
+    env.init_mint(0);
+    let alice = env.new_user(301, 1_000_000);
+    let bob = env.new_user(302, 0);
+
+    let payload = [vec![2u8], vec![0x5a; 1168]].concat(); // looks like a v2 channel payload
+    let fields: [&[u8]; 5] = [b"pqcb", &[util::event::CHANNEL_OPENED], alice.acct.as_ref(), bob.acct.as_ref(), &payload];
+    let mut data = Vec::new();
+    for f in fields {
+        data.extend_from_slice(&(f.len() as u16).to_le_bytes());
+        data.extend_from_slice(f);
+    }
+    let spoof_ix = Instruction { program_id: spoof, accounts: vec![AccountMeta::new_readonly(bob.acct, false)], data };
+    let forged_line = format!("Program data: {}", fields.iter().map(|f| b64(f)).collect::<Vec<_>>().join(" "));
+
+    let alone = env.send_logs(std::slice::from_ref(&spoof_ix), &[]);
+    let dep = env.deposit_ix(&alice, 1_000);
+    let real = env.send_logs(&[dep], &[&alice.kp.insecure_clone()]);
+    let dep = env.deposit_ix(&alice, 2_000);
+    let mixed = env.send_logs(&[dep, spoof_ix], &[&alice.kp.insecure_clone()]);
+
+    // The forged line is in the logs of both successful spoof transactions, byte for byte what
+    // pqcb's own `emit` would write, and it was written while the spoof program ran.
+    for logs in [&alone, &mixed] {
+        let i = logs.iter().position(|l| *l == forged_line).expect("forged pqcb line in the logs");
+        let inv = logs[..i].iter().rposition(|l| l.ends_with(" invoke [1]")).unwrap();
+        assert_eq!(logs[inv], format!("Program {spoof} invoke [1]"));
+        assert!(logs.iter().any(|l| *l == format!("Program {spoof} success")));
+    }
+    assert!(real.iter().any(|l| *l == format!("Program {} success", env.program)));
+    assert!(mixed.iter().any(|l| *l == format!("Program {} invoke [1]", env.program)));
+    println!("spoof logs (alone):\n  {}", alone.join("\n  "));
+
+    if std::env::var("PQCB_WRITE_FIXTURES").is_ok() {
+        let j = serde_json::json!({
+            "_comment": "Real LiteSVM logs from programs/pqcb/tests/flow.rs event_spoof_from_another_program (PQCB_WRITE_FIXTURES=1). spoofProgram is programs/test-log-spoof.",
+            "program": env.program.to_string(),
+            "spoofProgram": spoof.to_string(),
+            "alice": alice.acct.to_string(),
+            "bob": bob.acct.to_string(),
+            "logs": { "spoofAlone": alone, "realDeposit": real, "depositAndSpoof": mixed },
+        });
+        std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/../../sdk/test/fixtures/event-spoof.json"), serde_json::to_string_pretty(&j).unwrap() + "\n").unwrap();
+    }
 }

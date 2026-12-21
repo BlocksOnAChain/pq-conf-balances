@@ -11,11 +11,14 @@
  *   pqcb balance <name>
  *   pqcb audit
  *   pqcb account close <name>
+ *   pqcb restore <name> <24 words>          rebuild keys and channels from the seed (D-045)
+ *   pqcb disclose <name> <signature> [--out file]   single-transfer disclosure (D-046)
+ *   pqcb verify-disclosure <file>           check a disclosure; needs no wallet
  */
 import path from "node:path";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { type Address, type KeyPairSigner } from "@solana/kit";
-import { createAuditor, createPqcbClient, createTestMint, fundTokens, toHex, type PqcbClient } from "@pqcb/sdk";
+import { createAuditor, createPqcbClient, createTestMint, fundTokens, loadAccount, toHex, verifyDisclosure, type Disclosure, type PqcbClient } from "@pqcb/sdk";
 import { fileStore, loadNodeCore } from "@pqcb/sdk/node";
 import { airdrop, auditorSeed, currentCluster, explorerTx, newSecretHex, PROGRAM_ID, readState, REPO, rpcs, signerFromHex, txVersion, VERIFIER_ID } from "./env.js";
 
@@ -180,6 +183,56 @@ export async function ops(argv: string[]): Promise<number | null> {
     const r = await auditor.reconcileSupply({ mint: s.mintConfig as Address });
     console.log(`vault ${fmt(r.vault)} · rebuilt ${fmt(r.rebuiltTotal)} · flagged ${r.flagged.length} · supply check ${r.ok ? "OK" : "FAILED"}`);
     return r.ok ? 0 : 1;
+  }
+  if (cmd === "restore") {
+    // Rebuild a named account's wallet from its 24 words: keys and channels come from the seed.
+    // The balance opening (b, r) is not derivable from the seed; the one already in the wallet
+    // file is kept if it still matches the chain (otherwise the account can receive and disclose only).
+    const s = load();
+    const a = acct(s, a1);
+    const words = argv.slice(2).join(" ");
+    if (words.split(/\s+/).length !== 24) throw new Error("usage: pqcb restore <name> <24 words>");
+    const { client } = await clientFor(s);
+    const prev = await loadAccount(client.store, a.address as Address);
+    const owner = await signerFromHex(a.ownerKey);
+    const opening = prev ? { b: prev.balance, r: prev.r } : undefined;
+    let r;
+    try {
+      r = await client.restoreAccount({ owner: owner.address, mint: s.underlyingMint as Address, seed: client.core.wordsToSeed(words), opening });
+    } catch (e) {
+      if (!opening || !String(e).includes("opening")) throw e;
+      r = await client.restoreAccount({ owner: owner.address, mint: s.underlyingMint as Address, seed: client.core.wordsToSeed(words) });
+    }
+    console.log(`${a1}: restored keys and ${r.channels} outgoing channel(s) from the seed; balance opening ${r.openingRestored ? "kept from the wallet" : "unknown (receive and disclose only)"}`);
+    return 0;
+  }
+  if (cmd === "disclose") {
+    const s = load();
+    const a = acct(s, a1);
+    if (!a2) throw new Error("usage: pqcb disclose <name> <transfer signature> [--out file]");
+    const { client } = await clientFor(s);
+    const d = await client.exportDisclosure({ account: a.address as Address, signature: a2, cluster: currentCluster() });
+    const file = flag(argv, "--out", "");
+    const json = JSON.stringify(d, null, 2) + "\n";
+    if (file) {
+      writeFileSync(file, json);
+      console.log(`disclosure of ${fmt(BigInt(d.amount))} (${d.sender} → ${d.recipient}) written to ${file}`);
+    } else process.stdout.write(json);
+    return 0;
+  }
+  if (cmd === "verify-disclosure") {
+    if (!a1) throw new Error("usage: pqcb verify-disclosure <file>");
+    const d = JSON.parse(readFileSync(a1, "utf8")) as Disclosure;
+    const { rpc } = rpcs();
+    try {
+      const v = await verifyDisclosure({ rpc, core: loadNodeCore(), programId: PROGRAM_ID(), disclosure: d });
+      console.log(`VALID: ${v.sender} → ${v.recipient} transferred ${fmt(v.amount)} (mint config ${v.mintConfig}, slot ${v.slot})`);
+      console.log(`  ${explorerTx(v.signature)}`);
+      return 0;
+    } catch (e) {
+      console.log(`INVALID: ${e instanceof Error ? e.message : String(e)}`);
+      return 1;
+    }
   }
   if (cmd === "balance") {
     const s = load();

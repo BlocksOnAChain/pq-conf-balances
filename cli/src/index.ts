@@ -6,11 +6,13 @@
  *   pqcb demo attacks    the five attack-lab cases, each must be rejected
  *   pqcb demo forge      TEST-ONLY build: a forged balance must be flagged by the auditor
  *   pqcb demo race       an Apply survives a transfer and a deposit that land during its upload
+ *   pqcb demo restore    restore a wallet from its seed, pay again without a new channel, disclose one transfer
+ *   pqcb verify-disclosure <file>   check a single-transfer disclosure (no wallet needed)
  *   pqcb reconcile       reconcile the mint from .pqcb/localnet.json
  */
 import { PQCB_BADGE, createAuditor } from "@pqcb/sdk";
 import { loadNodeCore } from "@pqcb/sdk/node";
-import { attacks, e2e, forge, race } from "./demo.js";
+import { attacks, e2e, forge, race, restore } from "./demo.js";
 import { auditorSeed, initCluster, readState, rpcs } from "./env.js";
 import { ops } from "./ops.js";
 
@@ -24,6 +26,7 @@ async function main(): Promise<number> {
   if (cmd === "demo" && sub === "attacks") return (await attacks()) ? 0 : 1;
   if (cmd === "demo" && sub === "forge") return (await forge()) ? 0 : 1;
   if (cmd === "demo" && sub === "race") return (await race()) ? 0 : 1;
+  if (cmd === "demo" && sub === "restore") return (await restore()) ? 0 : 1;
   if (cmd === "reconcile") {
     const st = readState();
     if (!st?.mintConfig) throw new Error("no .pqcb/<cluster>.json; run `pqcb demo e2e` first");
@@ -34,7 +37,7 @@ async function main(): Promise<number> {
     console.log(JSON.stringify(r, (_k, v) => (typeof v === "bigint" ? v.toString() : v instanceof Uint8Array ? undefined : v), 2));
     return r.ok ? 0 : 1;
   }
-  console.log(`pqcb CLI — ${PQCB_BADGE}\n\nusage:\n  pqcb mint create [--rate-limit-bps 500]\n  pqcb account create <name> [--tokens N]\n  pqcb deposit <name> <amount>\n  pqcb apply <name>\n  pqcb transfer <from> <to> <amount>\n  pqcb withdraw <name> <amount>\n  pqcb balance <name>\n  pqcb audit\n  pqcb account close <name>\n  pqcb demo e2e | demo attacks | demo forge | demo race\n  pqcb reconcile`);
+  console.log(`pqcb CLI — ${PQCB_BADGE}\n\nusage:\n  pqcb mint create [--rate-limit-bps 500]\n  pqcb account create <name> [--tokens N]\n  pqcb deposit <name> <amount>\n  pqcb apply <name>\n  pqcb transfer <from> <to> <amount>\n  pqcb withdraw <name> <amount>\n  pqcb balance <name>\n  pqcb audit\n  pqcb account close <name>\n  pqcb restore <name> <24 words>\n  pqcb disclose <name> <transfer signature> [--out file]\n  pqcb verify-disclosure <file>\n  pqcb demo e2e | demo attacks | demo forge | demo race | demo restore\n  pqcb reconcile`);
   return cmd ? 2 : 0;
 }
 

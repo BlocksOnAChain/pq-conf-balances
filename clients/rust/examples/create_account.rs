@@ -12,7 +12,7 @@ fn main() {
     let backup = pqcb_crypto::seed_to_words(&seed); // 24 words
     let sk = elems(pqcb_crypto::spend_key(&seed));
     let k = elems_to_bytes(&spend_key_commitment(&sk)); // K = H(sk), stored on-chain
-    let view = pqcb_crypto::ViewKeys::derive(&seed).public(); // ML-KEM-768 ‖ X25519, 1,216 bytes
+    let view = pqcb_crypto::ViewKeys::derive(&seed).public(); // X-Wing encapsulation key (ML-KEM-768 ‖ X25519), 1,216 bytes
 
     let (mint_config, _, account) = pda::all(&program, &underlying_mint, &owner);
     // 1. upload `view` into a proof buffer of kind KEYS (create + init + chunk writes)
