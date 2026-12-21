@@ -8,7 +8,7 @@ against it before merging one. The research behind each item is in [`docs/resear
 ## Where the project stands
 
 - **Stage 0 is done.** Every transfer, apply and withdraw proof is verified on-chain by our
-  streaming Plonky3 verifier program, and the off-chain attestor is gone. The live demo at
+  streaming Plonky3 verifier program, and the off-chain attestor is gone. The live site at
   <https://pqcb-demo.vercel.app> runs this build on devnet (D-035, D-037).
 - **Stage 1 is done.** The proof parameters now reach 128 bits *conjectured* (75 *proven*) in
   Plonky3 0.8.0's own soundness calculator, checked in CI; earlier parameters rated about 98–101
