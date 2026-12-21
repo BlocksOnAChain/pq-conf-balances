@@ -1,6 +1,7 @@
 //! ApplyPendingBalance: fold the first `n` pending notes and `deposit` of the pending deposits into C.
 //! data: c_old [32] | c_new [32] | n u8 | deposit u64
 //! accounts: 0 mint_config | 1 account (w) | 2 verify session (w, owner = mint verifier) | 3 session authority (s,w) | 4 verifier program
+//!           | 5 session refund address (w): receives the session rent (D-050)
 //!
 //! The proof's public note commitments are the account's stored `pending[0..n]` (zeros after), so
 //! the proof covers exactly the oldest `n` pending notes in arrival order. Notes and deposits that
@@ -25,6 +26,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     let sess = next(it)?;
     let authority = next(it)?;
     let verifier_prog = next(it)?;
+    let refund = next(it)?;
     let m = load_mint(mint_cfg, program_id)?;
     let mut a = load_acct(acct, program_id, mint_cfg.key)?;
     if a.frozen() {
@@ -50,7 +52,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     }
     pubs.extend_from_slice(&limbs_bytes(deposit));
     pubs.extend_from_slice(&ctx);
-    consume_session(sess, authority, verifier_prog, &m.verifier, buffer_kind::APPLY, &pubs)?;
+    consume_session(sess, authority, refund, verifier_prog, &m.verifier, buffer_kind::APPLY, &pubs)?;
 
     a.c = c_new;
     a.consume_pending(n)?;

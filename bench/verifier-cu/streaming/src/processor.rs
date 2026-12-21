@@ -2,16 +2,22 @@
 //!
 //! ```text
 //! 0 Init       accounts: 0 authority (s) | 1 session (w, owned by this program, fresh)
-//!              data: kind u8 | chunk_size u32 | first_len u32 | short_idx u16 | proof_len u32 | proof_hash [32] | nb u8 | nr u8
-//!                    | qpf u8 | table [u32; 2nb+2nr+3] | n_pubs u16 | pubs [u32; n_pubs]
+//!              data: refund [32] | kind u8 | chunk_size u32 | first_len u32 | short_idx u16 | proof_len u32 | proof_hash [32]
+//!                    | nb u8 | nr u8 | qpf u8 | table [u32; 2nb+2nr+3] | n_pubs u16 | pubs [u32; n_pubs]
 //!                    | chunk 0 bytes [first_len]   (first_len = 0: no data in Init, uniform grid)
 //! 1 WriteStep  accounts: 0 authority (s) | 1 session (w)
 //!              data: offset u32 | max_units u8 | cu_budget u32 | chunk bytes (empty = step only)
-//! 2 Close      accounts: 0 authority (s, w) | 1 session (w)          refunds all lamports
-//! 3 Consume    accounts: 0 authority (s, w) | 1 session (w)
-//!              data: kind u8 | n_pubs u16 | pubs [u32; n]  -- stand-in for the step-2 consumer:
-//!              requires Verified and the same statement, then closes the session (one use).
+//! 2 Close      accounts: 0 authority or refund (s) | 1 session (w) | 2 refund (w)
+//!              all lamports go to the session's refund address
+//! 3 Consume    accounts: 0 authority (s) | 1 session (w) | 2 refund (w)
+//!              data: kind u8 | n_pubs u16 | pubs [u32; n]  -- requires Verified and the same
+//!              statement, then closes the session (one use); the lamports go to refund.
 //! ```
+//!
+//! Refund (D-050): the funding wallet, fixed at Init. It may Close (cancel the session and take
+//! back its rent) and nothing else: WriteStep and Consume still require the authority. Whoever
+//! signs a Close or Consume, the lamports go only to the recorded refund address, so a session
+//! key that is lost (page closed) never strands the rent.
 //!
 //! The session account is created by the client (SystemProgram.createAccount, owner = this
 //! program, space = DATA_OFF + proof_len), as for the pqcb ProofBuffer (D-012).
@@ -46,6 +52,8 @@ pub enum SvError {
     NotVerified = 7,
     StatementMismatch = 8,
     AlreadyInitialized = 9,
+    /// D-050: the refund account passed to Close or Consume is not the session's refund address.
+    WrongRefund = 10,
 }
 
 impl From<SvError> for ProgramError {
@@ -393,6 +401,7 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
         return Err(if acc.len() < DATA_OFF { SvError::BadAccount } else { SvError::AlreadyInitialized });
     }
     let mut r = Rd(data);
+    let refund: [u8; 32] = r.take(32)?.try_into().unwrap();
     let kind = r.u8()?;
     let chunk_size = r.u32()? as usize;
     let first_len = r.u32()? as usize;
@@ -451,6 +460,7 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
     h[O_QPF] = qpf as u8;
     wr_u16(h, O_NPUBS, p.len() as u16);
     h[O_AUTHORITY..O_AUTHORITY + 32].copy_from_slice(authority);
+    h[O_REFUND..O_REFUND + 32].copy_from_slice(&refund);
     h[O_HASH..O_HASH + 32].copy_from_slice(&hash);
     wr_u32(h, O_LEN, proof_len as u32);
     wr_u32(h, O_CHUNK, chunk_size as u32);
@@ -466,12 +476,38 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
     Ok(())
 }
 
+fn is_session(acc: &[u8]) -> bool {
+    acc.len() >= DATA_OFF && acc[..8] == MAGIC
+}
+
+/// The signer must be the session's authority (WriteStep, Consume).
 fn check_session(acc: &[u8], authority: &[u8; 32]) -> Result<(), SvError> {
-    if acc.len() < DATA_OFF || acc[..8] != MAGIC {
+    if !is_session(acc) {
         return Err(SvError::BadAccount);
     }
     if acc[O_AUTHORITY..O_AUTHORITY + 32] != authority[..] {
         return Err(SvError::Unauthorized);
+    }
+    Ok(())
+}
+
+/// The session's refund address (D-050).
+pub fn refund_of(acc: &[u8]) -> [u8; 32] {
+    acc[O_REFUND..O_REFUND + 32].try_into().unwrap()
+}
+
+/// Close: the signer must be the authority or the refund address, and `refund` (the account the
+/// lamports go to) must be the recorded refund address (D-050).
+pub fn close_core(acc: &[u8], signer: &[u8; 32], refund: &[u8; 32]) -> Result<(), SvError> {
+    if !is_session(acc) {
+        return Err(SvError::BadAccount);
+    }
+    let rf = refund_of(acc);
+    if acc[O_AUTHORITY..O_AUTHORITY + 32] != signer[..] && rf != *signer {
+        return Err(SvError::Unauthorized);
+    }
+    if rf != *refund {
+        return Err(SvError::WrongRefund);
     }
     Ok(())
 }
@@ -572,8 +608,11 @@ pub fn schedule(
     (ran, reject)
 }
 
-pub fn consume_core(acc: &[u8], authority: &[u8; 32], data: &[u8]) -> Result<(), SvError> {
+pub fn consume_core(acc: &[u8], authority: &[u8; 32], refund: &[u8; 32], data: &[u8]) -> Result<(), SvError> {
     check_session(acc, authority)?;
+    if refund_of(acc) != *refund {
+        return Err(SvError::WrongRefund);
+    }
     if acc[O_STATUS] != ST_VERIFIED {
         return Err(SvError::NotVerified);
     }
@@ -590,6 +629,15 @@ pub fn consume_core(acc: &[u8], authority: &[u8; 32], data: &[u8]) -> Result<(),
 
 // ---------------------------------------------------------------------------------------------
 // Program entry.
+
+/// Account 2 of Close and Consume: where the session's lamports go (checked against the header).
+fn refund_account<'a, 'b>(accounts: &'a [AccountInfo<'b>]) -> Result<&'a AccountInfo<'b>, ProgramError> {
+    let refund = accounts.get(2).ok_or(SvError::BadAccount)?;
+    if !refund.is_writable {
+        return Err(SvError::BadAccount.into());
+    }
+    Ok(refund)
+}
 
 fn close_to(session: &AccountInfo, dest: &AccountInfo) -> ProgramResult {
     let lamports = session.lamports();
@@ -611,7 +659,13 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     }
     let key: [u8; 32] = authority.key.to_bytes();
     match tag {
-        IX_INIT => init_core(&mut session.try_borrow_mut_data()?, &key, rest)?,
+        IX_INIT => {
+            // A session that refunds to itself could never be closed (D-050).
+            if rest.len() >= 32 && rest[..32] == session.key.to_bytes() {
+                return Err(SvError::BadInstruction.into());
+            }
+            init_core(&mut session.try_borrow_mut_data()?, &key, rest)?
+        }
         IX_WRITE_STEP => {
             let rep = write_step_core(None, &mut session.try_borrow_mut_data()?, &key, rest)?;
             let mut done = 0u32;
@@ -625,13 +679,15 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
             msg!("sv ran={:#x} status={} reject={:?} heap_peak={}", done, rep.status, rep.reject, hp);
         }
         IX_CLOSE => {
-            check_session(&session.try_borrow_data()?, &key)?;
-            close_to(session, authority)?;
+            let refund = refund_account(accounts)?;
+            close_core(&session.try_borrow_data()?, &key, &refund.key.to_bytes())?;
+            close_to(session, refund)?;
         }
         IX_CONSUME => {
-            consume_core(&session.try_borrow_data()?, &key, rest)?;
-            // Step 2 would apply the withdraw here. One use: the session is closed.
-            close_to(session, authority)?;
+            let refund = refund_account(accounts)?;
+            consume_core(&session.try_borrow_data()?, &key, &refund.key.to_bytes(), rest)?;
+            // One use: the session is closed; its rent goes to the refund address.
+            close_to(session, refund)?;
         }
         _ => return Err(SvError::BadInstruction.into()),
     }

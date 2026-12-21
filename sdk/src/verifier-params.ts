@@ -15,9 +15,11 @@ export const UNIT = { T: 0, C: 1, M0: 2, F0: 6, P0: 14, H: 22, R0: 23, Z: 27 } a
 export const LIMITS = { MAX_CHUNKS: 256, MAX_NB: 4, MAX_NR: 8, MAX_NF: 8, MAX_NQ: 24 } as const;
 /** Verify-session layout (state.rs). */
 export const SESSION = {
-  MAGIC: "PQCBVS01",
+  MAGIC: "PQCBVS02",
   O_STATUS: 8,
   O_KIND: 9,
+  O_AUTHORITY: 16,
+  O_REFUND: 8800,
   O_REJECT_UNIT: 13,
   O_REJECT_CODE: 96,
   DATA_OFF: 13024,

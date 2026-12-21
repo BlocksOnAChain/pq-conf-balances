@@ -14,11 +14,15 @@
  *   pqcb restore <name> <24 words>          rebuild keys and channels from the seed (D-045)
  *   pqcb disclose <name> <signature> [--out file]   single-transfer disclosure (D-046)
  *   pqcb verify-disclosure <file>           check a disclosure; needs no wallet
+ *   pqcb recover [<name>] [--keypair <file>] [--dry-run]
+ *                                           take back the rent of abandoned one-click verify sessions and
+ *                                           proof buffers whose refund address is the wallet (D-050): the
+ *                                           owner of <name>, a Solana keypair file, or the CLI payer
  */
 import path from "node:path";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { type Address, type KeyPairSigner } from "@solana/kit";
-import { createAuditor, createPqcbClient, createTestMint, fundTokens, loadAccount, toHex, verifyDisclosure, type Disclosure, type PqcbClient } from "@pqcb/sdk";
+import { createKeyPairSignerFromBytes, type Address, type KeyPairSigner } from "@solana/kit";
+import { createAuditor, createPqcbClient, createTestMint, fundTokens, keypairWalletStandard, loadAccount, toHex, verifyDisclosure, type Disclosure, type PqcbClient } from "@pqcb/sdk";
 import { fileStore, loadNodeCore } from "@pqcb/sdk/node";
 import { airdrop, auditorSeed, currentCluster, explorerTx, newSecretHex, PROGRAM_ID, readState, REPO, rpcs, signerFromHex, txVersion, VERIFIER_ID } from "./env.js";
 
@@ -233,6 +237,29 @@ export async function ops(argv: string[]): Promise<number | null> {
       console.log(`INVALID: ${e instanceof Error ? e.message : String(e)}`);
       return 1;
     }
+  }
+  if (cmd === "recover") {
+    const args = argv.slice(1);
+    const kpFile = args.includes("--keypair") ? flag(args, "--keypair", "") : "";
+    const name = a1 && !a1.startsWith("--") ? a1 : undefined;
+    const st = existsSync(cliState()) ? load() : null;
+    let wallet: KeyPairSigner;
+    if (kpFile) wallet = await createKeyPairSignerFromBytes(Uint8Array.from(JSON.parse(readFileSync(kpFile, "utf8")) as number[]));
+    else if (st && name) wallet = await signerFromHex(acct(st, name).ownerKey);
+    else if (st) wallet = await signerFromHex(st.payer);
+    else throw new Error("no wallet: pass --keypair <file>, or run `pqcb mint create` first to use the CLI payer");
+    const { rpc, rpcSubscriptions } = rpcs();
+    const client = createPqcbClient({ rpc, rpcSubscriptions, programId: (st?.programId ?? PROGRAM_ID()) as Address, verifierProgram: (st?.verifier ?? VERIFIER_ID()) as Address, core: loadNodeCore(), payer: wallet, txVersion: txVersion() });
+    const found = await client.findRecoverable(wallet.address);
+    const states = ["", "open", "verified", "rejected"];
+    console.log(`wallet ${wallet.address}: ${found.accounts.length} recoverable account(s), ${fmt(found.lamports)} lamports`);
+    for (const x of found.accounts) console.log(`  ${x.kind} ${x.address} ${fmt(x.lamports)} lamports (${x.kind === "verify-session" ? (states[x.state] ?? x.state) : `buffer kind ${x.state}`})`);
+    if (args.includes("--dry-run") || found.accounts.length === 0) return 0;
+    const r = await client.recoverAbandoned({ wallet: keypairWalletStandard(wallet).wallet });
+    console.log(`recovered ${r.recovered.length} account(s), ${fmt(r.lamports)} lamports to ${wallet.address}; ${r.walletRequests} wallet request, ${r.signatures.length} transaction(s), fees ${fmt(r.walletFees)}`);
+    for (const sig of r.signatures) console.log(`  ${explorerTx(sig)}`);
+    for (const f of r.failed) console.log(`  failed (${f.accounts.length} account(s)): ${f.error}`);
+    return r.failed.length === 0 ? 0 : 1;
   }
   if (cmd === "balance") {
     const s = load();

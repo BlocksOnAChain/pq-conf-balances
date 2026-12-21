@@ -10,7 +10,7 @@ use base64::Engine;
 use pqcb_stream_verifier::processor::{IX_INIT, IX_WRITE_STEP};
 use pqcb_stream_verifier::sections;
 use pqcb_stream_verifier::state::*;
-use pqcb_stream_verifier::testkit::{init_payload, plan_order, step_payload, proof_of, Rng, BUDGET, QPF};
+use pqcb_stream_verifier::testkit::{init_payload_for, plan_order, step_payload, proof_of, Rng, BUDGET, QPF};
 use serde_json::{json, Value};
 use solana_address::Address;
 use solana_instruction::{AccountMeta, Instruction};
@@ -161,7 +161,7 @@ fn main() {
         let space = DATA_OFF + proof.len();
         let rent = rpc("getMinimumBalanceForRentExemption", json!([space]))["result"].as_u64().unwrap();
         let create = solana_system_interface::instruction::create_account(&auth.pubkey(), &session.pubkey(), rent, space as u64, &program);
-        let init = ix(IX_INIT, &session.pubkey(), &init_payload(&proof, &pubs, layout, &tbl, grid, QPF));
+        let init = ix(IX_INIT, &session.pubkey(), &init_payload_for(&auth.pubkey().to_bytes(), &proof, &pubs, layout, &tbl, grid, QPF));
         let t_all = Instant::now();
         let mut txs = vec![];
         let s = send(&legacy(&[create, init], &[&auth, &session], blockhash()));

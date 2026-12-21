@@ -30,4 +30,4 @@ The proof size itself is dominated by Merkle authentication paths in FRI queries
 
 ## Rent
 
-Buffers are closed by the instruction that consumes them, and their rent returns to the payer recorded in the buffer header. Verify sessions are closed by `Consume` when the pqcb instruction uses them, and their rent returns to the session authority. Confidential accounts and the MintConfig hold rent until closed.
+Buffers are closed by the instruction that consumes them, and their rent goes to the refund address recorded in the buffer header. Verify sessions are closed by `Consume` when the pqcb instruction uses them, and their rent goes to the session's refund address. Both refund addresses are the funding wallet, which can also close an abandoned buffer or session itself (D-050). Confidential accounts and the MintConfig hold rent until closed.

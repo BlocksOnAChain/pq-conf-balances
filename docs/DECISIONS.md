@@ -1357,3 +1357,64 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   unpatched crates; true for the pqcb program, not for the verifier. SIMD-0784 (12,288-byte v1/v2
   transactions, PR #784, opened 2026-12-20, status Idea, not merged, 1.4M CU cap unchanged) noted in
   `docs/research/tx-size-12kb.md` and `docs/research/proof-security-and-aggregation.md`.
+
+## D-050 — Refund address on verify sessions and proof buffers: abandoned one-click rent is recoverable (Stage 2c.1, 2026-12-21)
+
+- **Problem.** With D-048 the verify session and the channel buffer of a one-click operation are owned
+  by the session key, which only lives in the page. If the page closed mid-operation the rent (most of
+  the budget) was stranded: only the lost key could close them. Localnet before: 481,857,800 lamports
+  lost per abandoned operation (`oneclick_localnet.abandoned`, Stage 2c).
+- **Decision.** Both accounts record a **refund address**, set once at creation (the funding wallet).
+  - Verifier (`bench/verifier-cu/streaming`): session magic `PQCBVS02`; `refund [32]` is the first field
+    of Init data and is stored at byte `O_REFUND = 8800` (the unused bytes between the RO array, which
+    ends at 8800, and `O_FOLDED` = 8928, so `DATA_OFF` stays 13024; const asserts in `state.rs`).
+    Init rejects refund == the session account. Close accounts: `authority or refund (s) | session (w)
+    | refund (w)`; Consume accounts: `authority (s) | session (w) | refund (w)`. The refund account must
+    equal the stored address (new error `WrongRefund` = 0x560a) and must be writable; all lamports go
+    to it. The refund key can only Close: WriteStep and Consume still require the authority, and
+    Consume still requires Verified status and the same statement.
+  - pqcb: proof-buffer discriminator `pqcbPBF2`, header 81 bytes with `refund` at offset 49.
+    InitProofBuffer data gains `refund [32]` (refund != buffer). WriteProofChunk stays payer-only.
+    CloseProofBuffer accounts: `payer or refund (s) | buffer (w) | refund (w)`; lamports go only to the
+    refund. OpenChannel / OpenAuditorChannel slot 4 is now the buffer refund address (was the payer)
+    and the buffer rent goes there. ApplyPendingBalance, Transfer and Withdraw take the session refund
+    address as their last account (indices 5, 6, 10); pqcb checks it against the session header
+    (`InvalidAccount` otherwise) before the Consume CPI.
+  - SDK: one-click passes the wallet as refund for the verify session and the channel buffer;
+    `findRecoverable(wallet)` (getProgramAccounts with memcmp on magic and refund offset) and
+    `recoverAbandoned({ wallet, exclude? })` (one wallet request, as many legacy transactions as needed,
+    fee payer the wallet). CLI: `pqcb recover [<name>] [--keypair <file>] [--dry-run]`. Without
+    one-click the refund defaults to the authority / payer, so the non-one-click paths behave as before.
+- **Security argument.** The refund key gains exactly one power: destroying an unconsumed session or
+  buffer and taking its rent, which it funded. It cannot write proof bytes, step the verifier or
+  consume; it cannot make a false statement pass (status and statement checks unchanged). A third key
+  can close nothing. No signer can send the lamports anywhere but the recorded refund. A session the
+  refund closed cannot be consumed afterwards, in a later transaction or in the same one (data is
+  zeroed, so the magic check fails with `BadAccount`; after the transaction the 0-lamport account is
+  removed by the runtime). Tests: `bench/verifier-cu/stream-harness/tests/security.rs` (6 new) and
+  `programs/pqcb/tests/flow.rs::one_click_refund_recovery`.
+- **Deviations from the plan (all keep the security requirements).**
+  - `O_REFUND` placed in existing free bytes at 8800 rather than after the header, so `DATA_OFF` and
+    every later offset stay unchanged (smaller diff in the verifier).
+  - Explicit guards refund != session and refund != buffer added (a refund equal to the account being
+    closed would burn the lamports into a zeroed account).
+  - ConfigureAccount sends the key-buffer rent to its payer and now requires that payer to be the
+    buffer's refund address (`Unauthorized` otherwise).
+  - One-click budget: peak rent is now the sum of channel-buffer rent and verify-session rent, because
+    closed rent goes to the wallet and no longer funds the next account. `OneClickReport.rentReturned`
+    added; `spent = funded - refunded - rentReturned`.
+  - Test hook `afterUpload` in the SDK verify options (used by `pqcb demo oneclick` to abandon an
+    operation after 3 upload transactions on both clusters; the abandoned test used to run on localnet
+    only).
+  - The session key's own leftover (unspent fees and the rent-exempt minimum) is still lost with the key;
+    recovering it would need the key.
+  - Testing: the localnet `test:demo` run (browser demo against a localnet build) was skipped before
+    devnet by user decision; the demo UI is unchanged. The demo test ran against a local
+    devnet-configured build at the end instead.
+- **Rollout.** Blue/green: new verifier and pqcb program IDs and new mints on devnet; the live programs
+  (pqcb `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv`, verifier
+  `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp`) are left untouched for rollback.
+- **Localnet result (`oneclick_localnet`).** Abandoned after 3 upload transactions: budget 480,739,200
+  lamports; wallet down 480,744,200 before recovery; `recoverAbandoned` closed 1 account and returned
+  479,488,320 lamports in 1 wallet request (fee 5,000); the session key kept 1,210,880; wallet net loss
+  1,260,880 lamports (was the whole budget).

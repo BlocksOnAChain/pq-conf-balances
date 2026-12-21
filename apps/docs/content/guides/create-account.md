@@ -16,14 +16,14 @@ The SDK's `configureAccount` performs four steps: upload the viewing public key 
 
 | # | Account | Writable | Signer | Notes |
 | --- | --- | --- | --- | --- |
-| 0 | payer | ✓ | ✓ | Pays rent |
+| 0 | payer | ✓ | ✓ | Pays rent; must be the key buffer's refund address, which gets the buffer rent back |
 | 1 | owner | | ✓ | |
 | 2 | mint_config | | | |
 | 3 | account | ✓ | | PDA `["acct", mint_config, owner]` |
 | 4 | key buffer | ✓ | | Buffer of kind KEYS holding the X-Wing public key: ML-KEM-768 (1,184 B) ‖ X25519 (32 B); closed afterwards |
 | 5 | system program | | | |
 
-`OpenAuditorChannel` (tag 4): owner (s) · mint_config · account (w) · buffer (w) · payer (w). Data: `A [32] | epoch u32`.
+`OpenAuditorChannel` (tag 4): owner (s) · mint_config · account (w) · buffer (w) · buffer refund address (w). Data: `A [32] | epoch u32`.
 
 ## Code
 

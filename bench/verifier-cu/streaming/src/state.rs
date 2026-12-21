@@ -2,7 +2,7 @@
 //! extended with the verification state. Little-endian, fixed offsets.
 //!
 //! ```text
-//!   0    magic [8] "PQCBVS01"
+//!   0    magic [8] "PQCBVS02"  (02: refund field, D-050)
 //!   8    status u8          1 Open, 2 Verified, 3 Rejected
 //!   9    kind u8            0 transfer, 1 apply, 2 withdraw (pqcb buffer_kind values)
 //!   10   nb u8              input batches in the section table
@@ -10,7 +10,7 @@
 //!   12   qpf u8             queries per fold unit
 //!   13   reject_unit u8
 //!   14   n_pubs u16
-//!   16   authority [32]     the only key that may write, step, close or consume
+//!   16   authority [32]     the only key that may write, step or consume (and close)
 //!   48   proof_hash [32]    keccak256(proof bytes), checked by unit H before Verified
 //!   80   proof_len u32
 //!   84   chunk_size u32
@@ -25,6 +25,8 @@
 //!   208  pubs [u32; 128]    public values (canonical BabyBear), as the pqcb program builds them
 //!   720  tout_len u32, 724 tout [6144]   T's outputs (postcard)
 //!   6868 reserved, 6880 ro [24 queries][4 heights] Challenge (5 x u32)
+//!   8800 refund [32]        receives the lamports on Close and Consume; may also Close (only), D-050
+//!   8832 reserved
 //!   8928 folded [8 rounds][24 queries] Challenge
 //!   13024 proof bytes [proof_len]
 //! ```
@@ -33,7 +35,7 @@ use p3_field::{BasedVectorSpace, PrimeCharacteristicRing, PrimeField32};
 
 use crate::config::{Challenge, Val};
 
-pub const MAGIC: [u8; 8] = *b"PQCBVS01";
+pub const MAGIC: [u8; 8] = *b"PQCBVS02";
 pub const ST_OPEN: u8 = 1;
 pub const ST_VERIFIED: u8 = 2;
 pub const ST_REJECTED: u8 = 3;
@@ -66,6 +68,9 @@ pub const O_TOUT_LEN: usize = 720;
 pub const O_TOUT: usize = 724;
 pub const TOUT_CAP: usize = 6144;
 pub const O_RO: usize = 6880;
+/// D-050: the funding wallet. In the bytes the ro array leaves free before O_FOLDED (MAX_NQ 24,
+/// D-038), so DATA_OFF and the account size are unchanged.
+pub const O_REFUND: usize = 8800;
 pub const O_FOLDED: usize = 8928;
 pub const DATA_OFF: usize = 13024;
 
@@ -93,7 +98,8 @@ pub const U_Z: u32 = 27;
 const _: () = assert!(O_TOUT + TOUT_CAP <= O_RO);
 /// Bytes of one Challenge in the session state (4 bytes per base coefficient).
 pub const CH_BYTES: usize = 4 * <Challenge as BasedVectorSpace<Val>>::DIMENSION;
-const _: () = assert!(O_RO + MAX_NQ * MAX_H * CH_BYTES <= O_FOLDED);
+const _: () = assert!(O_RO + MAX_NQ * MAX_H * CH_BYTES <= O_REFUND);
+const _: () = assert!(O_REFUND + 32 <= O_FOLDED);
 const _: () = assert!(O_FOLDED + MAX_NR * MAX_NQ * CH_BYTES <= DATA_OFF);
 const _: () = assert!(O_TABLE + 4 * (MAX_SECTIONS + 1) <= O_PUBS);
 const _: () = assert!(O_PUBS + 4 * MAX_PUBS <= O_TOUT_LEN);

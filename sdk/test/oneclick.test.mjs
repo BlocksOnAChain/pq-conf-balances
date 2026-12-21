@@ -30,7 +30,7 @@ test("budget formula", () => {
 });
 
 // Replays the session key's ledger for an operation and returns the lowest balance seen.
-// tx: [signatures, rentDelta]; rent is paid when an account is created and comes back when it closes.
+// tx: [signatures, rentDelta]; rent is paid when an account is created (D-050: it goes to the wallet when the account closes).
 function replay(budget, txs) {
   let bal = budget.total;
   let low = bal;
@@ -42,25 +42,30 @@ function replay(budget, txs) {
 }
 
 test("budget is never short: folded, unfolded with 8 extra cranks, first transfer with a channel, failure + cleanup", () => {
+  // D-050: every rent the session key pays goes to the wallet (the refund address) when the account
+  // is consumed or closed, never back to the session key. So no transaction credits the session key
+  // and the budget's rent is the sum of the accounts' rents.
   const cases = [];
   for (const rentSess of [300_000_000n, 900_000_000n]) {
     for (const chunks of [4, 14, 40]) {
-      // Folded plan: Init (2 sigs, creates the session), chunks-1 steps, last step + pqcb ix (session closed, rent back).
-      const folded = [[2, rentSess], ...Array(chunks - 1).fill([1, 0n]), [1, -rentSess]];
+      // Folded plan: Init (2 sigs, creates the session), chunks-1 steps, last step + pqcb ix (session consumed, rent to the wallet).
+      const folded = [[2, rentSess], ...Array(chunks - 1).fill([1, 0n]), [1, 0n]];
       cases.push({ name: `folded ${chunks}`, planned: 1 + chunks + 1 - 1 + 1, rents: [rentSess], txs: folded });
       // Unfolded: Init, chunks, planned cranks (2), then 8 more cranks than planned (margin), then the ix.
-      const unfolded = [[2, rentSess], ...Array(chunks).fill([1, 0n]), ...Array(2).fill([1, 0n]), ...Array(8).fill([1, 0n]), [1, -rentSess]];
+      const unfolded = [[2, rentSess], ...Array(chunks).fill([1, 0n]), ...Array(2).fill([1, 0n]), ...Array(8).fill([1, 0n]), [1, 0n]];
       cases.push({ name: `unfolded ${chunks}+8`, planned: 2 + chunks + 2 + 1, rents: [rentSess], txs: unfolded });
-      // First transfer: channel buffer (create 2 sigs + 1 write), OpenChannel (wallet pays, rent back), then folded.
+      // First transfer: channel buffer (create 2 sigs + 1 write), OpenChannel (wallet pays, buffer rent to the wallet), then folded.
       const bufRent = 9_000_000n;
-      cases.push({ name: `channel ${chunks}`, planned: 3 + 1 + chunks + 1, rents: [rentSess, bufRent], txs: [[2, bufRent], [1, 0n], [0, -bufRent], ...folded] });
-      // Failure: Init + half the chunks, one landed failed tx, cleanup close (rent back).
-      cases.push({ name: `failure ${chunks}`, planned: 1 + chunks + 1, rents: [rentSess], txs: [[2, rentSess], ...Array(Math.floor(chunks / 2)).fill([1, 0n]), [1, 0n], [1, -rentSess]] });
+      cases.push({ name: `channel ${chunks}`, planned: 3 + 1 + chunks + 1, rents: [rentSess, bufRent], txs: [[2, bufRent], [1, 0n], [0, 0n], ...folded] });
+      // Failure: Init + half the chunks, one landed failed tx, cleanup close (rent to the wallet).
+      cases.push({ name: `failure ${chunks}`, planned: 1 + chunks + 1, rents: [rentSess], txs: [[2, rentSess], ...Array(Math.floor(chunks / 2)).fill([1, 0n]), [1, 0n], [1, 0n]] });
+      // Failure during the channel upload: buffer created, one write failed, cleanup close (rent to the wallet).
+      cases.push({ name: `channel failure ${chunks}`, planned: 3 + 1 + chunks + 1, rents: [rentSess, bufRent], txs: [[2, bufRent], [1, 0n], [1, 0n]] });
     }
   }
   for (const c of cases) {
-    const peak = c.rents.reduce((a, b) => (a > b ? a : b));
-    const budget = oneClickBudget({ lamportsPerSignature: LPS, plannedSignatures: c.planned, cleanupSignatures: c.rents.length, peakRent: peak, rentFloor: FLOOR });
+    const rent = c.rents.reduce((a, b) => a + b, 0n);
+    const budget = oneClickBudget({ lamportsPerSignature: LPS, plannedSignatures: c.planned, cleanupSignatures: c.rents.length, peakRent: rent, rentFloor: FLOOR });
     const { low, end } = replay(budget, [...c.txs, [1, 0n]]); // + the sweep
     assert.ok(low >= FLOOR, `${c.name}: balance fell to ${low}, below the rent-exempt floor`);
     assert.ok(end >= FLOOR, `${c.name}: ended at ${end}`);

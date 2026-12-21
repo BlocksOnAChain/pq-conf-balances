@@ -1,7 +1,8 @@
 //! OpenAuditorChannel: once per auditor epoch, log the hybrid-KEM ciphertext that delivers k_a to
 //! the auditor and store the auditor key commitment A = H(k_a).
 //! data: A [32] | epoch u32
-//! accounts: 0 owner (s) | 1 mint_config | 2 account (w) | 3 buffer (w) | 4 payer (w)
+//! accounts: 0 owner (s) | 1 mint_config | 2 account (w) | 3 buffer (w)
+//!           | 4 buffer refund address (w): receives the buffer rent (D-050)
 
 use solana_program::{account_info::AccountInfo, entrypoint::ProgramResult, pubkey::Pubkey};
 
@@ -22,7 +23,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     let mint_cfg = next(it)?;
     let acct = next(it)?;
     let buf = next(it)?;
-    let payer = next(it)?;
+    let refund = next(it)?;
     signer(owner)?;
     let m = load_mint(mint_cfg, program_id)?;
     let mut a = load_acct(acct, program_id, mint_cfg.key)?;
@@ -32,10 +33,10 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     if epoch != m.auditor_epoch {
         return Err(PqcbError::EpochMismatch.into());
     }
-    let (buf_payer, payload) = read_buffer(buf, program_id, buffer_kind::CHANNEL)?;
+    let (buf_refund, payload) = read_buffer(buf, program_id, buffer_kind::CHANNEL)?;
     a.a = a_commit;
     a.auditor_epoch = epoch;
     save_acct(acct, &a)?;
     emit(event::AUDITOR_CHANNEL_OPENED, &[acct.key.as_ref(), &epoch.to_le_bytes(), &a_commit, &payload]);
-    close_buffer(buf, payer, &buf_payer)
+    close_buffer(buf, refund, &buf_refund)
 }

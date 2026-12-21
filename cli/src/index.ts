@@ -9,6 +9,7 @@
  *   pqcb demo restore    restore a wallet from its seed, pay again without a new channel, disclose one transfer
  *   pqcb demo oneclick   one-click apply / transfer / withdraw with a test wallet (one wallet request each, D-048)
  *   pqcb verify-disclosure <file>   check a single-transfer disclosure (no wallet needed)
+ *   pqcb recover [<name>] [--keypair <file>] [--dry-run]   take back abandoned one-click rent (D-050)
  *   pqcb reconcile       reconcile the mint from .pqcb/localnet.json
  */
 import { PQCB_BADGE, createAuditor } from "@pqcb/sdk";
@@ -39,7 +40,7 @@ async function main(): Promise<number> {
     console.log(JSON.stringify(r, (_k, v) => (typeof v === "bigint" ? v.toString() : v instanceof Uint8Array ? undefined : v), 2));
     return r.ok ? 0 : 1;
   }
-  console.log(`pqcb CLI — ${PQCB_BADGE}\n\nusage:\n  pqcb mint create [--rate-limit-bps 500]\n  pqcb account create <name> [--tokens N]\n  pqcb deposit <name> <amount>\n  pqcb apply <name>\n  pqcb transfer <from> <to> <amount>\n  pqcb withdraw <name> <amount>\n  pqcb balance <name>\n  pqcb audit\n  pqcb account close <name>\n  pqcb restore <name> <24 words>\n  pqcb disclose <name> <transfer signature> [--out file]\n  pqcb verify-disclosure <file>\n  pqcb demo e2e | demo attacks | demo forge | demo race | demo restore | demo oneclick\n  pqcb reconcile`);
+  console.log(`pqcb CLI — ${PQCB_BADGE}\n\nusage:\n  pqcb mint create [--rate-limit-bps 500]\n  pqcb account create <name> [--tokens N]\n  pqcb deposit <name> <amount>\n  pqcb apply <name>\n  pqcb transfer <from> <to> <amount>\n  pqcb withdraw <name> <amount>\n  pqcb balance <name>\n  pqcb audit\n  pqcb account close <name>\n  pqcb restore <name> <24 words>\n  pqcb disclose <name> <transfer signature> [--out file]\n  pqcb verify-disclosure <file>\n  pqcb recover [<name>] [--keypair <file>] [--dry-run]\n  pqcb demo e2e | demo attacks | demo forge | demo race | demo restore | demo oneclick\n  pqcb reconcile`);
   return cmd ? 2 : 0;
 }
 
