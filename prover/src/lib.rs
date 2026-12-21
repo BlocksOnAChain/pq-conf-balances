@@ -1,4 +1,4 @@
-//! WASM bindings for the pqcb client: key derivation, hybrid channels, note sealing, Poseidon2
+//! WASM bindings for the pqcb client: key derivation, X-Wing channels, note sealing, Poseidon2
 //! commitments, and the Plonky3 provers. Runs in a browser Web Worker or in Node; proving never
 //! leaves the client (SPEC "Proving runs on the client only").
 //!
@@ -104,7 +104,7 @@ pub fn auditor_key_commitment(ka: &[u32]) -> Result<Vec<u8>, JsError> {
     Ok(cc::elems_to_bytes(&cc::auditor_key_commitment(&rand_of(ka)?)).to_vec())
 }
 
-/// Viewing public key (ML-KEM-768 ek ‖ X25519 pk), 1,216 bytes.
+/// Viewing public key (X-Wing encapsulation key: ML-KEM-768 ek ‖ X25519 pk), 1,216 bytes.
 #[wasm_bindgen(js_name = viewPublicKey)]
 pub fn view_public_key(seed: &[u8]) -> Vec<u8> {
     pc::ViewKeys::derive(seed).public()
@@ -115,20 +115,26 @@ pub fn random_elems() -> Vec<u32> {
     pc::random_elems().to_vec()
 }
 
-// ------------------------------------------------------------------ channels
+// ------------------------------------------------------------------ channels (D-045)
 
-/// Returns hybrid ciphertext (1,120 bytes) ‖ chain_0 (32 bytes).
-#[wasm_bindgen]
-pub fn encapsulate(recipient_pk: &[u8]) -> Result<Vec<u8>, JsError> {
-    let (mut ct, c0) = pc::encapsulate(recipient_pk, &pc::random_bytes()).map_err(err)?;
-    ct.extend_from_slice(&c0);
-    Ok(ct)
+/// Stateless pair secret chain_0 for the channel (from → to), from the sender's seed:
+/// HKDF(seed, "pqcb/pair/v2" ‖ mintConfig ‖ from ‖ to ‖ toViewingKeyHash).
+#[wasm_bindgen(js_name = pairSecret)]
+pub fn pair_secret(seed: &[u8], mint: &[u8], from: &[u8], to: &[u8], to_vk_hash: &[u8]) -> Result<Vec<u8>, JsError> {
+    Ok(pc::pair_secret(&arr32(seed)?, &arr32(mint)?, &arr32(from)?, &arr32(to)?, &arr32(to_vk_hash)?).to_vec())
 }
 
-/// chain_0 for a channel addressed to the holder of `seed`.
-#[wasm_bindgen]
-pub fn decapsulate(seed: &[u8], ct: &[u8]) -> Result<Vec<u8>, JsError> {
-    Ok(pc::ViewKeys::derive(seed).decapsulate(ct).map_err(err)?.to_vec())
+/// OpenChannel payload (1,169 bytes): version ‖ X-Wing ct ‖ AES-256-GCM(chain_0), bound to (mint, from, to).
+#[wasm_bindgen(js_name = sealChannel)]
+pub fn seal_channel(recipient_pk: &[u8], chain0: &[u8], mint: &[u8], from: &[u8], to: &[u8]) -> Result<Vec<u8>, JsError> {
+    pc::seal_pair_channel(recipient_pk, &arr32(chain0)?, &arr32(mint)?, &arr32(from)?, &arr32(to)?).map_err(err)
+}
+
+/// chain_0 from an OpenChannel payload addressed to the holder of `seed`. Throws if the payload is
+/// not for this key or this (mint, from, to), was modified, or has another format version.
+#[wasm_bindgen(js_name = openChannel)]
+pub fn open_channel(seed: &[u8], payload: &[u8], mint: &[u8], from: &[u8], to: &[u8]) -> Result<Vec<u8>, JsError> {
+    Ok(pc::open_pair_channel(&pc::ViewKeys::derive(seed), payload, &arr32(mint)?, &arr32(from)?, &arr32(to)?).map_err(err)?.to_vec())
 }
 
 #[wasm_bindgen(js_name = chainAt)]
@@ -139,7 +145,7 @@ pub fn chain_at(chain0: &[u8], n: u32) -> Result<Vec<u8>, JsError> {
 #[wasm_bindgen(js_name = sealNote)]
 pub fn seal_note(chain0: &[u8], n: u32, v: u64, r_o: &[u32], cm: &[u8]) -> Result<Vec<u8>, JsError> {
     let r: [u32; 8] = r_o.try_into().map_err(|_| JsError::new("r_o: 8 elements"))?;
-    Ok(pc::seal_note(&pc::chain_at(&arr32(chain0)?, n), n, v, &r, cm))
+    Ok(pc::seal_note(&pc::chain_at(&arr32(chain0)?, n), n, v, &r, &arr32(cm)?))
 }
 
 #[wasm_bindgen(js_name = sealedIndex)]
@@ -147,20 +153,37 @@ pub fn sealed_index(sealed: &[u8]) -> Result<u32, JsError> {
     pc::sealed_index(sealed).map_err(err)
 }
 
+fn amount_and_rand(v: u64, r: &[u32; 8]) -> Vec<u32> {
+    let mut out = vec![v as u32, (v >> 32) as u32];
+    out.extend_from_slice(r);
+    out
+}
+
 /// Returns [v_lo, v_hi, r_o × 8] as u32s (v = v_lo + 2^32 v_hi).
 #[wasm_bindgen(js_name = openNote)]
 pub fn open_note(chain0: &[u8], sealed: &[u8], cm: &[u8]) -> Result<Vec<u32>, JsError> {
     let n = pc::sealed_index(sealed).map_err(err)?;
-    let (v, r) = pc::open_note(&pc::chain_at(&arr32(chain0)?, n), sealed, cm).map_err(err)?;
-    let mut out = vec![v as u32, (v >> 32) as u32];
-    out.extend_from_slice(&r);
-    Ok(out)
+    let (v, r) = pc::open_note(&pc::chain_at(&arr32(chain0)?, n), sealed, &arr32(cm)?).map_err(err)?;
+    Ok(amount_and_rand(v, &r))
+}
+
+/// Per-note key k_n = HKDF(chain_n, "pqcb/msg/v2" ‖ cm): the single-transfer disclosure key (D-046).
+#[wasm_bindgen(js_name = noteKey)]
+pub fn note_key(chain0: &[u8], n: u32, cm: &[u8]) -> Result<Vec<u8>, JsError> {
+    Ok(pc::note_key(&pc::chain_at(&arr32(chain0)?, n), &arr32(cm)?).to_vec())
+}
+
+/// Open one sealed note with its key k_n alone. Returns [v_lo, v_hi, r_o × 8] or throws.
+#[wasm_bindgen(js_name = openNoteWithKey)]
+pub fn open_note_with_key(kn: &[u8], sealed: &[u8], cm: &[u8]) -> Result<Vec<u32>, JsError> {
+    let (v, r) = pc::open_note_with_key(&arr32(kn)?, sealed, &arr32(cm)?).map_err(err)?;
+    Ok(amount_and_rand(v, &r))
 }
 
 #[wasm_bindgen(js_name = sealAuditorChannel)]
 pub fn seal_auditor_channel(auditor_pk: &[u8], ka: &[u32], aad: &[u8]) -> Result<Vec<u8>, JsError> {
     let k: [u32; 8] = ka.try_into().map_err(|_| JsError::new("ka: 8 elements"))?;
-    pc::seal_auditor_channel(auditor_pk, &k, aad, &pc::random_bytes()).map_err(err)
+    pc::seal_auditor_channel(auditor_pk, &k, aad).map_err(err)
 }
 
 #[wasm_bindgen(js_name = openAuditorChannel)]

@@ -1100,3 +1100,122 @@ count. D-011 stays as history; this entry replaces its security claim.
   Stage 1 (kept as `*_stage1`). `test:demo` against a local build of the devnet site passed
   132 / 0 on a re-run after one failure of the "revisit step 3" re-render check. Production switches by setting `PQCB_PROGRAM_ID` to the new id
   before the push; `PQCB_VERIFIER_ID` stays `3EML…`.
+
+## D-044 — X-Wing replaces the custom hybrid combiner (Stage 2b; supersedes D-014 for viewing keys and channels)
+
+Numbering: D-043 is used on the unmerged `docs-stage2` branch, so Stage 2b starts at D-044.
+
+- **KEM.** Viewing keys, pair channels and the auditor channel use X-Wing,
+  `draft-connolly-cfrg-xwing-kem-11` (IETF individual draft, Independent Submission stream; not an
+  RFC). Implementation: RustCrypto `x-wing` **0.1.1**, pinned `=0.1.1`, used as released (no
+  patch, no fork). Features `zeroize` and `getrandom`; `hazmat` is not enabled (in 0.1.1 it only
+  changes documentation, `src/lib.rs:108-109`).
+  - The crate README cites draft -06. The construction in §5 is unchanged from -06 to -11 apart from
+    editorial changes, and the crate's vectors equal -11 Appendix C (prep report §2).
+    `crypto/tests/xwing_draft11.rs` checks the 3 Appendix C vectors, which were extracted from the
+    -11 text itself (`crypto/tests/xwing-draft11-vectors.json`): key generation from sk, pk,
+    `EncapsulateDerand`, ct, ss, and decapsulation.
+  - Viewing key: sk = HKDF(seed, "pqcb/view/xwing", 32) → `DecapsulationKey::from(sk)`, which
+    expands sk with SHAKE256 (draft-11 §5.2). Public key 1,216 B, ciphertext 1,120 B: the same
+    sizes as D-014, so the program's checks (`configure_account.rs` needs 1,184 + 32 B) hold.
+    The public key *value* differs for the same seed (`view_key_pinned` test pins it).
+  - Encapsulation is randomized from the OS RNG (`Encapsulate::encapsulate`, getrandom 0.4, the
+    same backend the crate already used). `EncapsulationKey::try_from` runs the FIPS 203 §7.2
+    modulus check that draft-11 §4 requires; D-014's code (ml-kem 0.2 `from_bytes`) did not
+    (`encapsulation_key_check` test).
+  - Decapsulation uses the default `DecapsulationKey`, which accepts non-contributory X25519 as
+    draft-11 §5.5 specifies; the crate notes CFRG may choose one behaviour before the RFC
+    (`src/lib.rs:288-314`). The format version byte (D-047) is the hook if that changes.
+- **Wrap.** A 32-byte secret goes to an X-Wing key as
+  `version(0x02) ‖ ct(1,120) ‖ AES-256-GCM(k_wrap, secret, aad = version ‖ kind ‖ ctx)` = 1,169 B,
+  with `k_wrap = HKDF(ss, "pqcb/wrap/v2" ‖ kind)`, kind 1 = pair channel (ctx = mint ‖ from ‖ to),
+  kind 2 = auditor channel (ctx = account ‖ epoch). The zero nonce is safe: every k_wrap comes from
+  a fresh encapsulation. A payload for another key, another (mint, from, to) or kind, or with any
+  flipped bit fails AES-GCM (`pair_channel_roundtrip_and_negatives`); D-014's channel instead
+  returned an unrelated chain_0 on a wrong ciphertext (ML-KEM implicit rejection).
+- **Dependencies.** `ml-kem` 0.2 and `x25519-dalek` 2 are removed from the workspace; `x-wing`
+  brings `ml-kem` 0.3.8, `x25519-dalek` 3.0.0, `sha3` 0.12, `shake` 0.1, `kem` 0.3. `sha3` 0.10
+  stays for the ratchet and keccak. `pqcb-crypto` builds for `wasm32-unknown-unknown` unchanged.
+- **Not audited.** Neither `x-wing` 0.1.1 nor `ml-kem` claims an independent audit (their
+  READMEs). Accepted for the devnet product (user decision); before mainnet, audit the crypto
+  layer or move to an audited/verified implementation (e.g. libcrux).
+- **Deviation from SPEC:** the "Client crypto" rows for viewing keys and channels (SPEC is not
+  edited; this entry records it).
+
+## D-045 — Stateless pair secret from the seed; cm-bound note keys (Stage 2b)
+
+- **Pair secret.** chain_0 of the channel (from → to) =
+  `HKDF-SHA256(salt "pqcb/v1", IKM = seed, info = "pqcb/pair/v2" ‖ mint_config ‖ from_account ‖
+  to_account ‖ to_viewing_key_hash)`, 32 B. All info fields are 32 B, so the encoding is
+  unambiguous; the label is new; the recipient's on-chain viewing-key hash makes a re-keyed
+  recipient get a new secret. Root is the 32-byte random seed only: no key comes from an Ed25519
+  signature. Same idea as Helius's WIP pair secret, rooted in our seed (prep report §3b).
+- **Delivery.** Once per pair, `OpenChannel` logs `sealChannel(recipient key, chain_0, mint, from,
+  to)` (D-044 wrap, kind 1), 1,169 B (was the bare 1,120-B ciphertext). Measured channel-open
+  transaction counts are in `bench/results.json`.
+- **Ratchet unchanged:** chain_{n+1} = SHA3-256("pqcb/ratchet" ‖ chain_n).
+- **Note key binds cm:** `k_n = HKDF(chain_n, "pqcb/msg/v2" ‖ cm)` (was "pqcb/msg"). cm = H(v, r_o)
+  with fresh r_o, so two notes never share a key even if a restored sender reuses an index n; with
+  the fixed zero nonce, a reused (key, nonce) pair would otherwise break AES-GCM. Sealed note =
+  `version ‖ n ‖ AES-256-GCM(k_n, v ‖ r_o, aad = version ‖ n ‖ cm)`, 61 B (the clear header is now
+  authenticated).
+- **Restore (SDK `restoreAccount`).** From the seed: checks K and the viewing-key hash on-chain,
+  re-derives each outgoing chain_0, and takes the next index from the sender's own `Transferred`
+  events (clear n). A channel counts as open if a `ChannelOpened(from, to)` was written after the
+  latest `ConfigureAccount` of both accounts; then no new `OpenChannel` is sent. Incoming roots
+  reopen from the logged payloads (every payload is tried, newest first). The balance opening
+  (b, r) cannot come from the seed (r is fresh randomness at every update and is not logged), so
+  `restoreAccount` takes it from the backup and checks it against C; without it the account can
+  receive, read and disclose, and spending reports a stale opening.
+- **Consequence:** forward secrecy now covers theft of wallet *state* only; a leaked seed
+  re-derives every outgoing chain_0 and opens every incoming channel.
+- **Deviation from SPEC:** "Channel chain keys" row.
+
+## D-046 — Single-transfer disclosure; event attribution (Stage 2b)
+
+- **Export** (`client.exportDisclosure`, CLI `pqcb disclose`): JSON
+  `{ pqcbDisclosure: 1, program, mintConfig, signature, sender, recipient, pendingIndex, cm, n, kn,
+  amount }`. Sender (re-derived chain_0) and recipient (reopened channel) both produce the same k_n.
+  Nothing on-chain; no circuit or program change.
+- **Verify** (`verifyDisclosure`, CLI `pqcb verify-disclosure`, no wallet): the disclosure must name
+  the verifier's own program id; the transaction must exist and have succeeded; exactly one
+  `Transferred` event written by that program must match sender, recipient, cm and pending index;
+  the note's clear index must equal n; k_n must open the note (AES-GCM, aad binds cm); the opened
+  (v, r_o) must satisfy H(v, r_o) = cm — the Transfer proof bound cm on-chain, so a key that
+  decrypts to another amount is rejected (AES-GCM is not key-committing); the claimed amount must
+  equal v; and the mint is checked from a still-existing sender or recipient account (its mint
+  field and its PDA seeds). If both accounts are closed, verification refuses (mint unknown).
+- **What it reveals:** one note. k_n is an HKDF output of chain_n and cm, so it yields neither
+  chain_n nor any other chain_m; the export never contains chain_n or the seed; r_o is fresh per
+  note. Tests: `disclosure_reveals_one` (Rust), `restore-disclosure.test.mjs` (key opens no other
+  note; tampered key, another note's key, wrong cm, wrong n, wrong amount, wrong program, failed
+  transaction, spoofed event, wrong version byte, closed accounts — all refused).
+- **Event attribution (pre-existing gap, fixed).** `parseEvents` accepted any `Program data:` line
+  starting with "pqcb", whoever wrote it. `programs/pqcb/tests/flow.rs`
+  `event_spoof_from_another_program` runs a test-only program (`programs/test-log-spoof`, never
+  deployed) that writes a byte-identical pqcb `ChannelOpened(Alice → Bob)` in two successful
+  transactions, alone and next to a real pqcb Deposit; the old parser returned the forged event for
+  both. `parseEvents(logs, programId)` now keeps a line only while `programId` is the running
+  program (tracked from the runtime's `invoke [n]` / `success` / `failed` lines, which programs
+  cannot write), stops at `Log truncated`, and `txEvents` drops failed transactions. The SDK test
+  `events.test.mjs` parses the recorded LiteSVM logs. All SDK, auditor and CLI readers use it.
+
+## D-047 — Stage 2b rollout: clean break on new mints, same program; format version 2
+
+- **Client-only.** The program never checks a channel payload's length (`open_channel.rs:29-30`,
+  `open_auditor_channel.rs:35-39`; `read_buffer` checks kind and completeness only, `util.rs`),
+  accepts any note payload length (`transfer.rs`, `payload_len u16`), and requires a 1,216-B viewing
+  key (= X-Wing). `programs/pqcb/src` is unchanged, so program `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv`
+  and verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp` stay; nothing is deployed.
+- **Clean break.** Stage 2a accounts, channels and mints are not readable by the 2b SDK (no
+  dual-format code is kept). New mints are created with the X-Wing auditor key; `configureAccount`
+  refuses a mint whose auditor-key hash does not match, so old mints are refused by design. The
+  demo already creates a fresh mint per session.
+- **Format version.** Channel payloads, auditor payloads and sealed notes start with version
+  byte 2; readers reject any other value (`Version` error). Migration hook for mainnet.
+- **Demo sessions.** A browser session saved by an older build (no `format: 2` in its saved state)
+  is discarded at load and the demo starts at step 0 (`apps/web/src/lib/demo/session.ts`); the demo
+  test checks it.
+- **Auditor service.** Its public key is derived at runtime from the same auditor seed
+  (`PQCB_AUDITOR_SHARES`) by the new WASM, so no environment variable changes; the service and the
+  site ship together in one Vercel deployment.

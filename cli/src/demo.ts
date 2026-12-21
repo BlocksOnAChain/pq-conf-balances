@@ -1,6 +1,6 @@
 /** `pqcb demo …` — scripted end-to-end flows on localnet or devnet (forge: localnet only). */
 import path from "node:path";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { generateKeyPairSigner, type Address, type KeyPairSigner } from "@solana/kit";
 import {
   ATTACKS,
@@ -8,6 +8,7 @@ import {
   createPqcbClient,
   createTestMint,
   fundTokens,
+  memoryStore,
   runAttack,
   toHex,
   PQCB_BADGE,
@@ -136,7 +137,7 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
   log(`mint         ${s.mint}  (test SPL mint, 6 decimals)`);
   log(`mint config  ${s.mintConfig}  rate limit 5% / hour`);
   log();
-  log("1. Configure accounts (seed → spend key, ML-KEM-768 + X25519 viewing keys, auditor channel)");
+  log("1. Configure accounts (seed → spend key, X-Wing viewing key, auditor channel)");
   const alice = await persona(s, "Alice", 5_000_000n);
   const bob = await persona(s, "Bob", 0n);
   const rows: Row[] = [];
@@ -155,7 +156,7 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
   log("3. Confidential transfer 250,000 Alice → Bob");
   const tr = await s.client.transfer({ from: alice.handle, owner: alice.owner, to: bob.handle.address, amount: 250_000n });
   row("transfer", tr);
-  log(`    (includes ${tr.channelTxCount} txs to open the Alice→Bob channel, once per counterparty)`);
+  log(`    (includes ${tr.channelTxCount} txs to open the Alice→Bob channel, once per counterparty; channel payload ${fmt(tr.channelPayloadBytes)} B)`);
 
   log("4. Bob applies the pending note");
   const bApply = await s.client.applyPending({ account: bob.handle });
@@ -228,6 +229,7 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
         verification: VERIFICATION_LABEL,
         steps: stepRows,
         transfer_channel_open_tx_count: tr.channelTxCount,
+        transfer_channel_payload_bytes: tr.channelPayloadBytes,
         reconcile_ok: rec.ok,
       };
       if (v1) res.instructions_localnet_v1 = perIns({});
@@ -242,6 +244,8 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
         verification: VERIFICATION_LABEL,
         steps: stepRows,
         transfer_channel_open_tx_count: tr.channelTxCount,
+        transfer_channel_payload_bytes: tr.channelPayloadBytes,
+        transfer_channel_tx_bytes: tr.channelTxBytes,
         reconcile_ok: rec.ok,
         mint_config: s.mintConfig,
         final_signature: rows[rows.length - 1]!.signature,
@@ -344,6 +348,82 @@ export async function race(): Promise<boolean> {
         next_apply_signature: apply2.signature,
         bob_balance: after2.balance.toString(),
         reconcile_ok: rec.ok,
+        sol_cost_lamports: cost.toString(),
+      };
+      writeFileSync(resultsPath, JSON.stringify(res, null, 2) + "\n");
+    }
+    return ok;
+  });
+}
+
+/**
+ * Stage 2b (D-045, D-046): Alice pays Bob (opens the channel), then her wallet is rebuilt in an
+ * EMPTY store from her seed alone (plus the balance opening backup, which the seed cannot hold),
+ * and she pays Bob again: no OpenChannel may be sent. Bob opens both notes. Alice discloses the
+ * second transfer; the disclosure is verified here and written to .pqcb/disclosure-<cluster>.json
+ * for `pqcb verify-disclosure` in a separate process.
+ */
+export async function restore(): Promise<boolean> {
+  log(`pqcb demo restore — ${PQCB_BADGE}`);
+  const t0 = Date.now();
+  return withSetup({ label: "restore" }, async (s) => {
+    log(`${rpcLabel()} · ${txVersion() === 1 ? "v1" : "legacy"} transactions · program ${s.client.programId}`);
+    const alice = await persona(s, "Alice", 2_000_000n);
+    const bob = await persona(s, "Bob", 0n);
+    await s.client.deposit({ account: alice.handle, owner: alice.owner, amount: 1_000_000n, source: alice.token });
+    await s.client.applyPending({ account: alice.handle });
+    const t1 = await s.client.transfer({ from: alice.handle, owner: alice.owner, to: bob.handle.address, amount: 100_000n });
+    log(`  Alice → Bob 100,000: ${t1.txCount} txs, of which ${t1.channelTxCount} open the channel (payload ${fmt(t1.channelPayloadBytes)} B)  ${explorerTx(t1.signature)}`);
+
+    // Wallet lost: keep only the 24 words and the balance opening backup (b, r).
+    const words = s.core.seedToWords(alice.handle.seed);
+    const opening = { b: alice.handle.balance, r: alice.handle.r };
+    const fresh = createPqcbClient({ ...rpcs(), programId: s.client.programId, core: s.core, payer: s.payer, verifierProgram: s.client.verifierProgram, txVersion: txVersion(), store: memoryStore(), auditorPublicKey: s.core.viewPublicKey(s.auditorSeed) });
+    const rs = await fresh.restoreAccount({ owner: alice.owner.address, mint: s.mint, seed: s.core.wordsToSeed(words), opening });
+    const ch = rs.account.state.out[bob.handle.address];
+    log(`  restored Alice from the seed into an empty wallet: ${rs.channels} channel(s), next index to Bob ${ch?.next}`);
+    const t2 = await fresh.transfer({ from: rs.account, owner: alice.owner, to: bob.handle.address, amount: 30_000n });
+    log(`  restored Alice → Bob 30,000: ${t2.txCount} txs, channel txs ${t2.channelTxCount}  ${explorerTx(t2.signature)}`);
+    const bApply = await s.client.applyPending({ account: bob.handle });
+    log(`  Bob applied ${bApply.applied} notes, credited ${fmt(bApply.credited)} (skipped ${bApply.skipped})`);
+
+    const d = await fresh.exportDisclosure({ account: rs.account, signature: t2.signature, cluster: currentCluster() });
+    const v = await fresh.verifyDisclosure(d);
+    const file = path.join(REPO, `.pqcb/disclosure-${currentCluster()}.json`);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(d, null, 2) + "\n");
+    log(`  disclosure of the 30,000 transfer verified in-process: amount ${fmt(v.amount)}; written to ${path.relative(REPO, file)}`);
+    // k_n of transfer 2 must not open transfer 1's note (n = 0).
+    const evs = await s.client.eventsFor(bob.handle.address);
+    const n1 = evs.flatMap((x) => x.events).find((e) => e.type === "Transferred" && e.cm.every((b, i) => b === t1.cm[i]));
+    let otherOpens = true;
+    try {
+      if (n1?.type === "Transferred") s.core.openNoteWithKey(Uint8Array.from(Buffer.from(d.kn, "hex")), n1.payload, n1.cm);
+    } catch {
+      otherOpens = false;
+    }
+    log(`  the disclosed key opens the first transfer's note: ${otherOpens ? "YES (bad)" : "no"}`);
+    const bb = await s.client.getBalance({ account: bob.handle });
+    const ab = await fresh.getBalance({ account: rs.account });
+    const ok = t1.channelTxCount > 0 && rs.channels === 1 && ch?.next === 1 && t2.channelTxCount === 0 && bApply.applied === 2 && bApply.credited === 130_000n && bApply.skipped === 0 && v.amount === 30_000n && !otherOpens && n1 !== undefined && bb.inSync && ab.inSync && ab.balance === 870_000n;
+    log();
+    log(`restore ${ok ? "PASSED" : "FAILED"} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    const cost = await runCost(s);
+    if (ok) {
+      const resultsPath = path.join(REPO, "bench/results.json");
+      const res = JSON.parse(readFileSync(resultsPath, "utf8")) as Record<string, unknown>;
+      const cl = currentCluster();
+      res[`restore_${cl}${txVersion() === 1 ? "_v1" : ""}`] = {
+        generated_at: new Date().toISOString(),
+        cluster: cl,
+        program_id: s.client.programId,
+        mint_config: s.mintConfig,
+        source: "pqcb demo restore (cli/src/demo.ts): wallet rebuilt from the seed in an empty store, second transfer opens no channel, single-transfer disclosure (D-045, D-046)",
+        first_transfer: { signature: t1.signature, tx_count: t1.txCount, channel_open_tx_count: t1.channelTxCount, channel_payload_bytes: t1.channelPayloadBytes, channel_tx_bytes: t1.channelTxBytes },
+        restored_channels: rs.channels,
+        second_transfer: { signature: t2.signature, tx_count: t2.txCount, channel_open_tx_count: t2.channelTxCount },
+        bob_apply: { signature: bApply.signature, applied: bApply.applied, credited: bApply.credited.toString() },
+        disclosure: { signature: d.signature, amount_verified: v.amount.toString(), key_opens_other_note: otherOpens },
         sol_cost_lamports: cost.toString(),
       };
       writeFileSync(resultsPath, JSON.stringify(res, null, 2) + "\n");

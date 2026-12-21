@@ -20,7 +20,7 @@ import {
 import { addrBytes, concat, eq, fromB64, fromHex, toHex, u32, words } from "./bytes.js";
 import { ATA_PROGRAM, BUFFER_KIND, MAX_PENDING, SYSTEM_PROGRAM, TOKEN_PROGRAM, type ProofKind } from "./constants.js";
 import { decodeAmountAndRand, type PqcbCore, type ProofOut } from "./core.js";
-import { parseEvents, type PqcbEvent } from "./events.js";
+import { txEvents, type PqcbEvent } from "./events.js";
 import {
   applyPendingBalanceIx,
   closeAccountIx,
@@ -170,7 +170,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     return decodeConfidentialAccount(d);
   }
 
-  /** All pqcb events in transactions touching `a`, oldest first. */
+  /** All pqcb events (written by `programId`, successful transactions) touching `a`, oldest first. */
   async function eventsFor(a: Address): Promise<{ slot: bigint; signature: string; events: PqcbEvent[] }[]> {
     const sigs = await rpc.getSignaturesForAddress(a, { limit: 1000, commitment: "confirmed" }).send();
     const out: { slot: bigint; signature: string; events: PqcbEvent[] }[] = [];
@@ -179,7 +179,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       let c = txCache.get(s.signature);
       if (!c) {
         const t = await tx.getTx(s.signature);
-        c = { slot: BigInt(t?.slot ?? 0), events: parseEvents((t?.meta?.logMessages ?? []) as string[]) };
+        c = { slot: BigInt(t?.slot ?? 0), events: txEvents(t as never, programId) };
         txCache.set(s.signature, c);
       }
       out.push({ slot: c.slot, signature: s.signature, events: c.events });
@@ -192,6 +192,78 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     const h = await loadAccount(store, account);
     if (!h) throw new Error(`pqcb: no local keys for ${account}`);
     return h;
+  }
+
+  type Ev<T extends PqcbEvent["type"]> = Extract<PqcbEvent, { type: T }>;
+  const lastIndex = (evs: PqcbEvent[], f: (e: PqcbEvent) => boolean) => evs.reduce((k, e, i) => (f(e) ? i : k), -1);
+  const isOpen = (from: Address, to: Address) => (e: PqcbEvent) => e.type === "ChannelOpened" && e.from === from && e.to === to;
+  const isKey = (acct: Address) => (e: PqcbEvent) => e.type === "ViewingKeyRegistered" && e.account === acct;
+
+  /**
+   * Whether a channel (from → to) that the recipient can use is already on-chain: a ChannelOpened
+   * written after the latest ConfigureAccount of both accounts. Only the owner of `from` can open
+   * it (open_channel.rs), and every channel the current seed opens for the current recipient key
+   * carries the same chain_0 (D-045), so the newest such payload is the one to read.
+   */
+  async function channelOnChain(from: Address, to: Address): Promise<{ next: number } | null> {
+    const mine = (await eventsFor(from)).flatMap((x) => x.events);
+    const open = lastIndex(mine, isOpen(from, to));
+    if (open < 0 || open < lastIndex(mine, isKey(from))) return null;
+    const theirs = (await eventsFor(to)).flatMap((x) => x.events);
+    if (lastIndex(theirs, isOpen(from, to)) < lastIndex(theirs, isKey(to))) return null;
+    // Next ratchet index: one past the highest index this sender used on that channel.
+    let next = 0;
+    for (const e of mine.slice(open)) {
+      if (e.type !== "Transferred" || e.sender !== from || e.recipient !== to) continue;
+      try {
+        next = Math.max(next, core.sealedIndex(e.payload) + 1);
+      } catch {
+        /* other format: not on this channel */
+      }
+    }
+    return { next };
+  }
+
+  /** chain_0 of the sender's own channel to `to`, re-derived from the seed (D-045). */
+  async function outgoingRoot(h: AccountHandle, to: Address): Promise<Uint8Array> {
+    const vkHash = (await getAccount(to)).viewingKeyHash;
+    return core.pairSecret(h.seed, addrBytes(h.state.mintConfig), addrBytes(h.address), addrBytes(to), vkHash);
+  }
+
+  /**
+   * Candidate chain_0 values of the channel (from → h), newest first: the cached root, then every
+   * logged ChannelOpened(from → h) that opens with h's viewing key. A payload that is not for this
+   * key or this pair fails AES-GCM and is skipped.
+   */
+  function incomingRoots(h: AccountHandle, from: Address, evs: PqcbEvent[]): () => string[] {
+    let list: string[] | null = null;
+    return () => {
+      if (list) return list;
+      list = h.state.in[from] ? [h.state.in[from]!] : [];
+      const opens = evs.filter((e): e is Ev<"ChannelOpened"> => e.type === "ChannelOpened" && e.from === from && e.to === h.address).reverse();
+      for (const e of opens) {
+        try {
+          const c = toHex(core.openChannel(h.seed, e.payload, addrBytes(h.state.mintConfig), addrBytes(from), addrBytes(h.address)));
+          if (!list.includes(c)) list.push(c);
+        } catch {
+          /* not for this key / pair, or another format version */
+        }
+      }
+      return list;
+    };
+  }
+
+  /** Open a note with the first candidate root that decrypts it and opens cm. */
+  function openWith(roots: string[], n: Ev<"Transferred">): { root: string; opening: { v: bigint; r: Uint32Array } } | null {
+    for (const root of roots) {
+      try {
+        const o = decodeAmountAndRand(core.openNote(fromHex(root), n.payload, n.cm));
+        if (eq(core.commitNote(o.v, o.r), n.cm)) return { root, opening: o };
+      } catch {
+        /* wrong root, tampered payload or another format version */
+      }
+    }
+    return null;
   }
 
   /**
@@ -434,8 +506,8 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     },
 
     /**
-     * Configure a confidential account: new seed → spend key (K = H(sk) on-chain), ML-KEM-768 +
-     * X25519 viewing keys (logged), and the auditor channel for the current epoch (A = H(k_a)).
+     * Configure a confidential account: new seed → spend key (K = H(sk) on-chain), X-Wing
+     * viewing key (logged), and the auditor channel for the current epoch (A = H(k_a)).
      */
     async configureAccount(a: { owner: TransactionSigner; mint: Address; seed?: Uint8Array; onProgress?: Progress }) {
       const mintConfig = await mintConfigAddress(programId, a.mint);
@@ -487,7 +559,8 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     /**
      * Pending notes stored in the account (oldest first), with openings. Each stored commitment is
      * matched to its Transferred event by pending index and cm (D-042); a note whose payload
-     * cannot be decrypted comes back with `opening: null` and is applied as skipped.
+     * cannot be decrypted comes back with `opening: null` and is applied as skipped. Channel
+     * roots come from the logged ChannelOpened payloads (cached in the wallet).
      */
     async pendingNotes(account: Address | AccountHandle) {
       const h = await handle(account);
@@ -501,25 +574,12 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         return e;
       });
       const opened = [];
+      const roots = new Map<Address, () => string[]>();
       for (const n of notes) {
-        let chain0 = h.state.in[n.sender];
-        if (!chain0) {
-          const ch = evs.find((e): e is Extract<PqcbEvent, { type: "ChannelOpened" }> => e.type === "ChannelOpened" && e.from === n.sender && e.to === h.address);
-          if (ch) {
-            chain0 = toHex(core.decapsulate(h.seed, ch.ct));
-            h.state.in[n.sender] = chain0;
-          }
-        }
-        let opening: { v: bigint; r: Uint32Array } | null = null;
-        if (chain0) {
-          try {
-            const o = decodeAmountAndRand(core.openNote(fromHex(chain0), n.payload, n.cm));
-            if (eq(core.commitNote(o.v, o.r), n.cm)) opening = o;
-          } catch {
-            opening = null;
-          }
-        }
-        opened.push({ ...n, opening });
+        if (!roots.has(n.sender)) roots.set(n.sender, incomingRoots(h, n.sender, evs));
+        const got = openWith(roots.get(n.sender)!(), n);
+        if (got) h.state.in[n.sender] = got.root;
+        opened.push({ ...n, opening: got?.opening ?? null });
       }
       await saveAccount(store, h);
       return { notes: opened, pendingDeposits: acct.pendingDeposits, account: acct };
@@ -569,19 +629,102 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       return ev.viewKey;
     },
 
-    /** Open a channel to `to` if none exists (one hybrid-KEM ciphertext per counterparty). */
+    /**
+     * Make sure a channel to `to` exists. chain_0 is re-derived from the seed (D-045); if a usable
+     * ChannelOpened is already on-chain (e.g. after `restoreAccount`), nothing is sent. Otherwise
+     * one OpenChannel delivers chain_0 wrapped to the recipient's X-Wing key (1,169 bytes).
+     */
     async ensureChannel(h: AccountHandle, owner: TransactionSigner, to: Address) {
-      if (h.state.out[to]) return { signatures: [] as Signature[], txBytes: 0 };
+      if (h.state.out[to]) return { signatures: [] as Signature[], txBytes: 0, payloadBytes: 0 };
+      const chain0 = await outgoingRoot(h, to);
+      const existing = await channelOnChain(h.address, to);
+      if (existing) {
+        h.state.out[to] = { chain0: toHex(chain0), next: existing.next };
+        await saveAccount(store, h);
+        return { signatures: [] as Signature[], txBytes: 0, payloadBytes: 0 };
+      }
       const pk = await client.recipientViewKey(to);
-      const enc = core.encapsulate(pk);
-      const ct = enc.slice(0, enc.length - 32);
-      const chain0 = enc.slice(enc.length - 32);
-      const up = await tx.upload(BUFFER_KIND.channel, ct, await uploadChunk(), cfg.concurrency);
+      const payload = core.sealChannel(pk, chain0, addrBytes(h.state.mintConfig), addrBytes(h.address), addrBytes(to));
+      const up = await tx.upload(BUFFER_KIND.channel, payload, await uploadChunk(), cfg.concurrency);
       const r = await tx.sendAfter([openChannelIx(programId, owner, h.address, to, up.buffer, cfg.payer.address)], up.lastSlot);
       h.state.out[to] = { chain0: toHex(chain0), next: 0 };
       await saveAccount(store, h);
-      return { signatures: [...up.signatures, r.signature], txBytes: up.txBytes + r.bytes };
+      return { signatures: [...up.signatures, r.signature], txBytes: up.txBytes + r.bytes, payloadBytes: payload.length };
     },
+
+    /**
+     * Rebuild an account's wallet state from its seed: checks the seed against the on-chain K and
+     * viewing-key hash, then re-derives every outgoing channel root and its next index from the
+     * logs (incoming roots reopen lazily from the logged payloads). The balance opening (b, r) is
+     * fresh randomness at every update and is not logged, so it cannot come from the seed: pass
+     * the backed-up `opening` (checked against the on-chain C). Without it the account can receive,
+     * read and disclose notes, but spending reports a stale opening.
+     */
+    async restoreAccount(a: { owner: Address; mint: Address; seed: Uint8Array; opening?: { b: bigint; r: Uint32Array } }) {
+      const mintConfig = await mintConfigAddress(programId, a.mint);
+      const account = await confidentialAccountAddress(programId, mintConfig, a.owner);
+      const acct = await getAccount(account);
+      if (!eq(core.spendKeyCommitment(core.spendKey(a.seed)), acct.k)) throw new Error("pqcb: this seed does not match the account's spend key commitment K");
+      if (!eq(core.keccak(core.viewPublicKey(a.seed)), acct.viewingKeyHash)) throw new Error("pqcb: this seed does not match the account's viewing key");
+      if (a.opening && !eq(core.commitBalance(a.opening.b, a.opening.r), acct.c)) throw new Error("pqcb: the balance opening does not match the on-chain C");
+      const h = new AccountHandle({
+        address: account,
+        owner: a.owner,
+        mintConfig,
+        underlyingMint: a.mint,
+        seed: toHex(a.seed),
+        b: (a.opening?.b ?? 0n).toString(),
+        r: Array.from(a.opening?.r ?? zeros8()),
+        epoch: acct.auditorEpoch,
+        out: {},
+        in: {},
+      });
+      const evs = (await eventsFor(account)).flatMap((x) => x.events);
+      const tos = new Set(evs.filter((e): e is Ev<"ChannelOpened"> => e.type === "ChannelOpened" && e.from === account).map((e) => e.to));
+      for (const to of tos) {
+        try {
+          const existing = await channelOnChain(account, to);
+          if (existing) h.state.out[to] = { chain0: toHex(await outgoingRoot(h, to)), next: existing.next };
+        } catch {
+          /* recipient account closed: a later transfer opens a new channel */
+        }
+      }
+      await saveAccount(store, h);
+      return { account: h, channels: Object.keys(h.state.out).length, openingRestored: a.opening !== undefined };
+    },
+
+    /**
+     * Single-transfer disclosure (D-046): export the key k_n of one note so anyone can check that
+     * transfer's amount without any other key. Works for the sender (re-derives chain_0) and the
+     * recipient (reopens the logged channel). Reveals nothing about other notes: k_n is a one-way
+     * function of chain_n and cm, and chain_n is never exported.
+     */
+    async exportDisclosure(a: { account: Address | AccountHandle; signature: string; cluster?: string }): Promise<Disclosure> {
+      const h = await handle(a.account);
+      const ev = txEvents((await tx.getTx(a.signature as Signature)) as never, programId).find((e): e is Ev<"Transferred"> => e.type === "Transferred" && (e.sender === h.address || e.recipient === h.address));
+      if (!ev) throw new Error("pqcb: no Transferred event of this account in that transaction");
+      const n = core.sealedIndex(ev.payload);
+      const roots = ev.sender === h.address ? [toHex(await outgoingRoot(h, ev.recipient)), ...(h.state.out[ev.recipient] ? [h.state.out[ev.recipient]!.chain0] : [])] : incomingRoots(h, ev.sender, (await eventsFor(h.address)).flatMap((x) => x.events))();
+      const got = openWith(roots, ev);
+      if (!got) throw new Error("pqcb: this wallet cannot open that note");
+      return {
+        pqcbDisclosure: 1,
+        ...(a.cluster ? { cluster: a.cluster } : {}),
+        program: programId,
+        mintConfig: h.state.mintConfig,
+        signature: a.signature,
+        sender: ev.sender,
+        recipient: ev.recipient,
+        pendingIndex: ev.pendingIndex.toString(),
+        cm: toHex(ev.cm),
+        n,
+        kn: toHex(core.noteKey(fromHex(got.root), n, ev.cm)),
+        amount: got.opening.v.toString(),
+      };
+    },
+
+    /** Check a disclosure against the chain (see `verifyDisclosure`), for this client's program. */
+    verifyDisclosure: (d: Disclosure) => verifyDisclosure({ rpc, core, programId, disclosure: d }),
 
     /** Build a transfer proof and instruction inputs without sending (used by the attack lab). */
     async prepareTransfer(a: { from: Address | AccountHandle; to: Address; amount: bigint }) {
@@ -613,7 +756,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     },
 
     /** Confidential transfer: proves v ≤ b in-circuit, stores the note commitment in the recipient's next pending slot (D-042). */
-    async transfer(a: { from: Address | AccountHandle; owner: TransactionSigner; to: Address; amount: bigint; onProgress?: Progress }): Promise<WriteResult & { cm: Uint8Array; channelTxCount: number; channelTxBytes: number }> {
+    async transfer(a: { from: Address | AccountHandle; owner: TransactionSigner; to: Address; amount: bigint; onProgress?: Progress }): Promise<WriteResult & { cm: Uint8Array; channelTxCount: number; channelTxBytes: number; channelPayloadBytes: number }> {
       const h = await handle(a.from);
       a.onProgress?.("prepare", 0);
       const acct = await getAccount(h.address);
@@ -624,7 +767,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const prep = await client.prepareTransfer({ from: h, to: a.to, amount: a.amount });
       const res = await verifyAndSubmit("transfer", prep.out.proof, prep.out.pubs, (v) => transferIx(programId, { ...prep.args, ...v }), { onProgress: a.onProgress });
       await client.commitTransfer(h, a.to, prep);
-      return { ...res, signatures: [...chSigs, ...res.signatures], txCount: res.txCount + chSigs.length, txBytes: res.txBytes + ch.txBytes, channelTxCount: chSigs.length, channelTxBytes: ch.txBytes, proveMs: prep.proveMs, cm: prep.args.cm };
+      return { ...res, signatures: [...chSigs, ...res.signatures], txCount: res.txCount + chSigs.length, txBytes: res.txBytes + ch.txBytes, channelTxCount: chSigs.length, channelTxBytes: ch.txBytes, channelPayloadBytes: ch.payloadBytes, proveMs: prep.proveMs, cm: prep.args.cm };
     },
 
     async prepareWithdraw(a: { account: Address | AccountHandle; amount: bigint; destination: Address; zeroRandomness?: boolean }) {
@@ -723,3 +866,79 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
 }
 
 export type PqcbClient = ReturnType<typeof createPqcbClient>;
+
+/** A single-transfer disclosure (D-046). JSON; nothing about it is on-chain. */
+export interface Disclosure {
+  pqcbDisclosure: 1;
+  /** Informational only; the verifier uses its own RPC. */
+  cluster?: string;
+  program: string;
+  mintConfig: string;
+  /** Signature of the Transfer transaction. */
+  signature: string;
+  sender: string;
+  recipient: string;
+  pendingIndex: string;
+  /** Note commitment, hex. */
+  cm: string;
+  /** Ratchet index of the note (clear in the sealed note). */
+  n: number;
+  /** Note key k_n, hex. Opens this note only. */
+  kn: string;
+  /** Amount claimed by the discloser (base units); the verifier recomputes it. */
+  amount: string;
+}
+
+export interface VerifiedDisclosure {
+  signature: string;
+  slot: bigint;
+  mintConfig: Address;
+  sender: Address;
+  recipient: Address;
+  amount: bigint;
+}
+
+/**
+ * Verify a disclosure with only an RPC and the WASM core (no wallet, no seed):
+ * 1. the disclosure is for `programId` (the program the verifier trusts);
+ * 2. the transaction exists and succeeded, and carries exactly one matching Transferred event
+ *    written by that program (sender, recipient, cm, pending index);
+ * 3. the note's clear index equals `n`, and k_n opens the note (AES-256-GCM, AAD binds cm);
+ * 4. the opened (v, r_o) satisfies H(v, r_o) = cm, which the Transfer proof bound on-chain, so a
+ *    key that decrypts to some other amount is rejected (AES-GCM alone is not key-committing);
+ * 5. the mint: the sender or recipient account still exists, holds that mint, and is the PDA of
+ *    (mint, its owner). If both accounts are closed the mint cannot be checked and this throws.
+ * Like any RPC read, it trusts the RPC node's answers.
+ */
+export async function verifyDisclosure(a: { rpc: SolanaRpc; core: PqcbCore; programId: Address; disclosure: Disclosure }): Promise<VerifiedDisclosure> {
+  const { rpc, core, programId } = a;
+  const d = a.disclosure;
+  if (d?.pqcbDisclosure !== 1) throw new Error("pqcb: not a pqcb disclosure (version 1)");
+  if (d.program !== programId) throw new Error(`pqcb: disclosure is for program ${d.program}, not ${programId}`);
+  const t = (await rpc.getTransaction(d.signature as Signature, { encoding: "json", maxSupportedTransactionVersion: 1, commitment: "confirmed" } as never).send()) as { slot?: bigint | number; meta?: { err?: unknown; logMessages?: readonly string[] | null } | null } | null;
+  if (!t) throw new Error("pqcb: transaction not found");
+  if (t.meta?.err != null) throw new Error("pqcb: transaction failed");
+  const cm = fromHex(d.cm);
+  const evs = txEvents(t, programId).filter((e): e is Extract<PqcbEvent, { type: "Transferred" }> => e.type === "Transferred" && e.sender === d.sender && e.recipient === d.recipient && eq(e.cm, cm) && e.pendingIndex.toString() === d.pendingIndex);
+  if (evs.length !== 1) throw new Error("pqcb: no matching Transferred event from the program in that transaction");
+  const ev = evs[0]!;
+  if (core.sealedIndex(ev.payload) !== d.n) throw new Error("pqcb: note index differs from the disclosure");
+  let o: { v: bigint; r: Uint32Array };
+  try {
+    o = decodeAmountAndRand(core.openNoteWithKey(fromHex(d.kn), ev.payload, cm));
+  } catch {
+    throw new Error("pqcb: the disclosed key does not open the note");
+  }
+  if (!eq(core.commitNote(o.v, o.r), cm)) throw new Error("pqcb: the opened note does not match its commitment cm");
+  if (o.v.toString() !== d.amount) throw new Error(`pqcb: disclosed amount ${d.amount} differs from the note (${o.v})`);
+  let mintChecked = false;
+  for (const acctAddr of [d.sender, d.recipient] as Address[]) {
+    const { value } = await rpc.getAccountInfo(acctAddr, { encoding: "base64", commitment: "confirmed" }).send();
+    if (!value) continue;
+    const acct = decodeConfidentialAccount(fromB64((value.data as unknown as [string, string])[0]));
+    if (acct.mint !== d.mintConfig || (await confidentialAccountAddress(programId, acct.mint, acct.owner)) !== acctAddr) throw new Error("pqcb: the account does not belong to the disclosed mint");
+    mintChecked = true;
+  }
+  if (!mintChecked) throw new Error("pqcb: cannot check the mint (sender and recipient accounts are closed)");
+  return { signature: d.signature, slot: BigInt(t.slot ?? 0), mintConfig: d.mintConfig as Address, sender: ev.sender, recipient: ev.recipient, amount: o.v };
+}

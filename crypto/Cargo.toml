@@ -6,8 +6,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-ml-kem = { workspace = true, features = ["deterministic"] }
-x25519-dalek = { workspace = true }
+# X-Wing KEM (draft-connolly-cfrg-xwing-kem), RustCrypto, used as released. See docs/DECISIONS.md D-044.
+x-wing = { version = "=0.1.1", features = ["zeroize", "getrandom"] }
 aes-gcm = { workspace = true }
 hkdf = { workspace = true }
 sha2 = { workspace = true }
@@ -20,3 +20,6 @@ zeroize = "1"
 getrandom = { version = "0.4", features = ["wasm_js"] }
 # rand_core 0.6 (via aes-gcm/crypto-common) pulls getrandom 0.2; it needs the "js" backend on wasm.
 getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
+
+[dev-dependencies]
+serde_json = { workspace = true }

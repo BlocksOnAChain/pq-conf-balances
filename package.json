@@ -17,7 +17,7 @@
     "typecheck": "pnpm -r typecheck",
     "validator": "bash scripts/localnet.sh",
     "build:wasm": "bash scripts/build-wasm.sh",
-    "build:program": "cargo build-sbf --manifest-path programs/pqcb/Cargo.toml && cargo build-sbf --manifest-path programs/pqcb/Cargo.toml --features test-forge --sbf-out-dir target/deploy-forge && bash scripts/build-verifier.sh",
+    "build:program": "cargo build-sbf --manifest-path programs/pqcb/Cargo.toml && cargo build-sbf --manifest-path programs/pqcb/Cargo.toml --features test-forge --sbf-out-dir target/deploy-forge && cargo build-sbf --manifest-path programs/test-log-spoof/Cargo.toml --sbf-out-dir target/deploy-spoof && bash scripts/build-verifier.sh",
     "pqcb": "node cli/dist/index.js",
     "auditor": "node services/auditor/dist/index.js",
     "build:program:devnet": "cargo build-sbf --manifest-path programs/pqcb/Cargo.toml --tools-version v1.54 --arch v3 --sbf-out-dir target/deploy-devnet && bash scripts/build-verifier.sh devnet"

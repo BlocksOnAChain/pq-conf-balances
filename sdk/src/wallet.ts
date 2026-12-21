@@ -1,6 +1,8 @@
 /**
  * Local wallet state for one confidential account: the seed (all keys derive from it), the
- * current balance opening (b, r), and channel chain keys. Kept client-side only.
+ * current balance opening (b, r), and channel chain keys. Kept client-side only. The channel
+ * entries are a cache: `restoreAccount` rebuilds them from the seed and the logs (D-045); the
+ * balance opening cannot be rebuilt and must be backed up with the seed.
  */
 import type { Address } from "@solana/kit";
 import { fromHex, toHex } from "./bytes.js";
@@ -35,7 +37,7 @@ export function localStorageStore(prefix = "pqcb:"): Store {
 }
 
 export interface Channel {
-  /** chain_0 as hex. Sender side: we keep the root and the next index. */
+  /** chain_0 as hex (re-derivable from the seed, D-045). Sender side: the root and the next index. */
   chain0: string;
   next: number;
 }
@@ -51,7 +53,7 @@ export interface AccountState {
   epoch: number;
   /** Outgoing channels keyed by recipient account. */
   out: Record<string, Channel>;
-  /** Incoming channel roots keyed by sender account (cached decapsulations). */
+  /** Incoming channel roots keyed by sender account (cached, reopened from the logged payloads). */
   in: Record<string, string>;
 }
 

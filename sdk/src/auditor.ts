@@ -9,7 +9,7 @@ import type { Address } from "@solana/kit";
 import { decodeMintConfig, tokenAmount } from "./accounts.js";
 import { addrBytes, concat, eq, fromB64, u32, words } from "./bytes.js";
 import { decodeAmountAndRand, type PqcbCore } from "./core.js";
-import { parseEvents, type PqcbEvent } from "./events.js";
+import { txEvents, type PqcbEvent } from "./events.js";
 import type { SolanaRpc } from "./tx.js";
 
 export interface DecryptedTransfer {
@@ -58,7 +58,7 @@ export function createAuditor(a: { rpc: SolanaRpc; programId: Address; core: Pqc
       let c = cache.get(s.signature);
       if (!c) {
         const t = await rpc.getTransaction(s.signature, { encoding: "json", maxSupportedTransactionVersion: 1, commitment: "confirmed" } as never).send();
-        c = { slot: BigInt(t?.slot ?? 0), events: parseEvents((t?.meta?.logMessages ?? []) as string[]) };
+        c = { slot: BigInt(t?.slot ?? 0), events: txEvents(t as never, a.programId) };
         cache.set(s.signature, c);
       }
       out.push({ signature: s.signature, slot: c.slot, events: c.events });
