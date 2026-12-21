@@ -1026,3 +1026,32 @@ count. D-011 stays as history; this entry replaces its security claim.
   before the push to main (Vercel docs, Environment variables: "Existing deployments keep their original values, even when a function reads the variable at runtime"). Rollback: promote the previous
   production deployment again (it keeps the old variable and talks to `H5wk…`).
 - `sdk/src/cluster.ts`: `DEVNET_VERIFIER_ID` is the new id; `DEVNET_VERIFIER_ID_STAGE0` names the old one.
+
+## D-043 — Docs describe the design after Stage 2; disclaimer labels removed from the docs (user decision)
+
+- **What changed.** README.md, `docs/ROADMAP.md`, `docs/design/implementation-design.md` and
+  `apps/docs/content/**` now describe the design as it is after Stage 2: Apply with fixed pending
+  slots (Stage 2a, D-042 on the `stage2a` branch), X-Wing (ML-KEM-768 + X25519, IETF Internet-Draft
+  `draft-connolly-cfrg-xwing-kem`) replacing the D-014 combiner, sender→recipient pair secrets
+  derived from the seed under the unchanged ratchet, single-transfer disclosure by exporting k_n,
+  and one wallet approval per proof upload with a freshly generated session key. Lanes, smaller
+  proofs and aggregation are described as future work only.
+- **Ahead of the code.** These docs were written before the Stage 2 code landed on main. Mechanism
+  details that were not final (account layout, field names, discriminator, error names, SDK function
+  names) are written generically. Every measured number still comes from `bench/results.json` at
+  commit `0264796` (Stage 1); Stage 2 changes with no measurement state no number.
+- **Disclaimers removed.** By user decision, the "Proposal · devnet demo · not audited" banners,
+  the "not official / not endorsed" text and similar disclaimers were removed from the docs and the
+  research reports' headers. This **conflicts with CLAUDE.md** ("Label every page 'Proposal ·
+  devnet demo · not audited'"). The user decided to remove the labels from the docs while the sites
+  keep the badge: the badge and banner rendered by `apps/docs/src/components/Shell.tsx` and
+  `apps/web/src/components/Badge.tsx` are unchanged, and CI still asserts them
+  (`apps/docs/scripts/site-test.mjs`, `apps/web/scripts/landing-test.mjs`).
+- **What stays true.** The docs make no audit claim. The status and known-limitations pages state
+  that no third-party audit or cryptographic review has been done, and keep the real limits:
+  128 bits conjectured / 75 proven, one spend at a time per account, the Apply step and the pending
+  cap of 8, public senders and recipients, multi-transaction operations, browser proving cost.
+- **Correction found while writing.** The docs used to say the balance opening (b, r) can be rebuilt
+  from the seed and the event history. It cannot: r is fresh randomness at every update
+  (`core.randomElems()` in `sdk/src/client.ts`) and is never logged. The docs now say the wallet
+  must keep (b, r) next to the seed.

@@ -20,9 +20,9 @@
 | `pqcb demo e2e` | Scripted end-to-end flow; writes measured numbers to `bench/results.json` |
 | `pqcb demo attacks` | The five attack-lab cases; each must be rejected |
 | `pqcb demo forge` | Test-only build: a forged balance must be flagged by the auditor (localnet only: the test build is not deployed to devnet) |
-| `pqcb reconcile` | Supply check for the demo pool |
+| `pqcb reconcile` | Supply check for the site's pool (`localnet.json` / `devnet.json`) |
 
-State lives in `.pqcb/` (git-ignored): `cli.json` (`cli-devnet.json` on devnet) for the CLI pool and named accounts, `wallets-cli.json` (`wallets-cli-devnet.json`) for seeds and openings, `localnet.json` / `devnet.json` for the demo's verifier program id and auditor shares. These keys exist only for the demo and hold nothing of value.
+State lives in `.pqcb/` (git-ignored): `cli.json` (`cli-devnet.json` on devnet) for the CLI pool and named accounts, `wallets-cli.json` (`wallets-cli-devnet.json`) for seeds and openings, `localnet.json` / `devnet.json` for the site's verifier program id and auditor shares. These keys are devnet and localnet keys and hold nothing of value.
 
 ## Amounts
 

@@ -31,6 +31,8 @@ const client = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer,
 | `pendingNotes(account)` | decrypted pending notes |
 | `freeze({ freezeAuthority, mintConfig, account, freeze })` | `{ signature, computeUnits }` |
 
+The client also exports a single note key for [disclosure](/docs/overview/auditor-keys/#disclose-one-transfer), and lets the wallet approve each proof upload once: it generates a fresh session keypair per upload and signs every upload transaction with it. See the [generated API reference](/docs/sdk-api/index.html) for the exact functions.
+
 A write result is `{ signature, signatures, proofBytes, txCount, txBytes, computeUnits, proveMs }`, plus `verify` (verifier transaction count, largest CU, whether the state change was folded into the last one) for proof-bearing writes: every write reports its measured values. Failed sends throw `PqcbTxError` with `errorName` (see [Errors](/docs/reference/errors/)).
 
 ## Auditor

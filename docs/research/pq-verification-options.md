@@ -1,6 +1,6 @@
 # Fully post-quantum, on-chain-verified confidential balances: path to devnet and mainnet
 
-Updated 2026-12-17 · Measured on an experimental branch (its verifier-CU work is on main under `bench/verifier-cu/`) · Proposal · devnet demo · not audited
+Updated 2026-12-17 · Measured on an experimental branch (its verifier-CU work is on main under `bench/verifier-cu/`)
 
 > **Status note.** This report chose the streaming verifier. It has since been built (D-034),
 > wired into the flow for all three circuits (D-035) and deployed on devnet (D-037). The per-block

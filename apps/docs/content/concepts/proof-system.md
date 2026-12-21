@@ -16,7 +16,7 @@ Earlier parameters (degree-4 field, blowup 32, 22 queries, no site grinding) wer
 
 **Cost of the 128-bit parameters.** Browser proving is slower: median of 5 runs in headless desktop Chrome, transfer 1.4 s, apply 2.6 s, withdraw 0.7 s, against 0.4 / 0.9 / 0.5 s with the earlier parameters on the same machine, and Chrome's memory rises by about 450 MB while proving, against about 130 MB (`browser_prove_bench` in `bench/results.json`). Proofs are slightly smaller and each operation takes fewer transactions (final FRI polynomial 32, D-039). Phones are not measured yet.
 
-**Proven 128 bits** needs a degree-8 field and 32 queries (128 / 128 in the same calculator). Proofs would be about twice as large (about 125–148 KB, measured off-chain only), which means roughly twice the transactions per operation, and the verifier's session layout would need to change. It is an optional upgrade on the [roadmap](/docs/overview/roadmap/), not adopted.
+**Proven 128 bits** needs a degree-8 field and 32 queries (128 / 128 in the same calculator). Proofs would be about twice as large (about 125–148 KB, measured off-chain only), which means roughly twice the transactions per operation, and the verifier's session layout would need to change. It is an optional upgrade, not adopted.
 
 ## Circuits
 
@@ -40,7 +40,7 @@ Amounts are four 16-bit limbs; subtraction uses a borrow chain whose final borro
 
 `Transfer`, `ApplyPendingBalance` and `Withdraw` then take the session, its authority (signer) and the verifier program. The pqcb program builds the public values from its own state, requires the verifier to be `MintConfig.verifier`, the session to be owned by it, Verified, of the right kind, with exactly those public values and that authority, and calls the verifier's `Consume`, which closes the session (single use). When it fits, the pqcb instruction rides in the same transaction as the last proof chunk. Because `ctx` includes the program id, a session verified for one program cannot be consumed by another.
 
-The verifier is not audited; see [Known limitations](/docs/security/known-limitations/).
+The verifier port has had no third-party review; see [Known limitations](/docs/security/known-limitations/).
 
 ## Measured
 

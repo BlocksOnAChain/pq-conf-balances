@@ -6,12 +6,13 @@ Post-Quantum Confidential Balances keep the Token-2022 Confidential Transfer flo
 
 | Token-2022 CT | Post-Quantum Confidential Balances |
 | --- | --- |
-| ElGamal keypair derived from a signature | Seed → spend key, ML-KEM-768 + X25519 viewing key, per-epoch auditor key |
+| ElGamal keypair derived from a signature | Seed → spend key, X-Wing (ML-KEM-768 + X25519) viewing key, per-epoch auditor key, per-recipient pair secrets |
 | `available_balance`, `decryptable_available_balance` | One commitment C = H(b, r); the wallet keeps (b, r) |
-| `pending_balance_lo/hi`, credit counter | Keccak chain of note commitments, at most 8 pending |
+| `pending_balance_lo/hi`, credit counter | One slot per pending note commitment, at most 8; an Apply consumes exactly the entries its proof covers |
 | Proof context state accounts | Verify sessions of the verifier program (keypair accounts, uploaded in chunks) |
 | Zero-knowledge proof program (on-chain sigma/range proofs) | One STARK per instruction, verified on-chain by the streaming verifier program across several transactions |
 | Auditor ElGamal key on the mint | Auditor key hash + epoch on the pool; per-account auditor channel |
+| (no counterpart) | Disclosure of a single transfer by exporting its note key k_n |
 
 ## Steps for a token issuer
 
@@ -23,7 +24,7 @@ Post-Quantum Confidential Balances keep the Token-2022 Confidential Transfer flo
 
 - Replace ElGamal key derivation with seed generation and backup ([Create an account](/docs/guides/create-account/)).
 - Replace local decryption of `decryptable_available_balance` with the stored opening and `getBalance` (which checks it against C).
-- Expect many more transactions per transfer (proof upload); show progress (`onProgress`).
+- Expect many more transactions per transfer (proof upload), approved once; show progress (`onProgress`).
 
 ## What gets worse
 

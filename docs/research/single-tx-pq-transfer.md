@@ -1,7 +1,7 @@
 # Can a post-quantum confidential transfer fit in one Solana transaction?
 
 2026-12-18 · Research report. Read-only: nothing built, deployed or signed; RPC reads only.
-Proposal · devnet demo · not audited. Statements about Helius's PQ route marked [K] are our
+Statements about Helius's PQ route marked [K] are our
 construction, not Helius claims. The 18 / 18 / 15 transaction counts and the 128-bit proof sizes
 come from [`pq128-prep.md`](pq128-prep.md), measured on an experimental branch that is not merged.
 

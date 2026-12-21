@@ -1,8 +1,16 @@
 # Apply pending balance
 
-`ApplyPendingBalance` folds everything pending (up to 8 incoming notes plus the pending deposit total) into the account's balance commitment, with an **apply proof**.
+`ApplyPendingBalance` folds pending incoming notes (up to 8) and pending deposits into the account's balance commitment, with an **apply proof**.
 
-Incoming transfers do not touch the recipient's C. The program appends each note commitment cm to a Keccak chain P = keccak(P ‖ cm) on the recipient's account. Apply supplies all pending cm values; the program recomputes the chain and requires it to equal the stored P, then resets it. At most 8 notes can be pending; a ninth incoming transfer fails with `PendingFull` until the owner applies.
+Incoming transfers do not touch the recipient's C. The account stores each pending note commitment cm in its own slot, in arrival order, and keeps a public total of pending deposits. At most 8 notes can be pending; a ninth incoming transfer fails with `PendingFull` until the owner applies.
+
+An Apply proof is made for the pending entries that exist when the owner starts it, and applies exactly those:
+
+- The program builds the proof's public inputs from the stored slots and the stored deposit total, never from note commitments supplied in the instruction, so only notes written by a verified `Transfer` can be applied.
+- When the Apply lands, the program removes exactly the entries the proof covered.
+- Transfers and deposits that arrive while the proof is uploading (an upload is many transactions) stay pending for the next Apply. They count toward the cap of 8 until this Apply lands.
+
+**Guarantees.** No entry is applied twice: applied entries are removed, and a replayed Apply fails because C has changed. No entry is skipped or reordered: a proof covers the oldest pending notes in arrival order, and any other selection or order does not match the public inputs the program builds, so the verified session is rejected.
 
 The proof shows: knowledge of sk with H(sk) = K; C_old = H(b, r); each note the owner can open satisfies H(v_i, r_i) = cm_i (notes it cannot open are skipped and not credited); and C_new = H(b + Σv_i + deposits, r') with no overflow.
 
@@ -16,7 +24,7 @@ The proof shows: knowledge of sk with H(sk) = K; C_old = H(b, r); each note the 
 | 3 | session authority | ✓ | ✓ | Must match the session's authority; receives the session rent |
 | 4 | verifier program | | | Must equal `MintConfig.verifier` |
 
-Data: `c_old [32] | c_new [32] | n u8 | cm_1..cm_n [n × 32]`.
+Data: `c_old [32] | c_new [32]` and which pending entries the proof covers. The note commitments themselves are read from the account, not from the instruction.
 
 The proof is verified on-chain in the verify session first (Verification: on-chain Plonky3 verifier (split across transactions)); see [Proof system](/docs/concepts/proof-system/).
 
@@ -28,7 +36,7 @@ The proof is verified on-chain in the verify session first (Verification: on-cha
 
 | On-chain | Private |
 | --- | --- |
-| C_old, C_new, the pending cm values, the deposit total folded in | The balance, the note amounts and randomness, sk |
+| C_old, C_new, the applied cm values, the deposit amount folded in, what stays pending | The balance, the note amounts and randomness, sk |
 
 ## Cost
 
@@ -40,11 +48,11 @@ The proof is verified on-chain in the verify session first (Verification: on-cha
 | --- | --- |
 | `AccountFrozen` | The account is frozen |
 | `StaleCommitment` | c_old is not the current C (another update landed first) |
-| `InvalidInstruction` | n does not equal the pending count, or n > 8 |
-| `InvalidCommitment` | The cm list does not reproduce P, or a value is not canonical |
+| Pending mismatch (see [Errors](/docs/reference/errors/)) | The instruction claims more notes, or a larger deposit, than is pending |
+| `InvalidCommitment` | c_new is not canonical |
 | `InvalidAccount` | The verifier program is not `MintConfig.verifier`, or the session is not owned by it |
 | `Unauthorized` | The session authority did not sign |
-| `ProofInvalid` | The session is not Verified, or was verified for another kind, other public values or another authority |
+| `ProofInvalid` | The session is not Verified, or was verified for another kind, other public values (for example, other pending notes or another order) or another authority |
 
 ## Next step
 

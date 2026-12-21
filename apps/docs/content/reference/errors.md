@@ -22,9 +22,11 @@ line next to the runtime's `custom program error: 0x5`. Successful instructions 
 | `ConfidentialCreditsDisabled` | The recipient has disabled incoming confidential transfers. |
 | `EpochMismatch` | The sender's auditor channel is for an old epoch, or a channel is opened for the wrong epoch. |
 | `PendingFull` | The recipient already has 8 pending notes. |
+
+An `ApplyPendingBalance` that claims more notes, or a larger deposit, than the account has pending is rejected with the pending-mismatch error in the table above.
 | `InvalidInstruction` | Malformed instruction data, or an unknown tag (including the test-only tag 200 on the default build). |
 | `InvalidAccount` | An account is not the expected PDA, owner or type. |
 | `Unauthorized` | The wrong signer. |
 | `NotEmpty` | CloseAccount on an account whose C is not H(0, 0) or that has pending items. |
-| `InvalidCommitment` | A commitment or ciphertext word is not a canonical field element, or the pending chain does not match. |
+| `InvalidCommitment` | A commitment or ciphertext word is not a canonical field element. |
 | `Overflow` | An arithmetic overflow in a public counter. |

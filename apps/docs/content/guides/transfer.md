@@ -1,6 +1,6 @@
 # Transfer
 
-`Transfer` moves a hidden amount v from the sender's balance to a pending note for the recipient. The sender's commitment changes from C_old to C_new; the recipient's pending chain gains cm = H(v, r_o).
+`Transfer` moves a hidden amount v from the sender's balance to a pending note for the recipient. The sender's commitment changes from C_old to C_new; the recipient's account stores cm = H(v, r_o) in its next free pending slot.
 
 The **transfer proof** shows:
 
@@ -10,7 +10,9 @@ The **transfer proof** shows:
 - ct_aud encrypts (v, r_o) under k_a, and H(k_a) = A (the auditor sees the true amount);
 - the context digest binds program, mint, recipient and auditor epoch.
 
-Before the first transfer to a recipient, the SDK opens a **channel**: an ML-KEM-768 + X25519 encapsulation to the recipient's viewing key (`OpenChannel`, one per counterparty). Each later note is sealed with the next key of a SHA3 ratchet over that channel.
+Before the first transfer to a recipient, the SDK opens a **channel** (`OpenChannel`, one per counterparty, signed by the owner): it derives the pair secret from the sender's seed and the recipient, and delivers it in an X-Wing (ML-KEM-768 + X25519) ciphertext to the recipient's viewing key. Each note is sealed with the next key of a SHA3 ratchet over that channel. See [Cryptography](/docs/concepts/cryptography/).
+
+**One approval.** The wallet approves the whole proof upload once. The SDK generates a fresh session keypair on the device for that upload; it signs the chunk transactions and the final `Transfer` and pays fees and rent. It holds no spending power: only a proof of knowledge of sk moves a balance. No key is derived from an Ed25519 signature.
 
 ## Accounts
 
@@ -18,7 +20,7 @@ Before the first transfer to a recipient, the SDK opens a **channel**: an ML-KEM
 | --- | --- | --- | --- | --- |
 | 0 | mint_config | | | |
 | 1 | sender account | ✓ | | C ← C_new |
-| 2 | recipient account | ✓ | | P ← keccak(P ‖ cm), pending_count += 1 |
+| 2 | recipient account | ✓ | | cm stored in the next free pending slot; pending count + 1 |
 | 3 | verify session | ✓ | | Owned by `MintConfig.verifier`, Verified for kind TRANSFER and these public values; consumed (closed) here |
 | 4 | session authority | ✓ | ✓ | Must match the session's authority; receives the session rent |
 | 5 | verifier program | | | Must equal `MintConfig.verifier` |
