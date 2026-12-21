@@ -24,6 +24,23 @@ It keeps the account model and the five-step flow of Token-2022 Confidential Tra
 - It runs on Solana devnet and a local validator, not on mainnet. See [Status](/docs/security/status/).
 - Proofs are checked by an on-chain verifier program, split across transactions (Verification: on-chain Plonky3 verifier (split across transactions)). Each proof-bearing operation takes many transactions; with a wallet it is one approval, and a per-operation session key sends the rest. See [Known limitations](/docs/security/known-limitations/).
 
+## See it run
+
+[`/demo`](/demo) runs the whole flow on Solana devnet in ten steps. Alice's actions are signed by a wallet generated in the browser (it stays there and is funded by the site's devnet faucet); Bob, Carol and the pool are set up by a second key.
+
+0. **Setup.** Alice's wallet and the pool, with a new test token.
+1. **Why post-quantum.** Token-2022 next to this design, today and after a quantum computer (a simulation).
+2. **Account setup.** Configure, a passphrase backup of the seed, a deposit, a one-click Apply.
+3. **Private transfer.** A one-click transfer to Bob; the first payment also opens the channel (1 approval, 2 transactions signed).
+4. **Three views.** What the recipient, the auditor and the supply check each see.
+5. **Apply with a payment mid-upload.** Bob's Apply holds its last transaction until Alice's second payment lands, so the overlap always happens; the Apply credits only the note it was made for, and the next Apply credits the new one.
+6. **Restore and disclose.** Alice's local state is wiped and restored from the backup; she pays again with no channel transaction, and one transfer is disclosed and checked, with two forgeries refused.
+7. **Attack lab.** The five attacks the program rejects.
+8. **Withdraw and recover.** A one-click withdraw is stopped after 3 uploads and the page reloads; `findRecoverable` finds the stranded rent and `recoverAbandoned` returns it; then a real withdraw.
+9. **Cost summary.** Alice's wallet approvals per action, and the leftover SOL returned.
+
+Each of Alice's actions shows how many approvals a real wallet would ask for. Measured on devnet with the production program IDs (`demo_browser_devnet_showcase` in `bench/results.json`): 13 approvals in a full run (configure 4 and deposit 2, because with v1 transactions the SDK signs each owner transaction twice, once to simulate it and again with a compute limit sized from the simulation; 1 for each one-click operation and for the recovery), the abandoned withdraw's rent recovered with a net loss of 479,600 lamports, a run of the required path in 5.84 minutes without reading time, and 11,757,525 lamports of devnet SOL for a full run.
+
 ## Where to go next
 
 - [How does it work?](/docs/overview/how-it-works/): the flow with diagrams.
