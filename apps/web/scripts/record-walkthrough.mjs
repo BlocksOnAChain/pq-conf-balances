@@ -20,24 +20,48 @@ const profile = path.join(repo, ".localenv/tmp/chrome-gif-profile");
 rmSync(profile, { recursive: true, force: true });
 const port = 3921;
 const server = await serve(port);
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true, userDataDir: profile, args: ["--no-first-run"], defaultViewport: { width: 1280, height: 800 } });
+const browser = await puppeteer.launch({ executablePath: chrome, headless: true, userDataDir: profile, args: ["--no-first-run"], protocolTimeout: 1_800_000, defaultViewport: { width: 1280, height: 800 } });
 let n = 0;
 const page = await browser.newPage();
 const shot = async (hold = 1) => {
   for (let i = 0; i < hold; i++) await page.screenshot({ path: path.join(frames, `f${String(n++).padStart(4, "0")}.png`) });
 };
 const base = `http://127.0.0.1:${port}`;
-const step = async (scene, testid, hold = 2) => {
+// Wait until the page has stopped scrolling (a step change smooth-scrolls; D-051).
+const settle = () =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        let last = window.scrollY,
+          still = 0,
+          frames = 0;
+        const tick = () => {
+          still = window.scrollY === last ? still + 1 : 0;
+          last = window.scrollY;
+          if (still >= 10 || ++frames > 600) resolve();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+const go = async (scene) => {
+  await settle();
   await page.click(`[data-testid=scene-${scene}]`);
-  await page.waitForSelector(`[data-testid=${testid}]:not([disabled])`, { timeout: 60_000 });
+  await settle();
+};
+const act = async (testid, hold = 2) => {
+  await page.waitForSelector(`[data-testid=${testid}]:not([disabled])`, { timeout: 90_000 });
   await page.click(`[data-testid=${testid}]`);
   await page.waitForSelector("[data-testid=busy]", { timeout: 10_000 }).catch(() => undefined);
   await shot(1);
-  await page.waitForFunction(() => !document.querySelector("[data-testid=busy]"), { timeout: 300_000, polling: 250 });
+  await page.waitForFunction(() => !document.querySelector("[data-testid=busy]"), { timeout: 900_000, polling: 250 });
   const err = await page.$("[data-testid=error]");
   if (err) throw new Error(await page.$eval("[data-testid=error]", (e) => e.textContent));
-  await page.evaluate(() => window.scrollTo(0, 0));
   await shot(hold);
+};
+const step = async (scene, testid, hold = 2) => {
+  await go(scene);
+  await act(testid, hold);
 };
 try {
   await page.goto(`${base}/`, { waitUntil: "networkidle0" });
@@ -48,21 +72,17 @@ try {
   await shot(1);
   await step(0, "connect", 1);
   await step(0, "pool", 2);
-  await page.click("[data-testid=scene-1]");
+  await go(1);
+  await shot(1);
+  await page.click("[data-testid=state-crqc]");
   await shot(2);
-  await page.click("[data-testid=scene-2]");
-  await page.evaluate(() => {
-    const r = document.querySelector("input[type=range]");
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-    set.call(r, "100");
-    r.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await shot(2);
-  await step(3, "configure", 2);
-  await step(3, "deposit", 1);
-  await step(3, "apply-alice", 1);
+  await step(2, "configure", 2);
+  await page.type("[data-testid=passphrase]", "walkthrough passphrase");
+  await act("backup", 1);
+  await act("deposit", 1);
+  await act("apply-alice", 1);
   // Transfer: capture progress while proving and uploading.
-  await page.click("[data-testid=scene-4]");
+  await go(3);
   await page.click("[data-testid=transfer]");
   for (let i = 0; i < 6; i++) {
     await new Promise((r) => setTimeout(r, 2500));
@@ -70,11 +90,17 @@ try {
   }
   await page.waitForFunction(() => !document.querySelector("[data-testid=busy]"), { timeout: 300_000, polling: 250 });
   await shot(2);
-  await step(5, "views", 3);
-  await step(6, "apply-bob", 2);
-  await step(7, "attack-tamperedProof", 1);
-  await step(7, "attack-drain", 2);
-  await page.click("[data-testid=scene-8]");
+  await step(4, "views", 3);
+  await step(5, "apply-bob", 2);
+  await act("apply-bob2", 1);
+  await step(6, "wipe", 1);
+  await page.type("[data-testid=restore-passphrase]", "walkthrough passphrase");
+  await act("restore", 2);
+  await act("send-again", 1);
+  await act("disclose", 2);
+  await step(7, "attack-all", 3);
+  // Withdraw and recover needs a real page reload mid-run (abandon); the GIF shows the step only.
+  await go(8);
   await shot(3);
   await page.goto(`${base}/docs/guides/transfer/`, { waitUntil: "networkidle0" });
   await shot(3);

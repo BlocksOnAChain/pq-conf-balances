@@ -13,12 +13,14 @@ import { fmt } from "@/lib/results";
 export interface Busy {
   id: string;
   label: string;
+  /** Overrides the label while a multi-part action runs (e.g. "Run all five"). */
+  sub?: string;
   stage?: string;
   done?: number;
   total?: number;
   t0: number;
 }
-export type Progress = (stage: string, pct: number, info?: { signature?: string; done?: number; total?: number }) => void;
+export type Progress = (stage: string, pct: number, info?: { signature?: string; done?: number; total?: number; label?: string }) => void;
 export type RunFn = (id: string, label: string, fn: (p: Progress) => Promise<void>) => Promise<void>;
 
 /* ------------------------------------------------------------------ references */
@@ -47,6 +49,11 @@ export const REF = {
   docsAuditor: { label: "Docs: Auditor keys", href: `${DOCS}/overview/auditor-keys/`, source: "docs" },
   docsErrors: { label: "Reference: Errors", href: `${DOCS}/reference/errors/`, source: "docs" },
   docsStatus: { label: "Security: Status", href: `${DOCS}/security/status/`, source: "docs" },
+  docsWithdraw: { label: "Guide: Withdraw", href: `${DOCS}/guides/withdraw/`, source: "docs" },
+  docsOneClick: { label: "SDK: One-click operations", href: `${DOCS}/reference/sdk/#one-click-operations`, source: "docs" },
+  docsDisclosure: { label: "SDK: Disclosure", href: `${DOCS}/reference/sdk/#disclosure`, source: "docs" },
+  docsLimitations: { label: "Security: Known limitations", href: `${DOCS}/security/known-limitations/`, source: "docs" },
+  docsIntegration: { label: "Integration guide", href: `${DOCS}/integrate/integration-guide/`, source: "docs" },
 } satisfies Record<string, Ref>;
 
 export function Refs({ items }: { items: Ref[] }) {
@@ -265,7 +272,7 @@ export function RunStatus({ busy }: { busy: Busy }) {
   return (
     <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted" data-testid="busy">
       <span className="spinner" aria-hidden />
-      <span className="text-fg">{busy.stage ? STAGE_TEXT[busy.stage] ?? busy.label : busy.label}</span>
+      <span className="text-fg">{busy.sub ?? (busy.stage ? STAGE_TEXT[busy.stage] ?? busy.label : busy.label)}</span>
       {busy.stage === "upload" && busy.total ? (
         <span className="font-mono text-xs">
           {busy.done}/{busy.total} transactions

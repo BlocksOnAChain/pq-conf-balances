@@ -1428,3 +1428,80 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   479,600 lamports. 5 / 5 attacks rejected (`attacks_devnet_v1`); auditor reconcile OK. The Stage 2c
   devnet values (programs ASzh… / 3EML…) are kept as `oneclick_devnet_v1_stage2c` and
   `attacks_devnet_v1_stage2c`.
+
+## D-051 — Stage 2 showcase: ten-step demo, format-3 sessions, one navigation helper in the test (2026-12-21)
+
+- **What.** `/demo` (apps/web) shows the whole Stage 2 design on devnet in ten steps instead of the
+  eight scenes of SPEC §6 / D-028: 0 Demo setup, 1 Why post-quantum (merged explainer, simulation),
+  2 Account setup (configure, passphrase backup, deposit, one-click Apply), 3 Private transfer
+  (one-click, first payment opens the channel), 4 Three views, 5 Apply with a payment mid-upload,
+  6 Restore and disclose, 7 Attack lab (five attacks plus "Run all five"), 8 Withdraw and recover,
+  9 Cost summary. Steps 2-8 are on-chain; step 9 keeps the projection label. The D-028 locking rules
+  are unchanged (each step needs the previous one; only the next action is enabled).
+- **Why.** The plan (`showcase-prep.md`) and the user brief ask for the restore, the disclosure, the
+  mid-upload race and the abandoned-withdraw recovery to run for real in the page; eight scenes could
+  not hold them without overloaded steps. Deep dives are `<details>` collapsed by default.
+- **Sessions.** `SESSION_FORMAT` 3 (`apps/web/src/lib/demo/session.ts`). A session saved by an older
+  build (other step order, no wallet) is discarded at load and the demo starts at step 0; the demo test
+  checks this with a format-2 session.
+- **Flaky "revisit step 3" check (root cause).** A step change smooth-scrolls the card to the top
+  (D-030); Puppeteer computes the click point once, so a stepper click during that scroll could land
+  beside its target. `demo-test.mjs` now navigates only through `goStep(k)`: wait until the page has not
+  scrolled for 10 animation frames, click, wait for the heading, wait again. `PQCB_DEMO_REVISIT_LOOPS=n`
+  repeats the revisit; `PQCB_DEMO_RAW_CLICKS=1` skips the waits to reproduce the old behaviour.
+- **Test modes.** `PQCB_DEMO_TIMED=1` runs only the visitor's required path and prints the wall time;
+  `PQCB_DEMO_STOP_AFTER=k` stops after step k. `record-walkthrough.mjs` follows the new order (step 8
+  is shown, not run, because it needs a real reload).
+
+## D-052 — Alice's demo wallet, wallet-approval labels, no SDK addition (showcase, 2026-12-21)
+
+- **No wallet picker (user brief, decision 1).** Alice's actions are signed by a demo-generated wallet:
+  `keypairWalletStandard(Alice.owner)` from `@pqcb/sdk` over her owner key. The SDK documents that
+  helper as "TEST AND SCRIPT USE ONLY"; here it stands in for a browser wallet on devnet test funds, and
+  the page says so ("demo wallet … stays in this browser"). It is not labelled "Fallback". Bob, Carol and
+  the pool setup are paid by the demo key, as before.
+- **Labels (decision 2).** Every action of Alice that a real wallet would approve shows "With a real
+  wallet: N approval(s) (T transactions signed)". For one-click operations N and T are
+  `OneClickReport.walletRequests` / `walletTransactions` from the SDK result (never hard-coded). For
+  configure and deposit (not one-click) the owner signer is wrapped in a counter
+  (`countingOwner`, session.ts) that counts each `signTransactions` request; on v1 the SDK's `Sender`
+  signs once to simulate and again with a sized compute limit (`sdk/src/tx.ts`), so N is 2 per owner
+  transaction on devnet and 1 on localnet (legacy). The label shows the counted value and explains it.
+  The cost summary totals the labels. The demo test parses every label.
+- **SDK addition dropped (decision 3).** No SDK change was needed: the counts come from the existing
+  `OneClickReport` and the wrapper above.
+- **Faucet (decision 9).** A run takes two faucet payouts (demo key and Alice's wallet). Faucet code
+  defaults and Vercel env are unchanged; the per-IP limit (default 2 per day) must allow two per visitor
+  when the limits are set before sharing. "Return SOL" returns both leftovers.
+
+## D-053 — Mid-upload race is held with `beforeSubmit`, and the page says so (showcase, 2026-12-21)
+
+- Step 5 starts Alice's one-click 40,000 transfer to Bob when Bob's Apply reports its first upload, and
+  Bob's Apply waits in the SDK `beforeSubmit` hook until that transfer has landed (user brief, decision
+  6). Without the hold the overlap depends on timing. The step description says the last transaction
+  waits, and that on mainnet arrivals are random. The outcome records pending count before, at the hold
+  and after (1 → 2 → 1), the credited amount (only note 1), and a second Apply credits the 40,000.
+- Optional mid-upload deposit by Bob (decision 7), off by default; Bob is minted 100,000 test tokens at
+  pool setup for it.
+
+## D-054 — Restore backup: passphrase-encrypted seed plus a seed-keyed opening (showcase, 2026-12-21)
+
+- `restoreAccount` needs the balance opening (b, r) when the balance is not zero, and r is never on
+  chain. The demo keeps two blobs in local storage (`apps/web/src/lib/demo/backup.ts`): the seed under
+  the visitor's passphrase (SDK `encryptSeed`, PBKDF2-SHA256 600,000 → AES-256-GCM) and the opening
+  under an AES-GCM key from HKDF-SHA256(seed, "pqcb-demo", "pqcb-demo/opening-backup/v1"), refreshed
+  after each of Alice's balance changes. No key comes from an Ed25519 signature. A wallet would keep the
+  opening in its own encrypted backup; this is a demo storage choice, not a protocol change.
+- The wipe removes Alice's account state from the wallet store; restore decrypts with the passphrase,
+  calls `restoreAccount` (checks K, viewing-key hash and C) and re-derives the channel to Bob.
+
+## D-055 — Abandoned withdraw paused with `afterUpload`; cancel path shown from measurements (showcase, 2026-12-21)
+
+- Step 8 pauses Alice's one-click withdraw in the SDK `afterUpload` hook after 3 uploads, then the
+  visitor reloads the page for real (decision 8). After the reload `findRecoverable(wallet)` lists the
+  stranded session/buffer rent and `recoverAbandoned` returns it (D-050); then a real one-click
+  withdraw of 10,000 runs.
+- The cancel (abort) path is not run live, to keep the run under 10 minutes; the collapsed deep dive
+  shows `oneclick_devnet_v1.abort` from bench/results.json.
+- The transfer amount cap in step 3 is 800,000: the tooFast attack needs Alice's balance above 5% of
+  the pool.

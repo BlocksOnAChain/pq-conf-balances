@@ -91,7 +91,7 @@ const ArrowLink = ({ href, children, sub }: { href: string; children: React.Reac
 export default function Home() {
   const t = INS.transfer;
   const bTransfer = BASELINE?.transfer;
-  const notMeasured = <span className="font-sans text-xs text-warn">not measured: the spl-token CLI&apos;s confidential commands failed on localnet and devnet (demo scene 8)</span>;
+  const notMeasured = <span className="font-sans text-xs text-warn">not measured: the spl-token CLI&apos;s confidential commands failed on localnet and devnet (demo step 9)</span>;
   return (
     <>
       <SiteHeader current="home" />
@@ -120,7 +120,7 @@ export default function Home() {
             </div>
             <p className="mt-8 max-w-2xl text-sm text-subtle">
               {BUILD_CLUSTER === "devnet"
-                ? "The demo sends transactions to Solana devnet from an ephemeral session keypair that the demo faucet funds with devnet SOL, which has no monetary value."
+                ? "The demo sends transactions to Solana devnet from keys it generates in your browser: a demo wallet for Alice and a demo key for everyone else, both funded by the demo faucet with devnet SOL, which has no monetary value."
                 : "This build of the demo runs on a local validator (localnet)."}
             </p>
           </div>

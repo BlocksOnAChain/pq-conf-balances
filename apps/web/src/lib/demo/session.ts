@@ -1,10 +1,16 @@
 "use client";
 /**
- * Demo session: an ephemeral session keypair that pays fees and rent, three personas (Alice, Bob,
- * Carol), a fresh test mint and pool, and an SDK client that proves in the Web Worker; each proof is
- * verified on-chain by the streaming verifier program (D-035). Runs on localnet or devnet (chosen at build time,
+ * Demo session (showcase, D-051): a demo key that pays for the demo's infrastructure and for Bob's
+ * and Carol's actions, a demo-generated wallet for Alice (the visitor), three personas, a fresh test
+ * mint and pool, and an SDK client that proves in the Web Worker; each proof is verified on-chain by
+ * the streaming verifier program (D-035). Runs on localnet or devnet (chosen at build time,
  * lib/cluster.ts); mainnet is refused. Keys are generated for the demo and kept in localStorage.
- * On devnet the session keypair is funded by the service faucet.
+ *
+ * Alice's wallet is her account owner key. It signs where a real wallet would ask for an approval:
+ * one-click operations go through the SDK's wallet interface (`keypairWalletStandard` over the demo
+ * key, one signing request per operation, D-048), and every request is counted, so each action can
+ * show how many approvals a real wallet would show. On devnet both the demo key and Alice's wallet
+ * are funded by the service faucet.
  */
 import {
   AccountRole,
@@ -15,6 +21,7 @@ import {
   type Address,
   type KeyPairSigner,
   type Signature,
+  type TransactionPartialSigner,
 } from "@solana/kit";
 import {
   AccountHandle,
@@ -22,19 +29,30 @@ import {
   createTestMint,
   detectCluster,
   explorerUrl,
+  feeForMessage,
   fromB64,
   fromHex,
   fundTokens,
+  keypairWalletStandard,
   loadAccount,
   localStorageStore,
+  saveAccount,
+  sendWireAndConfirm,
   sessionSpace,
   toHex,
+  tokenAmount,
+  transferSolIx,
+  walletSignerOf,
+  walletTransaction,
+  type OneClickReport,
+  type OneClickWallet,
   type PqcbClient,
   type PqcbCore,
 } from "@pqcb/sdk";
 import { getWorkerProver, type WorkerProver } from "@/lib/prover";
 import { BUILD_CLUSTER, BUILD_DEFAULTS, BUILD_TX_VERSION } from "@/lib/cluster";
 import { INS } from "@/lib/results";
+import { encryptOpening, makeBackup, type Backup } from "@/lib/demo/backup";
 
 export interface DemoConfig {
   rpcUrl: string;
@@ -57,6 +75,7 @@ export interface ServiceConfig {
 
 export interface Persona {
   name: "Alice" | "Bob" | "Carol";
+  /** Account owner. Alice's is her demo-generated wallet. */
   owner: KeyPairSigner;
   ownerHex: string;
   token?: Address;
@@ -64,23 +83,31 @@ export interface Persona {
 }
 
 /**
- * Demo progress (UI only, D-026, D-028): which actions this browser has completed, so the demo can
- * lock later steps until earlier ones are done. `read:N` marks an explainer step as read; `crqc`
- * records that step 2 was switched to its second state; `returned` records that the session
- * keypair's leftover SOL went back to the faucet. Nothing on-chain depends on it.
+ * Demo progress (UI only, D-026, D-028, D-051): which actions this browser has completed, so the
+ * demo can lock later steps until earlier ones are done. `read:N` marks an explainer step as read;
+ * `crqc` records that step 1 was switched to its second state; `returned` records that the leftover
+ * devnet SOL went back to the faucet. Nothing on-chain depends on it.
  */
 export type ProgressKey =
   | "connect"
   | "pool"
   | "configure"
+  | "backup"
   | "deposit"
   | "applyAlice"
   | "transfer"
   | "views"
   | "applyBob"
+  | "applyBob2"
+  | "wipe"
+  | "restore"
+  | "sendAgain"
+  | "disclose"
+  | "abandon"
+  | "recover"
+  | "withdraw"
   | "crqc"
   | "returned"
-  | "seedEncrypted"
   | `read:${number}`
   | `attack:${string}`;
 
@@ -94,17 +121,36 @@ export interface TxRecord {
   at: number;
 }
 
-/** Separate storage per cluster, so localnet session keypairs never mix with devnet ones. */
+/** Approvals a real wallet would show for one of Alice's actions, as measured (D-051). */
+export interface Approvals {
+  /** Signing requests the SDK made to Alice's wallet (one pop-up each). */
+  requests: number;
+  /** Transactions signed over those requests. */
+  transactions: number;
+  /** true when the count comes from the SDK's one-click report (`walletRequests`). */
+  oneClick: boolean;
+}
+
+/** JSON-safe copy of the SDK's `OneClickReport` (bigints as decimal strings). */
+export type OneClickOutcome = {
+  [K in keyof OneClickReport]: OneClickReport[K] extends bigint ? string : K extends "budget" ? Record<string, string | number> : OneClickReport[K];
+};
+
+export function toOneClickOutcome(r: OneClickReport): OneClickOutcome {
+  const big = (o: object) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v]));
+  return { ...(big(r) as object), budget: big(r.budget) } as OneClickOutcome;
+}
+
+/** Separate storage per cluster, so localnet keys never mix with devnet ones. */
 const LS = `pqcb-demo:${BUILD_CLUSTER}:`;
-const WALLET_LS = BUILD_CLUSTER === "localnet" ? "pqcb-demo-wallet:" : `pqcb-demo-wallet:${BUILD_CLUSTER}:`;
+export const WALLET_LS = BUILD_CLUSTER === "localnet" ? "pqcb-demo-wallet:" : `pqcb-demo-wallet:${BUILD_CLUSTER}:`;
 const save = (k: string, v: unknown) => localStorage.setItem(LS + k, JSON.stringify(v));
 /**
- * Saved-session format. 2 = Stage 2b: X-Wing keys, seed-derived channels, format-2 payloads
- * (D-044..D-047). A session saved by an older build holds keys and channels the current SDK cannot
- * use (and a pool configured with the old auditor key), so it is discarded and the demo starts at
- * step 0.
+ * Saved-session format. 3 = showcase (D-051): ten steps, Alice's demo wallet, new progress keys. A
+ * session saved by an older build (format 2, Stage 2b; or none) has another step order and no wallet
+ * funding, so it is discarded and the demo starts at step 0.
  */
-const SESSION_FORMAT = 2;
+const SESSION_FORMAT = 3;
 function dropOldSession() {
   const s = localStorage.getItem(LS + "state");
   if (!s) return;
@@ -129,9 +175,29 @@ export function explorerAddress(a: string, rpcUrl: string) {
   return explorerUrl("address", a, BUILD_CLUSTER, rpcUrl);
 }
 
+/** The wallet-standard chain of this build (only used as the `chain` field of signing requests). */
+export const WALLET_CHAIN: `solana:${string}` = BUILD_CLUSTER === "devnet" ? "solana:devnet" : "solana:localnet";
+
+/**
+ * A signer for Alice's owner key that counts every signing request the SDK makes to it, for the
+ * actions that are not one-click (ConfigureAccount + OpenAuditorChannel, Deposit). A real wallet
+ * behind a `TransactionSigner` shows one approval per `signTransactions` call.
+ */
+function countingOwner(k: KeyPairSigner, log: { requests: number; transactions: number }): TransactionPartialSigner {
+  return {
+    address: k.address,
+    async signTransactions(txs, config) {
+      log.requests++;
+      log.transactions += txs.length;
+      return k.signTransactions(txs, config);
+    },
+  };
+}
+
 export class DemoSession {
   cfg: DemoConfig;
   service?: ServiceConfig;
+  /** The demo key: pays for the pool, Bob's and Carol's actions, the attack lab and buffer rent. */
   payer?: KeyPairSigner;
   personas: Partial<Record<Persona["name"], Persona>> = {};
   mint?: Address;
@@ -152,10 +218,16 @@ export class DemoSession {
     // Only the localnet build lets visitors point the demo at other local endpoints.
     this.cfg = (BUILD_CLUSTER === "localnet" ? load<DemoConfig>("config") : null) ?? DEFAULT_CONFIG;
     this.prover = getWorkerProver();
-    // Progress is read synchronously so locked scenes are known before the async restore.
+    // Progress is read synchronously so locked steps are known before the async restore.
     if (load("state")) {
-      this.progress = load<DemoSession["progress"]>("progress") ?? deriveProgress(load<TxRecord[]>("txs") ?? []);
+      this.progress = load<DemoSession["progress"]>("progress") ?? {};
       this.outcomes = load<Record<string, unknown>>("outcomes") ?? {};
+      // The page died while the abandon step's withdraw was uploading (the button reloads the page;
+      // a manual reload or a closed tab does the same): the step's first action is complete.
+      if (this.outcomes.abandon && !this.progress.abandon) {
+        this.progress = { ...this.progress, abandon: true };
+        save("progress", this.progress);
+      }
     }
   }
 
@@ -276,46 +348,118 @@ export class DemoSession {
     return this.client;
   }
 
-  /** Step 0: session keypair, funded by airdrop (localnet) or by the service faucet (devnet). */
+  // ---------------------------------------------------------------- Alice's demo wallet
+
+  /** Alice's wallet address (her account owner). */
+  get walletAddress(): Address | undefined {
+    return this.personas.Alice?.owner.address;
+  }
+
+  /** Signing requests sent to Alice's wallet in this page (counted, D-051). */
+  walletLog = { requests: 0, transactions: 0 };
+  private oneClickWallet?: OneClickWallet;
+  /**
+   * Alice's wallet as the SDK's one-click wallet: the SDK's `keypairWalletStandard` over her
+   * demo-generated key (a wallet-standard account + `solana:signTransaction` feature that signs
+   * without asking), wrapped to count requests in this page.
+   */
+  wallet(): OneClickWallet {
+    if (this.oneClickWallet) return this.oneClickWallet;
+    const inner = keypairWalletStandard(this.personas.Alice!.owner, WALLET_CHAIN).wallet;
+    const log = this.walletLog;
+    this.oneClickWallet = {
+      address: inner.address,
+      async signTransactions(t) {
+        log.requests++;
+        log.transactions += t.length;
+        return inner.signTransactions(t);
+      },
+    };
+    return this.oneClickWallet;
+  }
+
+  /** Alice's owner key as a counting signer, for ConfigureAccount and Deposit (not one-click). */
+  countedOwner(): { signer: TransactionPartialSigner; log: { requests: number; transactions: number } } {
+    const log = { requests: 0, transactions: 0 };
+    return { signer: countingOwner(this.personas.Alice!.owner, log), log };
+  }
+
+  async lamports(a: Address): Promise<bigint> {
+    const { value } = await this.client!.sender.rpc.getBalance(a, { commitment: "confirmed" }).send();
+    return BigInt(value);
+  }
+
+  async tokenBalance(ata: Address): Promise<bigint> {
+    const { value } = await this.client!.sender.rpc.getAccountInfo(ata, { encoding: "base64", commitment: "confirmed" }).send();
+    return value ? tokenAmount(fromB64((value.data as unknown as [string, string])[0])) : 0n;
+  }
+
+  // ---------------------------------------------------------------- step 0
+
+  private async faucet(to: Address, label: string): Promise<{ signature: Signature; lamports: string }> {
+    const r = await fetch(`${this.cfg.serviceUrl}/faucet`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: to }) });
+    const j = (await r.json()) as { ok: boolean; signature?: Signature; lamports?: string; error?: string };
+    if (!j.ok || !j.signature) throw new Error(`devnet faucet: ${j.error ?? r.status}`);
+    this.record(`Faucet: ${Number(j.lamports) / 1e9} SOL to ${label} (devnet)`, j.signature);
+    return { signature: j.signature, lamports: String(j.lamports) };
+  }
+
+  private async airdrop(to: Address, lamports: bigint, label: string): Promise<{ signature: Signature; lamports: string }> {
+    const { rpc, rpcSubscriptions } = this.rpc();
+    const drop = airdropFactory({ rpc, rpcSubscriptions } as never) as unknown as (c: { recipientAddress: Address; lamports: bigint; commitment: "confirmed" }) => Promise<Signature>;
+    const sig = await drop({ recipientAddress: to, lamports, commitment: "confirmed" });
+    this.record(`Airdrop ${Number(lamports) / 1e9} SOL to ${label} (localnet)`, sig);
+    return { signature: sig, lamports: lamports.toString() };
+  }
+
+  /**
+   * Step 0: the demo key and three personas (Alice's owner key is her demo wallet), then funding:
+   * the faucet (devnet) or an airdrop (localnet) for the demo key, then for Alice's wallet. A retry
+   * after a failed payout keeps the keys and funds only what is still missing.
+   */
   async connect(): Promise<void> {
     await this.fetchService();
     await this.checkCluster();
-    const secret = crypto.getRandomValues(new Uint8Array(32));
-    this.payerHex = toHex(secret);
-    this.payer = await createKeyPairSignerFromPrivateKeyBytes(secret);
-    if (BUILD_CLUSTER === "devnet") {
-      const r = await fetch(`${this.cfg.serviceUrl}/faucet`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: this.payer.address }) });
-      const j = (await r.json()) as { ok: boolean; signature?: Signature; lamports?: string; error?: string };
-      if (!j.ok || !j.signature) throw new Error(`devnet faucet: ${j.error ?? r.status}`);
-      this.record(`Faucet: ${Number(j.lamports) / 1e9} SOL to the session keypair (devnet)`, j.signature);
-      this.setOutcome("connect", { signature: j.signature, lamports: j.lamports });
-    } else {
-      const { rpc, rpcSubscriptions } = this.rpc();
-      const drop = airdropFactory({ rpc, rpcSubscriptions } as never) as unknown as (c: { recipientAddress: Address; lamports: bigint; commitment: "confirmed" }) => Promise<Signature>;
-      const sig = await drop({ recipientAddress: this.payer.address, lamports: 50_000_000_000n, commitment: "confirmed" });
-      this.record("Airdrop 50 SOL to the session keypair (localnet)", sig);
-      this.setOutcome("connect", { signature: sig, lamports: "50000000000" });
+    type Funded = { signature: string; lamports: string };
+    let conn = this.outcomes.connect as { payer?: Funded; wallet?: Funded } | undefined;
+    if (!this.payer || !conn?.payer) {
+      const secret = crypto.getRandomValues(new Uint8Array(32));
+      this.payerHex = toHex(secret);
+      this.payer = await createKeyPairSignerFromPrivateKeyBytes(secret);
+      this.personas = {};
+      for (const name of ["Alice", "Bob", "Carol"] as const) {
+        const hex = toHex(crypto.getRandomValues(new Uint8Array(32)));
+        this.personas[name] = { name, owner: await createKeyPairSignerFromPrivateKeyBytes(fromHex(hex)), ownerHex: hex };
+      }
+      this.oneClickWallet = undefined;
+      this.mint = this.mintConfig = undefined;
+      // New keys mean new personas: every later step starts over.
+      this.progress = {};
+      this.outcomes = {};
+      save("progress", this.progress);
+      this.persist();
+      const payer = BUILD_CLUSTER === "devnet" ? await this.faucet(this.payer.address, "the demo key") : await this.airdrop(this.payer.address, 50_000_000_000n, "the demo key");
+      conn = { payer };
+      this.setOutcome("connect", conn);
     }
-    for (const name of ["Alice", "Bob", "Carol"] as const) {
-      const hex = toHex(crypto.getRandomValues(new Uint8Array(32)));
-      this.personas[name] = { name, owner: await createKeyPairSignerFromPrivateKeyBytes(fromHex(hex)), ownerHex: hex };
+    if (!conn.wallet) {
+      const alice = this.walletAddress!;
+      const wallet = BUILD_CLUSTER === "devnet" ? await this.faucet(alice, "Alice's demo wallet") : await this.airdrop(alice, 10_000_000_000n, "Alice's demo wallet");
+      conn = { ...conn, wallet };
+      this.setOutcome("connect", conn);
     }
     await this.makeClient();
     this.persist();
-    // A new session keypair means new personas: every later step starts over.
-    const funded = this.outcomes.connect;
-    this.progress = {};
-    this.outcomes = { connect: funded };
-    save("outcomes", this.outcomes);
     this.mark("connect");
   }
 
-  /** Step 0: test SPL mint, tokens for Alice, and a fresh pqcb pool (MintConfig + vault). */
+  /** Step 0: test SPL mint, tokens for Alice (and some for Bob's optional deposit), and a fresh pqcb pool (MintConfig + vault). */
   async createPool(): Promise<void> {
     const c = this.client!;
     const { mint } = await createTestMint(c.sender, 6);
     this.mint = mint.address;
-    for (const p of Object.values(this.personas)) p!.token = await fundTokens(c.sender, mint.address, p!.owner.address, p!.name === "Alice" ? 5_000_000n : 0n);
+    const amounts = { Alice: 5_000_000n, Bob: 100_000n, Carol: 0n };
+    for (const p of Object.values(this.personas)) p!.token = await fundTokens(c.sender, mint.address, p!.owner.address, amounts[p!.name]);
     const r = await c.initializeMint({ underlyingMint: mint.address, authority: this.payer!, auditorPublicKey: fromB64(this.service!.auditorPublicKey), rateLimitBps: 500 });
     this.mintConfig = r.mintConfig;
     this.record("InitializeMint (pool, 5%/hour rate limit)", r.signature, r.computeUnits);
@@ -324,43 +468,91 @@ export class DemoSession {
     this.mark("pool");
   }
 
+  // ---------------------------------------------------------------- backup and restore (steps 2, 6)
+
+  backup(): Backup | null {
+    return load<Backup>("backup");
+  }
+
+  /** Step 2: encrypt Alice's seed with the passphrase and her current opening with a key from the seed. */
+  async makeBackup(passphrase: string): Promise<void> {
+    const a = await this.handle("Alice");
+    if (!a) throw new Error("Configure Alice's account first.");
+    save("backup", await makeBackup(a.seed, passphrase, { b: a.balance, r: a.r }));
+    this.mark("backup");
+  }
+
+  /** After each change of Alice's balance: re-encrypt her opening in the backup (the seed part never changes). */
+  async refreshBackup(): Promise<void> {
+    const b = this.backup();
+    const a = await this.handle("Alice");
+    if (!b || !a) return;
+    save("backup", { ...b, opening: await encryptOpening(a.seed, { b: a.balance, r: a.r }) });
+  }
+
+  /** Step 6: delete Alice's local wallet state (seed, opening, channel cache). The backup stays. */
+  wipeAlice(): void {
+    const a = this.personas.Alice?.account;
+    if (a) localStorage.removeItem(`${WALLET_LS}account:${a}`);
+  }
+
+  // ---------------------------------------------------------------- leftovers
+
   /**
-   * Devnet: send what is left on the session keypair back to the faucet, so the next visitor can be
-   * funded. Leaves the keypair at exactly 0 lamports (balance − 5,000 transferred, 5,000 fee), so
-   * no later transaction can use it as fee payer (D-028, note 9).
+   * Devnet: send what is left on the demo key and on Alice's wallet back to the faucet, so the next
+   * visitor can be funded. Each ends at exactly 0 lamports (balance − fee transferred), so no later
+   * transaction can use it as fee payer (D-028, note 9).
    */
   async returnLeftover(): Promise<bigint> {
     const to = this.service?.faucet?.address;
     if (BUILD_CLUSTER !== "devnet" || !to || !this.payer || !this.client) return 0n;
+    let total = 0n;
+    const out: { lamports: string; signature: string; from: string }[] = [];
+    // Alice's wallet first: a legacy transaction it pays for itself, as a wallet would send it.
+    const alice = this.personas.Alice?.owner;
+    if (alice) {
+      const bal = await this.lamports(alice.address);
+      const { value: bh } = await this.client.sender.rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+      const build = (l: bigint) => walletTransaction(alice.address, [transferSolIx(walletSignerOf(alice.address), to, l)], bh as never);
+      const fee = bal > 0n ? await feeForMessage(this.client.sender.rpc, build(0n).messageBytes) : 0n;
+      if (bal > fee) {
+        const [signed] = await keypairWalletStandard(alice, WALLET_CHAIN).wallet.signTransactions([build(bal - fee).wire]);
+        const sig = await sendWireAndConfirm(this.client.sender.rpc, signed!);
+        this.record(`Return ${Number(bal - fee) / 1e9} SOL from Alice's demo wallet to the faucet (devnet)`, sig);
+        out.push({ lamports: (bal - fee).toString(), signature: sig, from: "wallet" });
+        total += bal - fee;
+      }
+    }
     const { value } = await this.client.sender.rpc.getBalance(this.payer.address, { commitment: "confirmed" }).send();
     const back = BigInt(value) - LAMPORTS_PER_SIGNATURE;
-    if (back <= 0n) {
-      this.mark("returned");
-      return 0n;
+    if (back > 0n) {
+      const data = new Uint8Array(12);
+      new DataView(data.buffer).setUint32(0, 2, true); // System Program: Transfer
+      new DataView(data.buffer).setBigUint64(4, back, true);
+      const r = await this.client.sender.send([
+        {
+          programAddress: "11111111111111111111111111111111" as Address,
+          accounts: [{ address: this.payer.address, role: AccountRole.WRITABLE_SIGNER, signer: this.payer } as never, { address: to, role: AccountRole.WRITABLE }],
+          data,
+        },
+      ]);
+      this.record(`Return ${Number(back) / 1e9} SOL from the demo key to the faucet (devnet)`, r.signature);
+      out.push({ lamports: back.toString(), signature: r.signature, from: "payer" });
+      total += back;
     }
-    const data = new Uint8Array(12);
-    new DataView(data.buffer).setUint32(0, 2, true); // System Program: Transfer
-    new DataView(data.buffer).setBigUint64(4, back, true);
-    const r = await this.client.sender.send([
-      {
-        programAddress: "11111111111111111111111111111111" as Address,
-        accounts: [
-          { address: this.payer.address, role: AccountRole.WRITABLE_SIGNER, signer: this.payer } as never,
-          { address: to, role: AccountRole.WRITABLE },
-        ],
-        data,
-      },
-    ]);
-    this.record(`Return ${Number(back) / 1e9} SOL to the faucet (devnet)`, r.signature);
-    this.setOutcome("returned", { lamports: back.toString(), signature: r.signature });
+    this.setOutcome("returned", { lamports: total.toString(), transfers: out });
     this.mark("returned");
-    return back;
+    return total;
   }
 
   async handle(name: Persona["name"]): Promise<AccountHandle | null> {
     const p = this.personas[name];
     if (!p?.account) return null;
     return loadAccount(localStorageStore(WALLET_LS), p.account);
+  }
+
+  async saveHandle(h: AccountHandle): Promise<void> {
+    await saveAccount(localStorageStore(WALLET_LS), h);
   }
 
   /**
@@ -375,19 +567,19 @@ export class DemoSession {
     return BigInt(rent) + LAMPORTS_PER_SIGNATURE * 2n * BigInt(2 * txs + 4);
   }
 
-  /** Precondition for re-runnable actions: the session keypair can still pay fees and rent. */
+  /** Precondition for actions paid by the demo key: it can still pay fees and verify-session rent. */
   async checkFeePayer(): Promise<void> {
-    if (this.done("returned")) throw new Error("The session keypair's devnet SOL was returned to the faucet, so it can no longer pay fees. Restart the demo to run on-chain actions again.");
+    if (this.done("returned")) throw new Error("The demo key's devnet SOL was returned to the faucet, so it can no longer pay fees. Restart the demo to run on-chain actions again.");
     if (!this.client || !this.payer) throw new Error("The session is not connected to the cluster yet.");
     const need = await this.attackBudget();
     const { value } = await this.client.sender.rpc.getBalance(this.payer.address, { commitment: "confirmed" }).send();
     if (BigInt(value) < need)
-      throw new Error(`The session keypair holds ${Number(value) / 1e9} SOL; this action needs about ${Number(need) / 1e9} SOL (verify-session rent, refunded afterwards, plus fees). Restart the demo for a funded session.`);
+      throw new Error(`The demo key holds ${Number(value) / 1e9} SOL; this action needs about ${Number(need) / 1e9} SOL (verify-session rent, refunded afterwards, plus fees). Restart the demo for a funded session.`);
   }
 
-  /** Forget the session keypair, personas, progress and outcomes; the page reloads at step 0. */
+  /** Forget the keys, personas, progress, outcomes and backup; the page reloads at step 0. */
   reset() {
-    for (const k of Object.keys(localStorage)) if (k.startsWith(LS) || k.startsWith(WALLET_LS)) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith(LS) || k.startsWith(WALLET_LS) || k === "pqcb-demo:alice-seed-encrypted") localStorage.removeItem(k);
     location.reload();
   }
 
@@ -396,24 +588,6 @@ export class DemoSession {
     if (BUILD_CLUSTER === "devnet" && this.payer && this.client && !this.done("returned")) await this.returnLeftover().catch(() => undefined);
     this.reset();
   }
-}
-
-/** Sessions saved before progress tracking existed: infer progress from the recorded transactions. */
-function deriveProgress(txs: TxRecord[]): DemoSession["progress"] {
-  const p: DemoSession["progress"] = {};
-  const has = (re: RegExp) => txs.some((t) => re.test(t.label));
-  if (has(/^(Faucet|Airdrop)/)) p.connect = true;
-  if (has(/^InitializeMint/)) p.pool = true;
-  if (has(/^Carol: ConfigureAccount/)) p.configure = true;
-  if (has(/^Alice: Deposit/)) p.deposit = true;
-  if (has(/^Alice: ApplyPendingBalance/)) p.applyAlice = true;
-  if (has(/^Alice → Bob transfer/)) p.transfer = true;
-  if (has(/^Bob: ApplyPendingBalance/)) p.applyBob = p.views = true;
-  for (const t of txs) {
-    const m = /^Attack (\w+):/.exec(t.label);
-    if (m) p[`attack:${m[1]}`] = true;
-  }
-  return p;
 }
 
 let session: DemoSession | null = null;
