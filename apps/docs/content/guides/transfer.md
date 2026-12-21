@@ -1,6 +1,6 @@
 # Transfer
 
-`Transfer` moves a hidden amount v from the sender's balance to a pending note for the recipient. The sender's commitment changes from C_old to C_new; the recipient's pending chain gains cm = H(v, r_o).
+`Transfer` moves a hidden amount v from the sender's balance to a pending note for the recipient. The sender's commitment changes from C_old to C_new; the recipient's account stores cm = H(v, r_o) in its next pending slot.
 
 The **transfer proof** shows:
 
@@ -18,7 +18,7 @@ Before the first transfer to a recipient, the SDK opens a **channel**: an ML-KEM
 | --- | --- | --- | --- | --- |
 | 0 | mint_config | | | |
 | 1 | sender account | ✓ | | C ← C_new |
-| 2 | recipient account | ✓ | | P ← keccak(P ‖ cm), pending_count += 1 |
+| 2 | recipient account | ✓ | | pending[pending_count] ← cm, pending_count += 1 |
 | 3 | verify session | ✓ | | Owned by `MintConfig.verifier`, Verified for kind TRANSFER and these public values; consumed (closed) here |
 | 4 | session authority | ✓ | ✓ | Must match the session's authority; receives the session rent |
 | 5 | verifier program | | | Must equal `MintConfig.verifier` |

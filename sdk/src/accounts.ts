@@ -1,6 +1,6 @@
 /** Account layouts and PDAs. Mirrors programs/pqcb/src/state.rs and util.rs. */
 import { getProgramDerivedAddress, type Address } from "@solana/kit";
-import { ATA_PROGRAM, FLAG, TOKEN_PROGRAM } from "./constants.js";
+import { ACCT_RESERVED, ATA_PROGRAM, FLAG, MAX_PENDING, TOKEN_PROGRAM } from "./constants.js";
 import { addrBytes, Reader } from "./bytes.js";
 
 const te = new TextEncoder();
@@ -35,7 +35,6 @@ export interface ConfidentialAccount {
   viewingKeyHash: Uint8Array;
   a: Uint8Array;
   auditorEpoch: number;
-  p: Uint8Array;
   pendingCount: bigint;
   appliedCount: bigint;
   pendingDeposits: bigint;
@@ -44,6 +43,10 @@ export interface ConfidentialAccount {
   approved: boolean;
   creditsDisabled: boolean;
   bump: number;
+  /** Always 0 until lanes exist (D-042). */
+  lane: number;
+  /** Stored pending note commitments in arrival order; entry i has pending index appliedCount + i (D-042). */
+  pending: Uint8Array[];
 }
 
 function disc(d: Uint8Array, s: string) {
@@ -77,7 +80,7 @@ export function decodeMintConfig(data: Uint8Array): MintConfig {
 }
 
 export function decodeConfidentialAccount(data: Uint8Array): ConfidentialAccount {
-  disc(data, "pqcbACCT");
+  disc(data, "pqcbACC2"); // layout v2 (D-042); v1 accounts ("pqcbACCT") belong to older program ids
   const r = new Reader(data.subarray(8));
   const a = {
     mint: r.addr(),
@@ -87,14 +90,17 @@ export function decodeConfidentialAccount(data: Uint8Array): ConfidentialAccount
     viewingKeyHash: r.b32(),
     a: r.b32(),
     auditorEpoch: r.u32(),
-    p: r.b32(),
     pendingCount: r.u64(),
     appliedCount: r.u64(),
     pendingDeposits: r.u64(),
     flags: r.u8(),
     bump: r.u8(),
+    lane: r.u8(),
   };
-  return { ...a, frozen: (a.flags & FLAG.frozen) !== 0, approved: (a.flags & FLAG.approved) !== 0, creditsDisabled: (a.flags & FLAG.creditsDisabled) !== 0 };
+  r.take(ACCT_RESERVED);
+  const slots = Array.from({ length: MAX_PENDING }, () => r.b32());
+  if (a.pendingCount > BigInt(MAX_PENDING)) throw new Error("pqcb: invalid pending count");
+  return { ...a, pending: slots.slice(0, Number(a.pendingCount)), frozen: (a.flags & FLAG.frozen) !== 0, approved: (a.flags & FLAG.approved) !== 0, creditsDisabled: (a.flags & FLAG.creditsDisabled) !== 0 };
 }
 
 export async function mintConfigAddress(programId: Address, underlyingMint: Address): Promise<Address> {

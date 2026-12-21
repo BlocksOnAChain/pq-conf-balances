@@ -48,12 +48,13 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
         viewing_key_hash: vk_hash,
         a: [0u8; 32],
         auditor_epoch: u32::MAX, // no auditor channel yet
-        p: [0u8; 32],
         pending_count: 0,
         applied_count: 0,
         pending_deposits: 0,
         flags: if m.requires_approval != 0 { 0 } else { FLAG_APPROVED },
         bump,
+        lane: 0,
+        pending: [[0u8; 32]; PENDING_SLOTS],
     };
     save_acct(acct, &a)?;
     emit(event::VIEWING_KEY_REGISTERED, &[acct.key.as_ref(), owner.key.as_ref(), &keys]);

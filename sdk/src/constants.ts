@@ -66,12 +66,15 @@ export const ERRORS = [
   "NotEmpty",
   "InvalidCommitment",
   "Overflow",
+  "PendingMismatch",
 ] as const;
 export type PqcbErrorName = (typeof ERRORS)[number];
 
 export const FLAG = { frozen: 1, approved: 2, creditsDisabled: 4 } as const;
 export const BUF_HDR = 49;
 export const MAX_PENDING = 8;
+/** Reserved zero bytes in a ConfidentialAccount (layout v2, D-042). */
+export const ACCT_RESERVED = 15;
 export const VIEW_PK_LEN = 1216;
 // Chunk sizes are no longer constants: Sender.room measures the most that fits the cluster's
 // transaction size from a real serialization (D-040; was 1,000 legacy / 3,800 v1, D-012, D-021).

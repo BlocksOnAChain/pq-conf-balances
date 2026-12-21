@@ -22,11 +22,13 @@ pub enum PqcbError {
     NotEmpty = 15,
     InvalidCommitment = 16,
     Overflow = 17,
+    /// Apply asked for more pending notes or deposits than the account holds (D-042).
+    PendingMismatch = 18,
 }
 
 impl PqcbError {
     pub fn name(code: u32) -> &'static str {
-        const NAMES: [&str; 18] = [
+        const NAMES: [&str; 19] = [
             "StaleCommitment",
             "ProofInvalid",
             "BufferIncomplete",
@@ -45,6 +47,7 @@ impl PqcbError {
             "NotEmpty",
             "InvalidCommitment",
             "Overflow",
+            "PendingMismatch",
         ];
         NAMES.get(code as usize).copied().unwrap_or("Unknown")
     }

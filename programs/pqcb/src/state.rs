@@ -5,13 +5,17 @@ use solana_program::{program_error::ProgramError, pubkey::Pubkey};
 use crate::error::PqcbError;
 
 pub const MINT_DISC: [u8; 8] = *b"pqcbMINT";
-pub const ACCT_DISC: [u8; 8] = *b"pqcbACCT";
+/// Layout v2 (D-042): pending note commitments stored in slots. v1 was `pqcbACCT`.
+pub const ACCT_DISC: [u8; 8] = *b"pqcbACC2";
 pub const BUF_DISC: [u8; 8] = *b"pqcbPBUF";
 
 /// Withdrawal rate-limit window, seconds.
 pub const RATE_WINDOW_SECS: i64 = 3600;
-/// Maximum pending notes before Apply (see DECISIONS D-008).
+/// Maximum pending notes before Apply (see DECISIONS D-008, D-042). Also the number of slots.
 pub const MAX_PENDING: u64 = 8;
+pub const PENDING_SLOTS: usize = MAX_PENDING as usize;
+/// Reserved zero bytes in ConfidentialAccount for future per-lane fields (D-042).
+pub const ACCT_RESERVED: usize = 15;
 /// Largest proof / payload a buffer accepts (DECISIONS D-010).
 pub const MAX_BUFFER_DATA: usize = 96 * 1024;
 
@@ -150,6 +154,9 @@ pub const FLAG_FROZEN: u8 = 1;
 pub const FLAG_APPROVED: u8 = 2;
 pub const FLAG_CREDITS_DISABLED: u8 = 4;
 
+/// One confidential account per (mint, owner); lanes (roadmap 2d) would be more accounts with the
+/// same layout (D-042). Pending notes are stored as commitments in arrival order:
+/// `pending[i]` for `i < pending_count` has pending index `applied_count + i`; the rest are zero.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfidentialAccount {
     pub mint: Pubkey,
@@ -159,23 +166,25 @@ pub struct ConfidentialAccount {
     pub viewing_key_hash: [u8; 32],
     pub a: [u8; 32],
     pub auditor_epoch: u32,
-    pub p: [u8; 32],
     pub pending_count: u64,
     pub applied_count: u64,
     pub pending_deposits: u64,
     pub flags: u8,
     pub bump: u8,
+    /// Always 0 until lanes exist (D-042).
+    pub lane: u8,
+    pub pending: [[u8; 32]; PENDING_SLOTS],
 }
 
 impl ConfidentialAccount {
-    pub const LEN: usize = 8 + 32 + 32 + 32 + 32 + 32 + 32 + 4 + 32 + 8 + 8 + 8 + 1 + 1;
+    pub const LEN: usize = 8 + 32 + 32 + 32 + 32 + 32 + 32 + 4 + 8 + 8 + 8 + 1 + 1 + 1 + ACCT_RESERVED + 32 * PENDING_SLOTS;
 
     pub fn load(data: &[u8]) -> Result<Self, ProgramError> {
         if data.len() < Self::LEN || data[..8] != ACCT_DISC {
             return Err(PqcbError::InvalidAccount.into());
         }
         let mut r = R::new(&data[8..]);
-        Ok(Self {
+        let mut a = Self {
             mint: r.pk()?,
             owner: r.pk()?,
             c: r.b32()?,
@@ -183,13 +192,22 @@ impl ConfidentialAccount {
             viewing_key_hash: r.b32()?,
             a: r.b32()?,
             auditor_epoch: r.u32()?,
-            p: r.b32()?,
             pending_count: r.u64()?,
             applied_count: r.u64()?,
             pending_deposits: r.u64()?,
             flags: r.u8()?,
             bump: r.u8()?,
-        })
+            lane: r.u8()?,
+            pending: [[0u8; 32]; PENDING_SLOTS],
+        };
+        r.take(ACCT_RESERVED)?;
+        for slot in a.pending.iter_mut() {
+            *slot = r.b32()?;
+        }
+        if a.pending_count > MAX_PENDING {
+            return Err(PqcbError::InvalidAccount.into());
+        }
+        Ok(a)
     }
 
     pub fn store(&self, data: &mut [u8]) {
@@ -202,11 +220,40 @@ impl ConfidentialAccount {
         w.put(&self.viewing_key_hash);
         w.put(&self.a);
         w.put(&self.auditor_epoch.to_le_bytes());
-        w.put(&self.p);
         w.put(&self.pending_count.to_le_bytes());
         w.put(&self.applied_count.to_le_bytes());
         w.put(&self.pending_deposits.to_le_bytes());
-        w.put(&[self.flags, self.bump]);
+        w.put(&[self.flags, self.bump, self.lane]);
+        w.put(&[0u8; ACCT_RESERVED]);
+        for slot in &self.pending {
+            w.put(slot);
+        }
+    }
+
+    /// Append an incoming note commitment (Transfer). Caller checks the cap first.
+    pub fn push_pending(&mut self, cm: [u8; 32]) -> Result<(), ProgramError> {
+        let i = self.pending_count as usize;
+        if i >= PENDING_SLOTS {
+            return Err(PqcbError::PendingFull.into());
+        }
+        self.pending[i] = cm;
+        self.pending_count += 1;
+        Ok(())
+    }
+
+    /// Remove the first `n` pending notes (Apply): later notes move to the front, the tail is zeroed.
+    pub fn consume_pending(&mut self, n: usize) -> Result<(), ProgramError> {
+        let count = self.pending_count as usize;
+        if n > count {
+            return Err(PqcbError::PendingMismatch.into());
+        }
+        self.pending.copy_within(n..count, 0);
+        for slot in self.pending[count - n..].iter_mut() {
+            *slot = [0u8; 32];
+        }
+        self.pending_count -= n as u64;
+        self.applied_count = self.applied_count.checked_add(n as u64).ok_or(PqcbError::Overflow)?;
+        Ok(())
     }
 
     pub fn frozen(&self) -> bool {

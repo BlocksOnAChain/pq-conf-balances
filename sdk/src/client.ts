@@ -204,7 +204,11 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
    * `sectionsOf` lets a caller supply the section table (used for a tampered proof that no
    * longer decodes).
    */
-  async function verifyAndSubmit(kind: ProofKind, proof: Uint8Array, pubs: Uint8Array, mainIx: (v: SessionArgs) => Instruction, opts: { onProgress?: Progress; landFailures?: boolean; sectionsOf?: Uint8Array } = {}) {
+  /**
+   * Upload `proof` to a verify session, then send `mainIx`. `beforeSubmit` (tests) runs once every
+   * other upload transaction has landed, right before the transaction that carries `mainIx`.
+   */
+  async function verifyAndSubmit(kind: ProofKind, proof: Uint8Array, pubs: Uint8Array, mainIx: (v: SessionArgs) => Instruction, opts: { onProgress?: Progress; landFailures?: boolean; sectionsOf?: Uint8Array; beforeSubmit?: () => Promise<void> } = {}) {
     const onProgress = opts.onProgress;
     const k = BUFFER_KIND[kind];
     const sections: Sections = parseSections(core.proofSections(opts.sectionsOf ?? proof));
@@ -300,6 +304,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       while (i <= last && !rejected) {
         if (trig[i] || i === last) {
           if (i === last && folded) {
+            await opts.beforeSubmit?.();
             onProgress?.("submit", 0);
             main = await step(p.order[i]!, FINAL_STEP_BUDGET, [mainIx(v)], { readCu: true, landFailures: opts.landFailures });
             record(main);
@@ -337,6 +342,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         await advance([r.signature]);
       }
       if (!main) {
+        await opts.beforeSubmit?.();
         onProgress?.("submit", 0);
         main = await tx.sendAfter([mainIx(v)], floor, { readCu: true, landFailures: opts.landFailures });
         record(main);
@@ -478,20 +484,22 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       return { signatures: [r.signature], signature: r.signature, txCount: 1, computeUnits: r.computeUnits, proofBytes: 0, proveMs: 0, uploadMs: 0, txBytes: r.bytes } satisfies WriteResult;
     },
 
-    /** Pending notes addressed to this account that the next Apply must consume, with openings. */
+    /**
+     * Pending notes stored in the account (oldest first), with openings. Each stored commitment is
+     * matched to its Transferred event by pending index and cm (D-042); a note whose payload
+     * cannot be decrypted comes back with `opening: null` and is applied as skipped.
+     */
     async pendingNotes(account: Address | AccountHandle) {
       const h = await handle(account);
       const acct = await getAccount(h.address);
       const evs = (await eventsFor(h.address)).flatMap((x) => x.events);
-      const start = acct.appliedCount;
-      const end = acct.appliedCount + acct.pendingCount;
-      const notes = evs
-        .filter((e): e is Extract<PqcbEvent, { type: "Transferred" }> => e.type === "Transferred" && e.recipient === h.address && e.pendingIndex >= start && e.pendingIndex < end)
-        .sort((x, y) => (x.pendingIndex < y.pendingIndex ? -1 : 1));
-      // Check the pending chain matches the on-chain P before proving.
-      let p: Uint8Array = new Uint8Array(32);
-      for (const n of notes) p = core.keccak(concat(p, n.cm));
-      if (notes.length !== Number(acct.pendingCount) || !eq(p, acct.p)) throw new Error("pqcb: could not rebuild the pending chain from events");
+      const notes = acct.pending.map((cm, i) => {
+        const index = acct.appliedCount + BigInt(i);
+        const e = evs.find((x): x is Extract<PqcbEvent, { type: "Transferred" }> => x.type === "Transferred" && x.recipient === h.address && x.pendingIndex === index && eq(x.cm, cm));
+        // A missing event would make the note look unopenable and burn it when skipped: stop instead.
+        if (!e) throw new Error(`pqcb: no Transferred event found for pending note ${index}`);
+        return e;
+      });
       const opened = [];
       for (const n of notes) {
         let chain0 = h.state.in[n.sender];
@@ -517,12 +525,20 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       return { notes: opened, pendingDeposits: acct.pendingDeposits, account: acct };
     },
 
-    /** Fold all pending notes (≤ 8) and pending deposits into the balance commitment. */
-    async applyPending(a: { account: Address | AccountHandle; onProgress?: Progress }): Promise<WriteResult & { credited: bigint; skipped: number }> {
+    /**
+     * Fold the oldest pending notes (all of them, or at most `max`) and the pending deposits into
+     * the balance commitment. The proof covers the snapshot read here: notes and deposits that
+     * arrive during the upload stay pending for the next Apply (D-042). `beforeSubmit` is a test
+     * hook (see verifyAndSubmit).
+     */
+    async applyPending(a: { account: Address | AccountHandle; max?: number; onProgress?: Progress; beforeSubmit?: () => Promise<void> }): Promise<WriteResult & { credited: bigint; skipped: number; applied: number }> {
       const h = await handle(a.account);
       a.onProgress?.("prepare", 0);
-      const { notes, pendingDeposits, account } = await client.pendingNotes(h);
-      if (notes.length > MAX_PENDING) throw new Error("pqcb: too many pending notes");
+      const pending = await client.pendingNotes(h);
+      const { pendingDeposits, account } = pending;
+      const max = Math.min(MAX_PENDING, a.max ?? MAX_PENDING);
+      if (!Number.isInteger(max) || max < 0) throw new Error("pqcb: max must be an integer from 0 to 8");
+      const notes = pending.notes.slice(0, max);
       if (!eq(core.commitBalance(h.balance, h.r), account.c)) throw new Error("pqcb: local balance opening does not match on-chain C (stale wallet state)");
       const m = await getMint(h.state.mintConfig);
       const rNew = core.randomElems();
@@ -537,11 +553,11 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const out = await prover.apply({ sk: core.spendKey(h.seed), b: h.balance, r: h.r, rNew, cms, vs, rs, known, deposit: pendingDeposits, ctx });
       const proveMs = performance.now() - t0;
       const cNew = out.pubs.slice(32, 64);
-      const res = await verifyAndSubmit("apply", out.proof, out.pubs, (v) => applyPendingBalanceIx(programId, h.state.mintConfig, h.address, v, account.c, cNew, notes.map((n) => n.cm)), { onProgress: a.onProgress });
+      const res = await verifyAndSubmit("apply", out.proof, out.pubs, (v) => applyPendingBalanceIx(programId, h.state.mintConfig, h.address, v, account.c, cNew, notes.length, pendingDeposits), { onProgress: a.onProgress, beforeSubmit: a.beforeSubmit });
       const credited = notes.reduce((s, n) => s + (n.opening?.v ?? 0n), 0n) + pendingDeposits;
       h.setOpening(h.balance + credited, rNew);
       await saveAccount(store, h);
-      return { ...res, proveMs, credited, skipped: notes.filter((n) => !n.opening).length };
+      return { ...res, proveMs, credited, skipped: notes.filter((n) => !n.opening).length, applied: notes.length };
     },
 
     /** Look up and check a recipient's viewing key (logged at ConfigureAccount). */
@@ -596,7 +612,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       };
     },
 
-    /** Confidential transfer: proves v ≤ b in-circuit, appends a note to the recipient's pending chain. */
+    /** Confidential transfer: proves v ≤ b in-circuit, stores the note commitment in the recipient's next pending slot (D-042). */
     async transfer(a: { from: Address | AccountHandle; owner: TransactionSigner; to: Address; amount: bigint; onProgress?: Progress }): Promise<WriteResult & { cm: Uint8Array; channelTxCount: number; channelTxBytes: number }> {
       const h = await handle(a.from);
       a.onProgress?.("prepare", 0);

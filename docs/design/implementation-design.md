@@ -32,25 +32,25 @@ A transfer writes to two accounts and the log, and nothing else. Transfers to di
 Sender wallet (builds STARK, encrypts payloads) -> Proof buffer (chunks over several txs; last tx verifies)
    -> PQ token program (verifies Plonky3 STARK, checks C_old is current, binds recipient and mint)
         -> Sender account: C_old replaced by C_new (K = H(sk) proved in-circuit)
-        -> Recipient account: pending hash chain P' = H(P, cm)
+        -> Recipient account: cm stored in the next of 8 pending slots
         -> Transaction log: recipient payload (~70 B), auditor payload (~40 B)
              -> Auditor (threshold epoch key)   -> Recipient wallet (decrypts, checks cm, runs Apply)
 ```
 
-The sender's proof replaces its balance commitment and appends a note to the recipient's pending chain. The recipient and the auditor read their payloads from the log. The recipient folds pending notes into its balance with Apply whenever it chooses.
+The sender's proof replaces its balance commitment and stores a note commitment in the recipient's next pending slot. The recipient and the auditor read their payloads from the log. The recipient folds pending notes into its balance with Apply whenever it chooses.
 
 ## On-chain state
 
-Each confidential account stores about 150 bytes. The large post-quantum public keys live in transaction logs, and the account keeps only their hashes.
+Each confidential account stores about 500 bytes (502 B with the 8 pending slots, D-042). The large post-quantum public keys live in transaction logs, and the account keeps only their hashes.
 
 | Account | Fields | Approx. size |
 | --- | --- | --- |
 | Mint config (one per wrapped asset) | Underlying mint; vault; deposit counter D; withdrawal counter W; auditor epoch and hash of the auditor's ML-KEM + X25519 key; freeze authority (post-quantum smart account); hash of the circuit verifying key | \~250 B |
-| Confidential account (one per owner) | Balance commitment C; spend-key commitment K = H(sk); hash of the viewing key; pending accumulator P; pending count; applied count; frozen flag | \~150 B |
+| Confidential account (one per owner) | Balance commitment C; spend-key commitment K = H(sk); hash of the viewing key; 8 pending-note slots; pending count; applied count; frozen flag | \~500 B |
 | Proof buffer (temporary) | Proof chunks for one instruction; closed after verification, which refunds the rent | up to \~40 KB (sized to the measured proof) |
 | Vault | Token account of the underlying asset, owned by the program | Standard |
 
-The **pending accumulator** is a hash chain, P' = H(P ‖ cm). Incoming transfers append to it, so the account never grows and can't be filled up with dust. "Apply" proves the openings of the notes from the applied count up to a chosen index, folds them into C, and advances the applied count.
+The **pending slots** hold up to 8 incoming note commitments in arrival order, so the account never grows; a ninth transfer is refused until the owner applies. "Apply" proves the openings of the oldest n notes, folds them and a chosen amount of pending deposits into C, and advances the applied count. The program reads those n commitments from the account itself, so notes and deposits that land while an Apply proof uploads stay pending for the next Apply. This replaced an earlier hash chain P' = H(P ‖ cm), which broke an Apply whenever a note or deposit arrived mid-upload (D-042).
 
 ## Instructions
 
@@ -97,7 +97,7 @@ C_{\text{new}} &= H(b - v \,\|\, r'), \quad \mathsf{cm} = H(v \,\|\, r_o) \\
 \end{aligned}
 ```
 
-**Apply pending balance.** Proves the openings of pending notes i…j against the accumulator chain, then sets C\_new = H(b + Σv ‖ r') with the sum below 2^64. The owner may *skip* a note it cannot open. Skipped value is never credited, so a malicious sender can only burn its own funds and cannot block the account.
+**Apply pending balance.** Proves the openings of the oldest n pending notes, whose commitments the program takes from the account's slots, then sets C\_new = H(b + Σv ‖ r') with the sum below 2^64. The owner may *skip* a note it cannot open. Skipped value is never credited, so a malicious sender can only burn its own funds and cannot block the account.
 
 **Withdraw.** Proves C\_new = H(b − v ‖ r') for a public amount v and a public destination address. The program then checks W + v ≤ D before releasing tokens from the vault.
 

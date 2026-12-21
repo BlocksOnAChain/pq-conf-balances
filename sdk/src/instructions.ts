@@ -95,8 +95,9 @@ export interface SessionArgs {
   verifier: Address;
 }
 
-export function applyPendingBalanceIx(programId: Address, mintConfig: Address, account: Address, v: SessionArgs, cOld: Uint8Array, cNew: Uint8Array, cms: Uint8Array[]): Instruction {
-  return ix(programId, concat(u8(TAG.ApplyPendingBalance), cOld, cNew, u8(cms.length), ...cms), [ro(mintConfig), w(account), w(v.session), ws(v.authority), ro(v.verifier)]);
+/** Apply the oldest `n` stored pending notes and `deposit` of the pending deposits (D-042). */
+export function applyPendingBalanceIx(programId: Address, mintConfig: Address, account: Address, v: SessionArgs, cOld: Uint8Array, cNew: Uint8Array, n: number, deposit: bigint): Instruction {
+  return ix(programId, concat(u8(TAG.ApplyPendingBalance), cOld, cNew, u8(n), u64(deposit)), [ro(mintConfig), w(account), w(v.session), ws(v.authority), ro(v.verifier)]);
 }
 
 export interface TransferIxArgs extends SessionArgs {

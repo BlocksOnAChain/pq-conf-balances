@@ -257,6 +257,101 @@ async function e2eBody(s: Setup, t0: number): Promise<boolean> {
   return ok;
 }
 
+/**
+ * Stage 2a regression (D-042): Bob starts an Apply over his pending note; while its upload is in
+ * flight (after every verification transaction but the last), a transfer from Carol and a deposit
+ * by Bob land. The Apply must still succeed, and the late arrivals must stay pending and apply next.
+ */
+export async function race(): Promise<boolean> {
+  log(`pqcb demo race — ${PQCB_BADGE}`);
+  const t0 = Date.now();
+  return withSetup({ label: "race" }, async (s) => {
+    log(`${rpcLabel()} · ${txVersion() === 1 ? "v1" : "legacy"} transactions · program ${s.client.programId}`);
+    const alice = await persona(s, "Alice", 2_000_000n);
+    const bob = await persona(s, "Bob", 100_000n);
+    const carol = await persona(s, "Carol", 1_000_000n);
+    await s.client.deposit({ account: alice.handle, owner: alice.owner, amount: 1_000_000n, source: alice.token });
+    await s.client.applyPending({ account: alice.handle });
+    await s.client.deposit({ account: carol.handle, owner: carol.owner, amount: 500_000n, source: carol.token });
+    await s.client.applyPending({ account: carol.handle });
+    await s.client.ensureChannel(carol.handle, carol.owner, bob.handle.address);
+    const t1 = await s.client.transfer({ from: alice.handle, owner: alice.owner, to: bob.handle.address, amount: 100_000n });
+    log(`  Alice → Bob 100,000 (pending note 0)  ${explorerTx(t1.signature)}`);
+    const before = await s.client.getBalance({ account: bob.handle });
+    log(`  Bob before Apply: ${before.pendingNotes} pending note(s), pending deposits ${fmt(before.pendingDeposits)}`);
+
+    const late: { transfer?: string; deposit?: string; pendingNotes?: number; pendingDeposits?: bigint } = {};
+    log("  Bob's Apply (proved over 1 note): uploading…");
+    const apply1 = await s.client.applyPending({
+      account: bob.handle,
+      beforeSubmit: async () => {
+        const t2 = await s.client.transfer({ from: carol.handle, owner: carol.owner, to: bob.handle.address, amount: 50_000n });
+        late.transfer = t2.signature;
+        const d = await s.client.deposit({ account: bob.handle, owner: bob.owner, amount: 20_000n, source: bob.token });
+        late.deposit = d.signature;
+        const mid = await s.client.getBalance({ account: bob.handle });
+        late.pendingNotes = mid.pendingNotes;
+        late.pendingDeposits = mid.pendingDeposits;
+        log(`    mid-upload: Carol → Bob 50,000 landed  ${explorerTx(t2.signature)}`);
+        log(`    mid-upload: Bob deposit 20,000 landed  ${explorerTx(d.signature)}`);
+        log(`    Bob now has ${mid.pendingNotes} pending notes and ${fmt(mid.pendingDeposits)} pending deposits`);
+      },
+    });
+    const after1 = await s.client.getBalance({ account: bob.handle });
+    log(`  ✓ Apply landed: ${apply1.txCount} txs, credited ${fmt(apply1.credited)}, ${fmt(apply1.computeUnits)} CU  ${explorerTx(apply1.signature)}`);
+    log(`    left pending: ${after1.pendingNotes} note(s), deposits ${fmt(after1.pendingDeposits)}`);
+    const apply2 = await s.client.applyPending({ account: bob.handle });
+    const after2 = await s.client.getBalance({ account: bob.handle });
+    log(`  ✓ next Apply: credited ${fmt(apply2.credited)}  ${explorerTx(apply2.signature)}`);
+    log(`  Bob balance ${fmt(after2.balance)} ${after2.inSync ? "✓ matches on-chain commitment" : "✗ out of sync"}`);
+    const auditor = createAuditor({ rpc: s.client.sender.rpc, programId: s.client.programId, core: s.core, seed: s.auditorSeed });
+    const rec = await auditor.reconcileSupply({ mint: s.mintConfig });
+    log(`  auditor supply check ${rec.ok ? "OK" : "FAILED"} (vault ${fmt(rec.vault)}, rebuilt ${fmt(rec.rebuiltTotal)})`);
+    const ok =
+      before.pendingNotes === 1 &&
+      late.pendingNotes === 2 &&
+      late.pendingDeposits === 20_000n &&
+      apply1.applied === 1 &&
+      apply1.credited === 100_000n &&
+      after1.pendingNotes === 1 &&
+      after1.pendingDeposits === 20_000n &&
+      apply2.applied === 1 &&
+      apply2.credited === 70_000n &&
+      after2.pendingNotes === 0 &&
+      after2.pendingDeposits === 0n &&
+      after2.balance === 170_000n &&
+      after2.inSync &&
+      rec.ok;
+    log();
+    log(`race ${ok ? "PASSED" : "FAILED"} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    const cost = await runCost(s);
+    if (ok) {
+      const resultsPath = path.join(REPO, "bench/results.json");
+      const res = JSON.parse(readFileSync(resultsPath, "utf8")) as Record<string, unknown>;
+      const cl = currentCluster();
+      res[`race_${cl}${txVersion() === 1 ? "_v1" : ""}`] = {
+        generated_at: new Date().toISOString(),
+        cluster: cl,
+        program_id: s.client.programId,
+        verifier_id: VERIFIER_ID(),
+        source: "pqcb demo race (cli/src/demo.ts): a transfer and a deposit land after every Apply verification transaction but the last (D-042)",
+        apply_tx_count: apply1.txCount,
+        apply_signature: apply1.signature,
+        late_transfer_signature: late.transfer ?? null,
+        late_deposit_signature: late.deposit ?? null,
+        pending_notes_before_final_tx: late.pendingNotes ?? null,
+        pending_after_apply: { notes: after1.pendingNotes, deposits: after1.pendingDeposits.toString() },
+        next_apply_signature: apply2.signature,
+        bob_balance: after2.balance.toString(),
+        reconcile_ok: rec.ok,
+        sol_cost_lamports: cost.toString(),
+      };
+      writeFileSync(resultsPath, JSON.stringify(res, null, 2) + "\n");
+    }
+    return ok;
+  });
+}
+
 /** Run the five attacks against a fresh pool. */
 export async function attacks(): Promise<boolean> {
   log(`pqcb demo attacks — ${PQCB_BADGE}`);

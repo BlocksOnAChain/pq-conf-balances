@@ -8,7 +8,7 @@ Post-Quantum Confidential Balances keep the Token-2022 Confidential Transfer flo
 | --- | --- |
 | ElGamal keypair derived from a signature | Seed → spend key, ML-KEM-768 + X25519 viewing key, per-epoch auditor key |
 | `available_balance`, `decryptable_available_balance` | One commitment C = H(b, r); the wallet keeps (b, r) |
-| `pending_balance_lo/hi`, credit counter | Keccak chain of note commitments, at most 8 pending |
+| `pending_balance_lo/hi`, credit counter | Up to 8 pending note commitments stored in fixed slots on the account |
 | Proof context state accounts | Verify sessions of the verifier program (keypair accounts, uploaded in chunks) |
 | Zero-knowledge proof program (on-chain sigma/range proofs) | One STARK per instruction, verified on-chain by the streaming verifier program across several transactions |
 | Auditor ElGamal key on the mint | Auditor key hash + epoch on the pool; per-account auditor channel |

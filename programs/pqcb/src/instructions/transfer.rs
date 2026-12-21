@@ -1,4 +1,4 @@
-//! Transfer: replace the sender's C, append cm to the recipient's pending chain, log payloads.
+//! Transfer: replace the sender's C, store cm in the recipient's next pending slot (D-042), log payloads.
 //! data: c_old [32] | c_new [32] | cm [32] | ct_aud [48] | recipient [32] | payload_len u16 | payload
 //! accounts: 0 mint_config | 1 sender account (w) | 2 recipient account (w) | 3 verify session (w, owner = mint verifier)
 //!           | 4 session authority (s,w)
@@ -7,7 +7,7 @@
 //! `c_old` and `recipient` are the values the proof was made for; they are checked against the
 //! accounts first so a replay reports StaleCommitment and a redirect reports WrongRecipient.
 
-use solana_program::{account_info::AccountInfo, entrypoint::ProgramResult, keccak, pubkey::Pubkey};
+use solana_program::{account_info::AccountInfo, entrypoint::ProgramResult, pubkey::Pubkey};
 
 use crate::error::PqcbError;
 use crate::state::*;
@@ -76,8 +76,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
 
     let pending_index = t.applied_count + t.pending_count;
     s.c = c_new;
-    t.p = keccak::hashv(&[&t.p, &cm]).to_bytes();
-    t.pending_count += 1;
+    t.push_pending(cm)?;
     save_acct(sender, &s)?;
     save_acct(recipient, &t)?;
     emit(
