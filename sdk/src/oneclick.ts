@@ -9,6 +9,10 @@
  *   any owner-signed transaction the operation needs (OpenChannel for a first transfer to a new
  *   recipient). When the operation ends, the session key closes what it opened and sends every
  *   remaining lamport back to the wallet (`sweep`), signing that itself.
+ * - Every account the session key creates (verify session, channel buffer) records the wallet as
+ *   its refund address (D-050): its rent goes to the wallet when it is consumed or closed, and the
+ *   wallet can close it itself after the page closed (`client.recoverAbandoned`). What is lost with
+ *   an abandoned session key is its own leftover: at most the fee budget.
  * - The session key can only pay fees and rent: spend authority is the STARK proof, and every
  *   owner-only instruction checks the account owner (D-048 lists the code).
  *
@@ -143,7 +147,10 @@ export interface OneClickBudget {
   sweepSignatures: number;
   marginSignatures: number;
   fees: bigint;
-  /** Largest rent the session key holds at one time (accounts are created one after another). */
+  /**
+   * Rent the session key pays out: the verify session plus the channel buffer, if any. Each rent
+   * goes back to the wallet (the accounts' refund address, D-050) when the account is closed.
+   */
   peakRent: bigint;
   /** Rent-exempt minimum of a 0-byte account: the session key must stay at 0 or above it. */
   rentFloor: bigint;
@@ -372,7 +379,9 @@ export interface OneClickReport {
   funded: bigint;
   /** Lamports returned to the wallet by the sweep. */
   refunded: bigint;
-  /** funded − refunded: fees the session key paid, including the sweep's own fee. */
+  /** Rent the programs sent straight to the wallet when the verify session and channel buffer were consumed or closed (D-050). */
+  rentReturned: bigint;
+  /** funded − refunded − rentReturned: fees the session key paid, including the sweep's own fee. */
   spent: bigint;
   /** Transactions the session key signed and paid for, including the sweep. */
   sessionTransactions: number;

@@ -3,6 +3,7 @@
 //! data: K [32]
 //! accounts: 0 payer (s,w) | 1 owner (s) | 2 mint_config | 3 account PDA ["acct", mint, owner] (w)
 //!           | 4 key buffer (w) | 5 system program
+//! The key buffer's rent goes to its refund address (D-050), which must be the payer here.
 
 use solana_program::{account_info::AccountInfo, entrypoint::ProgramResult, keccak, pubkey::Pubkey};
 
@@ -34,7 +35,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     if pda != *acct.key {
         return Err(PqcbError::InvalidAccount.into());
     }
-    let (buf_payer, keys) = read_buffer(buf, program_id, buffer_kind::KEYS)?;
+    let (buf_refund, keys) = read_buffer(buf, program_id, buffer_kind::KEYS)?;
     if keys.len() != MLKEM_PK_LEN + X25519_PK_LEN {
         return Err(PqcbError::InvalidInstruction.into());
     }
@@ -58,5 +59,5 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     };
     save_acct(acct, &a)?;
     emit(event::VIEWING_KEY_REGISTERED, &[acct.key.as_ref(), owner.key.as_ref(), &keys]);
-    close_buffer(buf, payer, &buf_payer)
+    close_buffer(buf, payer, &buf_refund)
 }

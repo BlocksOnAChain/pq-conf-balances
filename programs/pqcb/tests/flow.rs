@@ -60,6 +60,9 @@ struct Env {
     vault_auth: Address,
     cu: BTreeMap<String, u64>,
     tx_counts: BTreeMap<String, usize>,
+    /// Refund address new buffers and verify sessions record (D-050). None = the payer
+    /// (keypair path); one-click tests set the funding wallet.
+    refund: Option<Address>,
 }
 
 
@@ -150,6 +153,7 @@ impl Env {
             vault_auth: a(&vault_auth),
             cu: BTreeMap::new(),
             tx_counts: BTreeMap::new(),
+            refund: None,
         }
     }
 
@@ -199,6 +203,7 @@ impl Env {
         let create = solana_system_interface_v3::instruction::create_account(&self.payer.pubkey(), &buf.pubkey(), lamports, space as u64, &self.program);
         let mut init = vec![tag::INIT_PROOF_BUFFER, kind];
         init.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+        init.extend_from_slice(self.refund_addr().as_ref());
         let init_ix = self.ix(init, vec![AccountMeta::new(self.payer.pubkey(), true), AccountMeta::new(buf.pubkey(), false)]);
         self.send(&[create, init_ix], &[&buf]).expect("create buffer");
         let mut txs = 1;
@@ -222,8 +227,29 @@ impl Env {
         [Instruction { program_id: COMPUTE_BUDGET, accounts: vec![], data: lim }, Instruction { program_id: COMPUTE_BUDGET, accounts: vec![], data: heap }]
     }
 
+    /// Verifier instruction signed by the payer. Close (2) and Consume (3) also name the
+    /// session's recorded refund account (D-050).
     fn sv_ix(&self, data: Vec<u8>, session: &Address) -> Instruction {
-        Instruction { program_id: self.verifier, accounts: vec![AccountMeta::new(self.payer.pubkey(), true), AccountMeta::new(*session, false)], data }
+        let mut accounts = vec![AccountMeta::new(self.payer.pubkey(), true), AccountMeta::new(*session, false)];
+        if data.first().is_some_and(|t| *t == 2 || *t == 3) {
+            accounts.push(AccountMeta::new(self.session_refund(session), false));
+        }
+        Instruction { program_id: self.verifier, accounts, data }
+    }
+
+    /// The refund address new buffers and sessions get (D-050).
+    fn refund_addr(&self) -> Address {
+        self.refund.unwrap_or(self.payer.pubkey())
+    }
+
+    /// A session's recorded refund address (the payer if the account is not a session).
+    fn session_refund(&self, session: &Address) -> Address {
+        match self.svm.get_account(session) {
+            Some(a) if a.data.len() >= session::DATA_OFF && a.data[..8] == session::MAGIC => {
+                Address::new_from_array(a.data[session::O_REFUND..session::O_REFUND + 32].try_into().unwrap())
+            }
+            _ => self.payer.pubkey(),
+        }
     }
 
     fn session_status(&self, session: &Address) -> Option<u8> {
@@ -238,7 +264,9 @@ impl Env {
         let space = session::DATA_OFF + proof.len();
         let lamports = self.svm.minimum_balance_for_rent_exemption(space);
         let create = solana_system_interface_v3::instruction::create_account(&self.payer.pubkey(), &sess.pubkey(), lamports, space as u64, &self.verifier);
-        let mut d = vec![0u8, kind];
+        let mut d = vec![0u8];
+        d.extend_from_slice(self.refund_addr().as_ref());
+        d.push(kind);
         d.extend_from_slice(&(SV_CHUNK as u32).to_le_bytes());
         d.extend_from_slice(&0u32.to_le_bytes());
         d.extend_from_slice(&0xFFFFu16.to_le_bytes());
@@ -481,6 +509,7 @@ fn submit_apply(env: &mut Env, u: &User, pr: &Prepared, how: Sess) -> Result<u64
             AccountMeta::new(sess, false),
             AccountMeta::new(env.payer.pubkey(), true),
             AccountMeta::new_readonly(env.verifier, false),
+            AccountMeta::new(env.session_refund(&sess), false),
         ],
     );
     env.send(&[ix], &[])
@@ -524,6 +553,7 @@ fn transfer_ix(env: &Env, from: &User, to_acct: Address, pr: &Prepared, sess: Ad
             AccountMeta::new(sess, false),
             AccountMeta::new(env.payer.pubkey(), true),
             AccountMeta::new_readonly(verifier, false),
+            AccountMeta::new(env.session_refund(&sess), false),
         ],
     )
 }
@@ -564,6 +594,7 @@ fn submit_withdraw(env: &mut Env, u: &User, pr: &Prepared, dest: &Address, how: 
             AccountMeta::new(*dest, false),
             AccountMeta::new_readonly(env.underlying, false),
             AccountMeta::new_readonly(TOKEN, false),
+            AccountMeta::new(env.session_refund(&sess), false),
         ],
     );
     env.send(&[ix], &[])
@@ -1038,7 +1069,7 @@ fn session_key_powers() {
     expect_err(env.send(&[o_sess], &[]), PqcbError::Unauthorized);
     expect_missing_signature(env.send(&[o_unsigned], &[]));
     let alice_kp = alice.kp.insecure_clone();
-    // The buffer's rent may only go back to the account that paid for it (util.rs close_buffer).
+    // The buffer's rent may only go to its recorded refund address, here the payer (util.rs close_buffer, D-050).
     expect_err(env.send_as(&alice_kp, &[o_wrong_payer], &[]), PqcbError::Unauthorized);
     let mut aud = vec![tag::OPEN_AUDITOR_CHANNEL];
     aud.extend_from_slice(&elems_to_bytes(&auditor_key_commitment(&alice.ka)));
@@ -1083,7 +1114,7 @@ fn session_key_powers() {
     wr.extend_from_slice(&[0u8; 8]);
     let wr_ix = env.ix(wr, vec![AccountMeta::new_readonly(sa, true), AccountMeta::new(buf_b, false)]);
     expect_err(env.send(&[wr_ix], &[]), PqcbError::Unauthorized);
-    let cl_ix = env.ix(vec![tag::CLOSE_PROOF_BUFFER], vec![AccountMeta::new(sa, true), AccountMeta::new(buf_b, false)]);
+    let cl_ix = env.ix(vec![tag::CLOSE_PROOF_BUFFER], vec![AccountMeta::new(sa, true), AccountMeta::new(buf_b, false), AccountMeta::new(sa, false)]);
     expect_err(env.send(&[cl_ix], &[]), PqcbError::Unauthorized);
     // Bob's own session key still consumes it.
     env.payer = s_b.insecure_clone();
@@ -1113,5 +1144,184 @@ fn session_key_powers() {
     alice.r = r2;
     assert_eq!(env.account(&alice).c, elems_to_bytes(&commit_balance(alice.b, &alice.r)));
     assert_eq!(env.account(&bob).pending_count, 1);
+    env.payer = main;
+}
+
+/// Verifier instruction error WrongRefund (processor.rs: 0x5600 + 10, D-050).
+const SV_WRONG_REFUND: u32 = 0x560a;
+/// Verifier instruction error BadAccount (0x5600 + 2).
+const SV_BAD_ACCOUNT: u32 = 0x5602;
+
+fn sv_code(r: &Result<u64, (Option<u32>, Vec<String>)>) -> Option<u32> {
+    r.as_ref().err().and_then(|e| e.0)
+}
+
+/// D-050: one-click sessions and buffers record the funding wallet as refund address. The wallet
+/// may close them (only) and gets every lamport of rent back, also after the session key is lost
+/// (page closed). Lamports always go to the refund address, whoever signs.
+#[test]
+fn one_click_refund_recovery() {
+    let mut env = Env::new();
+    env.init_mint(10_000);
+    let mut alice = env.new_user(1, 5_000_000);
+    let bob = env.new_user(2, 0);
+    env.deposit(&alice, 1_000_000);
+    let main = env.payer.insecure_clone();
+    let wallet = alice.kp.insecure_clone();
+    let w = wallet.pubkey();
+    let s_a = Keypair::new();
+    env.svm.airdrop(&s_a.pubkey(), 50_000_000_000).unwrap();
+    let sa = s_a.pubkey();
+    let mallory = Keypair::new();
+    env.svm.airdrop(&mallory.pubkey(), 1_000_000_000).unwrap();
+    let (prog, vprog) = (env.program, env.verifier);
+    let bal = |env: &Env, a: &Address| env.svm.get_balance(a).unwrap_or(0);
+    // `main` pays the fees of transactions signed by the wallet or mallory, so balances show only the rent moves.
+    let as_main = |env: &mut Env, ixs: &[Instruction], signers: &[&Keypair]| {
+        let saved = std::mem::replace(&mut env.payer, main.insecure_clone());
+        let r = env.send(ixs, signers);
+        env.payer = saved;
+        r
+    };
+
+    // The session key pays and uploads; the wallet is the refund address.
+    env.payer = s_a.insecure_clone();
+    env.refund = Some(w);
+
+    // ---- Proof buffers -------------------------------------------------------------------
+    let (buf, _) = env.upload(buffer_kind::CHANNEL, &[5u8; 1169]);
+    let d = env.svm.get_account(&buf).unwrap().data;
+    assert_eq!(&d[..8], b"pqcbPBF2");
+    assert_eq!(&d[pqcb_program::state::BUF_REFUND_OFFSET..BUF_HDR], w.as_ref(), "refund recorded at offset 49");
+    let write_by = |signer: Address| {
+        let mut wr = vec![tag::WRITE_PROOF_CHUNK];
+        wr.extend_from_slice(&0u32.to_le_bytes());
+        wr.extend_from_slice(&[0u8; 8]);
+        Instruction { program_id: prog, accounts: vec![AccountMeta::new_readonly(signer, true), AccountMeta::new(buf, false)], data: wr }
+    };
+    let close_buf = |signer: Address, dest: Address, b: Address| Instruction {
+        program_id: prog,
+        accounts: vec![AccountMeta::new_readonly(signer, true), AccountMeta::new(b, false), AccountMeta::new(dest, false)],
+        data: vec![tag::CLOSE_PROOF_BUFFER],
+    };
+    // The refund key may not write; a third key may not close; nobody may send the rent elsewhere.
+    expect_err(as_main(&mut env, &[write_by(w)], &[&wallet]), PqcbError::Unauthorized);
+    expect_err(as_main(&mut env, &[close_buf(mallory.pubkey(), w, buf)], &[&mallory]), PqcbError::Unauthorized);
+    expect_err(as_main(&mut env, &[close_buf(mallory.pubkey(), mallory.pubkey(), buf)], &[&mallory]), PqcbError::Unauthorized);
+    expect_err(env.send(&[close_buf(sa, sa, buf)], &[]), PqcbError::Unauthorized);
+    expect_err(as_main(&mut env, &[close_buf(w, mallory.pubkey(), buf)], &[&wallet]), PqcbError::Unauthorized);
+    // Missing refund account.
+    let mut short = close_buf(w, w, buf);
+    short.accounts.truncate(2);
+    assert!(as_main(&mut env, &[short], &[&wallet]).is_err());
+    // The payer (session key) closes: the rent goes to the wallet, not to the session key.
+    let rent = bal(&env, &buf);
+    let (wb, sb) = (bal(&env, &w), bal(&env, &sa));
+    env.send(&[close_buf(sa, w, buf)], &[]).expect("payer closes, rent to refund");
+    assert_eq!(bal(&env, &w), wb + rent);
+    assert!(bal(&env, &sa) < sb && sb - bal(&env, &sa) <= 10_000, "the session key pays only its fee");
+    // Abandoned buffer (session key lost): the wallet closes it and gets the rent.
+    let (buf2, _) = env.upload(buffer_kind::CHANNEL, &[6u8; 1169]);
+    let rent2 = bal(&env, &buf2);
+    let wb = bal(&env, &w);
+    as_main(&mut env, &[close_buf(w, w, buf2)], &[&wallet]).expect("wallet recovers an abandoned buffer");
+    assert_eq!(bal(&env, &w), wb + rent2);
+    assert!(env.svm.get_account(&buf2).map(|a| a.lamports == 0).unwrap_or(true));
+
+    // OpenChannel (one-click): the buffer rent goes to the refund address; naming the session key fails.
+    let (buf3, _) = env.upload(buffer_kind::CHANNEL, &[7u8; 1169]);
+    let open = |dest: Address| Instruction {
+        program_id: prog,
+        accounts: vec![AccountMeta::new_readonly(w, true), AccountMeta::new_readonly(alice.acct, false), AccountMeta::new_readonly(bob.acct, false), AccountMeta::new(buf3, false), AccountMeta::new(dest, false)],
+        data: vec![tag::OPEN_CHANNEL],
+    };
+    expect_err(as_main(&mut env, &[open(sa)], &[&wallet]), PqcbError::Unauthorized);
+    let (rent3, wb) = (bal(&env, &buf3), bal(&env, &w));
+    as_main(&mut env, &[open(w)], &[&wallet]).expect("OpenChannel pays the refund address");
+    assert_eq!(bal(&env, &w), wb + rent3);
+
+    // ConfigureAccount: the KEYS buffer's rent goes to its refund address, which must be the payer.
+    let (kbuf, _) = env.upload(buffer_kind::KEYS, &[1u8; 1216]);
+    let carol = Keypair::new();
+    let (cacct, _) = util::account_pda(&p3(&env.program), &p3(&env.mint_cfg), &p3(&carol.pubkey()));
+    let mut cd = vec![tag::CONFIGURE_ACCOUNT];
+    cd.extend_from_slice(&elems_to_bytes(&spend_key_commitment(&rand_elems(77))));
+    let cfg_ix = env.ix(cd, vec![AccountMeta::new(sa, true), AccountMeta::new_readonly(carol.pubkey(), true), AccountMeta::new_readonly(env.mint_cfg, false), AccountMeta::new(a(&cacct), false), AccountMeta::new(kbuf, false), AccountMeta::new_readonly(SYSTEM, false)]);
+    expect_err(env.send(&[cfg_ix], &[&carol]), PqcbError::Unauthorized);
+    as_main(&mut env, &[close_buf(w, w, kbuf)], &[&wallet]).expect("wallet recovers the keys buffer");
+
+    // ---- Verify sessions ----------------------------------------------------------------
+    // Normal one-click Apply: the session key signs; Consume sends the session rent to the wallet.
+    let r1 = rand_elems(11);
+    let (pr, nb) = prepare_apply(&env, &alice, &[], r1);
+    let (sess, _) = env.verified(buffer_kind::APPLY, &pr.proof, &pr.pubs, &pr.proof);
+    assert_eq!(env.session_refund(&sess), w);
+    // A wrong refund account in the pqcb instruction is refused before the CPI.
+    let mut bad = env.ix(
+        pr.data.clone(),
+        vec![
+            AccountMeta::new_readonly(env.mint_cfg, false),
+            AccountMeta::new(alice.acct, false),
+            AccountMeta::new(sess, false),
+            AccountMeta::new(sa, true),
+            AccountMeta::new_readonly(env.verifier, false),
+            AccountMeta::new(sa, false),
+        ],
+    );
+    expect_err(env.send(&[bad.clone()], &[]), PqcbError::InvalidAccount);
+    bad.accounts.truncate(5);
+    assert!(env.send(&[bad], &[]).is_err(), "refund account missing");
+    let (srent, wb, sb) = (bal(&env, &sess), bal(&env, &w), bal(&env, &sa));
+    submit_apply(&mut env, &alice, &pr, Sess::Given(sess)).expect("one-click apply");
+    assert_eq!(bal(&env, &w), wb + srent, "Consume pays the session rent to the wallet");
+    assert!(bal(&env, &sa) < sb && sb - bal(&env, &sa) <= 10_000, "the session key pays only its fee");
+    alice.b = nb;
+    alice.r = r1;
+
+    // Page closed mid-upload: the session key opened a session and landed a few chunks, then was lost.
+    let w2 = prepare_withdraw(&env, &alice, 10_000, rand_elems(51), &alice.token);
+    let (sess2, _) = env.open_session(buffer_kind::WITHDRAW, &w2.proof, &w2.pubs, &w2.proof);
+    let step = |off: usize, bytes: &[u8]| {
+        let mut d = vec![1u8];
+        d.extend_from_slice(&(off as u32).to_le_bytes());
+        d.push(255);
+        d.extend_from_slice(&SV_BUDGET.to_le_bytes());
+        d.extend_from_slice(bytes);
+        d
+    };
+    for i in 0..3 {
+        let [x, y] = Env::cb_ixs();
+        let ix = env.sv_ix(step(i * SV_CHUNK, &w2.proof[i * SV_CHUNK..(i + 1) * SV_CHUNK]), &sess2);
+        env.send(&[x, y, ix], &[]).expect("chunk");
+    }
+    let sv = |signer: Address, sess: Address, refund: Address, data: Vec<u8>| Instruction {
+        program_id: vprog,
+        accounts: vec![AccountMeta::new_readonly(signer, true), AccountMeta::new(sess, false), AccountMeta::new(refund, false)],
+        data,
+    };
+    // The refund key may not write or crank; a third key may not close; the wallet's close may not pay mallory.
+    let [x, y] = Env::cb_ixs();
+    let wr = sv(w, sess2, w, step(3 * SV_CHUNK, &w2.proof[3 * SV_CHUNK..4 * SV_CHUNK]));
+    let wr = Instruction { accounts: wr.accounts[..2].to_vec(), ..wr };
+    assert_eq!(sv_code(&as_main(&mut env, &[x, y, wr], &[&wallet])), Some(SV_UNAUTHORIZED), "refund writes");
+    assert_eq!(sv_code(&as_main(&mut env, &[sv(mallory.pubkey(), sess2, w, vec![2u8])], &[&mallory])), Some(SV_UNAUTHORIZED));
+    assert_eq!(sv_code(&as_main(&mut env, &[sv(w, sess2, mallory.pubkey(), vec![2u8])], &[&wallet])), Some(SV_WRONG_REFUND));
+    let (srent2, wb) = (bal(&env, &sess2), bal(&env, &w));
+    as_main(&mut env, &[sv(w, sess2, w, vec![2u8])], &[&wallet]).expect("wallet recovers the abandoned session");
+    assert_eq!(bal(&env, &w), wb + srent2, "the whole session rent is back in the wallet");
+    assert_eq!(env.session_status(&sess2), None);
+
+    // A Verified session the wallet closes can no longer be consumed by the session key.
+    let w3 = prepare_withdraw(&env, &alice, 10_000, rand_elems(61), &alice.token);
+    let (sess3, _) = env.verified(buffer_kind::WITHDRAW, &w3.proof, &w3.pubs, &w3.proof);
+    assert_eq!(env.session_status(&sess3), Some(session::ST_VERIFIED));
+    let mut consume = vec![session::IX_CONSUME, buffer_kind::WITHDRAW];
+    consume.extend_from_slice(&((w3.pubs.len() / 4) as u16).to_le_bytes());
+    consume.extend_from_slice(&w3.pubs);
+    assert_eq!(sv_code(&as_main(&mut env, &[sv(w, sess3, w, consume.clone())], &[&wallet])), Some(SV_UNAUTHORIZED), "refund consumes");
+    as_main(&mut env, &[sv(w, sess3, w, vec![2u8])], &[&wallet]).expect("wallet cancels a verified session");
+    expect_err(submit_withdraw(&mut env, &alice, &w3, &alice.token, Sess::Given(sess3)), PqcbError::InvalidAccount);
+    assert_eq!(sv_code(&env.send(&[sv(sa, sess3, w, consume)], &[])), Some(SV_BAD_ACCOUNT));
+    env.refund = None;
     env.payer = main;
 }

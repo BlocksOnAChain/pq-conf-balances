@@ -122,8 +122,18 @@ pub const CHUNK: usize = 3_800;
 pub const QPF: u8 = 6;
 
 /// Init instruction payload (after the tag byte).
+/// Refund address the native runs record (D-050); any 32 bytes work natively.
+pub const TEST_REFUND: [u8; 32] = [9u8; 32];
+
+/// Init payload (after the tag byte) with the test refund address.
 pub fn init_payload(proof: &[u8], pubs: &[F], layout: Layout, table: &[u32], grid: Grid, qpf: u8) -> Vec<u8> {
+    init_payload_for(&TEST_REFUND, proof, pubs, layout, table, grid, qpf)
+}
+
+/// Init payload (after the tag byte): refund [32] first (D-050), then the statement and grid.
+pub fn init_payload_for(refund: &[u8; 32], proof: &[u8], pubs: &[F], layout: Layout, table: &[u32], grid: Grid, qpf: u8) -> Vec<u8> {
     let mut d = Vec::new();
+    d.extend_from_slice(refund);
     d.push(kind_of_pubs(pubs.len()));
     d.extend_from_slice(&(grid.cs as u32).to_le_bytes());
     d.extend_from_slice(&(grid.first as u32).to_le_bytes());
@@ -251,6 +261,7 @@ pub fn run_native_with(
 pub fn simulate(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], grid: Grid, order: &[usize], budgets: &[u32]) -> (Vec<Vec<u32>>, usize) {
     let mut acc = alloc::vec![0u8; DATA_OFF + grid.len];
     let mut d = Vec::new();
+    d.extend_from_slice(&TEST_REFUND);
     d.push(kind);
     d.extend_from_slice(&(grid.cs as u32).to_le_bytes());
     d.extend_from_slice(&(grid.first as u32).to_le_bytes());

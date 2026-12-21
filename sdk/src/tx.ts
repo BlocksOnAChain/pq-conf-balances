@@ -143,6 +143,11 @@ export class Sender {
     public version: TxVersion = "legacy",
     /** The streaming verifier program, for error decoding (D-035). */
     public verifierId?: Address,
+    /**
+     * Refund address recorded in every buffer and verify session this sender creates: it receives
+     * their rent and may close them (D-050). Default: the payer. One-click: the funding wallet.
+     */
+    public refund: Address = payer.address,
   ) {
     this.sendAndConfirm = sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions } as never);
   }
@@ -309,7 +314,7 @@ export class Sender {
     const lamports = await this.rpc.getMinimumBalanceForRentExemption(BigInt(space)).send();
     let first: SentTx;
     try {
-      first = await this.send([createAccountIx(this.payer, buf, lamports, space, this.programId), initProofBufferIx(this.programId, this.payer, buf.address, kind, bytes.length)]);
+      first = await this.send([createAccountIx(this.payer, buf, lamports, space, this.programId), initProofBufferIx(this.programId, this.payer, buf.address, kind, bytes.length, this.refund)]);
     } catch (e) {
       // A simulation failure sent nothing; a confirmation failure may still have created it.
       if (e instanceof PqcbTxError) throw e;
@@ -397,11 +402,11 @@ export class Sender {
     }
   }
 
-  /** Best-effort CloseProofBuffer (refunds the rent to the payer). Returns whether it landed. */
+  /** Best-effort CloseProofBuffer (the rent goes to the buffer's refund address). Returns whether it landed. */
   async tryClose(buffer: Address, minContextSlot?: bigint): Promise<boolean> {
     for (let t = 1; ; t++) {
       try {
-        await this.send([closeProofBufferIx(this.programId, this.payer, buffer)], { minContextSlot });
+        await this.send([closeProofBufferIx(this.programId, this.payer, buffer, this.refund)], { minContextSlot });
         return true;
       } catch (e) {
         if (t < CHUNK_TRIES && isStaleView(e)) {

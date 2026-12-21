@@ -19,8 +19,9 @@ The proof shows: knowledge of sk with H(sk) = K; C_old = H(b, r); each note the 
 | 0 | mint_config | | | |
 | 1 | account | ✓ | | |
 | 2 | verify session | ✓ | | Owned by `MintConfig.verifier`, Verified for kind APPLY and these public values; consumed (closed) here |
-| 3 | session authority | ✓ | ✓ | Must match the session's authority; receives the session rent |
+| 3 | session authority | ✓ | ✓ | Must match the session's authority |
 | 4 | verifier program | | | Must equal `MintConfig.verifier` |
+| 5 | session refund address | ✓ | | Must equal the session's refund address; receives the session rent (D-050) |
 
 Data: `c_old [32] | c_new [32] | n u8 | deposit u64`. n is the number of stored notes to apply, from the front; deposit is the amount of `pending_deposits` to fold in. The program requires n ≤ `pending_count` and deposit ≤ `pending_deposits`.
 
@@ -49,7 +50,7 @@ The proof is verified on-chain in the verify session first (Verification: on-cha
 | `PendingMismatch` | n is larger than `pending_count`, or deposit is larger than `pending_deposits` |
 | `InvalidInstruction` | The instruction data is too short |
 | `InvalidCommitment` | c_new is not a canonical field element |
-| `InvalidAccount` | The verifier program is not `MintConfig.verifier`, or the session is not owned by it |
+| `InvalidAccount` | The verifier program is not `MintConfig.verifier`, or the session is not owned by it; or the refund account is not the session's refund address |
 | `Unauthorized` | The session authority did not sign |
 | `ProofInvalid` | The session is not Verified, or was verified for another kind, other public values or another authority |
 

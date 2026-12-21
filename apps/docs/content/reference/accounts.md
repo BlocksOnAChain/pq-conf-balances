@@ -49,6 +49,6 @@ Layout v2 (D-042). Accounts of the v1 layout (`"pqcbACCT"`) belong to older prog
 
 Transfer writes each incoming cm into `pending[pending_count]`. Apply consumes a prefix `pending[0..n]`, moves the remaining notes to the front and zeroes the rest (see [Apply pending balance](/docs/guides/apply-pending-balance/)).
 
-## Proof buffer (`"pqcbPBUF"`)
+## Proof buffer (`"pqcbPBF2"`)
 
-Header (49 bytes): discriminator · payer Pubkey · kind u8 · expected_len u32 · written_len u32, followed by the data. Used for viewing keys and channel payloads; proofs go into verify sessions owned by the verifier program (`"PQCBVS01"`, layout in `bench/verifier-cu/streaming/src/state.rs`).
+Header (81 bytes): discriminator · payer Pubkey · kind u8 · expected_len u32 · written_len u32 · refund Pubkey (offset 49), followed by the data. Used for viewing keys and channel payloads; proofs go into verify sessions owned by the verifier program (`"PQCBVS02"`, refund address at byte 8800, layout in `bench/verifier-cu/streaming/src/state.rs`).

@@ -65,12 +65,14 @@ export function configureAccountIx(programId: Address, payer: TransactionSigner,
   return ix(programId, concat(u8(TAG.ConfigureAccount), k), [ws(payer), s(owner), ro(mintConfig), w(account), w(keyBuffer), ro(SYSTEM_PROGRAM)]);
 }
 
-export function openChannelIx(programId: Address, owner: TransactionSigner, from: Address, to: Address, buffer: Address, payer: Address): Instruction {
-  return ix(programId, u8(TAG.OpenChannel), [s(owner), ro(from), ro(to), w(buffer), w(payer)]);
+/** `refund`: the channel buffer's recorded refund address, which receives its rent (D-050). */
+export function openChannelIx(programId: Address, owner: TransactionSigner, from: Address, to: Address, buffer: Address, refund: Address): Instruction {
+  return ix(programId, u8(TAG.OpenChannel), [s(owner), ro(from), ro(to), w(buffer), w(refund)]);
 }
 
-export function openAuditorChannelIx(programId: Address, owner: TransactionSigner, mintConfig: Address, account: Address, buffer: Address, payer: Address, a: Uint8Array, epoch: number): Instruction {
-  return ix(programId, concat(u8(TAG.OpenAuditorChannel), a, u32(epoch)), [s(owner), ro(mintConfig), w(account), w(buffer), w(payer)]);
+/** `refund`: the channel buffer's recorded refund address, which receives its rent (D-050). */
+export function openAuditorChannelIx(programId: Address, owner: TransactionSigner, mintConfig: Address, account: Address, buffer: Address, refund: Address, a: Uint8Array, epoch: number): Instruction {
+  return ix(programId, concat(u8(TAG.OpenAuditorChannel), a, u32(epoch)), [s(owner), ro(mintConfig), w(account), w(buffer), w(refund)]);
 }
 
 export function approveAccountIx(programId: Address, authority: TransactionSigner, mintConfig: Address, account: Address): Instruction {
@@ -89,15 +91,19 @@ export function depositIx(programId: Address, owner: TransactionSigner, mintConf
 export interface SessionArgs {
   /** Verify session account (owned by the verifier program), Verified for this statement. */
   session: Address;
-  /** The session's authority (signs; receives the session's rent when it is consumed). */
+  /** The session's authority (signs). */
   authority: TransactionSigner;
   /** The streaming verifier program (== MintConfig.verifier). */
   verifier: Address;
+  /** The session's recorded refund address, which receives its rent on Consume (D-050). Default: the authority. */
+  refund?: Address;
 }
+
+const refundOf = (v: SessionArgs) => v.refund ?? v.authority.address;
 
 /** Apply the oldest `n` stored pending notes and `deposit` of the pending deposits (D-042). */
 export function applyPendingBalanceIx(programId: Address, mintConfig: Address, account: Address, v: SessionArgs, cOld: Uint8Array, cNew: Uint8Array, n: number, deposit: bigint): Instruction {
-  return ix(programId, concat(u8(TAG.ApplyPendingBalance), cOld, cNew, u8(n), u64(deposit)), [ro(mintConfig), w(account), w(v.session), ws(v.authority), ro(v.verifier)]);
+  return ix(programId, concat(u8(TAG.ApplyPendingBalance), cOld, cNew, u8(n), u64(deposit)), [ro(mintConfig), w(account), w(v.session), ws(v.authority), ro(v.verifier), w(refundOf(v))]);
 }
 
 export interface TransferIxArgs extends SessionArgs {
@@ -115,7 +121,7 @@ export interface TransferIxArgs extends SessionArgs {
 
 export function transferIx(programId: Address, a: TransferIxArgs): Instruction {
   const data = concat(u8(TAG.Transfer), a.cOld, a.cNew, a.cm, a.ctAud, addrBytes(a.claimedRecipient ?? a.recipient), u16(a.payload.length), a.payload);
-  return ix(programId, data, [ro(a.mintConfig), w(a.sender), w(a.recipient), w(a.session), ws(a.authority), ro(a.verifier)]);
+  return ix(programId, data, [ro(a.mintConfig), w(a.sender), w(a.recipient), w(a.session), ws(a.authority), ro(a.verifier), w(refundOf(a))]);
 }
 
 export interface WithdrawIxArgs extends SessionArgs {
@@ -143,6 +149,7 @@ export function withdrawIx(programId: Address, a: WithdrawIxArgs): Instruction {
     w(a.destination),
     ro(a.underlyingMint),
     ro(a.tokenProgram ?? TOKEN_PROGRAM),
+    w(refundOf(a)),
   ]);
 }
 
@@ -154,16 +161,18 @@ export function freezeIx(programId: Address, freezeAuthority: TransactionSigner,
   return ix(programId, u8(freeze ? TAG.Freeze : TAG.Thaw), [s(freezeAuthority), ro(mintConfig), w(account)]);
 }
 
-export function initProofBufferIx(programId: Address, payer: TransactionSigner, buffer: Address, kind: number, len: number): Instruction {
-  return ix(programId, concat(u8(TAG.InitProofBuffer), u8(kind), u32(len)), [s(payer), w(buffer)]);
+/** `refund`: where the buffer's rent goes when it is closed; may also close it (D-050). Default: the payer. */
+export function initProofBufferIx(programId: Address, payer: TransactionSigner, buffer: Address, kind: number, len: number, refund: Address = payer.address): Instruction {
+  return ix(programId, concat(u8(TAG.InitProofBuffer), u8(kind), u32(len), addrBytes(refund)), [s(payer), w(buffer)]);
 }
 
 export function writeProofChunkIx(programId: Address, payer: TransactionSigner, buffer: Address, offset: number, bytes: Uint8Array): Instruction {
   return ix(programId, concat(u8(TAG.WriteProofChunk), u32(offset), bytes), [s(payer), w(buffer)]);
 }
 
-export function closeProofBufferIx(programId: Address, payer: TransactionSigner, buffer: Address): Instruction {
-  return ix(programId, u8(TAG.CloseProofBuffer), [ws(payer), w(buffer)]);
+/** Signed by the buffer's payer or its refund address; the rent goes to `refund`, which must be the recorded one (D-050). */
+export function closeProofBufferIx(programId: Address, signer: TransactionSigner, buffer: Address, refund: Address = signer.address): Instruction {
+  return ix(programId, u8(TAG.CloseProofBuffer), [ws(signer), w(buffer), w(refund)]);
 }
 
 export const bufferSpace = (len: number) => BUF_HDR + len;

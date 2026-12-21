@@ -44,7 +44,8 @@ Pass `oneClick: { wallet }` to `applyPending`, `transfer` or `withdraw` and the 
 1. The SDK proves, plans the upload, and creates a fresh **session key** in memory (`generateKeyPairSigner()`: WebCrypto Ed25519, not extractable). It is never stored and never derived from a wallet signature or the seed.
 2. The wallet gets **one signing request**: a transfer of the operation's exact budget to the session key and, for a first transfer to a new recipient, the owner-signed `OpenChannel`.
 3. The session key pays for and signs every upload and verification transaction.
-4. At the end, success or failure, it closes what it opened and sends every remaining lamport back to the wallet (`sweep`). The result's `oneClick` field reports the wallet requests, the budget, what was spent and refunded, and the session key's final balance (0).
+4. The verify session and the channel buffer record the wallet as their **refund address** (D-050): their rent goes only to the wallet, and the wallet may close them itself.
+5. At the end, success or failure, the session key closes what it opened (the rent goes straight to the wallet) and sends its remaining lamports back to the wallet (`sweep`). The result's `oneClick` field reports the wallet requests, the budget, what was spent, swept (`refunded`) and returned as rent (`rentReturned`), and the session key's final balance (0).
 
 ```ts
 import { walletStandardSigner } from "@pqcb/sdk";
@@ -59,12 +60,14 @@ console.log(r.oneClick?.walletRequests, r.oneClick?.refunded);
 | --- | --- |
 | `OneClickWallet` | `{ address, signTransactions(wireTxs) }`: one wallet request that signs several transactions |
 | `walletStandardSigner({ account, feature, chain })` | A `OneClickWallet` over the wallet-standard `solana:signTransaction` feature; one `signTransaction(...inputs)` call per request. Use the feature directly: `@solana/react`'s `useWalletAccountTransactionSigner` signs one transaction per call |
-| `oneClickBudget(...)` | `lamports_per_signature × (planned + cleanup + 1 sweep + 10) + peak rent + rent-exempt minimum` |
+| `oneClickBudget(...)` | `lamports_per_signature × (planned + cleanup + 1 sweep + 10) + peak rent + rent-exempt minimum`; peak rent is the channel buffer plus the verify session, because closed rent no longer comes back to the session key |
 | `OneClickOptions` | `{ wallet, onSession?, signal? }`: `onSession` reports the session key and budget before the wallet is asked; aborting `signal` stops between transactions, then cleans up and sweeps |
 | `OneClickError` | Thrown when a one-click operation fails after funding; `report` says what came back |
 | `keypairWalletStandard(signer)` | Test and script use only: a keypair-backed wallet that counts requests (`pqcb demo oneclick`) |
+| `findRecoverable(wallet)` | `{ accounts, lamports }`: the verify sessions (this client's verifier program) and proof buffers (pqcb) whose refund address is `wallet`; each `Recoverable` is `{ kind: "verify-session" \| "proof-buffer", address, program, lamports, state }`. Read-only (`getProgramAccounts` with memcmp filters) |
+| `recoverAbandoned({ wallet, exclude? })` | Closes every account `findRecoverable` returns in **one wallet request** (as many legacy transactions as needed, fee payer = the wallet); returns `{ recovered, lamports, signatures, walletRequests, walletFees, failed }`. It also cancels an operation still in progress, so run it when none is, or pass its accounts in `exclude` |
 
-A first transfer to a new recipient needs the account owner's wallet (OpenChannel is owner-signed); apply and withdraw can be paid by any wallet. The wallet transactions are legacy transactions. If the page closes mid-operation, nothing is refunded: see [Known limitations](/docs/security/known-limitations/).
+A first transfer to a new recipient needs the account owner's wallet (OpenChannel is owner-signed); apply and withdraw can be paid by any wallet. The wallet transactions are legacy transactions. If the page closes mid-operation, the session key's leftover is lost, but the rent is not: run `recoverAbandoned` (see [Known limitations](/docs/security/known-limitations/)).
 
 ## Events
 

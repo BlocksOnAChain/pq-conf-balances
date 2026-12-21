@@ -9,7 +9,7 @@ use pqcb_circuits::F;
 use pqcb_stream_verifier::processor::{IX_CLOSE, IX_CONSUME, IX_INIT, IX_WRITE_STEP};
 use pqcb_stream_verifier::sections::{self, Layout};
 use pqcb_stream_verifier::state::*;
-use pqcb_stream_verifier::testkit::{init_payload, step_payload};
+use pqcb_stream_verifier::testkit::{init_payload_for, step_payload};
 use solana_account::Account;
 use solana_address::Address;
 use solana_instruction::{AccountMeta, Instruction};
@@ -197,12 +197,30 @@ impl Env {
     pub fn ix(&self, tag: u8, authority: &Address, session: &Address, auth_writable: bool, rest: &[u8]) -> Instruction {
         let mut data = vec![tag];
         data.extend_from_slice(rest);
+        let mut accounts = vec![
+            if auth_writable { AccountMeta::new(*authority, true) } else { AccountMeta::new_readonly(*authority, true) },
+            AccountMeta::new(*session, false),
+        ];
+        // Close and Consume name the refund account (D-050): the session's recorded one.
+        if tag == IX_CLOSE || tag == IX_CONSUME {
+            accounts.push(AccountMeta::new(self.refund_of(session).unwrap_or(*authority), false));
+        }
+        Instruction { program_id: self.program, accounts, data }
+    }
+
+    /// The refund address recorded in a session (D-050), if the account is a session.
+    pub fn refund_of(&self, session: &Address) -> Option<Address> {
+        let a = self.svm.get_account(session)?;
+        (a.data.len() >= DATA_OFF && a.data[..8] == MAGIC).then(|| Address::new_from_array(a.data[O_REFUND..O_REFUND + 32].try_into().unwrap()))
+    }
+
+    /// Close or Consume with an explicit signer and refund account (D-050 tests).
+    pub fn ix_with_refund(&self, tag: u8, signer: &Address, session: &Address, refund: &Address, rest: &[u8]) -> Instruction {
+        let mut data = vec![tag];
+        data.extend_from_slice(rest);
         Instruction {
             program_id: self.program,
-            accounts: vec![
-                if auth_writable { AccountMeta::new(*authority, true) } else { AccountMeta::new_readonly(*authority, true) },
-                AccountMeta::new(*session, false),
-            ],
+            accounts: vec![AccountMeta::new_readonly(*signer, true), AccountMeta::new(*session, false), AccountMeta::new(*refund, false)],
             data,
         }
     }
@@ -218,17 +236,31 @@ impl Env {
     }
 
     fn init_ixs_with(&self, auth: &Keypair, session: &Keypair, proof: &[u8], pubs: &[F], table: (Layout, Vec<u32>), grid: Grid, qpf: u8) -> (Vec<Instruction>, ()) {
+        self.init_ixs_refund(auth, &auth.pubkey(), session, proof, pubs, table, grid, qpf)
+    }
+
+    /// As `init_ixs_with`, with an explicit refund address (default: the authority, D-050).
+    #[allow(clippy::too_many_arguments)]
+    fn init_ixs_refund(&self, auth: &Keypair, refund: &Address, session: &Keypair, proof: &[u8], pubs: &[F], table: (Layout, Vec<u32>), grid: Grid, qpf: u8) -> (Vec<Instruction>, ()) {
         let (layout, tbl) = table;
         let space = Self::session_space(proof.len());
         let lamports = self.svm.minimum_balance_for_rent_exemption(space);
         let create = solana_system_interface::instruction::create_account(&auth.pubkey(), &session.pubkey(), lamports, space as u64, &self.program);
-        let init = self.ix(IX_INIT, &auth.pubkey(), &session.pubkey(), false, &init_payload(proof, pubs, layout, &tbl, grid, qpf));
+        let init = self.ix(IX_INIT, &auth.pubkey(), &session.pubkey(), false, &init_payload_for(&refund.to_bytes(), proof, pubs, layout, &tbl, grid, qpf));
         (vec![create, init], ())
     }
 
     pub fn init_tx(&mut self, auth: &Keypair, session: &Keypair, proof: &[u8], pubs: &[F], table: Option<(Layout, Vec<u32>)>, grid: Grid, qpf: u8) -> TxOut {
         let table = table.unwrap_or_else(|| sections::compute_offsets(proof).unwrap());
         let (ixs, _) = self.init_ixs_with(auth, session, proof, pubs, table, grid, qpf);
+        self.send(&ixs, &[auth, session])
+    }
+
+    /// Init with a refund address other than the authority (one-click: the funding wallet, D-050).
+    #[allow(clippy::too_many_arguments)]
+    pub fn init_tx_refund(&mut self, auth: &Keypair, refund: &Address, session: &Keypair, proof: &[u8], pubs: &[F], grid: Grid, qpf: u8) -> TxOut {
+        let table = sections::compute_offsets(proof).unwrap();
+        let (ixs, _) = self.init_ixs_refund(auth, refund, session, proof, pubs, table, grid, qpf);
         self.send(&ixs, &[auth, session])
     }
 

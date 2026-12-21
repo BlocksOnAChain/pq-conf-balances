@@ -20,8 +20,9 @@ Before the first transfer to a recipient, the SDK opens a **channel** (`OpenChan
 | 1 | sender account | ✓ | | C ← C_new |
 | 2 | recipient account | ✓ | | pending[pending_count] ← cm, pending_count += 1 |
 | 3 | verify session | ✓ | | Owned by `MintConfig.verifier`, Verified for kind TRANSFER and these public values; consumed (closed) here |
-| 4 | session authority | ✓ | ✓ | Must match the session's authority; receives the session rent |
+| 4 | session authority | ✓ | ✓ | Must match the session's authority |
 | 5 | verifier program | | | Must equal `MintConfig.verifier` |
+| 6 | session refund address | ✓ | | Must equal the session's refund address; receives the session rent (D-050) |
 
 Data: `c_old [32] | c_new [32] | cm [32] | ct_aud [48] | recipient [32] | payload_len u16 | payload`. The payload is the sealed note (61 bytes: version byte 2, index n, AES-256-GCM of v ‖ r_o). No owner signature is needed: the proof of knowledge of sk is the authorisation.
 
@@ -49,7 +50,7 @@ To show one transfer's amount to someone else, the sender or the recipient can e
 
 | Error | When |
 | --- | --- |
-| `InvalidAccount` | Sender and recipient are the same account; or the verifier program is not `MintConfig.verifier`, or the session is not owned by it |
+| `InvalidAccount` | Sender and recipient are the same account; or the verifier program is not `MintConfig.verifier`, or the session is not owned by it; or the refund account is not the session's refund address |
 | `AccountFrozen` | Either account is frozen |
 | `NotApproved` | Either account is not approved (pools with `requires_approval`) |
 | `ConfidentialCreditsDisabled` | The recipient disabled incoming confidential transfers |

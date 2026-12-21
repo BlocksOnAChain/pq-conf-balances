@@ -7,7 +7,8 @@ use crate::error::PqcbError;
 pub const MINT_DISC: [u8; 8] = *b"pqcbMINT";
 /// Layout v2 (D-042): pending note commitments stored in slots. v1 was `pqcbACCT`.
 pub const ACCT_DISC: [u8; 8] = *b"pqcbACC2";
-pub const BUF_DISC: [u8; 8] = *b"pqcbPBUF";
+/// Buffer header v2 (D-050): refund address added. v1 was `pqcbPBUF`.
+pub const BUF_DISC: [u8; 8] = *b"pqcbPBF2";
 
 /// Withdrawal rate-limit window, seconds.
 pub const RATE_WINDOW_SECS: i64 = 3600;
@@ -267,15 +268,21 @@ impl ConfidentialAccount {
     }
 }
 
-/// Proof / payload buffer header. Data follows at `HDR`.
+/// Proof / payload buffer header. Data follows at `BUF_HDR`.
+/// disc [8] | payer [32] | kind u8 | expected_len u32 | written_len u32 | refund [32] (offset 49).
 pub struct BufferHeader {
+    /// The only key that may write; may also close.
     pub payer: Pubkey,
     pub kind: u8,
     pub expected_len: u32,
     pub written_len: u32,
+    /// D-050: receives the rent whenever the buffer is closed; may also close it (only).
+    pub refund: Pubkey,
 }
 
-pub const BUF_HDR: usize = 8 + 32 + 1 + 4 + 4;
+pub const BUF_HDR: usize = 8 + 32 + 1 + 4 + 4 + 32;
+/// Offset of `refund` (getProgramAccounts memcmp, D-050).
+pub const BUF_REFUND_OFFSET: usize = 8 + 32 + 1 + 4 + 4;
 
 pub mod buffer_kind {
     pub const TRANSFER: u8 = 0;
@@ -291,7 +298,7 @@ impl BufferHeader {
             return Err(PqcbError::InvalidAccount.into());
         }
         let mut r = R::new(&data[8..]);
-        Ok(Self { payer: r.pk()?, kind: r.u8()?, expected_len: r.u32()?, written_len: r.u32()? })
+        Ok(Self { payer: r.pk()?, kind: r.u8()?, expected_len: r.u32()?, written_len: r.u32()?, refund: r.pk()? })
     }
     pub fn store(&self, data: &mut [u8]) {
         let mut w = W { d: data, o: 0 };
@@ -300,5 +307,6 @@ impl BufferHeader {
         w.put(&[self.kind]);
         w.put(&self.expected_len.to_le_bytes());
         w.put(&self.written_len.to_le_bytes());
+        w.put(self.refund.as_ref());
     }
 }

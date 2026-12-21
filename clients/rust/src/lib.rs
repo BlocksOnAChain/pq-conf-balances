@@ -101,6 +101,7 @@ pub mod ix {
         )
     }
 
+    /// `payer`: the buffer's refund address (D-050); [`init_proof_buffer`] records the payer.
     pub fn open_auditor_channel(program: &Pubkey, owner: &Pubkey, mint_config: &Pubkey, account: &Pubkey, buffer: &Pubkey, payer: &Pubkey, a: &[u8; 32], epoch: u32) -> Instruction {
         let mut d = vec![tag::OPEN_AUDITOR_CHANNEL];
         d.extend_from_slice(a);
@@ -118,6 +119,7 @@ pub mod ix {
         )
     }
 
+    /// `payer`: the buffer's refund address (D-050); [`init_proof_buffer`] records the payer.
     pub fn open_channel(program: &Pubkey, owner: &Pubkey, from: &Pubkey, to: &Pubkey, buffer: &Pubkey, payer: &Pubkey) -> Instruction {
         new(
             program,
@@ -153,7 +155,8 @@ pub mod ix {
 
     /// `data` comes from [`crate::prove::Prepared::data`].
     /// `session`: a verify session Verified for this statement, owned by `verifier` (==
-    /// MintConfig.verifier); `authority` is the session's authority and signs.
+    /// MintConfig.verifier); `authority` is the session's authority and signs. The session's rent
+    /// goes to its refund address, which [`crate::verifier::init`] sets to the authority (D-050).
     pub fn apply_pending_balance(program: &Pubkey, mint_config: &Pubkey, account: &Pubkey, session: &Pubkey, authority: &Pubkey, verifier: &Pubkey, data: Vec<u8>) -> Instruction {
         new(
             program,
@@ -164,6 +167,7 @@ pub mod ix {
                 AccountMeta::new(*session, false),
                 AccountMeta::new(*authority, true),
                 AccountMeta::new_readonly(*verifier, false),
+                AccountMeta::new(*authority, false),
             ],
         )
     }
@@ -179,6 +183,7 @@ pub mod ix {
                 AccountMeta::new(*session, false),
                 AccountMeta::new(*authority, true),
                 AccountMeta::new_readonly(*verifier, false),
+                AccountMeta::new(*authority, false),
             ],
         )
     }
@@ -210,6 +215,7 @@ pub mod ix {
                 AccountMeta::new(a.destination, false),
                 AccountMeta::new_readonly(a.underlying_mint, false),
                 AccountMeta::new_readonly(TOKEN_PROGRAM, false),
+                AccountMeta::new(a.authority, false),
             ],
         )
     }
@@ -227,10 +233,11 @@ pub mod ix {
     }
 
     /// The buffer account must be created first (System CreateAccount, owner = program,
-    /// space = BUF_HDR + len).
+    /// space = BUF_HDR + len). The payer is recorded as the buffer's refund address (D-050).
     pub fn init_proof_buffer(program: &Pubkey, payer: &Pubkey, buffer: &Pubkey, kind: u8, len: u32) -> Instruction {
         let mut d = vec![tag::INIT_PROOF_BUFFER, kind];
         d.extend_from_slice(&len.to_le_bytes());
+        d.extend_from_slice(payer.as_ref());
         new(program, d, vec![AccountMeta::new_readonly(*payer, true), AccountMeta::new(*buffer, false)])
     }
 
@@ -254,10 +261,13 @@ pub mod verifier {
     use super::*;
 
     /// Init: binds the session to (kind, proof hash, public values) and the chunk grid. Uniform
-    /// grid (`first_len = 0`, short chunk last); queries per fold unit 6.
+    /// grid (`first_len = 0`, short chunk last); queries per fold unit 6. The authority is recorded
+    /// as the session's refund address (D-050).
     pub fn init(verifier: &Pubkey, authority: &Pubkey, session: &Pubkey, kind: u8, proof: &[u8], pubs: &[u8], chunk_size: u32) -> Option<Instruction> {
         let (nb, nr, table) = pqcb_circuits::sections::compute_offsets(proof)?;
-        let mut d = vec![0u8, kind];
+        let mut d = vec![0u8];
+        d.extend_from_slice(authority.as_ref());
+        d.push(kind);
         d.extend_from_slice(&chunk_size.to_le_bytes());
         d.extend_from_slice(&0u32.to_le_bytes());
         d.extend_from_slice(&0xFFFFu16.to_le_bytes());

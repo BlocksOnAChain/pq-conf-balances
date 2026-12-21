@@ -14,13 +14,14 @@ Two limits are checked **before** the proof is examined, so they hold even again
 | 0 | mint_config | ✓ | | W += v; rate-limit window |
 | 1 | account | ✓ | | C ← C_new |
 | 2 | verify session | ✓ | | Owned by `MintConfig.verifier`, Verified for kind WITHDRAW and these public values; consumed (closed) here |
-| 3 | session authority | ✓ | ✓ | Must match the session's authority; receives the session rent |
+| 3 | session authority | ✓ | ✓ | Must match the session's authority |
 | 4 | verifier program | | | Must equal `MintConfig.verifier` |
 | 5 | vault | ✓ | | |
 | 6 | vault authority | | | PDA `["vault", mint_config]` |
 | 7 | destination | ✓ | | Token account bound in the proof |
 | 8 | underlying mint | | | |
 | 9 | token program | | | |
+| 10 | session refund address | ✓ | | Must equal the session's refund address; receives the session rent (D-050) |
 
 Data: `c_old [32] | c_new [32] | amount u64`.
 
@@ -43,7 +44,7 @@ Data: `c_old [32] | c_new [32] | amount u64`.
 | Error | When |
 | --- | --- |
 | `WrongMint` | Vault or underlying mint do not match the pool |
-| `InvalidAccount` | Wrong vault authority; the verifier program is not `MintConfig.verifier`, or the session is not owned by it |
+| `InvalidAccount` | Wrong vault authority; the verifier program is not `MintConfig.verifier`, or the session is not owned by it; or the refund account is not the session's refund address |
 | `AccountFrozen` | The account is frozen |
 | `StaleCommitment` | c_old is not the current C |
 | `CapExceeded` | W + v > D |

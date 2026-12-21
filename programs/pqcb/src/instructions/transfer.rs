@@ -2,7 +2,7 @@
 //! data: c_old [32] | c_new [32] | cm [32] | ct_aud [48] | recipient [32] | payload_len u16 | payload
 //! accounts: 0 mint_config | 1 sender account (w) | 2 recipient account (w) | 3 verify session (w, owner = mint verifier)
 //!           | 4 session authority (s,w)
-//!           | 5 verifier program
+//!           | 5 verifier program | 6 session refund address (w): receives the session rent (D-050)
 //!
 //! `c_old` and `recipient` are the values the proof was made for; they are checked against the
 //! accounts first so a replay reports StaleCommitment and a redirect reports WrongRecipient.
@@ -31,6 +31,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     let sess = next(it)?;
     let authority = next(it)?;
     let verifier_prog = next(it)?;
+    let refund = next(it)?;
     let m = load_mint(mint_cfg, program_id)?;
     let mut s = load_acct(sender, program_id, mint_cfg.key)?;
     let mut t = load_acct(recipient, program_id, mint_cfg.key)?;
@@ -72,7 +73,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     pubs.extend_from_slice(&s.a);
     pubs.extend_from_slice(&ct);
     pubs.extend_from_slice(&ctx);
-    consume_session(sess, authority, verifier_prog, &m.verifier, buffer_kind::TRANSFER, &pubs)?;
+    consume_session(sess, authority, refund, verifier_prog, &m.verifier, buffer_kind::TRANSFER, &pubs)?;
 
     let pending_index = t.applied_count + t.pending_count;
     s.c = c_new;

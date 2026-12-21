@@ -17,13 +17,14 @@ import {
   type ConfidentialAccount,
   type MintConfig,
 } from "./accounts.js";
-import { addrBytes, concat, eq, fromB64, fromHex, toHex, u32, words } from "./bytes.js";
-import { ATA_PROGRAM, BUFFER_KIND, MAX_PENDING, SYSTEM_PROGRAM, TOKEN_PROGRAM, type ProofKind } from "./constants.js";
+import { addrBytes, concat, eq, fromB64, fromHex, toB64, toHex, u32, words } from "./bytes.js";
+import { ATA_PROGRAM, BUF_DISC, BUF_REFUND_OFFSET, BUFFER_KIND, MAX_PENDING, SYSTEM_PROGRAM, TOKEN_PROGRAM, type ProofKind } from "./constants.js";
 import { decodeAmountAndRand, type PqcbCore, type ProofOut } from "./core.js";
 import { txEvents, type PqcbEvent } from "./events.js";
 import {
   applyPendingBalanceIx,
   closeAccountIx,
+  closeProofBufferIx,
   configureAccountIx,
   depositIx,
   freezeIx,
@@ -36,14 +37,42 @@ import {
   writeProofChunkIx,
   type SessionArgs,
 } from "./instructions.js";
-import { balanceAt, BlockhashExpiredError, feeForMessage, slotOf, hasSignatureOf, OneClickError, oneClickBudget, sendWireAndConfirm, sweep, transferSolIx, walletSignerOf, walletTransaction, type OneClickOptions, type OneClickReport } from "./oneclick.js";
+import { balanceAt, BlockhashExpiredError, feeForMessage, slotOf, hasSignatureOf, OneClickError, oneClickBudget, sendWireAndConfirm, sweep, transferSolIx, walletSignerOf, walletTransaction, type OneClickOptions, type OneClickReport, type OneClickWallet } from "./oneclick.js";
 import { closeSessionIx, Grid, parseSections, plan, QPF, SESSION, sessionSpace, SHORT_LAST, STEP_BUDGET, triggers, verifierInitData, verifierInitIx, writeStepIx, type Plan, type Sections } from "./stream.js";
 import { bufferSpace } from "./instructions.js";
-import { describeTxError, PqcbTxError, Sender, type SolanaRpc, type SolanaRpcSubscriptions, type TxVersion } from "./tx.js";
-import { detectMaxTxBytes } from "./txsize.js";
+import { describeTxError, PqcbTxError, Sender, UploadError, type SolanaRpc, type SolanaRpcSubscriptions, type TxVersion } from "./tx.js";
+import { detectMaxTxBytes, LEGACY_TX_BYTES } from "./txsize.js";
 import { AccountHandle, loadAccount, memoryStore, saveAccount, type Store } from "./wallet.js";
 
 export type Stage = "prepare" | "prove" | "upload" | "verify" | "submit" | "done";
+
+/** An account whose rent a wallet can take back (D-050): its refund address is the wallet. */
+export interface Recoverable {
+  /** A verify session of the client's verifier program, or a proof buffer of the pqcb program. */
+  kind: "verify-session" | "proof-buffer";
+  address: Address;
+  /** The program that owns it. */
+  program: Address;
+  /** Lamports it holds (all of them go to the wallet when it is closed). */
+  lamports: bigint;
+  /** Verify session status (1 open, 2 verified, 3 rejected) or proof-buffer kind (BUFFER_KIND). */
+  state: number;
+}
+
+/** What `recoverAbandoned` did. */
+export interface RecoverResult {
+  /** Accounts closed; their lamports went to the wallet. */
+  recovered: Recoverable[];
+  /** Sum of the recovered accounts' lamports. */
+  lamports: bigint;
+  signatures: Signature[];
+  /** Signing requests sent to the wallet (1 when there was anything to recover, 2 if the first expired). */
+  walletRequests: number;
+  /** Fees of the close transactions (paid by the wallet). */
+  walletFees: bigint;
+  /** Accounts whose close transaction failed (for example closed meanwhile by a running operation). */
+  failed: { accounts: Recoverable[]; error: string }[];
+}
 
 /** Runs a proof. Default: the WASM core in-thread; the web app passes a Web Worker prover. */
 export interface Prover {
@@ -129,6 +158,8 @@ export interface VerifyOpts {
   landFailures?: boolean;
   /** Test hook: runs right before the transaction that carries the pqcb instruction. */
   beforeSubmit?: () => Promise<void>;
+  /** Test hook: awaited after each verify-session upload transaction lands (`done` = landed so far; a page that closes mid-upload, D-050). */
+  afterUpload?: (done: number) => Promise<void>;
   /** Checked between transactions; on abort the session is closed and the error rethrown. */
   signal?: AbortSignal;
 }
@@ -309,14 +340,16 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     const sections: Sections = parseSections(core.proofSections(opts.sectionsOf ?? proof));
     const session = await generateKeyPairSigner();
     const auth = s.payer;
-    const v: SessionArgs = { session: session.address, authority: auth, verifier };
+    // D-050: the session's rent goes to the sender's refund address (the payer, or the one-click wallet).
+    const refund = s.refund;
+    const v: SessionArgs = { session: session.address, authority: auth, verifier, refund };
     await txSize();
     const len = proof.length;
     const none = new Uint8Array(0);
     const space = sessionSpace(len);
     const lamports = await rpc.getMinimumBalanceForRentExemption(BigInt(space)).send();
     const hash = core.keccak(proof);
-    const initIxs = (grid: Grid, chunk0: Uint8Array) => [createAccountIx(auth, session, lamports, space, verifier), verifierInitIx(verifier, auth, session.address, verifierInitData({ kind: k, grid, proofHash: hash, sections, qpf: QPF, pubs, chunk0 }))];
+    const initIxs = (grid: Grid, chunk0: Uint8Array) => [createAccountIx(auth, session, lamports, space, verifier), verifierInitIx(verifier, auth, session.address, verifierInitData({ refund, kind: k, grid, proofHash: hash, sections, qpf: QPF, pubs, chunk0 }))];
     // Sizes from real serializations with no chunk bytes: body chunk, Init chunk 0, and the last
     // chunk next to mainIx (Sender.room; any transaction size, D-040).
     const room = (ixs: Instruction[], heavy: boolean, grow?: number) => s.room(ixs, { heavy, grow });
@@ -355,7 +388,8 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     // Transactions: Init, one per planned chunk (the last carries mainIx when folded), then the
     // planned cranks and mainIx alone when not folded. Init also carries the new session's signature.
     const txCount = 1 + p.order.length + (folded ? 0 : p.cranks + 1);
-    return { s, k, session, auth, v, len, none, lamports, hash, initIxs, p, folded, grid, trig, mainIx, proof, txCount, signatures: txCount + 1 };
+    // `closed`: set once a Close or Consume of this session landed (its rent then went to `refund`).
+    return { s, k, session, auth, refund, v, len, none, lamports, hash, initIxs, p, folded, grid, trig, mainIx, proof, txCount, signatures: txCount + 1, closed: false };
   }
 
   type VerifyPlan = Awaited<ReturnType<typeof planVerify>>;
@@ -389,6 +423,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     };
     const init = await s.send(initIxs(grid, grid.first > 0 ? proof.subarray(a0, b0) : none));
     record(init);
+    await opts.afterUpload?.(sigs.length);
     await advance([init.signature]);
     const step = (i: number, budget: number, extra: Instruction[] = [], o: { readCu?: boolean; landFailures?: boolean } = {}) => {
       const [a, b] = grid.bounds(i);
@@ -399,7 +434,8 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     let main: Awaited<ReturnType<typeof tx.send>> | null = null;
     const cleanup = async () => {
       try {
-        record(await s.send([closeSessionIx(verifier, auth, session.address)]));
+        record(await s.send([closeSessionIx(verifier, auth, session.address, pl.refund)]));
+        pl.closed = true;
       } catch {
         /* already consumed or closed */
       }
@@ -418,6 +454,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
           } else {
             const r = await step(p.order[i]!, STEP_BUDGET);
             record(r);
+            await opts.afterUpload?.(sigs.length);
             await advance([r.signature]);
           }
           i++;
@@ -435,6 +472,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
             const r = await step(c, STEP_BUDGET);
             record(r);
             runSigs.push(r.signature);
+            await opts.afterUpload?.(sigs.length);
           }
         };
         await Promise.all(Array.from({ length: Math.min(concurrency, run.length) }, worker));
@@ -461,6 +499,8 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       await cleanup();
       throw e;
     }
+    // A pqcb instruction that landed consumed the session (verifier/mod.rs consume_session).
+    pl.closed = true;
     const uploadMs = performance.now() - t0;
     // CU of the pqcb instruction alone (incl. its Consume CPI), from the runtime's log line.
     const programCu = (logs: string[]) => {
@@ -480,6 +520,89 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     };
   }
 
+  async function findRecoverable(wallet: Address): Promise<{ accounts: Recoverable[]; lamports: bigint }> {
+    type Gpa = readonly { pubkey: Address; account: { lamports: bigint | number; data: unknown } }[];
+    const query = async (program: Address, magic: Uint8Array, refundOffset: number, sliceLen: number) =>
+      (await rpc
+        .getProgramAccounts(program, {
+          encoding: "base64",
+          commitment: "confirmed",
+          dataSlice: { offset: 0, length: sliceLen },
+          filters: [{ memcmp: { offset: 0n, bytes: toB64(magic), encoding: "base64" } }, { memcmp: { offset: BigInt(refundOffset), bytes: wallet, encoding: "base58" } }],
+        } as never)
+        .send()) as unknown as Gpa;
+    const head = (d: unknown) => fromB64((d as [string, string])[0]);
+    const enc = new TextEncoder();
+    const sessions = (await query(verifier, enc.encode(SESSION.MAGIC), SESSION.O_REFUND, SESSION.O_STATUS + 1)).map(
+      (x): Recoverable => ({ kind: "verify-session", address: x.pubkey, program: verifier, lamports: BigInt(x.account.lamports), state: head(x.account.data)[SESSION.O_STATUS] ?? 0 }),
+    );
+    // Buffer kind is at offset 40 (disc 8 | payer 32 | kind 1).
+    const buffers = (await query(programId, enc.encode(BUF_DISC), BUF_REFUND_OFFSET, 41)).map(
+      (x): Recoverable => ({ kind: "proof-buffer", address: x.pubkey, program: programId, lamports: BigInt(x.account.lamports), state: head(x.account.data)[40] ?? 0 }),
+    );
+    const accounts = [...sessions, ...buffers];
+    return { accounts, lamports: accounts.reduce((t, x) => t + x.lamports, 0n) };
+  }
+
+  async function recoverAbandoned(a: { wallet: OneClickWallet; exclude?: readonly Address[] }): Promise<RecoverResult> {
+    const wallet = a.wallet;
+    const found = (await findRecoverable(wallet.address)).accounts.filter((x) => !a.exclude?.includes(x.address));
+    const out: RecoverResult = { recovered: [], lamports: 0n, signatures: [], walletRequests: 0, walletFees: 0n, failed: [] };
+    if (found.length === 0) return out;
+    const w = walletSignerOf(wallet.address);
+    const ixOf = (x: Recoverable) => (x.kind === "verify-session" ? closeSessionIx(verifier, w, x.address, wallet.address) : closeProofBufferIx(programId, w, x.address, wallet.address));
+    const latest = async () => (await rpc.getLatestBlockhash({ commitment: "confirmed" }).send()).value as { blockhash: string; lastValidBlockHeight: bigint };
+    // Wallet transactions are legacy (D-048): pack closes greedily into 1,232-byte transactions.
+    const pack = (list: Recoverable[], bh: { blockhash: string; lastValidBlockHeight: bigint }) => {
+      const groups: Recoverable[][] = [];
+      let cur: Recoverable[] = [];
+      for (const x of list) {
+        const trial = [...cur, x];
+        if (cur.length > 0 && walletTransaction(wallet.address, trial.map(ixOf), bh).wire.length > LEGACY_TX_BYTES) {
+          groups.push(cur);
+          cur = [x];
+        } else cur = trial;
+      }
+      groups.push(cur);
+      return groups;
+    };
+    const ask = async (wires: Uint8Array[]) => {
+      out.walletRequests++;
+      const signed = await wallet.signTransactions(wires);
+      for (const x of signed) if (!hasSignatureOf(x, wallet.address)) throw new Error("pqcb: the wallet returned a transaction without its signature");
+      return signed;
+    };
+    const describeErr = (e: unknown, logs: string[]) => describeTxError(e, programId, logs, verifier);
+    const wires = (gs: Recoverable[][], bh: { blockhash: string; lastValidBlockHeight: bigint }) => gs.map((g) => walletTransaction(wallet.address, g.map(ixOf), bh).wire);
+    let bh = await latest();
+    let groups = pack(found, bh);
+    let signed = await ask(wires(groups, bh));
+    for (let i = 0; i < groups.length; i++) {
+      try {
+        let sig: Signature;
+        try {
+          sig = await sendWireAndConfirm(rpc, signed[i]!, { describeError: describeErr });
+        } catch (e) {
+          if (!(e instanceof BlockhashExpiredError) || out.walletRequests > 1) throw e;
+          // The approval outlived the blockhash, so transactions i.. never landed (they share it):
+          // ask once more for the rest with a fresh blockhash.
+          bh = await latest();
+          const rest = pack(groups.slice(i).flat(), bh);
+          groups = [...groups.slice(0, i), ...rest];
+          signed = [...signed.slice(0, i), ...(await ask(wires(rest, bh)))];
+          sig = await sendWireAndConfirm(rpc, signed[i]!, { describeError: describeErr });
+        }
+        out.signatures.push(sig);
+        out.recovered.push(...groups[i]!);
+        out.walletFees += BigInt((await tx.getTx(sig))?.meta?.fee ?? 0);
+      } catch (e) {
+        out.failed.push({ accounts: groups[i]!, error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    out.lamports = out.recovered.reduce((t, x) => t + x.lamports, 0n);
+    return out;
+  }
+
   /** Where a transfer to `to` gets its channel root: cached, already on-chain, or a new OpenChannel (payload). */
   async function channelPlan(h: AccountHandle, to: Address): Promise<{ chain0: string; next: number; payload: Uint8Array | null }> {
     const cached = h.state.out[to];
@@ -495,8 +618,10 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
    * One-click (D-048): a fresh session key pays for every upload and verification transaction of
    * one proof; the wallet signs once: the funding transfer of the exact budget, plus OpenChannel
    * when `channel` is set (owner-signed, wallet pays its fee; its buffer is uploaded by the session
-   * key and its rent returns to the session key). At the end, success or failure, the session key
-   * closes what it opened and sweeps every lamport back to the wallet.
+   * key). Every account the session key creates records the wallet as its refund address (D-050):
+   * its rent goes straight back to the wallet when it is consumed or closed, and the wallet can
+   * close it itself if the session key is lost (`recoverAbandoned`). At the end, success or
+   * failure, the session key closes what it opened and sweeps its leftover to the wallet.
    */
   async function oneClickRun(
     o: OneClickOptions,
@@ -513,7 +638,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     await txSize();
     // Fresh Ed25519 key, WebCrypto CSPRNG, non-extractable, memory only (@solana/kit generateKeyPairSigner).
     const session = await generateKeyPairSigner();
-    const s = new Sender(rpc, cfg.rpcSubscriptions, session, programId, txVersion, verifier);
+    const s = new Sender(rpc, cfg.rpcSubscriptions, session, programId, txVersion, verifier, wallet.address);
     s.setMaxTxBytes(tx.maxTxBytes);
     const vp = await planVerify(kind, proof, pubs, mainIx, { sender: s });
     let ch: { chunk: number; buffer: Awaited<ReturnType<typeof generateKeyPairSigner>>; rent: bigint; signatures: number } | null = null;
@@ -532,12 +657,13 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     let bh = await latest();
     const fundTx = (lamports: bigint) => walletTransaction(wallet.address, [transferSolIx(w, session.address, lamports)], bh);
     const lamportsPerSignature = await feeForMessage(rpc, fundTx(0n).messageBytes); // one signature: the wallet's
-    // The channel buffer is closed by OpenChannel (rent back to the session key) before the verify
-    // session is created, so the peak is the larger of the two, not the sum.
-    const peakRent = ch && ch.rent > sessionRent ? ch.rent : sessionRent;
+    // D-050: OpenChannel sends the channel buffer's rent to the wallet (its refund address), not
+    // back to the session key, so the session key pays both rents: the sum. Both come back to the
+    // wallet when the accounts are consumed or closed.
+    const peakRent = (ch ? ch.rent : 0n) + sessionRent;
     const budget = oneClickBudget({ lamportsPerSignature, plannedSignatures: vp.signatures + (ch?.signatures ?? 0), cleanupSignatures: 1 + (ch ? 1 : 0), peakRent, rentFloor });
     o.onSession?.({ sessionKey: session.address, budget });
-    const openTx = () => (ch && channel ? walletTransaction(wallet.address, [openChannelIx(programId, w, channel.from, channel.to, ch.buffer.address, session.address)], bh) : null);
+    const openTx = () => (ch && channel ? walletTransaction(wallet.address, [openChannelIx(programId, w, channel.from, channel.to, ch.buffer.address, wallet.address)], bh) : null);
     let walletRequests = 0;
     let walletTransactions = 0;
     const ask = async (wires: Uint8Array[]) => {
@@ -572,6 +698,8 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     let openChannelSignature: Signature | undefined;
     let sessionTxs = 0;
     let failure: unknown = null;
+    // Rent sent straight to the wallet by a landed Consume / Close / OpenChannel (D-050).
+    let channelRentReturned = false;
     try {
       if (funded < budget.total) throw new Error(`pqcb: the session key received ${funded} lamports, less than the budget ${budget.total}`);
       if (ch && channel) {
@@ -588,6 +716,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
           [openSigned] = await ask([openTx()!.wire]);
           openChannelSignature = await sendWireAndConfirm(rpc, openSigned!, { describeError: describeErr, minContextSlot: up.lastSlot });
         }
+        channelRentReturned = true;
         walletFees += await walletFee(openChannelSignature);
         chOut = { signatures: [...up.signatures, openChannelSignature], txBytes: up.txBytes + openSigned!.length, payloadBytes: channel.payload.length };
         await onChannelOpened?.();
@@ -596,20 +725,27 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       sessionTxs += res.signatures.length;
     } catch (e) {
       failure = e;
+      if (e instanceof UploadError && e.closed) channelRentReturned = true;
     }
     // 2. Clean up (failure path only: on success the program closed both accounts) and sweep.
+    // Both closes send the rent to the wallet, the recorded refund address (D-050).
     if (failure && ch) {
       const left = await fetchData(ch.buffer.address).catch(() => null);
-      if (left && (await s.tryClose(ch.buffer.address))) sessionTxs++;
+      if (left && (await s.tryClose(ch.buffer.address))) {
+        sessionTxs++;
+        channelRentReturned = true;
+      }
     }
     if (failure && (await fetchData(vp.session.address).catch(() => null))) {
       try {
-        await s.send([closeSessionIx(verifier, session, vp.session.address)]);
+        await s.send([closeSessionIx(verifier, session, vp.session.address, wallet.address)]);
         sessionTxs++;
+        vp.closed = true;
       } catch {
         /* not closable (already consumed) */
       }
     }
+    const rentReturned = (vp.closed ? sessionRent : 0n) + (ch && channelRentReturned ? ch.rent : 0n);
     let swept: { refunded: bigint; signature: Signature | null } = { refunded: 0n, signature: null };
     try {
       swept = await sweep(rpc, session, wallet.address, res ? await s.lastSlotOf([res.signature]) : undefined);
@@ -624,7 +760,8 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       budget,
       funded,
       refunded: swept.refunded,
-      spent: funded - swept.refunded,
+      rentReturned,
+      spent: funded - swept.refunded - rentReturned,
       sessionTransactions: sessionTxs,
       walletFees,
       fundingSignature,
@@ -1025,12 +1162,12 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     },
 
     /** Withdraw to a token account. Cap (W + v ≤ D) and rate limit are checked on-chain first. */
-    async withdraw(a: { account: Address | AccountHandle; amount: bigint; destination: Address; onProgress?: Progress; zeroRandomness?: boolean; oneClick?: OneClickOptions; beforeSubmit?: () => Promise<void> }): Promise<WriteResult> {
+    async withdraw(a: { account: Address | AccountHandle; amount: bigint; destination: Address; onProgress?: Progress; zeroRandomness?: boolean; oneClick?: OneClickOptions; beforeSubmit?: () => Promise<void>; afterUpload?: (done: number) => Promise<void> }): Promise<WriteResult> {
       const h = await handle(a.account);
       a.onProgress?.("prove", 0);
       const prep = await client.prepareWithdraw({ account: h, amount: a.amount, destination: a.destination, zeroRandomness: a.zeroRandomness });
       const mainIx = (v: SessionArgs) => withdrawIx(programId, { ...prep.args, ...v });
-      const vopts = { onProgress: a.onProgress, beforeSubmit: a.beforeSubmit };
+      const vopts = { onProgress: a.onProgress, beforeSubmit: a.beforeSubmit, afterUpload: a.afterUpload };
       const res = a.oneClick ? await oneClickRun(a.oneClick, "withdraw", prep.out.proof, prep.out.pubs, mainIx, null, vopts).then((r) => ({ ...r.res, oneClick: r.report })) : await verifyAndSubmit("withdraw", prep.out.proof, prep.out.pubs, mainIx, vopts);
       h.setOpening(h.balance - a.amount, prep.rNew);
       await saveAccount(store, h);
@@ -1084,6 +1221,21 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       await saveAccount(store, h);
     },
 
+    /**
+     * Verify sessions and proof buffers whose refund address is `wallet` (D-050), with the lamports
+     * they hold: what an abandoned one-click operation left behind (page closed, session key lost).
+     * Reads `getProgramAccounts` of the verifier and the pqcb program, filtered by the layout magic
+     * and the refund offset (`SESSION.O_REFUND`, `BUF_REFUND_OFFSET`).
+     */
+    findRecoverable,
+    /**
+     * Close every account `findRecoverable(wallet)` returns, in one wallet request (several
+     * transactions; fee payer = the wallet). The programs send each account's lamports to the wallet,
+     * its refund address. The refund key may only close (D-050): this cancels any operation that
+     * still uses one of these accounts, so run it when no operation is in progress, or list the
+     * running operation's accounts in `exclude`.
+     */
+    recoverAbandoned,
     /** Verify a proof on-chain and send the instruction that consumes the session (attack lab, tools). */
     verifyAndSubmit,
     verifierProgram: verifier,

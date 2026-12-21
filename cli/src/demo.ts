@@ -562,8 +562,9 @@ export async function forge(): Promise<boolean> {
  * Stage 2c (D-048): one-click operations. Each owner is a keypair-backed wallet-standard wallet
  * (`keypairWalletStandard`, test use only) that counts signing requests. Every operation must take
  * exactly one wallet request, sweep its session key to 0 and stay within its budget. Then an
- * aborted operation (cleanup + sweep) and, on localnet only, an abandoned one (page closed: nothing
- * comes back, the loss is the budget).
+ * aborted operation (cleanup + sweep) and an abandoned one (page closed mid-upload: the session key
+ * is lost); the wallet then takes the verify-session rent back with `recoverAbandoned` (D-050), so
+ * the loss is the session key's leftover and the fees.
  */
 export async function oneclick(): Promise<boolean> {
   log(`pqcb demo oneclick — ${PQCB_BADGE}`);
@@ -590,7 +591,7 @@ export async function oneclick(): Promise<boolean> {
       const o = r.oneClick!;
       const b1 = await balanceAt(rpc, owner, o.sweepSignature ? await slotOf(rpc, o.sweepSignature) : undefined);
       ops.push({ op, expectedRequests: 1, mockRequests: w.log.requests - q0, mockTransactions: w.log.transactions - t0w, r, walletNetCost: b0 - b1, channelTxCount: r.channelTxCount });
-      log(`  ✓ ${op}: ${w.log.requests - q0} wallet request (${w.log.transactions - t0w} tx signed), ${r.txCount} txs; budget ${fmt(o.budget.total)} = fees ${fmt(o.budget.fees)} + rent ${fmt(o.budget.peakRent)} + floor ${fmt(o.budget.rentFloor)}; spent ${fmt(o.spent)} (${o.sessionTransactions} session txs), refunded ${fmt(o.refunded)}, session key left ${fmt(o.finalSessionLamports)}`);
+      log(`  ✓ ${op}: ${w.log.requests - q0} wallet request (${w.log.transactions - t0w} tx signed), ${r.txCount} txs; budget ${fmt(o.budget.total)} = fees ${fmt(o.budget.fees)} + rent ${fmt(o.budget.peakRent)} + floor ${fmt(o.budget.rentFloor)}; spent ${fmt(o.spent)} (${o.sessionTransactions} session txs), rent back ${fmt(o.rentReturned)}, swept ${fmt(o.refunded)}, session key left ${fmt(o.finalSessionLamports)}`);
       log(`    ${explorerTx(r.signature)}`);
       return r;
     };
@@ -627,27 +628,55 @@ export async function oneclick(): Promise<boolean> {
     const aSync = await s.client.getBalance({ account: alice.handle });
     log(`  ${abortReport ? "✓" : "✗"} aborted: ${abortedWith.split(" (one-click")[0]}; funded ${fmt(abortReport?.funded ?? 0n)}, refunded ${fmt(abortReport?.refunded ?? 0n)}, session key left ${fmt(abortReport?.finalSessionLamports ?? -1n)}; wallet net cost ${fmt(a0 - a1)}; Alice in sync ${aSync.inSync}`);
 
-    let abandoned: { budget: bigint; sessionKeyLamports: bigint; walletNetCost: bigint } | null = null;
-    if (cl === "localnet") {
-      log("3. Page closed mid-operation (localnet only): nothing is swept; the loss is bounded by the budget");
-      let info: { sessionKey: Address; budget: bigint } | null = null;
+    log("3. Page closed mid-upload, then the wallet recovers the rent (D-050)");
+    type Abandoned = { budget: OneClickReport["budget"]; sessionKey: Address; sessionKeyLamports: bigint; walletLostBeforeRecovery: bigint; found: number; foundLamports: bigint; recovered: number; recoveredLamports: bigint; recoveryFees: bigint; recoveryRequests: number; recoverySignatures: string[]; walletNetCost: bigint; fundingFee: bigint };
+    let abandoned: Abandoned | null = null;
+    {
+      let info: { sessionKey: Address; budget: OneClickReport["budget"] } | null = null;
       let reached!: () => void;
-      const atSubmit = new Promise<void>((r) => (reached = r));
+      const atAbandon = new Promise<void>((r) => (reached = r));
       const b0 = await bal(alice.owner.address);
+      const r0 = aw.log.requests;
       void s.client
         .withdraw({
           account: alice.handle,
           amount: 5_000n,
           destination: alice.token,
-          oneClick: { wallet: aw.wallet, onSession: (x) => (info = { sessionKey: x.sessionKey, budget: x.budget.total }) },
-          beforeSubmit: () => new Promise<void>(() => reached()), // never resolves: the page is gone
+          oneClick: { wallet: aw.wallet, onSession: (x) => (info = { sessionKey: x.sessionKey, budget: x.budget }) },
+          // After the 3rd upload transaction (Init + 2 chunks) the page is gone: nothing more is sent.
+          afterUpload: (n) => (n >= 3 ? new Promise<void>(() => reached()) : Promise.resolve()),
         })
         .catch(() => undefined);
-      await atSubmit;
-      const i = info as { sessionKey: Address; budget: bigint } | null;
+      await atAbandon;
+      // Let any chunk transaction still in flight land before measuring (parallel uploads).
+      await new Promise((r) => setTimeout(r, cl === "devnet" ? 15_000 : 5_000));
+      const i = info as { sessionKey: Address; budget: OneClickReport["budget"] } | null;
       const b1 = await bal(alice.owner.address);
-      abandoned = { budget: i!.budget, sessionKeyLamports: await bal(i!.sessionKey), walletNetCost: b0 - b1 };
-      log(`  wallet lost ${fmt(abandoned.walletNetCost)} lamports (budget ${fmt(abandoned.budget)} + funding fee); session key still holds ${fmt(abandoned.sessionKeyLamports)}, the rest is verify-session rent only the session key could close`);
+      const sessionKeyLamports = await bal(i!.sessionKey);
+      const found = await s.client.findRecoverable(alice.owner.address);
+      const rec = await s.client.recoverAbandoned({ wallet: aw.wallet });
+      const b2 = await balanceAt(rpc, alice.owner.address, rec.signatures.length ? await slotOf(rpc, rec.signatures[rec.signatures.length - 1]! as never) : undefined);
+      // One wallet signature per funding request (normally 1 request; 2 if the first blockhash expired).
+      const fundingFee = i!.budget.lamportsPerSignature * BigInt(aw.log.requests - r0 - rec.walletRequests);
+      abandoned = {
+        budget: i!.budget,
+        sessionKey: i!.sessionKey,
+        sessionKeyLamports,
+        walletLostBeforeRecovery: b0 - b1,
+        found: found.accounts.length,
+        foundLamports: found.lamports,
+        recovered: rec.recovered.length,
+        recoveredLamports: rec.lamports,
+        recoveryFees: rec.walletFees,
+        recoveryRequests: rec.walletRequests,
+        recoverySignatures: rec.signatures,
+        walletNetCost: b0 - b2,
+        fundingFee,
+      };
+      log(`  abandoned after 3 upload txs: wallet down ${fmt(abandoned.walletLostBeforeRecovery)} (budget ${fmt(i!.budget.total)}); session key holds ${fmt(sessionKeyLamports)} (lost with the key)`);
+      log(`  recoverAbandoned: ${rec.recovered.length} of ${found.accounts.length} account(s), ${fmt(rec.lamports)} lamports back in ${rec.walletRequests} wallet request, fees ${fmt(rec.walletFees)}${rec.failed.length ? `, FAILED ${rec.failed.map((f) => f.error).join("; ")}` : ""}`);
+      for (const sig of rec.signatures) log(`    ${explorerTx(sig)}`);
+      log(`  wallet net loss ${fmt(abandoned.walletNetCost)} lamports (was the whole budget before D-050)`);
     }
 
     log("4. Auditor reconcile");
@@ -665,7 +694,8 @@ export async function oneclick(): Promise<boolean> {
       first_transfer_opened_channel_in_same_request: (ops[1]!.channelTxCount ?? 0) > 0 && ops[1]!.mockTransactions === 2,
       second_transfer_no_channel: ops[2]!.channelTxCount === 0 && ops[2]!.mockTransactions === 1,
       session_keys_swept_to_zero: ops.every((o) => o.r.oneClick!.finalSessionLamports === 0n),
-      refund_plus_spend_equals_funding: ops.every((o) => o.r.oneClick!.refunded + o.r.oneClick!.spent === o.r.oneClick!.funded && o.r.oneClick!.funded === o.r.oneClick!.budget.total),
+      refund_plus_spend_equals_funding: ops.every((o) => o.r.oneClick!.refunded + o.r.oneClick!.rentReturned + o.r.oneClick!.spent === o.r.oneClick!.funded && o.r.oneClick!.funded === o.r.oneClick!.budget.total),
+      rent_returned_to_wallet: ops.every((o) => o.r.oneClick!.rentReturned === o.r.oneClick!.budget.peakRent),
       fees_within_budget: ops.every((o) => o.r.oneClick!.spent <= o.r.oneClick!.budget.fees),
       wallet_cost_is_fees_only: ops.every((o) => o.walletNetCost === o.r.oneClick!.spent + o.r.oneClick!.walletFees),
       bob_credited_300000: bApply.credited === 300_000n,
@@ -673,7 +703,10 @@ export async function oneclick(): Promise<boolean> {
       alice_in_sync_after_abort: aSync.inSync,
       balances: ab.balance === 660_000n && bb.balance === 300_000n && ab.inSync && bb.inSync,
       reconcile_ok: rec.ok,
-      ...(abandoned ? { abandoned_loss_bounded_by_budget: abandoned.walletNetCost <= abandoned.budget + 5_000n } : {}),
+      abandoned_rent_recovered: !!abandoned && abandoned.recovered === abandoned.found && abandoned.found >= 1 && abandoned.recoveredLamports === abandoned.budget.peakRent && abandoned.recoveryRequests === 1,
+      // Loss = the lost session key's leftover (at most its fee budget + the rent floor) + the wallet's own fees.
+      abandoned_loss_is_fees_and_leftover:
+        !!abandoned && abandoned.walletNetCost === abandoned.budget.total - abandoned.recoveredLamports + abandoned.fundingFee + abandoned.recoveryFees && abandoned.sessionKeyLamports <= abandoned.budget.fees + abandoned.budget.rentFloor,
     };
     const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
     const ok = failed.length === 0;
@@ -711,6 +744,7 @@ export async function oneclick(): Promise<boolean> {
             funded_lamports: n(r.funded),
             spent_lamports: n(r.spent),
             refunded_lamports: n(r.refunded),
+            rent_returned_lamports: n(r.rentReturned),
             session_key_final_lamports: n(r.finalSessionLamports),
             wallet_fees_lamports: n(r.walletFees),
             wallet_net_cost_lamports: n(o.walletNetCost),
@@ -720,8 +754,23 @@ export async function oneclick(): Promise<boolean> {
             signature: o.r.signature,
           };
         }),
-        abort: abortReport ? { funded_lamports: n(abortReport.funded ?? 0n), refunded_lamports: n(abortReport.refunded ?? 0n), spent_lamports: n(abortReport.spent ?? 0n), session_key_final_lamports: n(abortReport.finalSessionLamports ?? -1n), wallet_net_cost_lamports: n(a0 - a1), sweep_signature: abortReport.sweepSignature ?? null } : null,
-        abandoned: abandoned ? { budget_lamports: n(abandoned.budget), wallet_net_cost_lamports: n(abandoned.walletNetCost), session_key_lamports_left: n(abandoned.sessionKeyLamports), note: "page closed before the last transaction: nothing swept; the rest is verify-session rent that only the session key could close" } : null,
+        abort: abortReport ? { funded_lamports: n(abortReport.funded ?? 0n), refunded_lamports: n(abortReport.refunded ?? 0n), rent_returned_lamports: n(abortReport.rentReturned ?? 0n), spent_lamports: n(abortReport.spent ?? 0n), session_key_final_lamports: n(abortReport.finalSessionLamports ?? -1n), wallet_net_cost_lamports: n(a0 - a1), sweep_signature: abortReport.sweepSignature ?? null } : null,
+        abandoned: abandoned
+          ? {
+              note: "page closed after 3 upload transactions (session key lost); the wallet then ran recoverAbandoned (D-050)",
+              budget_lamports: { total: n(abandoned.budget.total), fees: n(abandoned.budget.fees), rent: n(abandoned.budget.peakRent), rent_floor: n(abandoned.budget.rentFloor) },
+              wallet_lost_before_recovery_lamports: n(abandoned.walletLostBeforeRecovery),
+              recovered_accounts: abandoned.recovered,
+              recovered_lamports: n(abandoned.recoveredLamports),
+              recovery_wallet_requests: abandoned.recoveryRequests,
+              recovery_fees_lamports: n(abandoned.recoveryFees),
+              recovery_signatures: abandoned.recoverySignatures,
+              session_key: abandoned.sessionKey,
+              session_key_lamports_left: n(abandoned.sessionKeyLamports),
+              funding_fee_lamports: n(abandoned.fundingFee),
+              wallet_net_cost_lamports: n(abandoned.walletNetCost),
+            }
+          : null,
         reconcile_ok: rec.ok,
         sol_cost_lamports: cost.toString(),
         elapsed_s: Math.round((Date.now() - t0) / 1000),

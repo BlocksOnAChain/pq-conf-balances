@@ -20,6 +20,8 @@ const BAD_CHUNK: u32 = 0x5606;
 const NOT_VERIFIED: u32 = 0x5607;
 const MISMATCH: u32 = 0x5608;
 const ALREADY_INIT: u32 = 0x5609;
+const BAD_INSTRUCTION: u32 = 0x5601;
+const WRONG_REFUND: u32 = 0x560a;
 
 fn pubs_u32(p: &[F]) -> Vec<u32> {
     use p3_field::PrimeField32;
@@ -260,7 +262,7 @@ fn proof_hash_binds_the_bytes() {
     let (layout, tbl) = sections::compute_offsets(&p1).unwrap();
     // Init declares a hash of different bytes.
     let mut payload = init_payload(&p1, &pubs1, layout, &tbl, grid, QPF);
-    payload[15] ^= 0xff; // first byte of proof_hash (kind 1 | cs 4 | first 4 | short 2 | len 4)
+    payload[47] ^= 0xff; // first byte of proof_hash (refund 32 | kind 1 | cs 4 | first 4 | short 2 | len 4)
     let space = Env::session_space(p1.len());
     let lamports = env.svm.minimum_balance_for_rent_exemption(space);
     let create = solana_system_interface::instruction::create_account(&auth.pubkey(), &session.pubkey(), lamports, space as u64, &env.program);
@@ -295,4 +297,175 @@ fn verified_session_is_bound_to_its_public_inputs() {
     assert_eq!(f.final_status, Some(ST_REJECTED));
     let f = run_flow(&mut env, &proof, &pubs, &order, grid, QPF, BUDGET);
     assert_eq!(f.final_status, Some(ST_VERIFIED));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Refund address (D-050): the funding wallet may close (only); lamports always go to it.
+
+/// A session whose refund address is a separate key (one-click: the wallet funds, the session
+/// key is the authority).
+fn fresh_refund(seed: u64) -> (S, Keypair) {
+    let mut rng = Rng(seed);
+    let (proof, pubs) = withdraw_proof(&mut rng);
+    let mut env = Env::new();
+    let auth = env.new_signer();
+    let refund = env.new_signer();
+    let session = Keypair::new();
+    let o = env.init_tx_refund(&auth, &refund.pubkey(), &session, &proof, &pubs, uniform(proof.len(), CHUNK), QPF);
+    assert!(o.ok, "{:?}", o.logs);
+    (S { env, auth, session, proof, pubs }, refund)
+}
+
+fn lamports(env: &Env, a: &solana_address::Address) -> u64 {
+    env.account(a).map(|x| x.lamports).unwrap_or(0)
+}
+
+/// Close or Consume signed by `signer` (fee paid by a third key, so balances show only the move).
+fn send_as(s: &mut S, tag: u8, signer: &Keypair, refund: &solana_address::Address, rest: &[u8]) -> TxOut {
+    let fee_payer = s.env.payer.insecure_clone();
+    let ix = s.env.ix_with_refund(tag, &signer.pubkey(), &s.session.pubkey(), refund, rest);
+    s.env.send(&[ix], &[&fee_payer, signer])
+}
+
+fn consume_data(pubs: &[u32]) -> Vec<u8> {
+    let mut d = vec![KIND_WITHDRAW];
+    d.extend_from_slice(&(pubs.len() as u16).to_le_bytes());
+    for p in pubs {
+        d.extend_from_slice(&p.to_le_bytes());
+    }
+    d
+}
+
+#[test]
+fn init_records_the_refund_address() {
+    let (s, refund) = fresh_refund(20);
+    let d = s.env.account(&s.session.pubkey()).unwrap().data;
+    assert_eq!(&d[..8], b"PQCBVS02");
+    assert_eq!(&d[O_REFUND..O_REFUND + 32], refund.pubkey().as_ref());
+    assert_eq!(&d[O_AUTHORITY..O_AUTHORITY + 32], s.auth.pubkey().as_ref());
+    // A session that refunds to itself is refused (it could never be closed).
+    let mut env = Env::new();
+    let auth = env.new_signer();
+    let session = Keypair::new();
+    let o = env.init_tx_refund(&auth, &session.pubkey(), &session, &s.proof, &s.pubs, uniform(s.proof.len(), CHUNK), QPF);
+    assert_eq!(o.custom_err(), Some(BAD_INSTRUCTION));
+}
+
+#[test]
+fn refund_may_only_close() {
+    let (mut s, refund) = fresh_refund(21);
+    let k = s.session.pubkey();
+    // Write a chunk, crank, consume: all refused for the refund key.
+    let (a, b) = uniform(s.proof.len(), CHUNK).bounds(0);
+    let chunk = s.proof[a..b].to_vec();
+    assert_eq!(s.env.write_step(&refund, &k, a, 255, BUDGET, &chunk).custom_err(), Some(UNAUTHORIZED), "refund writes");
+    assert_eq!(s.env.write_step(&refund, &k, 0, 255, BUDGET, &[]).custom_err(), Some(UNAUTHORIZED), "refund cranks");
+    s.verify_all();
+    let good = pubs_u32(&s.pubs);
+    let o = send_as(&mut s, IX_CONSUME, &refund, &refund.pubkey(), &consume_data(&good));
+    assert_eq!(o.custom_err(), Some(UNAUTHORIZED), "refund consumes");
+    assert_eq!(s.st(), Some(ST_VERIFIED));
+    // Close by the refund key: lamports go to it, exactly.
+    let rent = lamports(&s.env, &k);
+    let before = lamports(&s.env, &refund.pubkey());
+    let o = send_as(&mut s, IX_CLOSE, &refund, &refund.pubkey(), &[]);
+    assert!(o.ok, "{:?}", o.logs);
+    assert_eq!(lamports(&s.env, &refund.pubkey()), before + rent, "refund receives the whole rent");
+    assert_eq!(s.st(), None);
+}
+
+#[test]
+fn refund_cancels_an_open_session_mid_upload() {
+    let (mut s, refund) = fresh_refund(22);
+    let k = s.session.pubkey();
+    assert!(s.write(0).ok);
+    assert!(s.write(1).ok);
+    let rent = lamports(&s.env, &k);
+    let auth_before = lamports(&s.env, &s.auth.pubkey());
+    let before = lamports(&s.env, &refund.pubkey());
+    let o = send_as(&mut s, IX_CLOSE, &refund, &refund.pubkey(), &[]);
+    assert!(o.ok, "{:?}", o.logs);
+    assert_eq!(lamports(&s.env, &refund.pubkey()), before + rent);
+    assert_eq!(lamports(&s.env, &s.auth.pubkey()), auth_before, "the authority gets nothing");
+    assert!(!s.write(2).ok, "no writes after the refund key closed it");
+}
+
+#[test]
+fn no_third_key_may_close_and_lamports_only_go_to_refund() {
+    let (mut s, refund) = fresh_refund(23);
+    let k = s.session.pubkey();
+    let other = s.env.new_signer();
+    // A third key, naming the right refund account or itself.
+    assert_eq!(send_as(&mut s, IX_CLOSE, &other, &refund.pubkey(), &[]).custom_err(), Some(UNAUTHORIZED));
+    assert_eq!(send_as(&mut s, IX_CLOSE, &other, &other.pubkey(), &[]).custom_err(), Some(UNAUTHORIZED));
+    // The authority or the refund key naming a wrong destination.
+    let auth = s.auth.insecure_clone();
+    assert_eq!(send_as(&mut s, IX_CLOSE, &auth, &auth.pubkey(), &[]).custom_err(), Some(WRONG_REFUND), "authority → itself");
+    assert_eq!(send_as(&mut s, IX_CLOSE, &auth, &other.pubkey(), &[]).custom_err(), Some(WRONG_REFUND), "authority → third");
+    assert_eq!(send_as(&mut s, IX_CLOSE, &refund, &other.pubkey(), &[]).custom_err(), Some(WRONG_REFUND), "refund → third");
+    // Refund account missing, or passed read-only.
+    let fee_payer = s.env.payer.insecure_clone();
+    let mut ix = s.env.ix_with_refund(IX_CLOSE, &auth.pubkey(), &k, &refund.pubkey(), &[]);
+    ix.accounts.truncate(2);
+    assert_eq!(s.env.send(&[ix], &[&fee_payer, &auth]).custom_err(), Some(BAD_ACCOUNT), "no refund account");
+    let mut ix = s.env.ix_with_refund(IX_CLOSE, &auth.pubkey(), &k, &refund.pubkey(), &[]);
+    ix.accounts[2] = AccountMeta::new_readonly(refund.pubkey(), false);
+    assert_eq!(s.env.send(&[ix], &[&fee_payer, &auth]).custom_err(), Some(BAD_ACCOUNT), "read-only refund");
+    assert_eq!(s.st(), Some(ST_OPEN), "nothing changed");
+    // The authority's normal Close: lamports go to the refund address, not to the signer.
+    let rent = lamports(&s.env, &k);
+    let (rb, ab) = (lamports(&s.env, &refund.pubkey()), lamports(&s.env, &auth.pubkey()));
+    let o = send_as(&mut s, IX_CLOSE, &auth, &refund.pubkey(), &[]);
+    assert!(o.ok, "{:?}", o.logs);
+    assert_eq!(lamports(&s.env, &refund.pubkey()), rb + rent);
+    assert_eq!(lamports(&s.env, &auth.pubkey()), ab);
+}
+
+#[test]
+fn consume_needs_authority_verified_statement_and_pays_refund() {
+    let (mut s, refund) = fresh_refund(24);
+    let k = s.session.pubkey();
+    let good = pubs_u32(&s.pubs);
+    let auth = s.auth.insecure_clone();
+    // Not Verified yet.
+    assert_eq!(send_as(&mut s, IX_CONSUME, &auth, &refund.pubkey(), &consume_data(&good)).custom_err(), Some(NOT_VERIFIED));
+    s.verify_all();
+    // Another statement.
+    let mut bad = good.clone();
+    bad[3] = (bad[3] + 1) % 0x7800_0001;
+    assert_eq!(send_as(&mut s, IX_CONSUME, &auth, &refund.pubkey(), &consume_data(&bad)).custom_err(), Some(MISMATCH));
+    // Another key.
+    let other = s.env.new_signer();
+    assert_eq!(send_as(&mut s, IX_CONSUME, &other, &refund.pubkey(), &consume_data(&good)).custom_err(), Some(UNAUTHORIZED));
+    // The authority, but the rent sent to itself.
+    assert_eq!(send_as(&mut s, IX_CONSUME, &auth, &auth.pubkey(), &consume_data(&good)).custom_err(), Some(WRONG_REFUND));
+    assert_eq!(s.st(), Some(ST_VERIFIED));
+    let rent = lamports(&s.env, &k);
+    let (rb, ab) = (lamports(&s.env, &refund.pubkey()), lamports(&s.env, &auth.pubkey()));
+    let o = send_as(&mut s, IX_CONSUME, &auth, &refund.pubkey(), &consume_data(&good));
+    assert!(o.ok, "{:?}", o.logs);
+    assert_eq!(lamports(&s.env, &refund.pubkey()), rb + rent, "consume pays the refund address");
+    assert_eq!(lamports(&s.env, &auth.pubkey()), ab);
+    assert_eq!(s.st(), None);
+}
+
+#[test]
+fn a_session_closed_by_refund_cannot_be_consumed() {
+    // In a later transaction: the account no longer exists as a program account.
+    let (mut s, refund) = fresh_refund(25);
+    s.verify_all();
+    let good = pubs_u32(&s.pubs);
+    assert!(send_as(&mut s, IX_CLOSE, &refund, &refund.pubkey(), &[]).ok);
+    let auth = s.auth.insecure_clone();
+    assert_eq!(send_as(&mut s, IX_CONSUME, &auth, &refund.pubkey(), &consume_data(&good)).custom_err(), Some(BAD_ACCOUNT));
+    // In the same transaction: the zeroed account fails the magic check.
+    let (mut s, refund) = fresh_refund(26);
+    s.verify_all();
+    let k = s.session.pubkey();
+    let fee_payer = s.env.payer.insecure_clone();
+    let close = s.env.ix_with_refund(IX_CLOSE, &refund.pubkey(), &k, &refund.pubkey(), &[]);
+    let consume = s.env.ix_with_refund(IX_CONSUME, &s.auth.pubkey(), &k, &refund.pubkey(), &consume_data(&good));
+    let o = s.env.send(&[close, consume], &[&fee_payer, &refund, &s.auth]);
+    assert_eq!(o.custom_err(), Some(BAD_ACCOUNT), "{:?}", o.logs);
+    assert_eq!(s.st(), Some(ST_VERIFIED), "the failed transaction changed nothing");
 }

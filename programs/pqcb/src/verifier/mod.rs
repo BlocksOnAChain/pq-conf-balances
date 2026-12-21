@@ -11,7 +11,7 @@
 //!      right circuit kind, with exactly these public values, and owned by the signing
 //!      authority (`check_session`);
 //!   3. CPIs the verifier's Consume, which re-checks kind and public values and closes the
-//!      session (single use; rent goes back to the authority).
+//!      session (single use; the rent goes to the session's refund address, D-050).
 //!
 //! There is no attestor, no Ed25519 signature and no trusted off-chain service.
 
@@ -65,26 +65,31 @@ pub fn limbs_bytes(x: u64) -> [u8; 16] {
 
 /// Verify-session layout of the streaming verifier (bench/verifier-cu/streaming/src/state.rs).
 pub mod session {
-    pub const MAGIC: [u8; 8] = *b"PQCBVS01";
+    pub const MAGIC: [u8; 8] = *b"PQCBVS02";
     pub const O_STATUS: usize = 8;
     pub const O_KIND: usize = 9;
     pub const O_NPUBS: usize = 14;
     pub const O_AUTHORITY: usize = 16;
     pub const O_PUBS: usize = 208;
+    /// D-050: the address the session's rent goes to on Close and Consume.
+    pub const O_REFUND: usize = 8800;
     pub const DATA_OFF: usize = 13024;
     pub const ST_VERIFIED: u8 = 2;
-    /// Verifier instruction tag: Consume (kind u8 | n_pubs u16 | pubs).
+    /// Verifier instruction tag: Consume (kind u8 | n_pubs u16 | pubs); accounts authority (s),
+    /// session (w), refund (w).
     pub const IX_CONSUME: u8 = 3;
 }
 
 /// Require `sess` to be a Verified session of the mint's verifier program for exactly
-/// (`kind`, `pubs`), owned by the signer `authority`; then consume it (CPI, single use).
+/// (`kind`, `pubs`), owned by the signer `authority`; then consume it (CPI, single use). The
+/// session's rent goes to `refund`, which must be its recorded refund address (D-050).
 /// `pubs` are the public values as canonical u32 LE words, built by the caller from on-chain
 /// state. Any mismatch is ProofInvalid: no state changes without a verified proof of exactly
 /// this statement.
 pub fn consume_session<'a>(
     sess: &AccountInfo<'a>,
     authority: &AccountInfo<'a>,
+    refund: &AccountInfo<'a>,
     verifier_prog: &AccountInfo<'a>,
     verifier: &Pubkey,
     kind: u8,
@@ -110,6 +115,9 @@ pub fn consume_session<'a>(
         if !ok {
             return Err(PqcbError::ProofInvalid.into());
         }
+        if d[O_REFUND..O_REFUND + 32] != refund.key.to_bytes() {
+            return Err(PqcbError::InvalidAccount.into());
+        }
     }
     let mut data = Vec::with_capacity(4 + pubs.len());
     data.push(IX_CONSUME);
@@ -118,8 +126,8 @@ pub fn consume_session<'a>(
     data.extend_from_slice(pubs);
     let ix = Instruction {
         program_id: *verifier,
-        accounts: vec![AccountMeta::new(*authority.key, true), AccountMeta::new(*sess.key, false)],
+        accounts: vec![AccountMeta::new_readonly(*authority.key, true), AccountMeta::new(*sess.key, false), AccountMeta::new(*refund.key, false)],
         data,
     };
-    invoke(&ix, &[authority.clone(), sess.clone(), verifier_prog.clone()])
+    invoke(&ix, &[authority.clone(), sess.clone(), refund.clone(), verifier_prog.clone()])
 }

@@ -100,7 +100,8 @@ pub fn create_pda<'a>(
     invoke_signed(&ix, &[payer.clone(), new.clone(), system.clone()], &[seeds])
 }
 
-/// Read a complete buffer of the expected kind. Returns (payer, data).
+/// Read a complete buffer of the expected kind. Returns (refund, data): the rent goes to `refund`
+/// when the consuming instruction closes the buffer (D-050).
 pub fn read_buffer(buf: &AccountInfo, program_id: &Pubkey, kind: u8) -> Result<(Pubkey, Vec<u8>), ProgramError> {
     owned(buf, program_id)?;
     let data = buf.try_borrow_data()?;
@@ -111,11 +112,11 @@ pub fn read_buffer(buf: &AccountInfo, program_id: &Pubkey, kind: u8) -> Result<(
     if h.written_len < h.expected_len {
         return Err(PqcbError::BufferIncomplete.into());
     }
-    Ok((h.payer, data[BUF_HDR..BUF_HDR + h.expected_len as usize].to_vec()))
+    Ok((h.refund, data[BUF_HDR..BUF_HDR + h.expected_len as usize].to_vec()))
 }
 
 /// Like `read_buffer` but hashes the payload in place (no heap copy: proofs are ~70 KB and
-/// the SBF heap is 32 KiB). Returns (payer, keccak(payload)).
+/// the SBF heap is 32 KiB). Returns (refund, keccak(payload)).
 pub fn buffer_digest(buf: &AccountInfo, program_id: &Pubkey, kind: u8) -> Result<(Pubkey, [u8; 32]), ProgramError> {
     owned(buf, program_id)?;
     let data = buf.try_borrow_data()?;
@@ -130,17 +131,18 @@ pub fn buffer_digest(buf: &AccountInfo, program_id: &Pubkey, kind: u8) -> Result
     if end > data.len() {
         return Err(PqcbError::InvalidAccount.into());
     }
-    Ok((h.payer, solana_program::keccak::hash(&data[BUF_HDR..end]).to_bytes()))
+    Ok((h.refund, solana_program::keccak::hash(&data[BUF_HDR..end]).to_bytes()))
 }
 
-/// Close a buffer: refund all lamports to `payer` and wipe the discriminator.
-pub fn close_buffer(buf: &AccountInfo, payer: &AccountInfo, expected_payer: &Pubkey) -> Result<(), ProgramError> {
-    if payer.key != expected_payer {
+/// Close a buffer: move all lamports to `dest`, which must be the buffer's recorded refund
+/// address (D-050), and wipe the discriminator.
+pub fn close_buffer(buf: &AccountInfo, dest: &AccountInfo, refund: &Pubkey) -> Result<(), ProgramError> {
+    if dest.key != refund {
         return Err(PqcbError::Unauthorized.into());
     }
     let l = buf.lamports();
     **buf.try_borrow_mut_lamports()? = 0;
-    **payer.try_borrow_mut_lamports()? = payer.lamports().checked_add(l).ok_or(PqcbError::Overflow)?;
+    **dest.try_borrow_mut_lamports()? = dest.lamports().checked_add(l).ok_or(PqcbError::Overflow)?;
     let mut d = buf.try_borrow_mut_data()?;
     d[..8].copy_from_slice(&[0u8; 8]);
     Ok(())

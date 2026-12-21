@@ -1,6 +1,7 @@
 //! OpenChannel: log a hybrid-KEM ciphertext (ML-KEM-768 ct 1088 B + X25519 ephemeral 32 B)
 //! from a sender to a recipient, once per counterparty. Payload comes from a CHANNEL buffer.
-//! accounts: 0 owner of `from` (s) | 1 from account | 2 to account | 3 buffer (w) | 4 payer (w)
+//! accounts: 0 owner of `from` (s) | 1 from account | 2 to account | 3 buffer (w)
+//!           | 4 buffer refund address (w): receives the buffer rent (D-050)
 
 use solana_program::{account_info::AccountInfo, entrypoint::ProgramResult, pubkey::Pubkey};
 
@@ -14,7 +15,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], _data: &[u8]) -> P
     let from = next(it)?;
     let to = next(it)?;
     let buf = next(it)?;
-    let payer = next(it)?;
+    let refund = next(it)?;
     signer(owner)?;
     owned(from, program_id)?;
     owned(to, program_id)?;
@@ -26,7 +27,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], _data: &[u8]) -> P
     if f.mint != t.mint {
         return Err(PqcbError::WrongMint.into());
     }
-    let (buf_payer, payload) = read_buffer(buf, program_id, buffer_kind::CHANNEL)?;
+    let (buf_refund, payload) = read_buffer(buf, program_id, buffer_kind::CHANNEL)?;
     emit(event::CHANNEL_OPENED, &[from.key.as_ref(), to.key.as_ref(), &payload]);
-    close_buffer(buf, payer, &buf_payer)
+    close_buffer(buf, refund, &buf_refund)
 }

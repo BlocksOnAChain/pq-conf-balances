@@ -60,7 +60,7 @@ fn render() -> String {
     let _ = writeln!(s, "/** Verify-session layout (state.rs). */");
     let _ = writeln!(
         s,
-        "export const SESSION = {{\n  MAGIC: \"{}\",\n  O_STATUS: {O_STATUS},\n  O_KIND: {O_KIND},\n  O_REJECT_UNIT: {O_REJECT_UNIT},\n  O_REJECT_CODE: {O_REJECT_CODE},\n  DATA_OFF: {DATA_OFF},\n  OPEN: {ST_OPEN},\n  VERIFIED: {ST_VERIFIED},\n  REJECTED: {ST_REJECTED},\n}} as const;",
+        "export const SESSION = {{\n  MAGIC: \"{}\",\n  O_STATUS: {O_STATUS},\n  O_KIND: {O_KIND},\n  O_AUTHORITY: {O_AUTHORITY},\n  O_REFUND: {O_REFUND},\n  O_REJECT_UNIT: {O_REJECT_UNIT},\n  O_REJECT_CODE: {O_REJECT_CODE},\n  DATA_OFF: {DATA_OFF},\n  OPEN: {ST_OPEN},\n  VERIFIED: {ST_VERIFIED},\n  REJECTED: {ST_REJECTED},\n}} as const;",
         std::str::from_utf8(&MAGIC).unwrap()
     );
     let _ = writeln!(s, "\nexport interface Costs {{ t: number; z: number; c: number; r: number[]; m: number[]; fBase: number; fQ: number; p: number[]; h: number }}");

@@ -71,7 +71,12 @@ export const ERRORS = [
 export type PqcbErrorName = (typeof ERRORS)[number];
 
 export const FLAG = { frozen: 1, approved: 2, creditsDisabled: 4 } as const;
-export const BUF_HDR = 49;
+/** Proof-buffer header: disc 8 | payer 32 | kind 1 | expected 4 | written 4 | refund 32 (D-050). */
+export const BUF_HDR = 81;
+/** Buffer header v2 discriminator (D-050; v1 was "pqcbPBUF"). */
+export const BUF_DISC = "pqcbPBF2";
+/** Offset of a buffer's refund address (getProgramAccounts memcmp, D-050). */
+export const BUF_REFUND_OFFSET = 49;
 export const MAX_PENDING = 8;
 /** Reserved zero bytes in a ConfidentialAccount (layout v2, D-042). */
 export const ACCT_RESERVED = 15;

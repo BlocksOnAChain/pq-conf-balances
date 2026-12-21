@@ -17,7 +17,7 @@
  * Proposal · devnet demo · not audited.
  */
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
-import { u32 } from "./bytes.js";
+import { addrBytes, u32 } from "./bytes.js";
 import { COSTS, LIMITS, NUM_QUERIES, QPF, SESSION, STEP_BUDGET, UNIT } from "./verifier-params.js";
 
 export const VERIFIER_IX = { Init: 0, WriteStep: 1, Close: 2, Consume: 3 } as const;
@@ -233,9 +233,10 @@ export function triggers(kind: number, s: Sections, p: Plan, budget: number, bud
 
 // ------------------------------------------------------------------ instructions
 
-export function verifierInitData(a: { kind: number; grid: Grid; proofHash: Uint8Array; sections: Sections; qpf: number; pubs: Uint8Array; chunk0: Uint8Array }): Uint8Array {
+/** Init data. `refund` (D-050): receives the session's rent on Close and Consume, and may Close it. */
+export function verifierInitData(a: { refund: Address; kind: number; grid: Grid; proofHash: Uint8Array; sections: Sections; qpf: number; pubs: Uint8Array; chunk0: Uint8Array }): Uint8Array {
   const { grid, sections } = a;
-  const out: number[] = [VERIFIER_IX.Init, a.kind, ...u32(grid.cs), ...u32(grid.first), grid.short & 0xff, grid.short >> 8, ...u32(grid.len), ...a.proofHash, sections.nb, sections.nr, a.qpf];
+  const out: number[] = [VERIFIER_IX.Init, ...addrBytes(a.refund), a.kind, ...u32(grid.cs), ...u32(grid.first), grid.short & 0xff, grid.short >> 8, ...u32(grid.len), ...a.proofHash, sections.nb, sections.nr, a.qpf];
   for (const t of sections.table) out.push(...u32(t));
   const n = a.pubs.length / 4;
   out.push(n & 0xff, n >> 8);
@@ -275,12 +276,17 @@ export function writeStepIx(verifier: Address, authority: TransactionSigner, ses
   };
 }
 
-export function closeSessionIx(verifier: Address, authority: TransactionSigner, session: Address): Instruction {
+/**
+ * Close a verify session. Signed by its authority or its refund address; the rent goes to
+ * `refund`, which must be the session's recorded refund address (D-050). Default: the signer.
+ */
+export function closeSessionIx(verifier: Address, signer: TransactionSigner, session: Address, refund: Address = signer.address): Instruction {
   return {
     programAddress: verifier,
     accounts: [
-      { address: authority.address, role: AccountRole.WRITABLE_SIGNER, signer: authority } as never,
+      { address: signer.address, role: AccountRole.WRITABLE_SIGNER, signer } as never,
       { address: session, role: AccountRole.WRITABLE },
+      { address: refund, role: AccountRole.WRITABLE },
     ],
     data: Uint8Array.of(VERIFIER_IX.Close),
   };
