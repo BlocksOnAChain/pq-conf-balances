@@ -5,7 +5,7 @@
 Confidential balances on Solana that are post-quantum on every layer:
 
 - **Hidden amounts:** hash commitments, which a quantum computer cannot open.
-- **Proofs:** hash-based STARK proofs (Plonky3) at a real 128-bit security level.
+- **Proofs:** hash-based STARK proofs (Plonky3); today at 128 bits conjectured and 75 bits proven in Plonky3 0.8.0's own soundness calculator (see [Proof system](/docs/concepts/proof-system/)).
 - **Encryption:** ML-KEM, combined with X25519.
 - **Spending rights:** proved inside the proof, not by an elliptic-curve signature.
 - **Proof checking:** done on-chain by a verifier program, with no trusted checker.

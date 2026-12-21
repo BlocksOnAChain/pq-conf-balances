@@ -27,7 +27,7 @@ Viewing keys and channels use **X-Wing**, the general-purpose hybrid KEM built o
 Each sender→recipient pair has one channel, opened once with `OpenChannel`:
 
 1. **Pair secret.** The sender derives the pair's root secret chain_0 from its own seed and the recipient. A wallet restored from the seed derives the same chain_0 again, so the sender keeps no channel secret that the seed cannot restore.
-2. **Delivery.** chain_0 reaches the recipient once, through an X-Wing ciphertext to the recipient's viewing key that `OpenChannel` logs on-chain. The recipient recovers it from the log with its own seed.
+2. **Delivery.** chain_0 reaches the recipient once, encrypted to the recipient's X-Wing viewing key in a channel payload that `OpenChannel` logs on-chain. The recipient recovers it from the log with its own seed.
 3. **Ratchet.** Each note n uses its own key:
 
 ```

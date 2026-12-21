@@ -1,5 +1,5 @@
 // Phase 7 acceptance for the docs site (after `pnpm build:site`): every page in the nav renders
-// with the proposal banner and the footer links; guide pages follow the template and have
+// without the old proposal banner (D-043) and with the footer links; guide pages follow the template and have
 // TS/Rust/CLI tabs and a cost table; Mermaid diagrams render; TypeDoc output exists; no
 // horizontal overflow at 375 px; no console errors; every internal link resolves.
 import puppeteer from "puppeteer-core";
@@ -43,7 +43,12 @@ try {
     const name = slug || "(docs home)";
     if (!check(`${name} loads`, res?.status() === 200, String(res?.status()))) continue;
     const text = await page.evaluate(() => document.body.innerText);
-    check(`${name} banner`, text.includes("Proposal · devnet demo · not audited"));
+    // D-043: the docs site carries no proposal/demo/not-audited banner or badge (only the apps/web
+    // demo site keeps its badge, checked by landing-test.mjs and demo-test.mjs).
+    const html = await page.content();
+    const banned = ["Proposal · devnet demo · not audited", "not audited", "research proposal", "not endorsed", 'data-testid="banner"'];
+    const hits = banned.filter((b) => text.includes(b) || html.includes(b));
+    check(`${name} no banner`, hits.length === 0, hits.join(" / "));
     const foot = await page.$$eval("footer a", (a) => a.map((x) => x.getAttribute("href")));
     check(`${name} footer links`, foot.includes("/docs/design/implementation-design/") && foot.includes("/docs/design/research-paper/"));
     if (slug.startsWith("guides/")) {
