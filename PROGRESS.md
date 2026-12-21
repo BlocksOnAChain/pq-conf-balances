@@ -622,3 +622,11 @@ Merged main (D-030..D-032) into exp/onchain-verify, then deployed blue/green on 
   0.25 SOL payouts, the rest returned. Record: `demo_browser_devnet_showcase`.
 - **Ship.** No env change: push `showcase` (fast-forward of main). The per-IP faucet limit must allow
   two payouts per visitor when limits are set before sharing.
+
+## Decisions recorded (2026-12-21, D-056 to D-060)
+
+- Recorded in `docs/DECISIONS.md`: security stays 128 conjectured / 75 proven, proven 128 deferred
+  (D-056); aggregation deferred until upstream Plonky3 recursion is ready (D-057); no third-party
+  patches, confirming D-049 (D-058); Stage 3 not decided, own code only (D-059); 12,288-byte
+  projections instead of SPEC's 8,192 (D-060). `docs/ROADMAP.md` and the docs roadmap page show
+  Stage 2 done and a "What we are waiting for" section. Docs only; no code change.

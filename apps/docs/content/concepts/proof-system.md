@@ -16,7 +16,7 @@ Earlier parameters (degree-4 field, blowup 32, 22 queries, no site grinding) wer
 
 **Cost of the 128-bit parameters.** Browser proving is slower: median of 5 runs in headless desktop Chrome, transfer 1.4 s, apply 2.6 s, withdraw 0.7 s, against 0.4 / 0.9 / 0.5 s with the earlier parameters on the same machine, and Chrome's memory rises by about 450 MB while proving, against about 130 MB (`browser_prove_bench` in `bench/results.json`). Proofs are slightly smaller and each operation takes fewer transactions (final FRI polynomial 32, D-039). Phones are not measured.
 
-**Proven 128 bits** needs a degree-8 field and 32 queries (128 / 128 in the same calculator). Proofs would be about twice as large (about 125–148 KB, measured off-chain only), which means roughly twice the transactions per operation, and the verifier's session layout would need to change. It is an optional upgrade, not adopted.
+**Proven 128 bits** was measured two ways. A degree-8 field with 32 queries reaches 128 / 128 in the same calculator, with proofs of about 125–148 KB (measured off-chain only), and the verifier's session layout would need to change. The deployed degree-5 field with 34 queries and a little more grinding also reaches 128 proven, with proofs of 114 / 121 / 104 KB for transfer / apply / withdraw (measured; `docs/research/proof-security-and-aggregation.md` §4). Either way proofs are about twice as large, which means roughly twice the transactions per operation. It is not adopted: proven 128 bits is deferred until proof aggregation makes the extra transactions affordable (see [What we are waiting for](/docs/overview/roadmap/#what-we-are-waiting-for)).
 
 ## Circuits
 

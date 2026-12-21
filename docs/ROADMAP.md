@@ -1,6 +1,6 @@
 # pqcb roadmap
 
-*Written 2026-12-18, status updated 2026-12-21*
+*Written 2026-12-18, status updated 2026-12-21 (decisions D-056 to D-060)*
 
 This page keeps every stage pointed at the same goal. Read it before starting a stage, and check
 against it before merging one. The research behind each item is in [`docs/research/`](research/README.md).
@@ -19,6 +19,8 @@ against it before merging one. The research behind each item is in [`docs/resear
   disclosed with its note key; one wallet approval covers each apply, transfer or withdraw, and the
   rent of an abandoned operation goes back to the wallet (D-042, D-044 to D-050); `/demo` shows all
   of it on devnet (D-051 to D-055).
+- **Stage 3 is not decided** (D-059). Proven 128-bit security, proof aggregation and 12 KB
+  transactions wait on upstream work: see [What we are waiting for](#what-we-are-waiting-for).
 - Everything runs on devnet or localnet.
 
 ## The goal
@@ -61,9 +63,7 @@ mainnet.** The devnet deployment is the working base for that.
 - ⚠ **Needs care:** an improvement that touches security-critical code. It needs extra review, and
   possibly a cryptographer's sign-off or an audit.
 
-"Measured" below means measured in this repository. Items marked *experimental branch* were
-measured on a branch that is not merged; the stage that adopts them re-measures on main and
-writes the numbers to `bench/results.json`.
+"Measured" below means measured in this repository.
 
 ## Stages
 
@@ -106,42 +106,68 @@ Research: [`pq128-prep.md`](research/pq128-prep.md), [`tx-reduction.md`](researc
 | Item | Type | Status |
 |---|---|---|
 | Fix Apply: incoming payments during upload no longer block it (fixed pending slots) | ⚙ | **Done** (Stage 2a, D-042). The account stores pending note commitments in 8 slots; Apply proves the oldest n and a deposit amount, and later arrivals stay pending. Circuit and verifier unchanged. Devnet: new pqcb `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv` with verifier `3EML…`; the mid-upload race test passes there (`race_devnet_v1`) |
-| One-click transfers: one wallet approval for the whole upload | ⚙ | **Done, backend** (Stage 2c, D-048). SDK `oneClick: { wallet }` on apply, transfer and withdraw: one wallet-standard `signTransaction` request funds a per-operation in-memory session key with the exact budget (plus OpenChannel on a first transfer to a new recipient); the session key pays every upload transaction and sweeps every lamport back. Measured on devnet: 1 wallet request per operation, every session key swept to 0, fees 85,000–105,000 lamports per operation (`oneclick_devnet_v1`). Abandoned-page rent: **recoverable** (Stage 2c.1, D-050): verify sessions and proof buffers record the funding wallet as refund address, which may only close them; `recoverAbandoned` / `pqcb recover` take the rent back in one wallet request. Devnet: an abandoned operation's net loss fell from the whole budget (172,924,925 lamports down before recovery) to 479,600 lamports (`oneclick_devnet_v1.abandoned`). New verifier and pqcb program IDs (blue/green) |
-| X-Wing standard key combiner, replacing our custom combiner | 🛡 | **Done, backend** (Stage 2b, D-044). draft-connolly-cfrg-xwing-kem-11 (an individual draft) via RustCrypto `x-wing` 0.1.1, used as released. Channel payload 1,169 B, still 3 channel-open transactions on devnet (`e2e_devnet_v1`) |
-| Stateless sender→recipient secret, derived from the user's root key | ⚙ | **Done, backend** (Stage 2b, D-045). A wallet restored from the seed reuses its channels (devnet: second transfer, 0 channel transactions, `restore_devnet_v1`). The balance opening still has to be backed up |
-| Reveal a single transfer to an auditor without revealing the others | ⚙ | **Done, backend** (Stage 2b, D-046). SDK `exportDisclosure` / `verifyDisclosure`, CLI `disclose` / `verify-disclosure`; no circuit or program change |
+| One-click transfers: one wallet approval for the whole upload | ⚙ | **Done** (Stage 2c, D-048). SDK `oneClick: { wallet }` on apply, transfer and withdraw: one wallet-standard `signTransaction` request funds a per-operation in-memory session key with the exact budget (plus OpenChannel on a first transfer to a new recipient); the session key pays every upload transaction and sweeps every lamport back. Measured on devnet: 1 wallet request per operation, every session key swept to 0, fees 85,000–105,000 lamports per operation (`oneclick_devnet_v1`) |
+| Recover the rent of an abandoned one-click operation | ⚙ | **Done** (Stage 2c.1, D-050). Verify sessions and proof buffers record the funding wallet as refund address, which may also close them; `recoverAbandoned` / `pqcb recover` take the rent back in one wallet request. Devnet: an abandoned operation's net loss fell from the whole budget (172,924,925 lamports down before recovery) to 479,600 lamports (`oneclick_devnet_v1.abandoned`). New verifier and pqcb program IDs (blue/green) |
+| X-Wing standard key combiner, replacing our custom combiner | 🛡 | **Done** (Stage 2b, D-044, D-047). draft-connolly-cfrg-xwing-kem-11 (an individual draft) via RustCrypto `x-wing` 0.1.1, used as released. Channel payload 1,169 B, still 3 channel-open transactions on devnet (`e2e_devnet_v1`) |
+| Stateless sender→recipient secret, derived from the user's root key | ⚙ | **Done** (Stage 2b, D-045). A wallet restored from the seed reuses its channels (devnet: second transfer, 0 channel transactions, `restore_devnet_v1`). The balance opening still has to be backed up |
+| Reveal a single transfer to an auditor without revealing the others | ⚙ | **Done** (Stage 2b, D-046). SDK `exportDisclosure` / `verifyDisclosure`, CLI `disclose` / `verify-disclosure`; no circuit or program change |
 | Show all of the above in the demo, step by step | ⚙ | **Done** (showcase, D-051 to D-055). `/demo` runs every item above on devnet in ten steps (`demo_browser_devnet_showcase`) |
 
 **Done when:** all of the above run on devnet, and the site's flow still works end to end.
 Research: [`pq-design-comparison.md`](research/pq-design-comparison.md) §5,
 [`single-tx-pq-transfer.md`](research/single-tx-pq-transfer.md) §6.
 
-### Stage 3: smaller proofs (about 4–6 weeks)
+### Stage 3: not decided
 
-| Item | Type | Note |
-|---|---|---|
-| Rewrite our Poseidon2 constraints to degree 4 or less (half the quotient chunks) | ⚙ | Our own circuit code, within the spec |
-| Faster proof decoding (zero-copy parsing) | ⚙ | Lower verifier compute |
-| One salt per Merkle leaf; commit the randomising polynomial in the trace tree | ⚠ | Needs a modified Plonky3. Cryptographer sign-off required |
+Not decided; limited to our own code, with no third-party changes (D-059, D-058). Candidate
+directions already written in the research docs, all **undecided** and unscheduled
+([`proof-security-and-aggregation.md`](research/proof-security-and-aggregation.md) §3,
+[`tx-reduction.md`](research/tx-reduction.md)):
+- simpler Poseidon2 constraints in our circuits (about 6.6 KB less per proof, estimate);
+- reading the proof on-chain without copying it (about 30% less verifier compute, estimate);
+- letting the first upload transaction run verification work, and re-planning the last
+  verification steps.
 
-**Target:** about **13 / 13 / 11** transactions at 4 KB [estimated].
-Research: [`tx-reduction.md`](research/tx-reduction.md) (its "Stage 2").
+## What we are waiting for
 
-### Stage 4: aggregation (start with 4–6 weeks of measuring)
+Three things would lower the cost per operation or raise the proven security level. Each depends
+on work outside this repository; pqcb does not patch or fork third-party code to get there (D-058).
 
-| Item | Type | Note |
-|---|---|---|
-| Combine many users' proofs into one recursive proof that anyone can build; keep the direct path | ⚠ | The only route to near today's cost. New security-critical code, so it needs an audit before mainnet |
+### Proven 128-bit security (D-056)
 
-**Target:** under 1 transaction and about 2–3 KB per transfer at 64 per batch [estimated].
-**First milestone:** measured size, time and CU.
-Research: [`pq-elgamal-replacement.md`](research/pq-elgamal-replacement.md) §1(d).
+- **Today:** 128 bits conjectured / 75 proven (`bench/results.json` `security`).
+- **What it needs:** the same field with 34 queries instead of 16 and a little more grinding.
+  Proofs grow to 114 / 121 / 104 KB (transfer / apply / withdraw, measured), about 29–31 /
+  31–33 / 27–28 transactions at 4 KB (estimate), and about 3–4 confidential transfers per block
+  instead of about 7 (estimate).
+- **From whom:** nothing upstream for the direct path itself; it is deferred because it is only
+  affordable with aggregation, below.
+- Research: [`proof-security-and-aggregation.md`](research/proof-security-and-aggregation.md) §4.
 
-## Optional security upgrade (decide later)
+### Proof aggregation (D-057)
 
-| Item | Type | Note |
-|---|---|---|
-| Proven 128 bits (degree-8 extension field) instead of conjectured | 🛡 | About 141 KB per proof [measured size, experimental branch] and about 38 transactions [estimated]. Needs a change to the verifier session layout |
+- **What it gives:** one combined proof of about 283 KB for a whole batch (measured); at a batch
+  of 64 about 1.2 transactions per transfer at 4 KB and about 94 transfers per block (estimates).
+- **What it needs, from upstream Plonky3 recursion:** (1) combining private (zero-knowledge) proofs
+  on our field; (2) accepting the extra grinding steps proven 128 needs (capped at 115 proven
+  today, measured); (3) a wider internal hash output (capped at 123 proven today, measured);
+  (4) BabyBear degree-5 support; (5) a security calculator for combined proofs; (6) final releases
+  (it depends on Plonky3 0.9.0-rc.2); (7) an audit.
+- **From Solana:** nothing new. Aggregation works with today's 4 KB transactions; 12 KB
+  transactions only reduce the count further.
+- Research: [`aggregation-proven128-path.md`](research/aggregation-proven128-path.md) §3–§4,
+  [`proof-security-and-aggregation.md`](research/proof-security-and-aggregation.md) §5.
+
+### 12 KB transactions (D-060)
+
+- **What it gives:** about 7–8 / 8 / 7 transactions per transfer / apply / withdraw instead of
+  17 / 17 / 15, measured in a local Solana test VM. It does not raise transfers per block: at
+  12 KB, compute (1.4M CU per transaction) is the limit.
+- **What it needs, from Solana:** SIMD-0784 ("Increase TxV1/TxV2 Size Limit to 12288 Bytes",
+  PR #784), opened 2026-12-20, status Idea, not merged. The SDK reads the transaction size from
+  the cluster (D-040), so no pqcb code change is needed when a cluster accepts it.
+- Research: [`proof-security-and-aggregation.md`](research/proof-security-and-aggregation.md) §3,
+  [`tx-size-12kb.md`](research/tx-size-12kb.md).
 
 ## Not doing (and why)
 
@@ -155,22 +181,20 @@ Research: [`pq-elgamal-replacement.md`](research/pq-elgamal-replacement.md) §1(
 
 ## Parking lot
 
-- Phone proving time (measure before deciding whether Stage 3 has to come sooner).
+- Phone proving time (not measured).
 - Single-transaction calls from other programs, by consuming an already-verified session.
 - Combined "receive and pay" proof (about 36 → about 18 transactions for an active user, estimated).
-- Init transaction also runs verification units. It carries a full chunk of proof but runs no unit
-  today; about 1 transaction less per operation, estimated. Helps at every transaction size
-  ([`tx-size-12kb.md`](research/tx-size-12kb.md)).
-- Re-plan the tail units (F→P chain) to remove crank transactions. About 1 transaction less per
-  operation, estimated. Helps at every transaction size ([`tx-size-12kb.md`](research/tx-size-12kb.md)).
+- Init transaction also runs verification units, and re-plan the tail units (F→P chain): about
+  1 transaction less per operation each, estimated (listed as Stage 3 candidates above;
+  [`tx-size-12kb.md`](research/tx-size-12kb.md)).
 
-## Deviations to write up
+## Deviations recorded
 
-Each one gets a short `DECISIONS.md` entry at the time it happens:
-128-bit parameters and the security wording · quick win and compute cleanup · size-agnostic SDK ·
-Apply pending slots · one-click / relayer · X-Wing · stateless pair secret · selective
-disclosure · Stage 3 Plonky3 changes · aggregation instruction · corrected reason for the Ed25519
-rule.
+Each deviation from the spec gets a short `DECISIONS.md` entry when it happens:
+128-bit parameters and the security wording (D-038) · quick win and compute cleanup (D-039) ·
+size-agnostic SDK (D-040) · Apply pending slots (D-042) · X-Wing (D-044) · stateless pair secret
+(D-045) · selective disclosure (D-046) · one-click (D-048, D-050) · no third-party patches (D-049,
+D-058) · 12 KB projections (D-060). Not yet written up: the corrected reason for the Ed25519 rule.
 
 ## Sources
 
@@ -181,6 +205,8 @@ In [`docs/research/`](research/README.md):
 - [`single-tx-pq-transfer.md`](research/single-tx-pq-transfer.md)
 - [`pq-elgamal-replacement.md`](research/pq-elgamal-replacement.md)
 - [`tx-size-12kb.md`](research/tx-size-12kb.md) (what-if: 12 KB transactions)
+- [`proof-security-and-aggregation.md`](research/proof-security-and-aggregation.md)
+- [`aggregation-proven128-path.md`](research/aggregation-proven128-path.md)
 
 Stage 0 build record: `docs/DECISIONS.md` D-033 to D-037 and the "On-chain verification" sections
 of [`PROGRESS.md`](../PROGRESS.md).
