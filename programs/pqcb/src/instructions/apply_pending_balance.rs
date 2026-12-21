@@ -45,8 +45,8 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     pubs.extend_from_slice(&a.c);
     pubs.extend_from_slice(&c_new);
     pubs.extend_from_slice(&a.k);
-    for i in 0..PENDING_SLOTS {
-        pubs.extend_from_slice(if i < n { &a.pending[i] } else { &[0u8; 32] });
+    for (i, slot) in a.pending.iter().enumerate() {
+        pubs.extend_from_slice(if i < n { slot } else { &[0u8; 32] });
     }
     pubs.extend_from_slice(&limbs_bytes(deposit));
     pubs.extend_from_slice(&ctx);

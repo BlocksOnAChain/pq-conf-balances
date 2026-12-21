@@ -17,13 +17,15 @@ export const DEVNET_GENESIS_HASH = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG
 export const MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 
 /**
- * The pqcb program deployed on devnet: the on-chain-verified build (production build, not the
- * test-forge build), deployed next to the earlier attestation build (D-037).
+ * The pqcb program deployed on devnet for Stage 2a: account layout v2 with stored pending slots
+ * (D-042), deployed next to the Stage 0/1 build. Accounts of one program cannot be used by the other.
  */
-export const DEVNET_PROGRAM_ID = "Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu" as Address;
+export const DEVNET_PROGRAM_ID = "ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv" as Address;
+/** The Stage 0/1 pqcb program (layout v1, pending hash chain, D-037). Left deployed for rollback. */
+export const DEVNET_PROGRAM_ID_STAGE1 = "Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu" as Address;
 /**
  * The streaming Plonky3 verifier deployed on devnet (SBPF v3) for the Stage 1 proof parameters
- * (128 bits conjectured, D-038..D-041). Each MintConfig names its verifier; DEVNET_PROGRAM_ID is unchanged.
+ * (128 bits conjectured, D-038..D-041). Each MintConfig names its verifier; Stage 2a reuses it (D-042).
  */
 export const DEVNET_VERIFIER_ID = "3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp" as Address;
 /** The Stage 0 verifier (degree-4 parameters, D-037). Left deployed for rollback; it rejects Stage 1 proofs. */
