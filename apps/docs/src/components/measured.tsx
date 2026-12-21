@@ -18,7 +18,8 @@ const R = results as unknown as {
 };
 
 const fmt = (n: number | null | undefined, d = 0) => (n === undefined || n === null ? "-" : n.toLocaleString("en-US", { maximumFractionDigits: d }));
-const TX = { legacy: 1232, v1: 4096, simd0742: 8192 };
+/** simd0784: 12,288-byte v1/v2 transactions, an open proposal (SIMD-0784), not active on Solana. */
+const TX = { legacy: 1232, v1: 4096, simd0784: 12288 };
 /** Projection only: create+init, chunk writes, final instruction. */
 const project = (bytes: number, size: number) => 2 + Math.ceil(bytes / (size - 232));
 
@@ -28,7 +29,7 @@ function Source() {
       Source: <code>bench/results.json</code> · generated {R.generated_at} · commit <code>{R.commit}</code> · cluster {R.cluster}
       {R.e2e_localnet ? ` · localnet e2e ${R.e2e_localnet.generated_at}` : ""}
       {R.e2e_devnet_v1 ? ` · devnet e2e ${R.e2e_devnet_v1.generated_at} (program ${R.e2e_devnet_v1.program_id})` : ""}. Localnet compute units of proof-bearing instructions are the largest CU of one transaction of the{" "}
-      <strong>on-chain streaming verifier</strong> (Verification: on-chain Plonky3 verifier (split across transactions)). Devnet rows were measured before on-chain verification and cover the earlier off-chain attestation check.
+      <strong>on-chain streaming verifier</strong> (Verification: on-chain Plonky3 verifier (split across transactions)). Devnet v1 rows were measured with on-chain verification on the program named above; their CU is the largest CU of one verifier transaction. Devnet legacy-transaction counts come from an earlier build that used an off-chain attestation check (D-013).
     </p>
   );
 }
@@ -57,7 +58,7 @@ export function Cost({ step }: { step: string }) {
             {R.instructions_devnet_v1?.[k] && (
               <tr><th>On Solana devnet (measured)</th><td>{fmt(R.instructions_devnet?.[k]?.tx_count)} legacy transactions · {fmt(R.instructions_devnet_v1[k]?.tx_count)} v1 ({fmt(TX.v1)}-byte) transactions, {fmt(R.instructions_devnet_v1[k]?.total_tx_bytes)} bytes, {fmt(R.instructions_devnet_v1[k]?.verify_cu)} CU</td></tr>
             )}
-            <tr><th>Transactions at {fmt(TX.v1)} / {fmt(TX.simd0742)} bytes</th><td>{i.proof_bytes ? `${project(i.proof_bytes, TX.v1)} / ${project(i.proof_bytes, TX.simd0742)}` : "-"} <span className="label">Projection</span></td></tr>
+            <tr><th>Transactions at {fmt(TX.v1)} / {fmt(TX.simd0784)} bytes (SIMD-0784, open proposal)</th><td>{i.proof_bytes ? `${project(i.proof_bytes, TX.v1)} / ${project(i.proof_bytes, TX.simd0784)}` : "-"} <span className="label">Projection</span></td></tr>
           </tbody>
         </table>
         <Source />
@@ -103,7 +104,7 @@ export function Costs() {
             <th>Prove native</th>
             <th>Prove browser</th>
             <th>Txs devnet (v1, {fmt(TX.v1)} B)</th>
-            <th>Txs at {fmt(TX.simd0742)} B <span className="label">Projection</span></th>
+            <th>Txs at {fmt(TX.simd0784)} B (SIMD-0784, open proposal) <span className="label">Projection</span></th>
           </tr>
         </thead>
         <tbody>
@@ -119,7 +120,7 @@ export function Costs() {
                 <td>{fmt(i.prove_ms_native)} ms</td>
                 <td>{fmt(i.prove_ms_wasm)} ms</td>
                 <td>{fmt(R.instructions_devnet_v1?.[k]?.tx_count)}</td>
-                <td>{i.proof_bytes ? project(i.proof_bytes, TX.simd0742) : "-"}</td>
+                <td>{i.proof_bytes ? project(i.proof_bytes, TX.simd0784) : "-"}</td>
               </tr>
             );
           })}

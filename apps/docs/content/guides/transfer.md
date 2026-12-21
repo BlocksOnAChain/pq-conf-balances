@@ -12,6 +12,8 @@ The **transfer proof** shows:
 
 Before the first transfer to a recipient, the SDK opens a **channel** (`OpenChannel`, once per sender–recipient pair). The sender derives the channel root chain_0 from its seed and wraps it to the recipient's X-Wing viewing key; `OpenChannel` logs this 1,169-byte channel payload. If a usable channel is already on-chain, for example after a restore, no `OpenChannel` is sent. Each note is sealed with its own key from a SHA3 ratchet over that channel (see [Cryptography](/docs/concepts/cryptography/#channels-and-the-ratchet)).
 
+**One approval.** With a wallet, pass `oneClick: { wallet }`. The SDK proves, plans the upload, and asks the wallet once. That one request signs a transfer of the operation's exact budget to a fresh session key generated on the device; for a first transfer to a new recipient it also signs `OpenChannel`, which needs the owner (1 approval, 2 transactions signed). The session key signs the channel-buffer and proof-chunk transactions and the final `Transfer`, and pays their fees and rent. The verify session's and the channel buffer's rent goes back to the wallet, their refund address, and the session key sends its leftover back and ends at 0. It holds no spending power: only a proof of knowledge of sk moves a balance (D-048, D-050).
+
 ## Accounts
 
 | # | Account | Writable | Signer | Notes |

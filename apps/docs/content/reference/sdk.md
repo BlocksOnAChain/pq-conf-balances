@@ -34,6 +34,9 @@ const client = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer,
 | `getBalance({ account })` | `{ balance, pendingDeposits, pendingNotes, inSync, frozen }` |
 | `pendingNotes(account)` | decrypted pending notes |
 | `freeze({ freezeAuthority, mintConfig, account, freeze })` | `{ signature, computeUnits }` |
+| `findRecoverable(wallet)`, `recoverAbandoned({ wallet, exclude? })` | Rent left by an abandoned one-click operation, and its recovery in one wallet request (see [One-click operations](#one-click-operations)) |
+
+`applyPending`, `transfer` and `withdraw` also take `beforeSubmit` (runs once every other upload transaction has landed, right before the transaction that carries the instruction), and `withdraw` takes `afterUpload(done)` (runs after each upload transaction). `/demo` uses `beforeSubmit` to hold an Apply until a payment lands mid-upload, and `afterUpload` to stop a withdraw after 3 uploads before the page reloads (D-053, D-055). `encryptSeed(seed, passphrase)` and `decryptSeed(blob, passphrase)` keep a seed under a passphrase (PBKDF2-SHA256, 600,000 iterations, then AES-256-GCM).
 
 A write result is `{ signature, signatures, proofBytes, txCount, txBytes, computeUnits, proveMs }`, plus `verify` (verifier transaction count, largest CU, whether the state change was folded into the last one) for proof-bearing writes: every write reports its measured values. Failed sends throw `PqcbTxError` with `errorName` (see [Errors](/docs/reference/errors/)).
 

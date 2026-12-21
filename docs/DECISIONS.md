@@ -1101,6 +1101,41 @@ count. D-011 stays as history; this entry replaces its security claim.
   132 / 0 on a re-run after one failure of the "revisit step 3" re-render check. Production switches by setting `PQCB_PROGRAM_ID` to the new id
   before the push; `PQCB_VERIFIER_ID` stays `3EML…`.
 
+## D-043 — Docs describe the design after Stage 2; disclaimer labels removed from the docs (user decision)
+
+- **What changed.** README.md, `docs/ROADMAP.md`, `docs/design/implementation-design.md` and
+  `apps/docs/content/**` now describe the design as it is after Stage 2: Apply with fixed pending
+  slots (Stage 2a), X-Wing (ML-KEM-768 + X25519, IETF Internet-Draft
+  `draft-connolly-cfrg-xwing-kem`) replacing the D-014 combiner, sender→recipient pair secrets
+  derived from the seed under the unchanged ratchet, single-transfer disclosure by exporting k_n,
+  and one wallet approval per proof upload with a freshly generated session key. Lanes, smaller
+  proofs and aggregation are described as future work only.
+- **Ahead of the code.** These docs were written before the Stage 2 code landed on main. Mechanism
+  details that were not final (account layout, field names, discriminator, error names, SDK function
+  names) are written generically. Every measured number still comes from `bench/results.json`, whose
+  `commit` field is `e2ddce7` (the Stage 1 code commit); Stage 2 changes with no measurement state no number.
+- **Disclaimers removed.** By user decision, the "Proposal · devnet demo · not audited" banners,
+  the "not official / not endorsed" text and similar disclaimers were removed from the docs, the
+  research reports' headers and the docs site. This **conflicts with CLAUDE.md** ("Label every page
+  'Proposal · devnet demo · not audited'"). The user decided:
+  - The docs and the docs site (`/docs`) carry no banner or badge. The docs-site header badge,
+    banner and footer badge (`apps/docs/src/components/Shell.tsx`), the docs home lead
+    (`apps/docs/src/app/page.tsx`), the meta description (`apps/docs/src/app/layout.tsx`) and the
+    TypeDoc title (`apps/docs/package.json`) no longer say it. CI now checks that the banner is
+    absent on every docs page (`apps/docs/scripts/site-test.mjs`).
+  - Only the apps/web demo site keeps its badge (`apps/web/src/components/Badge.tsx`), and CI still
+    asserts it there (`apps/web/scripts/landing-test.mjs`, `apps/web/scripts/demo-test.mjs`).
+  - The dated research reports keep their body text as written; only their header banners were
+    removed.
+- **What stays true.** The docs make no audit claim. The status and known-limitations pages state
+  that no third-party audit or cryptographic review has been done, and keep the real limits:
+  128 bits conjectured / 75 proven, one spend at a time per account, the Apply step and the pending
+  cap of 8, public senders and recipients, multi-transaction operations, browser proving cost.
+- **Correction found while writing.** The docs used to say the balance opening (b, r) can be rebuilt
+  from the seed and the event history. It cannot: r is fresh randomness at every update
+  (`core.randomElems()` in `sdk/src/client.ts`) and is never logged. The docs now say the wallet
+  must keep (b, r) next to the seed.
+
 ## D-044 — X-Wing replaces the custom hybrid combiner (Stage 2b; supersedes D-014 for viewing keys and channels)
 
 Numbering: D-043 is used on the unmerged `docs-stage2` branch, so Stage 2b starts at D-044.

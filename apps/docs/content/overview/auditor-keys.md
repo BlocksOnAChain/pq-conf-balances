@@ -19,11 +19,11 @@ With every amount known, the auditor rebuilds each account's balance as deposits
 rebuilt total == vault balance == deposits_total − withdrawals_total
 ```
 
-It flags any account that goes negative, any transfer whose ciphertext does not open cm, and any account without a valid auditor channel. A forged balance (simulated with a test-only build in `pnpm pqcb demo forge`) shows up as a negative account.
+It flags any account that goes negative, any transfer whose ciphertext does not open cm, and any account without a valid auditor channel. A forged balance (simulated with a test-only build in `pnpm pqcb demo forge`, localnet only) shows up as a negative account.
 
 ## Threshold keys
 
-In the design, the auditor key is held k-of-n. The demo splits the auditor seed 2-of-3 with Shamir over GF(2^8) and keeps all three shares in one local service: **Demo key shares**.
+The auditor seed is split 2-of-3 with Shamir over GF(2^8); any two shares rebuild it. The auditor service on devnet and localnet holds all three shares in one process, so the threshold does not spread trust across separate holders.
 
 ## Epochs
 
@@ -31,7 +31,7 @@ Rotating the auditor (`UpdateMint` with a new epoch and key hash) makes transfer
 
 ## Disclose one transfer
 
-The sender or the recipient of a transfer can prove its amount to anyone, without sharing a seed or any other note. This needs no auditor and nothing on-chain.
+The pool's auditor reads every transfer. Sometimes one transfer has to be shown to someone else, such as an outside auditor, a tax authority or a counterparty. The sender or the recipient of a transfer can prove its amount to anyone, without sharing a seed or any other note. This needs no auditor and nothing on-chain.
 
 - **Export.** `client.exportDisclosure({ account, signature })` (CLI: `pqcb disclose <name> <signature>`) returns a JSON disclosure: `{ pqcbDisclosure: 1, program, mintConfig, signature, sender, recipient, pendingIndex, cm, n, kn, amount }`. `kn` is the note key k_n. The sender gets it from its re-derived channel root, the recipient from the logged channel payload.
 - **Verify.** `verifyDisclosure({ rpc, core, programId, disclosure })` (CLI: `pqcb verify-disclosure <file>`) needs only an RPC and the WASM core. It checks that:

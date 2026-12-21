@@ -6,12 +6,13 @@ Post-Quantum Confidential Balances keep the Token-2022 Confidential Transfer flo
 
 | Token-2022 CT | Post-Quantum Confidential Balances |
 | --- | --- |
-| ElGamal keypair derived from a signature | Seed → spend key, X-Wing viewing key (ML-KEM-768 + X25519), per-epoch auditor key |
+| ElGamal keypair derived from a signature | Seed → spend key, X-Wing viewing key (ML-KEM-768 + X25519), per-epoch auditor key, per-recipient pair secrets |
 | `available_balance`, `decryptable_available_balance` | One commitment C = H(b, r); the wallet keeps (b, r) |
-| `pending_balance_lo/hi`, credit counter | Up to 8 pending note commitments stored in fixed slots on the account |
+| `pending_balance_lo/hi`, credit counter | Up to 8 pending note commitments stored in fixed slots on the account; an Apply consumes exactly the oldest entries its proof covers |
 | Proof context state accounts | Verify sessions of the verifier program (keypair accounts, uploaded in chunks) |
 | Zero-knowledge proof program (on-chain sigma/range proofs) | One STARK per instruction, verified on-chain by the streaming verifier program across several transactions |
 | Auditor ElGamal key on the mint | Auditor key hash + epoch on the pool; per-account auditor channel |
+| (no counterpart) | Disclosure of a single transfer by exporting its note key k_n |
 
 ## Steps for a token issuer
 
@@ -23,8 +24,8 @@ Post-Quantum Confidential Balances keep the Token-2022 Confidential Transfer flo
 
 - Replace ElGamal key derivation with seed generation and backup, and back up the balance opening too ([Create an account](/docs/guides/create-account/)).
 - Replace local decryption of `decryptable_available_balance` with the stored opening and `getBalance` (which checks it against C).
-- Expect many more transactions per transfer (proof upload); show progress (`onProgress`).
+- Expect many more transactions per transfer (proof upload), approved once with `oneClick`; show the budget before approval (`onSession`) and progress (`onProgress`), and call `findRecoverable` at start-up to offer recovery of an abandoned operation's rent.
 
 ## What gets worse
 
-Proofs are tens of kilobytes, not hundreds of bytes, so a transfer takes many transactions today. See [Costs and limits](/docs/concepts/costs-and-limits/). This is the price of privacy and soundness that survive a quantum computer.
+Proofs are tens of kilobytes, not hundreds of bytes, so a transfer takes many transactions. See [Costs and limits](/docs/concepts/costs-and-limits/). This is the price of privacy and soundness that survive a quantum computer.

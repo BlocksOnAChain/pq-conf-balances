@@ -1,10 +1,17 @@
 /** On-chain constants. Mirrors programs/pqcb/src/{instructions/mod.rs,state.rs,error.rs,util.rs}. */
 import { address, type Address } from "@solana/kit";
 
+/**
+ * Label shown by the CLI and the auditor service's /health response.
+ * @hidden
+ */
 export const PQCB_BADGE = "Proposal · devnet demo · not audited";
 /** D-035: proofs are verified by the streaming Plonky3 verifier program, split across transactions. */
 export const VERIFICATION_LABEL = "Verification: on-chain Plonky3 verifier (split across transactions)";
-/** SPEC §10 fallback label; on devnet too the authorities are plain keypairs (D-021). */
+/**
+ * SPEC §10 fallback label; on devnet too the authorities are plain keypairs (D-021).
+ * @hidden
+ */
 export const AUTHORITY_LABEL = "Authority: classical keypair (demo)";
 
 export const SYSTEM_PROGRAM: Address = address("11111111111111111111111111111111");

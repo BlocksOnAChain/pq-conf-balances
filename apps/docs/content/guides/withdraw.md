@@ -7,6 +7,8 @@ Two limits are checked **before** the proof is examined, so they hold even again
 1. **Pool cap:** W + v ≤ D, where D and W are the pool's public deposit and withdrawal totals. Fails with `CapExceeded`.
 2. **Rate limit:** withdrawals in the current one-hour window may not exceed `rate_limit_bps` of the pool (D − W). Fails with `RateLimited`.
 
+With a wallet, pass `oneClick: { wallet }` to `withdraw`: one approval, and a per-operation session key uploads the proof and sends `Withdraw`. If the page closes mid-upload, the wallet takes the verify-session rent back with `recoverAbandoned` (`pqcb recover`); step 8 of `/demo` shows it (D-050, D-055).
+
 ## Accounts
 
 | # | Account | Writable | Signer | Notes |

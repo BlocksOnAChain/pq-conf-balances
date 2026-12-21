@@ -31,7 +31,7 @@
 >    in-circuit.
 
 2026-12-18 · Research report. Read-only: nothing built, nothing deployed, no transactions sent.
-Proposal · devnet demo · not audited. Everything said here about Helius's end state is our reading
+Everything said here about Helius's end state is our reading
 of their public plan and code, not a Helius claim.
 
 > **Reading note (added when this report moved into the repo).** Items marked [M] that cite

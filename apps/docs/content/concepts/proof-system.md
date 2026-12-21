@@ -14,9 +14,9 @@ How the parameters get there: the degree-5 field (about 154 bits) lifts the batc
 
 Earlier parameters (degree-4 field, blowup 32, 22 queries, no site grinding) were described here as "128-bit under the ethSTARK conjecture" (log₂ blowup × queries + grinding bits). The same calculator gives them 98–101 bits conjectured and 74 proven: the ethSTARK formula leaves out the batch-combination and DEEP-ALI terms, which the roughly 124-bit degree-4 field capped near 100 bits whatever the query count (D-038).
 
-**Cost of the 128-bit parameters.** Browser proving is slower: median of 5 runs in headless desktop Chrome, transfer 1.4 s, apply 2.6 s, withdraw 0.7 s, against 0.4 / 0.9 / 0.5 s with the earlier parameters on the same machine, and Chrome's memory rises by about 450 MB while proving, against about 130 MB (`browser_prove_bench` in `bench/results.json`). Proofs are slightly smaller and each operation takes fewer transactions (final FRI polynomial 32, D-039). Phones are not measured yet.
+**Cost of the 128-bit parameters.** Browser proving is slower: median of 5 runs in headless desktop Chrome, transfer 1.4 s, apply 2.6 s, withdraw 0.7 s, against 0.4 / 0.9 / 0.5 s with the earlier parameters on the same machine, and Chrome's memory rises by about 450 MB while proving, against about 130 MB (`browser_prove_bench` in `bench/results.json`). Proofs are slightly smaller and each operation takes fewer transactions (final FRI polynomial 32, D-039). Phones are not measured.
 
-**Proven 128 bits** needs a degree-8 field and 32 queries (128 / 128 in the same calculator). Proofs would be about twice as large (about 125–148 KB, measured off-chain only), which means roughly twice the transactions per operation, and the verifier's session layout would need to change. It is an optional upgrade on the [roadmap](/docs/overview/roadmap/), not adopted.
+**Proven 128 bits** needs a degree-8 field and 32 queries (128 / 128 in the same calculator). Proofs would be about twice as large (about 125–148 KB, measured off-chain only), which means roughly twice the transactions per operation, and the verifier's session layout would need to change. It is an optional upgrade, not adopted.
 
 ## Circuits
 
@@ -40,18 +40,18 @@ Amounts are four 16-bit limbs; subtraction uses a borrow chain whose final borro
 
 `Transfer`, `ApplyPendingBalance` and `Withdraw` then take the session, its authority (signer) and the verifier program. The pqcb program builds the public values from its own state, requires the verifier to be `MintConfig.verifier`, the session to be owned by it, Verified, of the right kind, with exactly those public values and that authority, and calls the verifier's `Consume`, which closes the session (single use). When it fits, the pqcb instruction rides in the same transaction as the last proof chunk. Because `ctx` includes the program id, a session verified for one program cannot be consumed by another.
 
-The verifier is not audited; see [Known limitations](/docs/security/known-limitations/).
+The verifier port has had no third-party review; see [Known limitations](/docs/security/known-limitations/).
 
 ## Plonky3 modifications
 
-The on-chain verifier program is built with five locally patched Plonky3 0.8.0 crates (`bench/verifier-cu/patches/`, applied through `[patch.crates-io]` in `bench/verifier-cu/Cargo.toml`). The pqcb program, the prover and the SDK use the unpatched crates.io releases. These patches are a recorded exception to the rule that pqcb never patches third-party code (DECISIONS D-049); no new ones are allowed.
+The on-chain verifier program is built with five locally patched Plonky3 0.8.0 crates (`bench/verifier-cu/patches/`, applied through `[patch.crates-io]` in `bench/verifier-cu/Cargo.toml`). The pqcb program, the prover and the SDK use the unpatched crates.io releases. `scripts/build-verifier.sh` sets the four `--cfg` flags named below. These patches are a recorded exception to the rule that pqcb never patches third-party code (DECISIONS D-049); no new ones are made, and an upgrade or extension of Plonky3 waits for upstream releases.
 
 | Crate | What it changes | Why |
 | --- | --- | --- |
 | `p3-util` | One unstable Rust call (`assume_init_ref` on a slice) becomes the equivalent pointer cast | It does not compile with the Solana toolchain's Rust 1.89 (D-033) |
-| `p3-uni-stark` | (a) A verify variant that takes the number of quotient chunks computed off-chain instead of re-deriving it from the AIR; (b) under `p3_hoist_zv`, the vanishing polynomial at zeta is evaluated once per chunk domain instead of once per pair | (a) Re-deriving it on-chain exceeds Solana's 64-frame call depth for apply and costs 5.6–9.4M CU for withdraw and transfer (D-033); (b) saves compute, same products |
-| `p3-keccak` | Under `p3_keccak_syscall`, Keccak-256 goes through Solana's `sol_keccak256` syscall | Far cheaper than Keccak in program code; same digest |
-| `p3-matrix` | Under `p3_sparse_dot`, one column-wise dot product skips zero entries | Saves compute on mostly-zero columns; same sum |
+| `p3-uni-stark` | (a) An added verify variant, `verify_with_log_quotient_chunks`, that takes the number of quotient chunks (a constant of the AIR, never of the proof) instead of re-deriving it by symbolic evaluation of the AIR; `verify` itself is unchanged; (b) under `p3_hoist_zv`, the vanishing polynomial of each quotient chunk domain at zeta is evaluated once instead of once per pair of domains; (c) `process_preprocessed_trace`, `prepare_opening_claims` and `OpeningClaims` are made public, with no change to their code | (a) Re-deriving it on-chain exceeds Solana's 64-frame call depth for apply and costs 5.6–9.4M CU for withdraw and transfer (D-033); (b) saves compute, same products; (c) the streaming verifier calls these steps one unit at a time across transactions |
+| `p3-keccak` | Under `p3_keccak_syscall` on the Solana target, Keccak-256 goes through Solana's `sol_keccak256` syscall (declared with `solana-define-syscall`) instead of `tiny-keccak` | Far cheaper than Keccak in program code; same legacy Keccak-256 digest |
+| `p3-matrix` | Under `p3_sparse_dot` on the Solana target, the column-wise dot product (`columnwise_dot_product`) skips zero matrix entries | Saves compute on mostly-zero columns; same sum |
 | `p3-challenger` | Under `p3_fast_pattern_hash`, the transcript-pattern bytes are written directly instead of through `format!` | Formatting cost about a quarter of verifier unit T (D-039); byte-identical, checked natively in CI (`streaming/tests/pattern_render.rs`) |
 
 **Verification results are unchanged.** At the Stage 1 parameters, a differential check against the unpatched crates.io releases gave 5,286 cases with 0 mismatches, and the SBF build on Solana's VM gave 186 cases with 0 mismatches (D-038, `bench/stage1/`).

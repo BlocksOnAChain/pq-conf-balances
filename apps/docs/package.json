@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typedoc": "typedoc --entryPoints ../../sdk/src/index.ts --entryPoints ../../sdk/src/node.ts --tsconfig ../../sdk/tsconfig.json --out public/sdk-api --name \"@pqcb/sdk (proposal · not audited)\" --readme none --skipErrorChecking --disableSources",
+    "typedoc": "typedoc --entryPoints ../../sdk/src/index.ts --entryPoints ../../sdk/src/node.ts --tsconfig ../../sdk/tsconfig.json --out public/sdk-api --name \"@pqcb/sdk\" --readme none --skipErrorChecking --disableSources",
     "prebuild": "pnpm typedoc",
     "build": "next build",
     "dev": "next dev -p 3001",

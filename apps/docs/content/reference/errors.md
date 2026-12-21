@@ -29,3 +29,5 @@ line next to the runtime's `custom program error: 0x5`. Successful instructions 
 | `InvalidCommitment` | A commitment or ciphertext word is not a canonical field element. |
 | `Overflow` | An arithmetic overflow in a public counter. |
 | `PendingMismatch` | Apply asked for more pending notes or a larger deposit amount than the account holds. |
+
+The streaming verifier program has its own codes, `0x5600` + n (`bench/verifier-cu/streaming/src/processor.rs`, `SvError`): 1 BadInstruction, 2 BadAccount, 3 Unauthorized, 4 NotOpen, 5 ChunkAlreadyWritten, 6 BadChunk, 7 NotVerified, 8 StatementMismatch, 9 AlreadyInitialized, 10 `WrongRefund` (0x560a: a Close or Consume named a refund account other than the session's recorded refund address, D-050). A proof that fails verification does not raise an error: it sets the session to Rejected, and the pqcb instruction then fails with `ProofInvalid`.
