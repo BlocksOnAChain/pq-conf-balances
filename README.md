@@ -25,7 +25,7 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 | Part | Status |
 | --- | --- |
 | Circuits (transfer, apply, withdraw), zero-knowledge proofs | Real |
-| On-chain program: accounts, all instructions, pool cap, rate limit, attack checks | Real (localnet and devnet `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv`) |
+| On-chain program: accounts, all instructions, pool cap, rate limit, attack checks | Real (localnet and devnet `7tgfVUjbm9BLAXLUwrm9V9hF74PeDLJMwzwu5G6Un17h`) |
 | X-Wing (ML-KEM-768 + X25519) channels, ratchet, auditor channel, 24-word seed backup | Real (RustCrypto `x-wing` 0.1.1, not audited) |
 | Restore keys and channels from the seed; single-transfer disclosure | Real in the SDK and CLI (`pqcb restore`, `pqcb disclose`, `pqcb verify-disclosure`) |
 | Proving in the browser (WASM in a Web Worker) and in the CLI | Real |
@@ -71,7 +71,7 @@ Measured on a fresh `git clone` (`node scripts/fresh-clone-check.mjs`, Apple Sil
 
 The hosted demo runs on Solana devnet. Mainnet is refused by the SDK, the CLI and the service (genesis-hash check).
 
-- Program `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv` (account layout v2 with stored pending slots, D-042) and streaming verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp` (Stage 1 parameters), both built for SBPF v3 (`pnpm build:program:devnet`; devnet rejects the default v0 build) (D-021, D-037, D-041, D-042). The Stage 1 program `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu` and the Stage 0 verifier `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd` stay deployed for rollback. Proofs are verified on-chain.
+- Program `7tgfVUjbm9BLAXLUwrm9V9hF74PeDLJMwzwu5G6Un17h` and streaming verifier `4qSy3tj2S9hNxYEUCva1RUbYyzGnFRVCdP68sG1FJgak` (Stage 2c.1: refund address on verify sessions and proof buffers, D-050), both built for SBPF v3 (`pnpm build:program:devnet`; devnet rejects the default v0 build) (D-021, D-037, D-041, D-042, D-050). The previous program `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv` with verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp`, the Stage 1 program `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu` and the Stage 0 verifier `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd` stay deployed for rollback. Proofs are verified on-chain.
 - The earlier attestation build `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd` is still deployed but no longer used by this code (D-037).
 - Site and service: Vercel, configured by `vercel.json`. The build needs no Rust (the WASM prover is committed). `/api/*` is one Node function (`api/index.ts`).
 - Faucet: each burner wallet gets 0.25 devnet SOL, at most 3 payouts per IP per 24 h and 4 payouts per hour overall; the last scene returns the leftover SOL (D-023).

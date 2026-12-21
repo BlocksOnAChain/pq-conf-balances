@@ -569,3 +569,30 @@ Merged main (D-030..D-032) into exp/onchain-verify, then deployed blue/green on 
   third-party code; the five Plonky3 patches are a recorded exception); SIMD-0784 notes; the
   aggregation path report under docs/research.
 - **Next.** Demo showcase stage (frontend only, on the 2b and 2c SDK).
+
+## Stage 2c.1: recover rent from abandoned one-click operations (2026-12-21, D-050)
+
+- **Change.** Verify sessions (verifier magic `PQCBVS02`, refund at byte 8800) and pqcb proof buffers
+  (`pqcbPBF2`, 81-byte header, refund at 49) record a refund address at creation: the funding wallet.
+  The refund key may only close; Close and Consume (and every buffer close) send the lamports only to
+  that address. pqcb passes the session refund on Apply / Transfer / Withdraw. SDK `findRecoverable` /
+  `recoverAbandoned` (one wallet request), CLI `pqcb recover`. Demo UI unchanged.
+- **Tests (local).** Verifier: native differential 5,358 cases (81 accepted / 5,277 rejected,
+  identical to the reference), SBF differential 186 cases, 0 mismatches; stream security tests 14 / 0
+  (6 new: refund recorded, refund can only close, refund cancels mid-upload, no third key and lamports
+  only to refund, consume needs authority + Verified + same statement and pays refund, a closed session
+  cannot be consumed). pqcb LiteSVM flow 6 / 0 (new `one_click_refund_recovery`). Full suite once:
+  cargo 42 / 0, security test (128 conjectured / 75 proven), clippy, SDK 43 / 0 (3 new recover
+  tests), docs site and examples (rust and localnet), localnet e2e / attacks (5 / 5) / forge / restore
+  / disclosure (valid and tampered) / one-click with abandoned-then-recovered / reconcile. The
+  localnet `test:demo` was skipped by user decision (demo UI unchanged).
+- **Devnet (green: pqcb `7tgfVUjbm9BLAXLUwrm9V9hF74PeDLJMwzwu5G6Un17h`, verifier
+  `4qSy3tj2S9hNxYEUCva1RUbYyzGnFRVCdP68sG1FJgak`; live ASzh… / 3EML… untouched).** One-click: 1 wallet
+  request per operation, session keys at 0. Abandoned after 3 upload transactions: wallet down
+  172,924,925 lamports, `recoverAbandoned` returned 172,450,325 in 1 request, net loss 479,600
+  (`oneclick_devnet_v1.abandoned`). 5 / 5 attacks rejected; reconcile OK. `test:demo` against a local
+  build of the devnet site (local service on the green IDs): 132 / 1 on the first run (the known flaky
+  "revisit step 3" check), 133 / 0 on the one allowed rerun. Deploy record: `devnet_deploy_stage2c1`.
+- **Production switch (not done; needs the user).** Set `PQCB_PROGRAM_ID` / `PQCB_VERIFIER_ID` to the
+  green IDs in Vercel, then push `stage2c1` (fast-forward of main). Rollback: promote the previous
+  deployment and set the env back to ASzh… / 3EML… (both stay deployed).
