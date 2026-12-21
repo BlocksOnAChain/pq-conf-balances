@@ -73,19 +73,9 @@ export function Shell({ slug, headings = [], children }: { slug: string; heading
                 Design
               </a>
             </nav>
-            <span className="badge badge-top">
-              <span aria-hidden className="badge-dot" />
-              Proposal · devnet demo · not audited
-            </span>
           </div>
         </div>
       </header>
-      <div className="banner" role="note" data-testid="banner">
-        <div className="banner-inner">
-          <strong>Proposal · devnet demo · not audited.</strong> These pages document a research proposal. They are not official Solana documentation and are not endorsed by the Solana
-          Foundation.
-        </div>
-      </div>
       <div className="shell">
         <aside className="side" id="side">
           <SideToggle label={page ? `${section!.section} / ${page.title}` : "Introduction"} />
@@ -99,10 +89,6 @@ export function Shell({ slug, headings = [], children }: { slug: string; heading
           <span className="foot-brand">
             <Mark />
             {NAME}
-          </span>
-          <span className="badge">
-            <span aria-hidden className="badge-dot" />
-            Proposal · devnet demo · not audited
           </span>
           <nav aria-label="Footer" className="foot-links">
             <a href="/docs/design/implementation-design/">Design doc</a>

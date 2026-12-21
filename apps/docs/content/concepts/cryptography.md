@@ -12,6 +12,7 @@
 | Auditor ciphertext | Poseidon2 keystream under k_a, nonce = sender's C_old | in-circuit |
 | Seed backup | 24 BIP-39 words (encoding) and PBKDF2-SHA256 + AES-256-GCM at rest | `crypto/`, `sdk/src/wallet.ts` |
 | Threshold auditor | Shamir 2-of-3 over GF(2^8) | `crypto/` |
+| Upload signing (one-click) | A fresh Ed25519 session key per apply, transfer or withdraw: WebCrypto, non-extractable, memory only, funded with the operation's exact budget; pays fees and rent only | `sdk/src/oneclick.ts`, `sdk/src/client.ts` |
 
 ## Commitments
 
@@ -25,7 +26,7 @@ Viewing keys and channels use **X-Wing**, a hybrid KEM built from ML-KEM-768 and
 - **Combiner.** The shared secret is SHA3-256 over the ML-KEM shared secret, the X25519 shared secret, the X25519 ciphertext, the X25519 public key and a fixed label (draft §5.3).
 - **Security claim.** The draft says, informally, that X-Wing is secure if SHA3 is secure and either X25519 or ML-KEM-768 is secure (draft §6).
 - **Viewing key.** The wallet derives the 32-byte X-Wing private key as HKDF(seed, "pqcb/view/xwing"). The draft expands it with SHAKE256 into the ML-KEM-768 and X25519 keys (draft §5.2).
-- **Implementation.** The RustCrypto `x-wing` crate, version 0.1.1, used as released. Neither the crate nor this code is audited. `crypto/tests/xwing_draft11.rs` checks the three test vectors of draft-11 Appendix C.
+- **Implementation.** The RustCrypto `x-wing` crate, version 0.1.1, used as released. Neither the crate nor this code has had a third-party audit. `crypto/tests/xwing_draft11.rs` checks the three test vectors of draft-11 Appendix C.
 
 ## Channels and the ratchet
 
@@ -53,7 +54,7 @@ All HKDF calls are HKDF-SHA256 with salt "pqcb/v1". All chain_0 inputs are 32 by
 - **Nonces.** AES-GCM uses an all-zero nonce. This is safe because every key encrypts one message: k_wrap comes from a fresh encapsulation, and k_n binds cm, which carries fresh randomness r_o. So two notes never share a key, even if a restored wallet reuses an index n.
 - **Format version.** Channel payloads, auditor payloads and sealed notes start with version byte 2. Readers reject any other value.
 
-**What the ratchet protects, and what it does not.** A holder that keeps only the newest chain key, and not the seed, cannot decrypt earlier notes from that key. The seed, however, re-derives every outgoing chain_0 and opens every incoming channel payload, so a leaked seed exposes every note on the account's channels. The SDK's wallet state (`sdk/src/wallet.ts`) stores the seed and each channel's chain_0, so in this build stolen wallet state exposes every note too.
+**What the ratchet protects, and what it does not.** A holder that keeps only the newest chain key, and not the seed, cannot decrypt earlier notes from that key. The seed, however, re-derives every outgoing chain_0 and opens every incoming channel payload, so a leaked seed exposes every note on the account's channels. The SDK's wallet state (`sdk/src/wallet.ts`) stores the seed and each channel's chain_0, so stolen wallet state exposes every note too.
 
 **Disclosing one note.** Exporting k_n reveals exactly one note: k_n is an HKDF output of chain_n and cm, so it does not give chain_n or any other note key. See [Auditor keys](/docs/overview/auditor-keys/#disclose-one-transfer).
 
@@ -63,8 +64,8 @@ The wallet sends its per-epoch auditor key k_a to the auditor's X-Wing key with 
 
 ## Auditor ciphertext
 
-ct_aud = (v, r_o) + Poseidon2-keystream(k_a, C_old). C_old is unique per spend because every spend draws a fresh r', so concurrent transfers to one recipient do not reuse a nonce. The cipher needs external review (design doc open item).
+ct_aud = (v, r_o) + Poseidon2-keystream(k_a, C_old). C_old is unique per spend because every spend draws a fresh r', so concurrent transfers to one recipient do not reuse a nonce. The cipher has had no external cryptographic review.
 
 ## No key from a signature
 
-Today's Confidential Transfers derive ElGamal and AES keys from an Ed25519 signature over a fixed message. Post-Quantum Confidential Balances derive nothing from signatures: a future attacker who recovers an Ed25519 key learns nothing about the seed.
+Today's Confidential Transfers derive ElGamal and AES keys from an Ed25519 signature over a fixed message. Post-Quantum Confidential Balances derive no key from any signature: every protocol key comes from the separate 32-byte seed through HKDF, and the one-click session key that signs a proof upload is fresh randomness generated on the device. The rule removes the dependence on wallets signing deterministically and keeps signature exposure from touching protocol keys.

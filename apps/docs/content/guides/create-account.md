@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | Spend key sk | HKDF(seed, "pqcb/spend") | K = H(sk) |
 | Viewing key (X-Wing: ML-KEM-768 + X25519) | X-Wing private key = HKDF(seed, "pqcb/view/xwing") | Hash of the 1,216-byte public key; the key itself is logged |
+| Pair secret chain_0 (per recipient) | HKDF(seed, "pqcb/pair/v2" ‖ mint_config ‖ from_account ‖ to_account ‖ to_viewing_key_hash) | Never stored; delivered once to the recipient in a 1,169-byte channel payload wrapped to its X-Wing viewing key |
 | Auditor key k_a (per epoch) | HKDF(seed, "pqcb/auditor" ‖ mint ‖ epoch) | A = H(k_a) |
 
 The SDK's `configureAccount` performs four steps: upload the viewing public key into a buffer, `ConfigureAccount`, upload the auditor channel payload (k_a wrapped to the auditor's X-Wing key, 1,169 bytes), `OpenAuditorChannel`.
@@ -33,9 +34,9 @@ The SDK's `configureAccount` performs four steps: upload the viewing public key 
 
 The seed derives the spend key, the viewing key, the auditor key and every outgoing channel root.
 
-- **Backup.** The demo shows the seed as 24 BIP-39 English words (an encoding of the 32 bytes, not a BIP-39 wallet phrase).
-- **Browser storage.** The demo can store it in the browser, encrypted with a passphrase (PBKDF2-SHA256, 600,000 iterations, AES-256-GCM).
-- **Also back up the balance opening.** The opening (b, r) of C cannot come from the seed: r is fresh randomness at every update and is never logged. Keep a backup of the latest (b, r) next to the seed. Without it the account can still receive, read and disclose notes, but spending reports a stale opening.
+- **Backup.** The seed is shown as 24 BIP-39 English words (an encoding of the 32 bytes, not a BIP-39 wallet phrase).
+- **Browser storage.** `encryptSeed(seed, passphrase)` encrypts it for storage (PBKDF2-SHA256, 600,000 iterations, then AES-256-GCM); `decryptSeed` reads it back.
+- **Also back up the balance opening.** The opening (b, r) of C cannot come from the seed: r is fresh randomness at every update and is never logged. Keep a backup of the latest (b, r) next to the seed and refresh it after every balance change. On `/demo`, Alice's opening is kept encrypted under an AES-256-GCM key derived from the seed with HKDF-SHA256, so it can be refreshed without asking for the passphrase again (D-054). Without it the account can still receive, read and disclose notes, but spending reports a stale opening.
 
 ## Restore from the seed
 
@@ -46,7 +47,7 @@ The seed derives the spend key, the viewing key, the auditor key and every outgo
 3. It re-derives the root chain_0 of every outgoing channel from the seed. It takes the next ratchet index from the account's own `Transferred` events. A channel counts as open if its `ChannelOpened` was logged after the latest `ConfigureAccount` of both accounts; the next transfer then sends no new `OpenChannel`.
 4. Incoming channel roots are reopened from the logged channel payloads when notes are read.
 
-It returns `{ account, channels, openingRestored }`. `pnpm pqcb demo restore` runs the whole path: Alice pays Bob, her wallet is rebuilt in an empty store from the 24 words and the opening backup, and she pays Bob again without a new channel.
+It returns `{ account, channels, openingRestored }`. `pnpm pqcb demo restore` runs the whole path: Alice pays Bob, her wallet is rebuilt in an empty store from the 24 words and the opening backup, and she pays Bob again without a new channel. Step 6 of `/demo` does the same in the browser: it wipes Alice's local state, restores it from the passphrase backup, and pays Bob again with no channel transaction.
 
 ## On-chain vs private
 

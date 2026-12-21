@@ -10,6 +10,10 @@ So a proof stays valid while it uploads. A transfer or deposit that lands during
 
 The SDK proves against the state it reads when you call `applyPending`: all stored notes and the whole `pending_deposits`. Pass `max` to apply at most that many notes (the oldest first); the deposit total is still applied in full.
 
+**Guarantees.** No entry is applied twice: applied entries are removed, and a replayed Apply fails with `StaleCommitment` because C has changed. No entry is skipped or reordered: a proof covers the oldest pending notes in arrival order, and any other selection or order does not match the public inputs the program builds, so the verified session is rejected (`ProofInvalid`).
+
+With a wallet, pass `oneClick: { wallet }` to `applyPending`: the wallet approves once, and a per-operation session key uploads the proof and sends the instruction (see [Integration guide](/docs/integrate/integration-guide/)).
+
 The proof shows: knowledge of sk with H(sk) = K; C_old = H(b, r); each note the owner can open satisfies H(v_i, r_i) = cm_i (notes it cannot open are skipped and not credited; a skipped note is still removed from its slot); and C_new = H(b + Σv_i + deposits, r') with no overflow.
 
 ## Accounts
@@ -52,7 +56,7 @@ The proof is verified on-chain in the verify session first (Verification: on-cha
 | `InvalidCommitment` | c_new is not a canonical field element |
 | `InvalidAccount` | The verifier program is not `MintConfig.verifier`, or the session is not owned by it; or the refund account is not the session's refund address |
 | `Unauthorized` | The session authority did not sign |
-| `ProofInvalid` | The session is not Verified, or was verified for another kind, other public values or another authority |
+| `ProofInvalid` | The session is not Verified, or was verified for another kind, other public values (for example, other pending notes or another order) or another authority |
 
 ## Next step
 

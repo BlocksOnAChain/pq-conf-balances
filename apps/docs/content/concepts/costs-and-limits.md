@@ -8,13 +8,13 @@ Every number on this page comes from `bench/results.json`, produced by this repo
 
 ## Why so many transactions
 
-A proof is uploaded in chunks into a verify session of the on-chain verifier program; each chunk transaction also runs the verification steps that are ready, and the instruction that uses the proof rides in the last one when it fits.
+A proof is uploaded in chunks into a verify session of the on-chain verifier program; each chunk transaction also runs the verification steps that are ready, and the instruction that uses the proof rides in the last one when it fits. With a wallet the whole operation is one approval; a freshly generated session key signs every transaction of it (see [SDK](/docs/reference/sdk/#one-click-operations)).
 
 - **Localnet.** The local validator (Agave 3.1.14) accepts only 1,232-byte legacy transactions, so each chunk transaction carries about one kilobyte of proof.
 - **Devnet.** Solana devnet accepts v1 transactions of up to 4,096 bytes. The SDK reads the size limit from the cluster's feature gates and fills each chunk transaction up to it, so the devnet column above is measured, not projected.
 
 > [!NOTE]
-> The 8,192-byte column is a **Projection** (proof bytes ÷ per-transaction payload), not a measurement.
+> The 12,288-byte column is a **Projection** (proof bytes ÷ per-transaction payload), not a measurement. 12,288-byte transactions are proposed in SIMD-0784, an open proposal that is not active on Solana; it keeps the 1,400,000 CU per-transaction limit, which this byte-only projection does not model.
 
 The proof size itself is dominated by Merkle authentication paths in FRI queries.
 
@@ -22,7 +22,7 @@ The proof size itself is dominated by Merkle authentication paths in FRI queries
 
 | Limit | Value | Where |
 | --- | --- | --- |
-| Pending notes per account | 8 (then `PendingFull`) | `MAX_PENDING` in `programs/pqcb/src/state.rs` |
+| Pending notes per account | 8, one slot each (then `PendingFull`); entries that arrive during an Apply count until it lands | `MAX_PENDING` in `programs/pqcb/src/state.rs` |
 | Buffer size (keys, channel payloads) | 96 KiB | `MAX_BUFFER_DATA` |
 | Withdrawal rate-limit window | 3,600 seconds | `RATE_WINDOW_SECS` |
 | Withdrawals per window | `rate_limit_bps` × (D − W) / 10,000 | Withdraw |

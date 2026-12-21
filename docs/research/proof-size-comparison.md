@@ -1,6 +1,6 @@
 # Proof size: pqcb STARK vs Token-2022 Confidential Transfers vs signatures
 
-Date: 2026-12-17. Read-only research. Proposal · devnet demo · not audited.
+Date: 2026-12-17. Read-only research.
 
 > **Status note.** A snapshot from before Stage 0 and the 128-bit fix. The transaction counts here
 > are from the attestor era (proofs checked off-chain). For on-chain-verified counts see

@@ -1,7 +1,7 @@
 # What should replace ElGamal to make Solana confidential balances post-quantum?
 
 2026-12-18 · Research report (read-only on main; experiments measured on an experimental branch,
-not merged) · Proposal · devnet demo · not audited
+not merged)
 
 *Status note: the security finding in TL;DR item 3 (current parameters about 99–101 bits
 conjectured, 74 proven) is being fixed in ROADMAP Stage 1. "pqcb as built" below is the

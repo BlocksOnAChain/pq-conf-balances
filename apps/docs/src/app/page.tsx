@@ -2,7 +2,7 @@ import { NAV } from "@/lib/nav";
 import { Shell, NAME } from "@/components/Shell";
 
 const START = [
-  { href: "/docs/overview/what-is-pqcb/", t: "What are Post-Quantum Confidential Balances?", s: "The proposal in one page, next to Token-2022 Confidential Transfers." },
+  { href: "/docs/overview/what-is-pqcb/", t: "What are Post-Quantum Confidential Balances?", s: "The design in one page, next to Token-2022 Confidential Transfers." },
   { href: "/docs/overview/how-it-works/", t: "How does it work?", s: "The five-step flow, with diagrams." },
   { href: "/docs/guides/transfer/", t: "Transfer guide", s: "TypeScript, Rust and CLI, with measured costs." },
 ];
@@ -15,7 +15,7 @@ export default function DocsHome() {
         <h1>{NAME}</h1>
         <p className="lead">
           Private token balances on Solana whose privacy and soundness rest on hash functions and ML-KEM, not discrete logs. Same five steps as Token-2022 Confidential Transfers:
-          configure, deposit, apply, transfer, withdraw. This is a proposal with a devnet demo (and a localnet setup); it is <strong>not audited</strong>.
+          configure, deposit, apply, transfer, withdraw. It runs on Solana devnet, and on localnet for development.
         </p>
         <h2 id="start-here">Start here</h2>
         <div className="start">

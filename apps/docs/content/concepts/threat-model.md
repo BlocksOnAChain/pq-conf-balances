@@ -10,6 +10,7 @@
 | Malicious sender | Crafts proofs and payloads | Cannot inflate (range checks, W ≤ D), cannot lie to the auditor (ct_aud bound to cm in the proof) |
 | Thief of the seed | Holds the account's 32-byte seed | Can read every note on the account's channels (the seed re-derives every channel root). With the balance opening (b, r) as well, can spend; the SDK's stored wallet state holds both. See [Known limitations](/docs/security/known-limitations/) |
 | Thief of a one-click session key | Holds the in-memory key of one operation | Can take the lamports the key holds at that moment (at most the operation's budget) and make the operation fail. Cannot take rent already locked in its verify session or channel buffer: those close only to the wallet's refund address (D-050). Cannot move a balance, change a recipient or amount, or use another key's verify session (D-048). Whoever can read it can also read the seed in the same client |
+| Holder of one disclosed note key k_n | Decrypts that one note | Learns that transfer's amount only: k_n is an HKDF output of chain_n and cm, so it gives no way to compute chain_n or another note's key (D-046) |
 | Circuit or verifier bug | Accepts a false proof | Limited by the [defence-in-depth layers](/docs/concepts/defence-in-depth/): cap, rate limit, supply check |
 
 ## Assumptions
@@ -20,8 +21,8 @@
 | No inflation | STARK soundness (Keccak-256 and Poseidon2), 64-bit range checks, a correct verifier program at `MintConfig.verifier`; the W ≤ D cap holds unconditionally |
 | Only the owner spends | Poseidon2 preimage resistance (K = H(sk)) |
 | Auditor sees true amounts | The transfer proof binds ct_aud to cm; auditor key shares are held honestly |
-| Program integrity | Program authority; on localnet a classical keypair |
-| Proof verification | The verifier program named in `MintConfig.verifier`, set at `InitializeMint` (a production deployment should fix it in the program; not done here). It is an unaudited port of the Plonky3 0.8.0 verifier with patches that do not change verification semantics; on devnet it needs an SBPF v3 build and v1 transactions and is not deployed yet. See [Known limitations](/docs/security/known-limitations/) |
+| Program integrity | Program authority; on localnet and devnet a classical keypair |
+| Proof verification | The verifier program named in `MintConfig.verifier`, set at `InitializeMint` (fixing it in the program itself is not done). It is a port of the Plonky3 0.8.0 verifier with patches that do not change verification semantics, with no third-party review; on devnet it runs as an SBPF v3 build with v1 transactions. See [Known limitations](/docs/security/known-limitations/) |
 
 ## Out of scope
 

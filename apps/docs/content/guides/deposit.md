@@ -24,7 +24,7 @@ Data: `amount u64`.
 
 | On-chain | Private |
 | --- | --- |
-| Amount, source, account, new `pending_deposits`, D | The balance it will join |
+| Amount, source, account, new `pending_deposits`, D | The balance it joins |
 
 ## Cost
 

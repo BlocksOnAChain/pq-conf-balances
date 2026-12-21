@@ -6,13 +6,13 @@ How an issuer runs a pool: auditor epochs, freeze, rate limit and the supply che
 
 | Role | Holds | Can do |
 | --- | --- | --- |
-| Authority | A keypair (target: a Falcon-512 Squads smart account with a 7-day timelock) | UpdateMint (auditor epoch and key, rate limit), ApproveAccount |
-| Freeze authority | A keypair (same target) | Freeze, Thaw |
-| Auditor | Auditor seed, split 2-of-3 | Decrypt transfer amounts; run the supply check |
+| Authority | A classical keypair (a post-quantum Falcon-512 Squads smart account with a timelock is not built) | UpdateMint (auditor epoch and key, rate limit), ApproveAccount |
+| Freeze authority | A classical keypair | Freeze, Thaw |
+| Auditor | Auditor seed, split 2-of-3 | Decrypt transfer amounts; run the supply check. Holders can also disclose single transfers to other parties with a note key ([Auditor keys](/docs/overview/auditor-keys/#disclose-one-transfer)) |
 | Verifier program | Its program id, stored in `MintConfig.verifier` at `InitializeMint` (`UpdateMint` cannot change it) | Verifies proofs on-chain; transfer, apply and withdraw accept only its Verified sessions |
 
-> [!FALLBACK]
-> In the demo (localnet and devnet) all authorities are plain keypairs: **Authority: classical keypair (demo)**.
+> [!NOTE]
+> On localnet and devnet all authorities are plain keypairs, and the auditor service holds all three key shares in one process.
 
 ## Auditor epochs
 

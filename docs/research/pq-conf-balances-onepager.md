@@ -1,6 +1,6 @@
 # Post-quantum confidential balances on Solana: our design vs Helius's direction
 
-*Proposal · devnet demo · not audited · December 2026*
+*December 2026*
 
 *Status note: written 2026-12-18. Since then Stage 0 has shipped: proofs are verified on-chain on
 devnet and the attestor is removed (D-037). The 128-bit fix figures are from an experimental branch

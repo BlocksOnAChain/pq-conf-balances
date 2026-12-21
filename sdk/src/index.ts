@@ -1,7 +1,7 @@
 /**
  * @pqcb/sdk - TypeScript SDK for Post-Quantum Confidential Balances on @solana/kit.
  *
- * Proposal · devnet demo · not audited. Verification: on-chain Plonky3 verifier (split across transactions).
+ * Verification: on-chain Plonky3 verifier (split across transactions).
  */
 export * from "./constants.js";
 export * from "./cluster.js";

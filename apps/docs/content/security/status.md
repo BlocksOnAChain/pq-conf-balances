@@ -1,23 +1,24 @@
 # Status
 
-> [!WARNING]
-> **Proposal · devnet demo · not audited.** No part of the protocol has been audited. Do not use it with mainnet funds.
+- Post-Quantum Confidential Balances runs on Solana devnet (program `7tgfVUjbm9BLAXLUwrm9V9hF74PeDLJMwzwu5G6Un17h`, verifier `4qSy3tj2S9hNxYEUCva1RUbYyzGnFRVCdP68sG1FJgak`) and on a local validator. There is no mainnet deployment, and the SDK, the CLI and the auditor service refuse mainnet RPCs.
+- **External review.** No third-party audit or cryptographic review has been done of the circuits, the program, the on-chain verifier port, the in-circuit auditor cipher or the client cryptography. The security level of the proofs is 128 bits conjectured and 75 bits proven (see [Proof system](/docs/concepts/proof-system/)).
 
-- It runs on Solana devnet (program `7tgfVUjbm9BLAXLUwrm9V9hF74PeDLJMwzwu5G6Un17h`, verifier `4qSy3tj2S9hNxYEUCva1RUbYyzGnFRVCdP68sG1FJgak`) and on a local validator. There is no mainnet deployment, and the code refuses mainnet RPCs.
-- These pages are not official Solana documentation and are not endorsed by the Solana Foundation.
-
-## What is built and what is a fallback
+## What each component is
 
 | Component | Status |
 | --- | --- |
 | Circuits and proofs (Plonky3, zero knowledge) | Built; positive and negative tests pass |
 | Program (accounts, instructions, cap, rate limit, attack checks) | Built; tested in LiteSVM, on a local validator and on Solana devnet |
-| Encryption (X-Wing), ratchet, auditor channel | Built; the X-Wing crate is used as released and is not audited |
-| Restore from the seed, single-transfer disclosure | Built in the SDK and the CLI |
+| Apply with fixed pending slots | Built into the program: an Apply consumes exactly the oldest pending entries its proof was made for |
+| Encryption: X-Wing channels (1,169-byte payloads with a version byte), cm-bound note keys, ratchet, auditor channel | Built; the RustCrypto `x-wing` 0.1.1 crate is used as released, with no third-party audit |
+| Pair secrets derived from the seed, restore, single-transfer disclosure | Built in the SDK and the CLI |
+| One-click: one wallet approval per apply, transfer or withdraw (including `OpenChannel` on a first transfer to a new recipient), per-operation session key with an exact budget, recovery of abandoned rent | Built in the SDK and the CLI; the program and verifier record the wallet as refund address (D-048, D-050) |
+| Event attribution | Built: `parseEvents(logs, programId)` keeps only lines written by the pqcb program |
+| Live walkthrough | `/demo` runs the whole flow on devnet in ten steps, signed by a wallet generated in the browser |
 | Supply check | Built |
-| On-chain proof verification | Built: streaming Plonky3 verifier program, split across transactions (Verification: on-chain Plonky3 verifier (split across transactions)); deployed on Solana devnet and tested on a local validator; not audited. The off-chain attestor of the first build is removed |
-| Threshold auditor | **Demo key shares** (2-of-3, held by one process) |
-| Post-quantum authorities | **Fallback: classical keypair (demo)** |
-| Larger transactions | **Projection** only |
+| On-chain proof verification | Built: streaming Plonky3 verifier program, split across transactions (Verification: on-chain Plonky3 verifier (split across transactions)); deployed on Solana devnet and tested on a local validator. No off-chain attestor |
+| Threshold auditor | 2-of-3 Shamir key shares, all held by one service process |
+| Authorities (upgrade, update, freeze) | Classical keypairs, no timelock |
+| Larger transactions | 12,288-byte transactions (SIMD-0784) are an open proposal, not active on Solana; the docs show them only as a projection |
 
 See [Known limitations](/docs/security/known-limitations/) and [Status and roadmap](/docs/overview/roadmap/).

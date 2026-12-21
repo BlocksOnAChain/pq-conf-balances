@@ -43,15 +43,15 @@ function md(): Marked {
         if (t.lang === "mermaid") return `<pre class="mermaid">${esc}</pre>\n`;
         return `<pre class="code"><code data-lang="${t.lang ?? ""}">${esc}</code></pre>\n`;
       },
-      // Callouts: "> [!NOTE]", "> [!WARNING]", "> [!FALLBACK]", "> [!TIP]" (GitHub alert syntax); a plain
+      // Callouts: "> [!NOTE]", "> [!WARNING]", "> [!TIP]" (GitHub alert syntax); a plain
       // blockquote renders as a neutral callout.
       blockquote(this: { parser: { parse: (t: Tokens.Generic[]) => string } }, t: Tokens.Blockquote) {
         let body = this.parser.parse(t.tokens);
-        const m = body.match(/^<p>\[!(NOTE|WARNING|FALLBACK|TIP)\]\s*/);
+        const m = body.match(/^<p>\[!(NOTE|WARNING|TIP)\]\s*/);
         if (!m) return `<div class="callout callout-quote">${body}</div>\n`;
         const kind = m[1]!.toLowerCase();
         body = "<p>" + body.slice(m[0].length);
-        const title = { note: "Note", warning: "Warning", fallback: "Demo fallback", tip: "Tip" }[kind];
+        const title = { note: "Note", warning: "Warning", tip: "Tip" }[kind];
         return `<div class="callout callout-${kind}" role="note"><p class="callout-title">${title}</p>${body}</div>\n`;
       },
       // A list whose every item starts with a bold term renders as a term list.

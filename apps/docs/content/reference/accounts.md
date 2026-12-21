@@ -43,8 +43,8 @@ Layout v2 (D-042). Accounts of the v1 layout (`"pqcbACCT"`) belong to older prog
 | pending_deposits | u64 | Public deposit total waiting for Apply |
 | flags | u8 | 1 frozen · 2 approved · 4 confidential credits disabled |
 | bump | u8 | |
-| lane | u8 | Always 0 for now; kept for lanes (several spends in flight, roadmap Stage 2, not built) |
-| reserved | [u8; 15] | Zero bytes kept for a future per-lane field |
+| lane | u8 | Always 0 |
+| reserved | [u8; 15] | Zero bytes |
 | pending | [[u8; 32]; 8] | Pending note commitments in arrival order. Slot i (i < pending_count) holds the note with pending index applied_count + i; the other slots are zero |
 
 Transfer writes each incoming cm into `pending[pending_count]`. Apply consumes a prefix `pending[0..n]`, moves the remaining notes to the front and zeroes the rest (see [Apply pending balance](/docs/guides/apply-pending-balance/)).

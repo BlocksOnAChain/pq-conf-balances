@@ -1,6 +1,6 @@
 # 12 KB vs 4 KB Solana transactions for pqcb
 
-*Proposal · devnet demo · not audited · research note, 2026-12-18*
+*Research note, 2026-12-18*
 
 This note asks what pqcb (post-quantum confidential balances on Solana) would gain if Solana
 allowed **12 KB (12,288-byte) transactions** instead of today's **4 KB (4,096-byte)** limit. It

@@ -1,7 +1,5 @@
 # Research reports
 
-*Proposal · devnet demo · not audited.*
-
 These reports are the research behind the [roadmap](../ROADMAP.md). They were written between
 2026-12-17 and 2026-12-18, before or during Stage 0, and moved into the repository afterwards with
 local paths and process notes removed. Each keeps its evidence labels and sources.

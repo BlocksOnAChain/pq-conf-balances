@@ -31,6 +31,7 @@ sequenceDiagram
   participant Au as Auditor
   S->>P: sk, (b, r), v, r', r_o, k_a, ctx
   P-->>S: proof, public inputs (C_old, C_new, K, cm, A, ct_aud, ctx)
+  Note over S: one wallet approval funds a fresh session key with the exact budget; it signs the upload
   S->>V: create verify session, Init (proof hash, public inputs, chunk 0)
   S->>V: WriteStep per chunk, each runs the verification steps that are ready
   V->>V: all checks pass: session Verified
@@ -38,11 +39,14 @@ sequenceDiagram
   Prog->>Prog: checks: frozen, approval, epoch, C_old == C, recipient binding, pending < 8
   Prog->>Prog: rebuild public inputs from its own state, check the session is Verified for them
   Prog->>V: Consume (closes the session, single use)
+  Prog->>Prog: store cm in the recipient's next free pending slot
   Prog-->>R: event Transferred (cm, pending index, sealed note)
   Prog-->>Au: event Transferred (ct_aud)
   R->>R: ratchet channel key, open note (v, r_o), check H(v, r_o) == cm
   Au->>Au: decrypt ct_aud with k_a, check it opens cm
 ```
+
+No owner signature is needed for the upload or for `Transfer`: the proof of knowledge of sk is the authorisation, so the session key only pays fees and rent. The session key is generated fresh on the device for this one operation; no key is derived from an Ed25519 signature. At the end the verify session's rent goes back to the wallet (its refund address) and the session key sends its leftover back, ending at 0 (D-048, D-050).
 
 The program builds the public inputs from its own accounts (the sender's C, K and A, the mint's epoch, and a context digest of program, mint, recipient and epoch), so a proof made for one recipient or one state cannot be used for another.
 
