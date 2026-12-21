@@ -2,9 +2,9 @@
 
 Post-quantum confidential token balances on Solana, running on devnet. The SDK, the CLI and the service refuse mainnet RPCs.
 
-**Live demo (Solana devnet): <https://pqcb-demo.vercel.app>** — landing page, `/demo` (real devnet transactions from a burner wallet funded by a small devnet faucet) and `/docs`.
+**Live on Solana devnet: <https://pqcb-demo.vercel.app>** — landing page, `/demo` (devnet transactions from a session keypair funded by a small devnet faucet) and `/docs`.
 
-![Walkthrough: landing page, the interactive demo on localnet, the attack lab, the bill and the docs](docs/walkthrough.gif)
+![Walkthrough: landing page, the interactive walkthrough on localnet, the attack lab, the bill and the docs](docs/walkthrough.gif)
 
 Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every change is proved by a Plonky3 STARK built on the client and verified on-chain; amounts reach the recipient and the auditor through X-Wing (ML-KEM-768 + X25519) channels. The flow is the same as Token-2022 Confidential Transfers: configure, deposit, apply, transfer, withdraw. One wallet approval covers each multi-transaction proof upload.
 
@@ -14,7 +14,7 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 
 ## Project status
 
-- **Stage 0 is done: every proof is verified on-chain.** Transfer, apply and withdraw proofs are checked by our streaming Plonky3 verifier program, split across the proof-upload transactions. The off-chain attestor is removed. The live demo runs this build on devnet (D-035, D-037).
+- **Stage 0 is done: every proof is verified on-chain.** Transfer, apply and withdraw proofs are checked by our streaming Plonky3 verifier program, split across the proof-upload transactions. The off-chain attestor is removed. The live site runs this build on devnet (D-035, D-037).
 - **Stage 1 is done: honest, leaner proofs.** New proof parameters (degree-5 extension field, blowup 128, 16 queries, grinding at four points) reach 128 bits *conjectured* and 75 bits *proven* in Plonky3's own soundness calculator, checked in CI (D-038). Fewer transactions per operation on devnet: apply 17, transfer 17, withdraw 15 (Stage 0: 19–20, 18, 16; transfer excludes the one-time channel opening), lower verifier compute (D-039), and an SDK that reads the transaction size from the cluster (D-040). Devnet runs a new verifier next to the old one (D-041).
 - **Stage 2 is done: user experience and robustness.**
   - An Apply consumes exactly the pending entries its proof was made for; transfers and deposits that arrive during the upload stay pending for the next Apply (no double-apply, skip or reorder; pending cap 8).
@@ -69,7 +69,7 @@ pnpm auditor              # auditor service on 127.0.0.1:8787 (keep it running)
 pnpm start                # http://127.0.0.1:3000  →  /demo  and  /docs
 ```
 
-Open <http://127.0.0.1:3000/demo> and step through the scenes: create a burner wallet, configure accounts and back up the seed, deposit, prove and send a private transfer (each chunk transaction links to an explorer), see what the chain, the recipient and the auditor each see, and run the five attacks the program must reject.
+Open <http://127.0.0.1:3000/demo> and step through the scenes: create a session keypair, configure accounts and back up the seed, deposit, prove and send a private transfer (each chunk transaction links to an explorer), see what the chain, the recipient and the auditor each see, and run the five attacks the program must reject.
 
 Measured on a fresh `git clone` (`node scripts/fresh-clone-check.mjs`, Apple Silicon, pnpm store and cargo registry already downloaded): install 2.8 s, `build:program` 6.7 s, `-r build` 10.4 s, `build:site` 5.9 s. A machine with empty caches also has to download the Rust crates and npm packages first, so the first build takes longer.
 
@@ -80,7 +80,7 @@ The hosted site runs on Solana devnet. Mainnet is refused by the SDK, the CLI an
 - Program `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu` and streaming verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp` (Stage 1 parameters), both built for SBPF v3 (`pnpm build:program:devnet`; devnet rejects the default v0 build) (D-021, D-037, D-041). The Stage 0 verifier `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd` stays deployed for rollback. Proofs are verified on-chain.
 - The earlier attestation build `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd` is still deployed but no longer used by this code (D-037).
 - Site and service: Vercel, configured by `vercel.json`. The build needs no Rust (the WASM prover is committed). `/api/*` is one Node function (`api/index.ts`).
-- Faucet: each burner wallet gets 0.25 devnet SOL, at most 3 payouts per IP per 24 h and 4 payouts per hour overall; the last scene returns the leftover SOL (D-023).
+- Faucet: each session keypair gets a small amount of devnet SOL (`PQCB_FAUCET_LAMPORTS`); payouts are rate-limited per IP and overall, configurable with `PQCB_FAUCET_PER_IP_PER_DAY` and `PQCB_FAUCET_GLOBAL_PER_HOUR`; the last scene returns the leftover SOL (D-023).
 
 Vercel environment variables (production):
 
