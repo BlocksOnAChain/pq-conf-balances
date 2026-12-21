@@ -1138,7 +1138,8 @@ count. D-011 stays as history; this entry replaces its security claim.
 - **Note (2026-12-21).** Parts of this entry are superseded since `docs-stage2` was merged onto the
   built Stage 2 (merge `2970a82`, branch `docs-stage2-final`):
   - "Lanes, smaller proofs and aggregation are described as future work only": lanes are removed
-    from the docs and from `docs/ROADMAP.md`; smaller proofs (Stage 3) are not decided and appear
+    from the docs and from `docs/ROADMAP.md`, except the account struct's `lane` field (always 0),
+    which the accounts reference lists because it is in `programs/pqcb/src/state.rs`; smaller proofs (Stage 3) are not decided and appear
     only in `docs/ROADMAP.md` (D-059); proven 128 bits, aggregation and 12 KB transactions are
     described only as upstream dependencies, in "What we are waiting for" (D-056, D-057, D-060).
   - "Ahead of the code": no longer true. The docs now describe the merged code and cite its names
@@ -1189,8 +1190,8 @@ Numbering: D-043 is used on the unmerged `docs-stage2` branch, so Stage 2b start
   edited; this entry records it).
 - **Note (2026-12-21).** The numbering line ("D-043 is used on the unmerged `docs-stage2` branch")
   is out of date: `docs-stage2` is merged (`2970a82`) and D-043 is on main. The "Not audited"
-  bullet still holds as a fact; how it is worded in the docs follows D-043 (status and known
-  limitations pages only).
+  bullet still holds as a fact; how it is worded in the docs follows D-043 (stated on the status
+  and known-limitations pages and in the README's known-limitations list).
 
 ## D-045 — Stateless pair secret from the seed; cm-bound note keys (Stage 2b)
 
@@ -1564,12 +1565,14 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   batch-combination, FRI-commit and out-of-domain steps (`bench/results.json` `security`,
   config `keccak256-b128-g20-a8-c0-f5-p8.8.8`). Plonky3 0.8.0's calculator rates every circuit at
   128 bits conjectured and 75 proven (`circuits/tests/security.rs`, D-038).
-  `docs/research/proof-security-and-aggregation.md` §4 measured the proven-128 option: the same
+  `docs/research/proof-security-and-aggregation.md` §4 describes the proven-128 option: the same
   field, 34 queries instead of 16 and a little more grinding, confirmed at 128 proven by Plonky3's
-  calculator and by `soundcalc`. Proofs grow from 61 / 64 / 55 KB to 114 / 121 / 104 KB
-  (transfer / apply / withdraw, measured); transactions at 4 KB grow from 17 / 17 / 15 to about
-  29–31 / 31–33 / 27–28 (estimate); compute per proof from 5.7–7.3M CU to about 12–14M CU
-  (estimate), so about 3–4 confidential transfers fit in a block instead of about 7 (estimate).
+  calculator and by `soundcalc` (per that doc). Proofs grow from 55–65 KB (`e2e_devnet_v1`) to
+  114 / 121 / 104 KB (transfer / apply / withdraw); transactions at 4 KB grow from 17 / 17 / 15 to
+  about 29–31 / 31–33 / 27–28; compute per proof from 5.7–7.3M CU to about 12–14M CU, so about
+  3–4 confidential transfers fit in a block instead of about 7: all estimate (research doc, §4).
+  The proven-128 option in `bench/results.json` is `proven128_tier_offchain` (degree-8 field,
+  32 queries, 125,109–147,870 B proofs), which supports the same conclusion: proofs roughly double.
 - **Decision (user, 2026-12-21).** Keep 128 bits conjectured / 75 proven with the parameters above.
   Proven 128 is deferred.
 - **Reason.** Without aggregation, proven 128 nearly doubles the transactions per operation and
@@ -1583,8 +1586,8 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 
 - **Context.** Aggregation (an aggregator combines many users' finished proofs into one proof that
   Solana checks) is the only option found that cuts both transactions per transfer and transfers per
-  block: the combined proof is about 283 KB whatever the batch size (measured), and at a batch of 64
-  a transfer costs about 1.2 transactions at 4 KB (estimate)
+  block: the combined proof is about 283 KB whatever the batch size, and at a batch of 64 a
+  transfer costs about 1.2 transactions at 4 KB (both estimate (research doc))
   (`docs/research/proof-security-and-aggregation.md` §5,
   `docs/research/aggregation-proven128-path.md` §1). It would be built on Plonky3-recursion, the only
   tool that can combine this kind of proof.
@@ -1593,8 +1596,9 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   1. combining private (zero-knowledge) proofs on our field (today the build fails; hiding fixes
      are open upstream, PR #484);
   2. accepting the extra grinding steps proven 128 needs (today rejected in code, capping the
-     result at 115 proven, measured);
-  3. a wider internal hash output (the 8-element output caps it at 123 proven, measured);
+     result at 115 proven, estimate (research doc, §3));
+  3. a wider internal hash output (the 8-element output caps it at 123 proven, estimate
+     (research doc, §3));
   4. support for our field, BabyBear degree 5 (today only KoalaBear degree 5);
   5. a security calculator for combined proofs;
   6. final releases (it depends on Plonky3 0.9.0-rc.2; the latest stable Plonky3 is 0.8.0);
@@ -1625,9 +1629,8 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   item that needs a modified Plonky3.
 - **Decision (user, 2026-12-21).** Stage 3 is not decided. Whatever it becomes is limited to pqcb's
   own code: no third-party changes (D-058).
-- **Consequences.** `docs/ROADMAP.md` keeps a short Stage 3 entry, "Not decided; limited to our own
-  code", and may name the candidate directions already written in the research docs, marked
-  undecided, with no schedule. The docs site carries no Stage 3 content.
+- **Consequences.** `docs/ROADMAP.md` records only this decision for Stage 3 and links the
+  research docs; it lists no candidates. The docs site carries no Stage 3 content.
 
 ## D-060 — Transaction-size projections at 12,288 bytes (SIMD-0784) instead of 8,192 (SIMD-0742) (2026-12-21)
 
