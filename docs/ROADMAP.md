@@ -119,38 +119,40 @@ Research: [`pq-design-comparison.md`](research/pq-design-comparison.md) §5,
 
 ### Stage 3: not decided
 
-Not decided; limited to our own code, with no third-party changes (D-059, D-058). Candidate
-directions already written in the research docs, all **undecided** and unscheduled
-([`proof-security-and-aggregation.md`](research/proof-security-and-aggregation.md) §3,
-[`tx-reduction.md`](research/tx-reduction.md)):
-- simpler Poseidon2 constraints in our circuits (about 6.6 KB less per proof, estimate);
-- reading the proof on-chain without copying it (about 30% less verifier compute, estimate);
-- letting the first upload transaction run verification work, and re-planning the last
-  verification steps.
+Not decided; limited to our own code (D-059). Candidates are in the research docs
+([`docs/research/`](research/README.md)).
 
 ## What we are waiting for
 
-Three things would lower the cost per operation or raise the proven security level. Each depends
-on work outside this repository; pqcb does not patch or fork third-party code to get there (D-058).
+Three things would lower the cost per operation or raise the proven security level. Proven 128
+needs nothing upstream; it is deferred because, without aggregation, it costs too many
+transactions. Aggregation depends on upstream Plonky3; 12 KB transactions depend on SIMD-0784.
+pqcb does not patch or fork third-party code to get there (D-058).
 
 ### Proven 128-bit security (D-056)
 
 - **Today:** 128 bits conjectured / 75 proven (`bench/results.json` `security`).
+- **What it costs, measured:** proven 128 roughly doubles proof size, and so roughly doubles the
+  transactions per operation. The measured proven-128 option (degree-8 field, 32 queries) has
+  proofs of 125,109–147,870 B (`proven128_tier_offchain`), against 54,620–64,892 B for the deployed
+  parameters on devnet (`e2e_devnet_v1`).
 - **What it needs:** the same field with 34 queries instead of 16 and a little more grinding.
-  Proofs grow to 114 / 121 / 104 KB (transfer / apply / withdraw, measured), about 29–31 /
-  31–33 / 27–28 transactions at 4 KB (estimate), and about 3–4 confidential transfers per block
-  instead of about 7 (estimate).
+  Proofs of 114 / 121 / 104 KB (transfer / apply / withdraw), about 29–31 / 31–33 / 27–28
+  transactions at 4 KB, and about 3–4 confidential transfers per block instead of about 7:
+  all estimate (research doc, `proof-security-and-aggregation.md` §4).
 - **From whom:** nothing upstream for the direct path itself; it is deferred because it is only
   affordable with aggregation, below.
 - Research: [`proof-security-and-aggregation.md`](research/proof-security-and-aggregation.md) §4.
 
 ### Proof aggregation (D-057)
 
-- **What it gives:** one combined proof of about 283 KB for a whole batch (measured); at a batch
-  of 64 about 1.2 transactions per transfer at 4 KB and about 94 transfers per block (estimates).
+- **What it gives:** one combined proof of about 283 KB for a whole batch; at proven 128 and a
+  batch of 64, about 1.2 transactions per transfer at 4 KB and about 94 transfers per block: all
+  estimate (research doc, `aggregation-proven128-path.md` §1 and §7).
 - **What it needs, from upstream Plonky3 recursion:** (1) combining private (zero-knowledge) proofs
   on our field; (2) accepting the extra grinding steps proven 128 needs (capped at 115 proven
-  today, measured); (3) a wider internal hash output (capped at 123 proven today, measured);
+  today, estimate (research doc, `aggregation-proven128-path.md` §3)); (3) a wider internal hash
+  output (capped at 123 proven today, estimate (research doc, same section));
   (4) BabyBear degree-5 support; (5) a security calculator for combined proofs; (6) final releases
   (it depends on Plonky3 0.9.0-rc.2); (7) an audit.
 - **From Solana:** nothing new. Aggregation works with today's 4 KB transactions; 12 KB
@@ -161,8 +163,10 @@ on work outside this repository; pqcb does not patch or fork third-party code to
 ### 12 KB transactions (D-060)
 
 - **What it gives:** about 7–8 / 8 / 7 transactions per transfer / apply / withdraw instead of
-  17 / 17 / 15, measured in a local Solana test VM. It does not raise transfers per block: at
-  12 KB, compute (1.4M CU per transaction) is the limit.
+  16–17 / 17 / 14–15 at 4 KB in the same Stage 1 LiteSVM test: estimate (LiteSVM logs
+  `bench/stage1/flow12k_*.log` and `flow4k_*.log`, [`tx-size-12kb.md`](research/tx-size-12kb.md);
+  not in `bench/results.json`). It does not raise transfers per block: at 12 KB, compute (1.4M CU
+  per transaction) is the limit.
 - **What it needs, from Solana:** SIMD-0784 ("Increase TxV1/TxV2 Size Limit to 12288 Bytes",
   PR #784), opened 2026-12-20, status Idea, not merged. The SDK reads the transaction size from
   the cluster (D-040), so no pqcb code change is needed when a cluster accepts it.
@@ -185,8 +189,7 @@ on work outside this repository; pqcb does not patch or fork third-party code to
 - Single-transaction calls from other programs, by consuming an already-verified session.
 - Combined "receive and pay" proof (about 36 → about 18 transactions for an active user, estimated).
 - Init transaction also runs verification units, and re-plan the tail units (F→P chain): about
-  1 transaction less per operation each, estimated (listed as Stage 3 candidates above;
-  [`tx-size-12kb.md`](research/tx-size-12kb.md)).
+  1 transaction less per operation each, estimated ([`tx-size-12kb.md`](research/tx-size-12kb.md)).
 
 ## Deviations recorded
 

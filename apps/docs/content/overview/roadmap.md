@@ -10,7 +10,7 @@ Confidential balances on Solana that are post-quantum on every layer:
 - **Spending rights:** proved inside the proof, not by an elliptic-curve signature.
 - **Proof checking:** done on-chain by a verifier program, with no trusted checker.
 
-Rules that hold at every stage: nothing elliptic-curve in the trust path, no trusted setup or attestor, proving only on the user's device, devnet working at every point (new versions ship side by side with the old one), and every displayed number measured.
+Rules that hold at every stage: nothing elliptic-curve in the trust path, no trusted setup or attestor, proving only on the user's device, devnet working at every point (new versions ship side by side with the old one), every displayed number measured, and anything else labelled as an estimate with its source.
 
 ## Where it stands
 
@@ -26,13 +26,13 @@ Rules that hold at every stage: nothing elliptic-curve in the trust path, no tru
 
 ## What we are waiting for
 
-Three things would lower the cost per operation or raise the proven security level. Each depends on work outside this project, and none of it is done by patching or forking third-party code.
+Three things would lower the cost per operation or raise the proven security level. Proven 128-bit security needs nothing upstream: it waits because, without aggregation, it costs too many transactions. Aggregation depends on upstream Plonky3, and 12 KB transactions depend on Solana's SIMD-0784. None of it is done by patching or forking third-party code.
 
 | What | What it would give | What it needs, and from whom |
 | --- | --- | --- |
-| Proven 128-bit security | 128 bits proven instead of 75, with 34 queries instead of 16. Proofs grow to 114 / 121 / 104 KB (transfer / apply / withdraw, measured), about 29–31 / 31–33 / 27–28 transactions at 4 KB and about half the transfers per block (estimates) | Affordable only with aggregation, so it waits for aggregation |
-| Proof aggregation | Many users' proofs combined into one proof of about 283 KB (measured); at a batch of 64, about 1.2 transactions per transfer at 4 KB (estimate). Users still prove on their own device | Upstream Plonky3 recursion: combining private (zero-knowledge) proofs on BabyBear degree 5, the extra grinding steps proven 128 needs, a wider internal hash output, a security calculator for combined proofs, final releases and an audit. Nothing new from Solana |
-| 12 KB transactions | About 7–8 / 8 / 7 transactions per transfer / apply / withdraw instead of 17 / 17 / 15 (measured in a local Solana test VM). Transfers per block stay the same: compute is the limit | Solana: SIMD-0784, an open proposal (status Idea). The SDK reads the transaction size from the cluster, so no code change is needed |
+| Proven 128-bit security | 128 bits proven instead of 75. Proofs roughly double in size, so each operation takes roughly twice the transactions: the measured proven-128 option (`proven128_tier_offchain` in `bench/results.json`) has proofs of 125–148 KB, against 55–65 KB for the deployed parameters on devnet (`e2e_devnet_v1`) | Nothing upstream. Affordable only with aggregation, so it waits for aggregation |
+| Proof aggregation | Many users' proofs combined into one proof, so the on-chain cost per transfer falls as the batch grows. Users still prove on their own device | Upstream Plonky3 recursion: combining private (zero-knowledge) proofs on BabyBear degree 5, the extra grinding steps proven 128 needs, a wider internal hash output, a security calculator for combined proofs, final releases and an audit. Nothing new from Solana |
+| 12 KB transactions | Fewer transactions per operation. Transfers per block stay the same: compute is the limit | Solana: SIMD-0784, an open proposal (status Idea). The SDK reads the transaction size from the cluster, so no code change is needed |
 
 ## Not on the roadmap, and why
 
@@ -47,6 +47,6 @@ Three things would lower the cost per operation or raise the proven security lev
 - Per-account hash commitments with a client-built STARK and ML-KEM channels remain the best replacement for ElGamal found; lattice schemes are not smaller in an account model and are less mature.
 - At today's transaction size the number of transactions is set by proof bytes, not by compute.
 
-The full roadmap, the decisions (`docs/DECISIONS.md` D-056 to D-060) and the research reports with their evidence and sources (`docs/research/proof-security-and-aggregation.md`, `docs/research/aggregation-proven128-path.md`) are in the repository.
+The full roadmap, the decisions (`docs/DECISIONS.md` D-056 to D-060) and the research reports with their evidence and sources (`docs/research/proof-security-and-aggregation.md`, `docs/research/aggregation-proven128-path.md`, `docs/research/tx-size-12kb.md`) are in the repository. Estimates of the transactions and transfers per block for each item are in those research reports; they are not shown here because they are not in `bench/results.json`.
 
 See also [Status](/docs/security/status/) and [Known limitations](/docs/security/known-limitations/).
