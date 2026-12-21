@@ -1503,5 +1503,6 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   withdraw of 10,000 runs.
 - The cancel (abort) path is not run live, to keep the run under 10 minutes; the collapsed deep dive
   shows `oneclick_devnet_v1.abort` from bench/results.json.
-- The transfer amount cap in step 3 is 800,000: the tooFast attack needs Alice's balance above 5% of
-  the pool.
+- The transfer amount cap in step 3 is 800,000: the tooFast attack withdraws the pool's remaining rate
+  limit plus one (`sdk/src/attacks.ts`; the demo pool has `rateLimitBps: 500`, 5%), so Alice must keep
+  more than that after the transfers.
