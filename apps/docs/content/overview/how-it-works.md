@@ -13,10 +13,10 @@ flowchart LR
   C --> F["Withdraw<br/>C → C', tokens out"]
 ```
 
-1. **Configure.** The wallet creates a random seed and derives a spend key sk, an ML-KEM-768 + X25519 viewing key and an auditor key from it. The account stores K = H(sk) and the hash of the viewing key.
+1. **Configure.** The wallet creates a random seed and derives a spend key sk, an X-Wing viewing key (ML-KEM-768 + X25519) and an auditor key from it. The account stores K = H(sk) and the hash of the viewing key.
 2. **Deposit.** The underlying tokens move into the pool's vault. The amount is public and waits in `pending_deposits`.
 3. **Apply.** The owner proves that the new commitment equals the old balance plus pending deposits and notes. Notes or deposits that arrive while the proof uploads stay pending for the next Apply.
-4. **Transfer.** The sender proves knowledge of sk, that the new balance is the old balance minus the amount and stays in range, and that the note commitment cm and the auditor ciphertext carry that same amount. The recipient's account stores cm in its next pending slot (8 slots), where it waits for the recipient's Apply.
+4. **Transfer.** Before the first transfer to a recipient, the sender opens a channel: it derives the channel root from its seed and logs it wrapped to the recipient's viewing key. The sender proves knowledge of sk, that the new balance is the old balance minus the amount and stays in range, and that the note commitment cm and the auditor ciphertext carry that same amount. The recipient's account stores cm in its next pending slot (8 slots), where it waits for the recipient's Apply.
 5. **Withdraw.** The owner proves the balance covers the amount; the program releases tokens if the pool cap and rate limit allow it.
 
 ## Detailed transfer

@@ -6,7 +6,7 @@ Post-Quantum Confidential Balances keep the Token-2022 Confidential Transfer flo
 
 | Token-2022 CT | Post-Quantum Confidential Balances |
 | --- | --- |
-| ElGamal keypair derived from a signature | Seed → spend key, ML-KEM-768 + X25519 viewing key, per-epoch auditor key |
+| ElGamal keypair derived from a signature | Seed → spend key, X-Wing viewing key (ML-KEM-768 + X25519), per-epoch auditor key |
 | `available_balance`, `decryptable_available_balance` | One commitment C = H(b, r); the wallet keeps (b, r) |
 | `pending_balance_lo/hi`, credit counter | Up to 8 pending note commitments stored in fixed slots on the account |
 | Proof context state accounts | Verify sessions of the verifier program (keypair accounts, uploaded in chunks) |
@@ -21,7 +21,7 @@ Post-Quantum Confidential Balances keep the Token-2022 Confidential Transfer flo
 
 ## Steps for a wallet
 
-- Replace ElGamal key derivation with seed generation and backup ([Create an account](/docs/guides/create-account/)).
+- Replace ElGamal key derivation with seed generation and backup, and back up the balance opening too ([Create an account](/docs/guides/create-account/)).
 - Replace local decryption of `decryptable_available_balance` with the stored opening and `getBalance` (which checks it against C).
 - Expect many more transactions per transfer (proof upload); show progress (`onProgress`).
 

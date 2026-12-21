@@ -43,7 +43,7 @@
     "ood_pow_bits": 8
   },
   "e2e_localnet": {
-    "generated_at": "2026-12-21T11:32:17.556Z",
+    "generated_at": "2026-12-21T13:34:25.344Z",
     "source": "pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave 3.1.14), legacy 1,232-byte txs, WASM prover in Node",
     "verification": "Verification: on-chain Plonky3 verifier (split across transactions)",
     "steps": [
@@ -51,7 +51,7 @@
         "step": "configure",
         "tx_count": 8,
         "total_tx_bytes": null,
-        "compute_units": 16743,
+        "compute_units": 13744,
         "proof_bytes": 0,
         "prove_ms_wasm_node": 0
       },
@@ -66,25 +66,25 @@
       {
         "step": "apply (deposit)",
         "tx_count": 67,
-        "total_tx_bytes": 81624,
-        "compute_units": 325197,
-        "proof_bytes": 63292,
-        "prove_ms_wasm_node": 3776,
-        "verify_max_cu_per_tx": 1170423,
-        "pqcb_instruction_cu": 11343,
+        "total_tx_bytes": 82264,
+        "compute_units": 328927,
+        "proof_bytes": 63932,
+        "prove_ms_wasm_node": 2943,
+        "verify_max_cu_per_tx": 1171885,
+        "pqcb_instruction_cu": 11347,
         "state_change_folded_into_last_verify_tx": true,
         "cranks": 0,
-        "chunk_bytes": 956
+        "chunk_bytes": 966
       },
       {
         "step": "transfer",
-        "tx_count": 68,
-        "total_tx_bytes": 80615,
-        "compute_units": 293535,
-        "proof_bytes": 60764,
-        "prove_ms_wasm_node": 2025,
-        "verify_max_cu_per_tx": 1187492,
-        "pqcb_instruction_cu": 11519,
+        "tx_count": 67,
+        "total_tx_bytes": 79444,
+        "compute_units": 287995,
+        "proof_bytes": 59804,
+        "prove_ms_wasm_node": 1319,
+        "verify_max_cu_per_tx": 1187970,
+        "pqcb_instruction_cu": 11512,
         "state_change_folded_into_last_verify_tx": true,
         "cranks": 0,
         "chunk_bytes": 962
@@ -93,10 +93,10 @@
         "step": "apply (note)",
         "tx_count": 67,
         "total_tx_bytes": 82104,
-        "compute_units": 327796,
+        "compute_units": 327807,
         "proof_bytes": 63772,
-        "prove_ms_wasm_node": 3644,
-        "verify_max_cu_per_tx": 1171108,
+        "prove_ms_wasm_node": 2659,
+        "verify_max_cu_per_tx": 1171003,
         "pqcb_instruction_cu": 11349,
         "state_change_folded_into_last_verify_tx": true,
         "cranks": 0,
@@ -105,19 +105,20 @@
       {
         "step": "withdraw",
         "tx_count": 57,
-        "total_tx_bytes": 69599,
-        "compute_units": 274661,
-        "proof_bytes": 53979,
-        "prove_ms_wasm_node": 1015,
-        "verify_max_cu_per_tx": 1051225,
-        "pqcb_instruction_cu": 23292,
+        "total_tx_bytes": 69439,
+        "compute_units": 272357,
+        "proof_bytes": 53819,
+        "prove_ms_wasm_node": 644,
+        "verify_max_cu_per_tx": 1051771,
+        "pqcb_instruction_cu": 21790,
         "state_change_folded_into_last_verify_tx": true,
         "cranks": 0,
-        "chunk_bytes": 959
+        "chunk_bytes": 956
       }
     ],
     "transfer_channel_open_tx_count": 4,
-    "reconcile_ok": true
+    "reconcile_ok": true,
+    "transfer_channel_payload_bytes": 1169
   },
   "generated_at": "2026-12-18T19:03:16Z",
   "instructions": {
@@ -133,7 +134,7 @@
       "trace_width": 79,
       "tx_count": 67,
       "tx_format": "legacy (1,232 B)",
-      "verify_cu": 1171108,
+      "verify_cu": 1171003,
       "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
       "verify_ms_native": 2.22
     },
@@ -144,12 +145,12 @@
       "proof_bytes_min": 58844,
       "prove_ms_native": 382.8,
       "prove_ms_wasm": 1713,
-      "total_tx_bytes": 78349,
+      "total_tx_bytes": 77128,
       "trace_rows": 512,
       "trace_width": 79,
-      "tx_count": 64,
+      "tx_count": 63,
       "tx_format": "legacy (1,232 B)",
-      "verify_cu": 1187492,
+      "verify_cu": 1187970,
       "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
       "verify_ms_native": 1.33
     },
@@ -160,18 +161,18 @@
       "proof_bytes_min": 53819,
       "prove_ms_native": 179.3,
       "prove_ms_wasm": 787,
-      "total_tx_bytes": 69599,
+      "total_tx_bytes": 69439,
       "trace_rows": 256,
       "trace_width": 55,
       "tx_count": 57,
       "tx_format": "legacy (1,232 B)",
-      "verify_cu": 1051225,
+      "verify_cu": 1051771,
       "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
       "verify_ms_native": 0.98
     }
   },
   "landing_lighthouse": {
-    "measured_at": "2026-12-21T11:27:21.112Z",
+    "measured_at": "2026-12-21T14:26:39.626Z",
     "browser": "Chrome/148.0.7778.168",
     "scores": {
       "mobile": {
@@ -192,23 +193,23 @@
   "onchain": {
     "chunk_bytes": 900,
     "cu": {
-      "ApplyPendingBalance": 11277,
+      "ApplyPendingBalance": 11295,
       "ConfigureAccount": 10620,
       "Deposit": 5715,
       "Freeze": 2477,
-      "InitializeMint": 9151,
+      "InitializeMint": 7651,
       "OpenAuditorChannel": 4575,
-      "Transfer": 11469,
-      "Transfer#2": 11477,
-      "VerifierMaxTx": 1282975,
-      "Withdraw": 14126,
+      "Transfer": 11479,
+      "Transfer#2": 11465,
+      "VerifierMaxTx": 1282524,
+      "Withdraw": 14112,
       "WriteProofChunk": 762
     },
     "source": "programs/pqcb/tests/flow.rs (LiteSVM 0.18.4, program built with cargo build-sbf)",
     "tx_count_legacy_1232": {
       "apply": 79,
-      "transfer": 75,
-      "withdraw": 69
+      "transfer": 76,
+      "withdraw": 67
     },
     "tx_count_note": "uniform grid, chunks in proof order, cranks until Verified, then the pqcb instruction alone (no planner; the SDK's planned counts are in e2e_localnet)",
     "verification": "on-chain: streaming Plonky3 verifier program (target/deploy-verifier, SBPF v0), session consumed by the pqcb instruction (D-035)"
@@ -6309,6 +6310,194 @@
       "layout_v1_262_bytes": 1004250,
       "layout_v2_502_bytes": 1622250,
       "source": "getMinimumBalanceForRentExemption on devnet, 2026-12-21"
+    }
+  },
+  "restore_localnet": {
+    "generated_at": "2026-12-21T14:25:06.902Z",
+    "cluster": "localnet",
+    "program_id": "5aji9bTNUQHq3p395DopiMLcySAHqHtoWFHGLnXAsuUV",
+    "mint_config": "BuD44dsWdHrt3nrFWRMoW546E4VKWghj2AF3zzhrgKqx",
+    "source": "pqcb demo restore (cli/src/demo.ts): wallet rebuilt from the seed in an empty store, second transfer opens no channel, single-transfer disclosure (D-045, D-046)",
+    "first_transfer": {
+      "signature": "5bmMGxD1XT8v5mXDwd5BX8m4VcKVQyG3nHxaKozX9fKUpbfADfGtCtea4RcnqfEowNz7GpEQuzD2EegjegQCLJ2W",
+      "tx_count": 67,
+      "channel_open_tx_count": 4,
+      "channel_payload_bytes": 1169,
+      "channel_tx_bytes": 2316
+    },
+    "restored_channels": 1,
+    "second_transfer": {
+      "signature": "SyvdFryDKGwVYsLnFdV8kbWpfMbiKdMGSWUrewcz8beQ71VKbHMCmZyhLkjWJTzrxJ5bBBoMvBTTRPqU9YAFzVK",
+      "tx_count": 64,
+      "channel_open_tx_count": 0
+    },
+    "bob_apply": {
+      "signature": "3tVdrkFnrNZEevBLV9Tsihm6xs61ve621wcwD5ZvwV2jk5vNhxrD7DfXmhxpDARVQyvLZYtFksDANCwMxEus7kRv",
+      "applied": 2,
+      "credited": "130000"
+    },
+    "disclosure": {
+      "signature": "SyvdFryDKGwVYsLnFdV8kbWpfMbiKdMGSWUrewcz8beQ71VKbHMCmZyhLkjWJTzrxJ5bBBoMvBTTRPqU9YAFzVK",
+      "amount_verified": "30000",
+      "key_opens_other_note": false
+    },
+    "sol_cost_lamports": "0"
+  },
+  "e2e_devnet_v1_stage2a": {
+    "cluster": "devnet",
+    "elapsed_s": 114,
+    "final_signature": "4H9TdcxWng2up8nEb76Kgq2ieLnoNEgNGKNxW9SEkWsaGSTs6vxW76QcXxuYs7m7RaUrJ48UYHnynjs9x6Mp27g3",
+    "generated_at": "2026-12-21T12:18:25.837Z",
+    "mint_config": "B3ReNez7wqQg6gXeakRoTwM8jZNzv9imGe3jtRPnoDqm",
+    "program_id": "ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv",
+    "reconcile_ok": true,
+    "sol_cost_lamports": "7766200",
+    "sol_cost_note": "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
+    "source": "pqcb demo e2e (cli/src/demo.ts) on Solana devnet, v1 4,096-byte txs, WASM prover in Node",
+    "steps": [
+      {
+        "compute_units": 16624,
+        "proof_bytes": 0,
+        "prove_ms_wasm_node": 0,
+        "step": "configure",
+        "total_tx_bytes": null,
+        "tx_count": 6
+      },
+      {
+        "compute_units": 5650,
+        "proof_bytes": 0,
+        "prove_ms_wasm_node": 0,
+        "step": "deposit",
+        "total_tx_bytes": 486,
+        "tx_count": 1
+      },
+      {
+        "chunk_bytes": 3813,
+        "compute_units": 370624,
+        "cranks": 0,
+        "pqcb_instruction_cu": 11262,
+        "proof_bytes": 64092,
+        "prove_ms_wasm_node": 5163,
+        "state_change_folded_into_last_verify_tx": true,
+        "step": "apply (deposit)",
+        "total_tx_bytes": 68826,
+        "tx_count": 17,
+        "verify_max_cu_per_tx": 1170534
+      },
+      {
+        "chunk_bytes": 3615,
+        "compute_units": 352244,
+        "cranks": 0,
+        "pqcb_instruction_cu": 11458,
+        "proof_bytes": 61084,
+        "prove_ms_wasm_node": 2888,
+        "state_change_folded_into_last_verify_tx": true,
+        "step": "transfer",
+        "total_tx_bytes": 67953,
+        "tx_count": 20,
+        "verify_max_cu_per_tx": 1236679
+      },
+      {
+        "chunk_bytes": 3855,
+        "compute_units": 374280,
+        "cranks": 0,
+        "pqcb_instruction_cu": 11270,
+        "proof_bytes": 64732,
+        "prove_ms_wasm_node": 3125,
+        "state_change_folded_into_last_verify_tx": true,
+        "step": "apply (note)",
+        "total_tx_bytes": 69466,
+        "tx_count": 17,
+        "verify_max_cu_per_tx": 1168116
+      },
+      {
+        "chunk_bytes": 3762,
+        "compute_units": 679462,
+        "cranks": 0,
+        "pqcb_instruction_cu": 15551,
+        "proof_bytes": 55900,
+        "prove_ms_wasm_node": 646,
+        "state_change_folded_into_last_verify_tx": true,
+        "step": "withdraw",
+        "total_tx_bytes": 60082,
+        "tx_count": 15,
+        "verify_max_cu_per_tx": 1246333
+      }
+    ],
+    "transfer_channel_open_tx_count": 3,
+    "verification": "Verification: on-chain Plonky3 verifier (split across transactions)"
+  },
+  "attacks_devnet_v1_stage2a": {
+    "all_rejected": true,
+    "cluster": "devnet",
+    "generated_at": "2026-12-21T12:21:32.575Z",
+    "program_id": "ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv",
+    "results": [
+      {
+        "attack": "tamperedProof",
+        "expected": "ProofInvalid",
+        "got": "ProofInvalid",
+        "rejected": true,
+        "signature": "4DVrHzHDVegFgpKTmzS9k3WzFPLnz89tTvD1ootWDVtiLGNccjAkC5umcyWgkPiem1n4Vzx7D9cPCTXHn7rKQBwF"
+      },
+      {
+        "attack": "replay",
+        "expected": "StaleCommitment",
+        "got": "StaleCommitment",
+        "rejected": true,
+        "signature": "4KQVgdMMbteDbKfCW2rEaS9Bm1jJ3B4em52zqUXnMLLGK1uA5192Lh2mKEPcYtKHVjybZ8WHgkRzj8jXyXG3XQr4"
+      },
+      {
+        "attack": "redirect",
+        "expected": "WrongRecipient",
+        "got": "WrongRecipient",
+        "rejected": true,
+        "signature": "kzdSqE4Zv34VaQvengKTNZYrpgkSgabEfpfZLEedTjkYwBDm7dfgncGTAYa5CZpLijde4GQ71abQCHGqKVXFdTC"
+      },
+      {
+        "attack": "drain",
+        "expected": "CapExceeded",
+        "got": "CapExceeded",
+        "rejected": true,
+        "signature": "3vbZe8SfesZkoadvzVQRFrRn2nDKGN9q7shLPjbFsPETK2UVkHBqYHXxFtf4xVzB47z2g84GF4omm25XGMMsShni"
+      },
+      {
+        "attack": "tooFast",
+        "expected": "RateLimited",
+        "got": "RateLimited",
+        "rejected": true,
+        "signature": "rwPm7kQobeAKAtzqXdYSTuPTFsaoinRkPvGpjpUeD66w2mFgNbVedo81fNs1SCChTvXH1CqLr4NcRa3TuGH8un8"
+      }
+    ],
+    "sol_cost_lamports": "10537925"
+  },
+  "instructions_devnet_v1_stage2a": {
+    "apply": {
+      "cluster": "devnet",
+      "folded": true,
+      "total_tx_bytes": 69466,
+      "tx_count": 17,
+      "tx_format": "v1 (4,096 B)",
+      "verify_cu": 1168116,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)"
+    },
+    "transfer": {
+      "cluster": "devnet",
+      "folded": true,
+      "total_tx_bytes": 65856,
+      "tx_count": 17,
+      "tx_format": "v1 (4,096 B)",
+      "verify_cu": 1236679,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)"
+    },
+    "withdraw": {
+      "cluster": "devnet",
+      "folded": true,
+      "total_tx_bytes": 60082,
+      "tx_count": 15,
+      "tx_format": "v1 (4,096 B)",
+      "verify_cu": 1246333,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)"
     }
   }
 }

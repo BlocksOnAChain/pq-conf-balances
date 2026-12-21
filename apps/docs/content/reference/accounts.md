@@ -35,7 +35,7 @@ Layout v2 (D-042). Accounts of the v1 layout (`"pqcbACCT"`) belong to older prog
 | owner | Pubkey | |
 | c | [u8; 32] | Balance commitment C = H(b, r) |
 | k | [u8; 32] | Spend-key commitment K = H(sk) |
-| viewing_key_hash | [u8; 32] | Hash of the ML-KEM-768 ‖ X25519 public key |
+| viewing_key_hash | [u8; 32] | Hash of the X-Wing public key (ML-KEM-768 ‖ X25519, 1,216 B) |
 | a | [u8; 32] | Auditor key commitment A = H(k_a) |
 | auditor_epoch | u32 | Epoch of the account's auditor channel |
 | pending_count | u64 | Notes waiting for Apply (≤ 8) |

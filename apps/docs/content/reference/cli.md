@@ -17,9 +17,14 @@
 | `pqcb balance <name>` | Locally decrypted balance, checked against the on-chain C |
 | `pqcb audit` | Decrypt all transfers and run the supply check for the CLI's pool |
 | `pqcb account close <name>` | Withdraw everything with r' = 0, then CloseAccount |
+| `pqcb restore <name> <24 words>` | Rebuild a named account's keys and outgoing channels from its seed; keeps the balance opening already in the wallet file if it still matches C, otherwise the account can only receive and disclose |
+| `pqcb disclose <name> <transfer signature> [--out file]` | Export the single-transfer disclosure (JSON) of one transfer the account sent or received |
+| `pqcb verify-disclosure <file>` | Check a disclosure against the chain; needs no wallet. Prints `VALID` or `INVALID` |
 | `pqcb demo e2e` | Scripted end-to-end flow; writes measured numbers to `bench/results.json` |
 | `pqcb demo attacks` | The five attack-lab cases; each must be rejected |
 | `pqcb demo forge` | Test-only build: a forged balance must be flagged by the auditor (localnet only: the test build is not deployed to devnet) |
+| `pqcb demo race` | An Apply survives a transfer and a deposit that land during its upload |
+| `pqcb demo restore` | Alice pays Bob, her wallet is rebuilt from the seed in an empty store, she pays Bob again without a new channel, and one transfer is disclosed and verified; writes the disclosure to `.pqcb/disclosure-<cluster>.json` and, when it passes, measured numbers to `bench/results.json` |
 | `pqcb reconcile` | Supply check for the demo pool |
 
 State lives in `.pqcb/` (git-ignored): `cli.json` (`cli-devnet.json` on devnet) for the CLI pool and named accounts, `wallets-cli.json` (`wallets-cli-devnet.json`) for seeds and openings, `localnet.json` / `devnet.json` for the demo's verifier program id and auditor shares. These keys exist only for the demo and hold nothing of value.

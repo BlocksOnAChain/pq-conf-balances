@@ -6,7 +6,7 @@
 
 ![Walkthrough: landing page, the interactive demo on localnet, the attack lab, the bill and the docs](docs/walkthrough.gif)
 
-Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every change is proved by a Plonky3 STARK built on the client; amounts reach the recipient and the auditor through ML-KEM-768 + X25519 channels. The flow is the same as Token-2022 Confidential Transfers: configure, deposit, apply, transfer, withdraw.
+Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every change is proved by a Plonky3 STARK built on the client; amounts reach the recipient and the auditor through channels opened with X-Wing (ML-KEM-768 + X25519, IETF draft). The flow is the same as Token-2022 Confidential Transfers: configure, deposit, apply, transfer, withdraw.
 
 - Design: [docs/design/implementation-design.md](docs/design/implementation-design.md) · Background: [docs/design/research-paper.md](docs/design/research-paper.md)
 - Build spec: [SPEC.md](SPEC.md) · Decisions and deviations: [docs/DECISIONS.md](docs/DECISIONS.md) · Build log: [PROGRESS.md](PROGRESS.md)
@@ -26,7 +26,8 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 | --- | --- |
 | Circuits (transfer, apply, withdraw), zero-knowledge proofs | Real |
 | On-chain program: accounts, all instructions, pool cap, rate limit, attack checks | Real (localnet and devnet `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv`) |
-| Hybrid ML-KEM + X25519 channels, ratchet, auditor channel, 24-word seed backup | Real |
+| X-Wing (ML-KEM-768 + X25519) channels, ratchet, auditor channel, 24-word seed backup | Real (RustCrypto `x-wing` 0.1.1, not audited) |
+| Restore keys and channels from the seed; single-transfer disclosure | Real in the SDK and CLI (`pqcb restore`, `pqcb disclose`, `pqcb verify-disclosure`) |
 | Proving in the browser (WASM in a Web Worker) and in the CLI | Real |
 | Auditor decryption and supply check | Real |
 | On-chain proof verification | **Verification: on-chain Plonky3 verifier (split across transactions)**: streaming verifier program on localnet and devnet, not audited (D-035, D-037). The off-chain attestor is removed |
@@ -106,7 +107,7 @@ The CLI reference is at `/docs/reference/cli/`.
 | Path | What |
 | --- | --- |
 | `circuits/` | Plonky3 AIRs (transfer, apply, withdraw), parameters, settings sweep (`cargo bench -p pqcb-circuits`) |
-| `crypto/` | Seed, HKDF key derivation, ML-KEM-768 + X25519 channels, ratchet, AES-GCM notes, Shamir shares |
+| `crypto/` | Seed, HKDF key derivation, X-Wing channels and pair secrets, ratchet, AES-GCM notes, Shamir shares |
 | `prover/` | WASM bindings (`pnpm build:wasm`) |
 | `programs/pqcb/` | Native Solana program; `tests/flow.rs` runs the full flow and attack lab in LiteSVM |
 | `clients/rust/` | Rust client: instruction builders and native proving; `examples/` are the docs' Rust tabs |
@@ -142,7 +143,7 @@ The full list is at `/docs/security/known-limitations/`. The main ones:
 1. Nothing is audited. The on-chain STARK verifier (a Plonky3 0.8.0 port with semantics-preserving patches, D-033/D-034/D-035) runs on devnet and localnet, not mainnet. The pqcb program trusts the verifier program named in `MintConfig.verifier`. The pool cap and rate limit still bound what can leave the vault.
 2. Proofs are tens of kilobytes, so each proof-bearing operation needs many transactions: on devnet with v1 (4,096-byte) transactions, apply 19–20, transfer 21 (including 3 to open a channel) and withdraw 16 (`e2e_devnet_v1`); dozens of 1,232-byte transactions on the default local validator. The [roadmap](docs/ROADMAP.md) lowers this in stages.
 3. Security: Plonky3 0.8.0's own soundness calculator puts every circuit at 128 bits *conjectured* (random-words conjecture for Reed–Solomon proximity gaps) and 75 bits *proven* (Johnson-bound list decoding). Proven 128 bits needs a degree-8 challenge field and about twice the proof size (measured off-chain, not adopted). `circuits/tests/security.rs` checks the conjectured figure on every CI run (D-038).
-4. The in-circuit auditor cipher and the hybrid KEM combiner have not had external review.
+4. The in-circuit auditor cipher has not had external review. X-Wing is an IETF individual draft (draft-connolly-cfrg-xwing-kem-11), not an RFC, and the `x-wing` 0.1.1 crate is used as released without an audit (D-044).
 5. Authorities are classical keypairs; fee payers are Ed25519.
 6. Senders, recipients, deposit and withdrawal amounts are public.
 7. The Token-2022 comparison is only partly measured: on the local validator only configure works, and on devnet even configure fails with the tested spl-token CLIs (see PROGRESS.md and D-024).

@@ -10,7 +10,7 @@ The **transfer proof** shows:
 - ct_aud encrypts (v, r_o) under k_a, and H(k_a) = A (the auditor sees the true amount);
 - the context digest binds program, mint, recipient and auditor epoch.
 
-Before the first transfer to a recipient, the SDK opens a **channel**: an ML-KEM-768 + X25519 encapsulation to the recipient's viewing key (`OpenChannel`, one per counterparty). Each later note is sealed with the next key of a SHA3 ratchet over that channel.
+Before the first transfer to a recipient, the SDK opens a **channel** (`OpenChannel`, once per sender–recipient pair). The sender derives the channel root chain_0 from its seed and wraps it to the recipient's X-Wing viewing key; `OpenChannel` logs this 1,169-byte channel payload. If a usable channel is already on-chain, for example after a restore, no `OpenChannel` is sent. Each note is sealed with its own key from a SHA3 ratchet over that channel (see [Cryptography](/docs/concepts/cryptography/#channels-and-the-ratchet)).
 
 ## Accounts
 
@@ -23,7 +23,7 @@ Before the first transfer to a recipient, the SDK opens a **channel**: an ML-KEM
 | 4 | session authority | ✓ | ✓ | Must match the session's authority; receives the session rent |
 | 5 | verifier program | | | Must equal `MintConfig.verifier` |
 
-Data: `c_old [32] | c_new [32] | cm [32] | ct_aud [48] | recipient [32] | payload_len u16 | payload`. The payload is the sealed note (60 bytes). No owner signature is needed: the proof of knowledge of sk is the authorisation.
+Data: `c_old [32] | c_new [32] | cm [32] | ct_aud [48] | recipient [32] | payload_len u16 | payload`. The payload is the sealed note (61 bytes: version byte 2, index n, AES-256-GCM of v ‖ r_o). No owner signature is needed: the proof of knowledge of sk is the authorisation.
 
 ## Code
 
@@ -42,6 +42,8 @@ The proof is verified on-chain in a verify session before the transfer runs (see
 {{cost:transfer}}
 
 The first transfer to a new recipient also sends the channel-opening transactions (buffer upload + `OpenChannel`).
+
+To show one transfer's amount to someone else, the sender or the recipient can export that note's key; see [Disclose one transfer](/docs/overview/auditor-keys/#disclose-one-transfer).
 
 ## Errors
 

@@ -131,15 +131,16 @@ The program rejects any proof whose C\_old is not the account's current commitme
 
 The expensive post-quantum key exchange happens once per counterparty and once per auditor epoch. After that, each transfer carries about 110 bytes of symmetric ciphertext.
 
-1. **Viewing key.** At configure, each account posts an ML-KEM-768 + X25519 public key to the log and stores its hash.
-2. **Channel open.** The first time a sender pays a recipient, it encapsulates to the recipient's key and posts the ciphertext (about 1.1 KB). Both sides derive a chain key from the ML-KEM and X25519 shared secrets together, so an attacker has to break both.
-3. **Ratchet.** Each transfer uses k\_n = KDF(chain\_n), and then chain\_{n+1} = H(chain\_n). A key stolen today cannot decrypt earlier transfers.
-4. **Recipient payload.** The amount and note randomness, under AES-256-GCM. The recipient checks them against cm before applying.
-5. **Auditor channel.** Once per epoch, each account opens a channel to the mint's threshold auditor key and commits A = H(k\_a). The auditor decrypts the channel at once and checks it against A. If they don't match, the freeze authority freezes the account. From then on, the transfer circuit *proves* that every auditor payload encrypts the true amount. Rotating the epoch bounds what one compromised key exposes.
+1. **Viewing key.** At configure, each account posts an X-Wing public key (ML-KEM-768 + X25519, 1,216 B; IETF draft draft-connolly-cfrg-xwing-kem-11) to the log and stores its hash. The 32-byte X-Wing private key is derived from the account's seed.
+2. **Channel open.** The first time a sender pays a recipient, it derives the channel's root chain key from its own seed, the pair of accounts and the recipient's viewing-key hash. It wraps that root to the recipient's X-Wing key (AES-256-GCM under a key from the X-Wing shared secret) and posts the 1,169-byte payload. X-Wing's shared secret combines the ML-KEM and X25519 shared secrets, so an attacker has to break both.
+3. **Ratchet.** Each transfer uses k\_n = KDF(chain\_n, cm), and then chain\_{n+1} = H(chain\_n). A chain key stolen today, without the seed, cannot decrypt earlier transfers. The seed re-derives every channel root, so a leaked seed exposes every note on the account's channels.
+4. **Recipient payload.** The amount and note randomness, under AES-256-GCM. The recipient checks them against cm before applying. Exporting k\_n discloses that one transfer and no other.
+5. **Wallet restore.** The seed restores the keys and the outgoing channels; the next ratchet index comes from the sender's own logged notes. The balance opening (b, r) cannot come from the seed and must be backed up with it.
+6. **Auditor channel.** Once per epoch, each account opens a channel to the mint's threshold auditor key and commits A = H(k\_a). The auditor decrypts the channel at once and checks it against A. If they don't match, the freeze authority freezes the account. From then on, the transfer circuit *proves* that every auditor payload encrypts the true amount. Rotating the epoch bounds what one compromised key exposes.
 
 ## Security properties
 
-Soundness and spend authorisation rest on two hash functions: Keccak-256 in the proof system and Poseidon2 in the circuits. Confidentiality needs only one of ML-KEM or X25519 to hold. The pool cap and the withdrawal rate limit hold unconditionally. Discrete logs remain only in Ed25519 fee payers, which affects liveness until SIMD-0759 lands, and in Solana's own consensus until Quantumglow. The program's authority must be post-quantum or removed.
+Soundness and spend authorisation rest on two hash functions: Keccak-256 in the proof system and Poseidon2 in the circuits. Note confidentiality rests on X-Wing, which the draft argues is secure if SHA3 is secure and either ML-KEM-768 or X25519 is (draft-connolly-cfrg-xwing-kem-11 §6), and on AES-256-GCM and HKDF-SHA256. The pool cap and the withdrawal rate limit hold unconditionally. Discrete logs remain only in Ed25519 fee payers, which affects liveness until SIMD-0759 lands, and in Solana's own consensus until Quantumglow. The program's authority must be post-quantum or removed.
 
 | Property | Mechanism | Rests on |
 | --- | --- | --- |
