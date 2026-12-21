@@ -76,6 +76,8 @@ try {
   const text = await page.evaluate(() => document.body.innerText);
   check("proposal badge", text.includes("Proposal · devnet demo · not audited"));
   for (let i = 1; i <= 10; i++) void i;
+  // Showcase (D-051): the demo note names Alice's demo wallet (devnet build) and no longer the old session keypair.
+  check("demo note matches the showcase wording", !text.includes("ephemeral session keypair") && (text.includes("demo wallet for Alice") || text.includes("runs on a local validator")));
   const sections = await page.$$eval("main > section", (s) => s.length);
   check("ten sections", sections === 10, String(sections));
 

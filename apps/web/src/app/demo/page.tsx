@@ -101,7 +101,7 @@ export default function Demo() {
     setErr(null);
     setNotice(null);
     try {
-      await fn((stage, _pct, info) => setBusy((b) => (b && b.id === id ? { ...b, stage, done: info?.done ?? b.done, total: info?.total ?? b.total } : b)));
+      await fn((stage, _pct, info) => setBusy((b) => (b && b.id === id ? { ...b, stage, done: info?.done ?? b.done, total: info?.total ?? b.total, sub: info?.label ?? b.sub } : b)));
     } catch (e) {
       setErr({ id, message: explainError(e instanceof Error ? e.message : String(e)) });
       console.error(e);
@@ -122,8 +122,8 @@ export default function Demo() {
   const state = (id: number): StepState => (!s ? "locked" : lockReason(s, id) ? "locked" : id === cur ? "current" : stepDone(s, id) ? "done" : "open");
   const prog = s ? progressCount(s) : { done: 0, total: LAST_STEP + 1 };
   const nextId = cur < LAST_STEP ? cur + 1 : null;
-  // Explainers 1 and 2 are completed by continuing; step 2 needs its second state seen first.
-  const explainerGate = cur === 2 && s && !s.done("crqc") ? "Switch to “A CRQC exists” to continue" : null;
+  // Explainer 1 is completed by continuing, once its second state was seen.
+  const explainerGate = cur === 1 && s && !s.done("crqc") ? "Switch to “A CRQC exists” to continue" : null;
   const curDone = !!s && (stepDone(s, cur) || (isExplainer(cur) && cur !== LAST_STEP && !explainerGate));
   const continueReason = !s ? null : !curDone ? (explainerGate ?? `Complete ${sceneTitle(cur)} to continue`) : null;
   const started = !!s && (s.done("connect") || s.txs.length > 0);
@@ -201,10 +201,10 @@ export default function Demo() {
             Send a hidden-amount transfer, then try to <span className="text-accent">break</span> it.
           </h2>
           <p className="mt-4 max-w-3xl text-base leading-7 text-muted sm:text-[17px]">
-            Nine steps, run in order: set up a pool, prove a confidential transfer in this browser, see what each party can read, and send five attack transactions the program must reject.
+            Ten steps, run in order: you are Alice, with a wallet the demo makes for you. Prove confidential payments in this browser with one approval each, see what each party can read, watch a payment land mid-upload, restore from a backup, send five attack transactions the program must reject, and recover the rent of an abandoned withdraw.
           </p>
           <p className="mt-4 font-mono text-[12px] text-subtle">
-            {CLUSTER_LABEL} · demo keys stay in this browser · proofs generated in a Web Worker
+            {CLUSTER_LABEL} · demo wallet and keys stay in this browser · proofs generated in a Web Worker
           </p>
           <div className="mt-6 flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-surface/60 px-4 py-3 sm:flex-row sm:items-center sm:gap-4" data-testid="assumptions">
             <Micro className="shrink-0">Demo assumptions</Micro>
@@ -222,7 +222,7 @@ export default function Demo() {
           </div>
         </section>
 
-        {/* Stepper: nine numbered segments with a progress counter and restart */}
+        {/* Stepper: ten numbered segments with a progress counter and restart */}
         <div className="mt-8">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-baseline gap-3" data-testid="progress">
@@ -244,7 +244,7 @@ export default function Demo() {
             )}
           </div>
           <nav aria-label="Steps">
-            <ol className="grid grid-cols-9 gap-1 sm:gap-1.5">
+            <ol className="grid grid-cols-10 gap-1 sm:gap-1.5">
               {SCENES.map((x) => {
                 const st = state(x.id);
                 const why = s ? lockReason(s, x.id) : null;
@@ -290,8 +290,8 @@ export default function Demo() {
               Restart the demo?
             </h2>
             <p id="restart-d" className="mt-1 max-w-3xl text-sm leading-6 text-muted">
-              This forgets the session keypair, the three demo accounts, all progress and recorded outcomes, and returns to step 0 with every other step locked.
-              {BUILD_CLUSTER === "devnet" && s?.payer && !s.done("returned") ? " The session keypair's leftover devnet SOL is returned to the faucet first." : ""}
+              This forgets Alice&apos;s demo wallet, the demo key, the three demo accounts, the backup, all progress and recorded outcomes, and returns to step 0 with every other step locked.
+              {BUILD_CLUSTER === "devnet" && s?.payer && !s.done("returned") ? " Their leftover devnet SOL is returned to the faucet first." : ""}
             </p>
             <div className="mt-4 flex gap-2">
               <Button testid="restart-confirm" variant="danger" disabled={restarting} onClick={restart}>

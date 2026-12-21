@@ -48,10 +48,15 @@ function Row({ k, v, sub }: { k: string; v: ReactNode; sub?: ReactNode }) {
 const Empty = ({ children }: { children: ReactNode }) => <p className="rounded-lg border border-dashed border-white/[0.1] px-3 py-4 text-center text-[13px] leading-5 text-subtle">{children}</p>;
 
 export function StatePanel({ s, step }: { s: DemoSession; step: number }) {
-  const [picked, setPicked] = useState<View>(step === 6 ? "bob" : "public");
+  const [picked, setPicked] = useState<View>(step === 5 ? "bob" : "public");
   const t = s.outcome<Transfer>("transfer");
   const v = s.outcome<Views>("views");
-  const b = s.outcome<ApplyBob>("applyBob");
+  const b = s.outcome<ApplyBob>("applyBob2") ?? s.outcome<ApplyBob>("applyBob");
+  // Alice's wallet approvals so far (each recorded by its step from the SDK's counts, D-051).
+  const approvals = ["configure", "deposit", "applyAlice", "transfer", "sendAgain", "abandon", "recover", "withdraw"]
+    .map((k) => s.outcome<{ approvals?: { requests: number } }>(k)?.approvals?.requests ?? 0)
+    .concat(s.outcome<{ late?: { approvals?: { requests: number } } }>("applyBob")?.late?.approvals?.requests ?? 0)
+    .reduce((t, n) => t + n, 0);
   const deposited = s.done("deposit");
   const ran = ATTACKS.filter((a) => s.done(`attack:${a}`)).length;
   const rejected = ATTACKS.filter((a) => s.outcome<{ rejected: boolean }>(`attack:${a}`)?.rejected).length;
@@ -66,6 +71,7 @@ export function StatePanel({ s, step }: { s: DemoSession; step: number }) {
     { k: "Transactions", v: t ? fmt(t.txCount) : null, u: "for the transfer" },
     { k: "Compute units", v: t ? fmt(t.computeUnits) : null, u: "final instruction" },
     { k: "Attacks rejected", v: ran ? `${rejected} / ${ATTACKS.length}` : null, u: "in this session" },
+    { k: "Wallet approvals", v: approvals ? fmt(approvals) : null, u: "Alice, with a real wallet" },
   ].filter((m) => m.v !== null);
 
   let body: ReactNode = null;

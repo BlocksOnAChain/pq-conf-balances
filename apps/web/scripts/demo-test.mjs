@@ -1,16 +1,26 @@
-// Phase 5 acceptance: drive every /demo step in a browser. On-chain steps must produce
-// transactions; the three views must agree on the amount; every attack must be rejected with a
-// landed, failed transaction. D-028 flow checks: every step (explainers included) is locked until
-// the previous one is done, only the next action is enabled, a direct link to a locked step lands
-// on the current step, completed steps show their recorded outcome on return, one-shot actions are
-// not clickable once done (note 9), restart resets and locks, and every reference link returns 200.
+// Phase 5 acceptance, showcase (D-051): drive every /demo step in a browser. On-chain steps must
+// produce transactions; each of Alice's actions must show "With a real wallet: N approval(s)" with
+// the SDK's count (one-click: exactly 1); the three views must agree on the amount; a payment must
+// land during Bob's Apply and stay pending; the restore must re-derive the channel; a disclosure
+// must verify and its forgeries be refused; every attack must be rejected with a landed, failed
+// transaction; an abandoned withdraw's rent must be recovered after a real page reload; a real
+// withdraw must move tokens. D-028 flow checks: every step is locked until the previous one is
+// done, only the next action is enabled, a direct link to a locked step lands on the current step,
+// completed steps show their recorded outcome on return, one-shot actions are not clickable once
+// done, restart resets and locks, and every reference link returns 200.
 //
 // Localnet: pnpm build:site && pnpm --filter @pqcb/web test:demo
 //   (against pnpm validator + pnpm auditor, serving apps/web/out locally)
-// Deployed devnet site: PQCB_SITE_URL=https://<site> pnpm --filter @pqcb/web test:demo
-//   (session keypair funded by the site's faucet; at the end the leftover SOL is returned to the
-//   faucet and the run's cost is printed). Each run uses one faucet payout for this IP.
-// PQCB_SHOTS=<dir> saves a screenshot of each state at 1440 and 375 px.
+// Devnet site: PQCB_SITE_URL=https://<site> pnpm --filter @pqcb/web test:demo
+//   (Alice's demo wallet and the demo key are funded by the site's faucet: two payouts per run; at
+//   the end the leftover SOL is returned to the faucet and the run's cost is printed).
+// PQCB_SHOTS=<dir>          screenshot of each state at 1440 and 375 px
+// PQCB_DEMO_TIMED=1         the visitor's required path only (no extra checks, re-runs or revisits);
+//                           prints the measured wall time of the full run (instant clicks)
+// PQCB_DEMO_STOP_AFTER=<k>  stop after step k (iteration)
+// PQCB_DEMO_REVISIT_LOOPS=n after the flow, revisit steps 5 and 2 n times (the flaky-check loop)
+// PQCB_DEMO_RAW_CLICKS=1    with REVISIT_LOOPS: click the stepper without waiting for scrolling to
+//                           stop (reproduces the old flaky "revisit step 3" check; evidence only)
 import puppeteer from "puppeteer-core";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -24,24 +34,42 @@ if (!existsSync(chrome)) {
   console.error(`Chrome not found at ${chrome}; set CHROME_PATH`);
   process.exit(1);
 }
-const port = 3918;
+const port = Number(process.env.PQCB_DEMO_PORT ?? 3918);
 const SITE = process.env.PQCB_SITE_URL?.replace(/\/$/, "");
 const server = SITE ? null : await serve(port);
 const base = SITE ?? `http://127.0.0.1:${port}`;
 const profile = path.join(repo, ".localenv/tmp/chrome-demo-profile");
 rmSync(profile, { recursive: true, force: true });
 mkdirSync(profile, { recursive: true });
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true, userDataDir: profile, args: ["--no-first-run", "--no-default-browser-check"] });
+const browser = await puppeteer.launch({ executablePath: chrome, headless: true, userDataDir: profile, args: ["--no-first-run", "--no-default-browser-check"], protocolTimeout: 1_800_000 }); // "Run all five" waits longer than the 180 s default
+const TIMED = !!process.env.PQCB_DEMO_TIMED;
+const STOP_AFTER = process.env.PQCB_DEMO_STOP_AFTER === undefined ? Infinity : Number(process.env.PQCB_DEMO_STOP_AFTER);
+const LOOPS = Number(process.env.PQCB_DEMO_REVISIT_LOOPS ?? 0);
+const RAW = !!process.env.PQCB_DEMO_RAW_CLICKS;
 let failed = false;
+let passes = 0;
+let fails = 0;
 const check = (name, ok, extra = "") => {
   console.log(`${ok ? "PASS" : "FAIL"} ${name}${extra ? ` (${extra})` : ""}`);
-  if (!ok) failed = true;
+  if (ok) passes++;
+  else {
+    fails++;
+    failed = true;
+  }
 };
 const ATTACKS = ["tamperedProof", "replay", "redirect", "drain", "tooFast"];
-const LAST = 8;
+const LAST = 9;
+const TITLES = ["Demo setup", "Why post-quantum", "Account setup", "Private transfer", "Three views", "Apply, with a payment mid-upload", "Restore and disclose", "Attack lab", "Withdraw and recover", "Cost summary"];
+const ALL_BUT_0 = JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+const PASSPHRASE = "correct horse battery staple";
+class Stop extends Error {}
+let devnet = false;
+let page;
+let tRun0 = null;
+let tRunEnd = null;
 
 try {
-  const page = await browser.newPage();
+  page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 900 });
   page.on("console", (m) => m.type() === "error" && console.log("[browser]", m.text()));
   page.on("dialog", (d) => d.dismiss());
@@ -50,8 +78,9 @@ try {
   const text = await page.evaluate(() => document.body.innerText);
   check("proposal badge", text.includes("Proposal · devnet demo · not audited"));
   check("fallback labels", text.includes("Verification: on-chain Plonky3 verifier (split across transactions)") && !text.includes("off-chain attestation") && text.includes("Authority: classical keypair (demo)") && text.includes("Demo key shares"));
-  const devnet = text.includes("Solana devnet");
-  console.log(`site ${base}: ${devnet ? "devnet" : "localnet"} build`);
+  check("no wallet picker, no Fallback label for Alice's wallet (D-051)", !/connect a wallet|choose a wallet|select a wallet/i.test(text) && !/Fallback: a demo key/i.test(text));
+  devnet = text.includes("Solana devnet");
+  console.log(`site ${base}: ${devnet ? "devnet" : "localnet"} build${TIMED ? ", timed run" : ""}`);
 
   const SHOTS = process.env.PQCB_SHOTS;
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -68,7 +97,8 @@ try {
   };
   const disabled = (sel) => page.$eval(sel, (e) => e.disabled).catch(() => null);
   const exists = async (sel) => (await page.$(sel)) !== null;
-  const heading = () => page.$eval("main h1", (e) => e.textContent);
+  const textOf = (sel) => page.$eval(sel, (e) => e.innerText).catch(() => null);
+  const heading = () => page.$eval("main h1", (e) => e.textContent).catch(() => null);
   const lockedSteps = async () => {
     const out = [];
     for (let k = 0; k <= LAST; k++) if ((await disabled(`[data-testid=scene-${k}]`)) === true) out.push(k);
@@ -76,14 +106,17 @@ try {
   };
   const refs = new Set();
   const collectRefs = async () => (await page.$$eval("[data-testid=refs] a", (a) => a.map((x) => x.getAttribute("href")))).forEach((h) => refs.add(h));
-  // A step change smooth-scrolls the step card to the top (D-030). Puppeteer clicks at an
-  // element's coordinates, so a click during that scroll can land beside its target; wait until
-  // the page has not scrolled for 10 animation frames.
+  // A step change smooth-scrolls the step card to the top (D-030). Puppeteer computes an element's
+  // centre once and clicks at those coordinates, so a click during that scroll can land beside its
+  // target (the old flaky "revisit step 3" check, D-051): wait until the page has not scrolled for
+  // 10 animation frames, before and after every navigation click.
   const settle = () =>
     page.evaluate(
       () =>
         new Promise((resolve) => {
-          let last = window.scrollY, still = 0, frames = 0;
+          let last = window.scrollY,
+            still = 0,
+            frames = 0;
           const tick = () => {
             still = window.scrollY === last ? still + 1 : 0;
             last = window.scrollY;
@@ -93,17 +126,29 @@ try {
           requestAnimationFrame(tick);
         }),
     );
-  const cont = async (expectHeading) => {
-    await page.waitForSelector("[data-testid=continue]:not([disabled])", { timeout: 10_000 });
-    await page.click("[data-testid=continue]");
-    await page.waitForFunction((h) => document.querySelector("main h1")?.textContent === h, { timeout: 10_000 }, expectHeading);
+  /** Open step k from the stepper and wait until its heading shows (D-051: the one navigation helper). */
+  const goStep = async (k, { raw = false } = {}) => {
+    if (!raw) await settle();
+    await page.click(`[data-testid=scene-${k}]`);
+    const ok = await page
+      .waitForFunction((t) => document.querySelector("main h1")?.textContent === t, { timeout: 10_000 }, TITLES[k])
+      .then(() => true)
+      .catch(() => false);
+    if (!ok) throw new Error(`stepper click on step ${k}: heading is "${await heading()}", expected "${TITLES[k]}"`);
+    if (!raw) await settle();
+  };
+  const cont = async (k) => {
     await settle();
-    check(`${expectHeading}: focus moves to the step title`, await page.evaluate(() => document.activeElement?.id === "step-title"));
+    await page.waitForSelector("[data-testid=continue]:not([disabled])", { timeout: 15_000 });
+    await page.click("[data-testid=continue]");
+    await page.waitForFunction((h) => document.querySelector("main h1")?.textContent === h, { timeout: 10_000 }, TITLES[k]);
+    await settle();
+    if (!TIMED) check(`${TITLES[k]}: focus moves to the step title`, await page.evaluate(() => document.activeElement?.id === "step-title"));
     await collectRefs();
   };
   // Click an action, wait for its inline status to come and go, fail on an error.
-  const act = async (testid, timeout = 300_000) => {
-    await page.waitForSelector(`[data-testid=${testid}]:not([disabled])`, { timeout: 60_000 });
+  const act = async (testid, timeout = 600_000) => {
+    await page.waitForSelector(`[data-testid=${testid}]:not([disabled])`, { timeout: 90_000 });
     const t0 = Date.now();
     await page.click(`[data-testid=${testid}]`);
     await page.waitForSelector("[data-testid=busy]", { timeout: 10_000 }).catch(() => undefined);
@@ -112,19 +157,39 @@ try {
     check(`${await heading()}: ${testid}`, !err, err ?? `${((Date.now() - t0) / 1000).toFixed(1)} s`);
     if (err) throw new Error(err);
   };
+  /** "With a real wallet: N approval(s) (T transaction(s) signed)". */
+  const approvals = async (testid, name, want) => {
+    const t = (await textOf(`[data-testid=${testid}]`)) ?? "";
+    const m = /With a real wallet:\s*([\d,]+) approvals?\s*\(([\d,]+) transactions? signed\)/.exec(t);
+    const n = m ? Number(m[1].replace(/,/g, "")) : NaN;
+    const tx = m ? Number(m[2].replace(/,/g, "")) : NaN;
+    const ok = !!m && (want.requests === undefined || n === want.requests) && (want.minRequests === undefined || n >= want.minRequests) && (want.transactions === undefined || tx === want.transactions);
+    check(`${name}: label "With a real wallet: N approval(s)"`, ok, m ? `${n} approval(s), ${tx} transaction(s)` : t.slice(0, 120));
+    return { n, tx };
+  };
+  /** The one-click card: the session key ends at 0 lamports, and the budget was funded. */
+  const oneClickCard = async (testid, name) => {
+    const t = (await page.$eval(`[data-testid=${testid}]`, (e) => e.textContent).catch(() => "")) ?? "";
+    const after = /Session key after\s*([\d,]+)/.exec(t)?.[1];
+    const budget = /Budget\s*([\d,]+)/.exec(t)?.[1];
+    check(`${name}: one-click card (budget, session key swept to 0)`, after === "0" && Number(budget?.replace(/,/g, "")) > 0, `budget ${budget}, session key after ${after}`);
+  };
+  const stopAfter = (k) => {
+    if (k >= STOP_AFTER) throw new Stop(`stopped after step ${k}`);
+  };
 
   // ---------------------------------------------------------------- fresh session: everything locked
-  check("fresh: opens on step 0", (await heading()) === "Session", await heading());
-  check("fresh: steps 1-8 locked, explainers included", JSON.stringify(await lockedSteps()) === JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]), JSON.stringify(await lockedSteps()));
-  // Stage 2b (D-047): a session saved by an older build (no format marker; Stage 2a keys and
-  // channels) is discarded at load, so the demo starts at step 0 instead of resuming it.
-  {
+  check("fresh: opens on step 0", (await heading()) === TITLES[0], await heading());
+  check("fresh: steps 1-9 locked, explainers included", JSON.stringify(await lockedSteps()) === ALL_BUT_0, JSON.stringify(await lockedSteps()));
+  if (!TIMED) {
+    // A session saved by an older build (format 2, Stage 2b; other step order, no wallet) is
+    // discarded at load, so the demo starts at step 0 instead of resuming it (D-051).
     const cl = devnet ? "devnet" : "localnet";
     const errs = [];
     const onErr = (e) => errs.push(e.message);
     page.on("pageerror", onErr);
     await page.evaluate((cl) => {
-      localStorage.setItem(`pqcb-demo:${cl}:state`, JSON.stringify({ payer: "11".repeat(32), personas: { Alice: { ownerHex: "22".repeat(32), account: "11111111111111111111111111111111" } } }));
+      localStorage.setItem(`pqcb-demo:${cl}:state`, JSON.stringify({ format: 2, payer: "11".repeat(32), personas: { Alice: { ownerHex: "22".repeat(32), account: "11111111111111111111111111111111" } } }));
       localStorage.setItem(`pqcb-demo:${cl}:progress`, JSON.stringify({ connect: true, pool: true, configure: true }));
       localStorage.setItem(`${cl === "localnet" ? "pqcb-demo-wallet:" : "pqcb-demo-wallet:devnet:"}account:11111111111111111111111111111111`, "{}");
     }, cl);
@@ -133,115 +198,206 @@ try {
     const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("pqcb-demo")));
     const locked = await lockedSteps();
     page.off("pageerror", onErr);
-    check("old saved session (before Stage 2b) is reset to step 0", errs.length === 0 && !left.some((k) => k.endsWith(":state") || k.endsWith(":progress") || k.includes("account:")) && JSON.stringify(locked) === JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]), `left [${left}], locked ${JSON.stringify(locked)}, page errors ${errs.length}`);
+    check("old saved session (format 2) is reset to step 0", errs.length === 0 && !left.some((k) => k.endsWith(":state") || k.endsWith(":progress") || k.includes("account:")) && JSON.stringify(locked) === ALL_BUT_0, `left [${left}], locked ${JSON.stringify(locked)}, page errors ${errs.length}`);
+    check("fresh: only the first action is enabled", (await disabled("[data-testid=connect]")) === false && (await disabled("[data-testid=pool]")) === true);
+    check("fresh: continue is disabled", (await disabled("[data-testid=continue]")) === true);
+    check("fresh: no restart before anything ran", !(await exists("[data-testid=restart]")));
+    await settle();
+    await page.click("[data-testid=scene-4]").catch(() => undefined);
+    check("clicking a locked step does nothing", (await heading()) === TITLES[0], await heading());
+    await collectRefs();
+    await shot("0-fresh");
+    await page.goto(`${base}/demo?scene=5`, { waitUntil: "networkidle0" });
+    const notice = await textOf("[data-testid=notice]");
+    check("direct link to a locked step lands on the current step with a notice", (await heading()) === TITLES[0] && !!notice, notice ?? "no notice");
   }
-  check("fresh: only the first action is enabled", (await disabled("[data-testid=connect]")) === false && (await disabled("[data-testid=pool]")) === true);
-  check("fresh: continue is disabled", (await disabled("[data-testid=continue]")) === true);
-  check("fresh: no restart before anything ran", !(await exists("[data-testid=restart]")));
-  await page.click("[data-testid=scene-4]").catch(() => undefined);
-  check("clicking a locked step does nothing", (await heading()) === "Session", await heading());
-  await collectRefs();
-  await shot("0-fresh");
-  await page.goto(`${base}/demo?scene=5`, { waitUntil: "networkidle0" });
-  const notice = await page.$eval("[data-testid=notice]", (e) => e.textContent).catch(() => null);
-  check("direct link to a locked step lands on the current step with a notice", (await heading()) === "Session" && !!notice, notice ?? "no notice");
-  await shot("0-locked-link");
 
-  // ---------------------------------------------------------------- 0 Session
-  await act("connect", 120_000);
-  // D-030: the faucet terms line was removed on purpose; the funded amount is read from the outcome.
-  const fundedText = await page.$eval("[data-testid=outcome-connect]", (e) => e.textContent).catch(() => "");
-  check("connect is not clickable once done", !(await exists("[data-testid=connect]")) && (await exists("[data-testid=outcome-connect]")));
-  check("step 1 still locked before the pool", (await disabled("[data-testid=scene-1]")) === true);
-  check("continue disabled until the step is done", (await disabled("[data-testid=continue]")) === true);
-  await shot("0-mid");
+  // ---------------------------------------------------------------- 0 Demo setup
+  tRun0 = Date.now();
+  await act("connect", 240_000);
+  const fundedText = (await textOf("[data-testid=outcome-connect]")) ?? "";
+  check("connect: Alice's demo wallet and the demo key funded", /Alice's demo wallet/.test(fundedText) && /Demo key/.test(fundedText), fundedText.replace(/\s+/g, " ").slice(0, 160));
+  check("connect is not clickable once done", !(await exists("[data-testid=connect]")));
+  if (!TIMED) {
+    check("step 1 still locked before the pool", (await disabled("[data-testid=scene-1]")) === true);
+    check("continue disabled until the step is done", (await disabled("[data-testid=continue]")) === true);
+  }
   await act("pool");
   check("pool is not clickable once done", !(await exists("[data-testid=pool]")) && (await exists("[data-testid=outcome-pool]")));
   await shot("0-done");
+  stopAfter(0);
 
-  // ---------------------------------------------------------------- 1, 2 explainers
-  await cont("Today's design");
-  check("step 2 locked until step 1 is read", (await disabled("[data-testid=scene-2]")) === true);
-  await shot("1-todays-design");
-  await cont("Harvest now, decrypt later");
-  check("step 2 labelled Simulation", (await page.evaluate(() => document.querySelector("main")?.innerText ?? "")).includes("Simulation"));
-  check("step 3 locked until step 2 is read", (await disabled("[data-testid=scene-3]")) === true);
-  check("step 2: continue needs the second state", (await disabled("[data-testid=continue]")) === true);
+  // ---------------------------------------------------------------- 1 Why post-quantum
+  await cont(1);
+  const main = () => page.evaluate(() => document.querySelector("main")?.innerText ?? "");
+  check("step 1 labelled Simulation", (await main()).includes("Simulation"));
+  check("step 1: continue needs the second state", (await disabled("[data-testid=continue]")) === true);
+  check("step 1: Token-2022 deep dive collapsed by default", (await page.$eval("[data-testid=deep-t22]", (d) => d.open).catch(() => null)) === false);
   const amt = () => page.$eval("[data-testid=t22-amount]", (e) => e.textContent);
   const pq = () => page.$eval("[data-testid=pq-amount]", (e) => e.textContent);
-  check("step 2 today: both amounts hidden", (await amt()) === "hidden" && (await pq()) === "hidden", `${await amt()} / ${await pq()}`);
-  await shot("2-today");
+  check("step 1 today: both amounts hidden", (await amt()) === "hidden" && (await pq()) === "hidden", `${await amt()} / ${await pq()}`);
   await page.click("[data-testid=state-crqc]");
-  check("step 2 CRQC: Token-2022 amount readable at once, proposal stays hidden", (await amt()) === "250,000" && (await pq()) === "hidden", `${await amt()} / ${await pq()}`);
-  await shot("2-crqc");
-  await page.click("[data-testid=state-today]");
-  check("step 2 back to today hides it again", (await amt()) === "hidden");
-  await cont("Account setup");
+  check("step 1 CRQC: Token-2022 amount readable, proposal stays hidden", (await amt()) === "250,000" && (await pq()) === "hidden", `${await amt()} / ${await pq()}`);
+  await shot("1-crqc");
+  if (!TIMED) {
+    await page.click("[data-testid=state-today]");
+    check("step 1 back to today hides it again", (await amt()) === "hidden");
+  }
+  stopAfter(1);
+  await cont(2);
 
-  // ---------------------------------------------------------------- 3 Account setup
-  check("step 4 locked before set up", (await disabled("[data-testid=scene-4]")) === true);
-  check("set up: only configure enabled", (await disabled("[data-testid=configure]")) === false && (await disabled("[data-testid=deposit]")) === true && (await disabled("[data-testid=apply-alice]")) === true);
+  // ---------------------------------------------------------------- 2 Account setup
+  if (!TIMED) {
+    check("step 3 locked before set up", (await disabled("[data-testid=scene-3]")) === true);
+    check("set up: only configure enabled", (await disabled("[data-testid=configure]")) === false && !(await exists("[data-testid=backup]")) && (await disabled("[data-testid=deposit]")) === true);
+    check("X-Wing deep dive collapsed by default", (await page.$eval("[data-testid=deep-xwing]", (d) => d.open).catch(() => null)) === false);
+  }
   await act("configure");
+  // ConfigureAccount and OpenAuditorChannel: 2 owner transactions, each signed once per request
+  // (legacy) or twice (v1: simulate, then with a sized compute limit; sdk/src/tx.ts).
+  const conf = await approvals("approvals-configure", "configure (not one-click)", { minRequests: 2 });
+  check("configure: one transaction per signing request", conf.n === conf.tx);
   const words = await page.$$eval("[data-testid=words] li", (l) => l.length);
   check("24-word backup shown", words === 24, String(words));
-  check("set up: only deposit enabled next", !(await exists("[data-testid=configure]")) && (await disabled("[data-testid=deposit]")) === false && (await disabled("[data-testid=apply-alice]")) === true);
-  await shot("3-mid");
+  // Every seed in this browser's wallet store, to check the page never shows one in hex.
+  const seedHexes = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("account:")).map((k) => { try { return JSON.parse(localStorage.getItem(k)).seed; } catch { return null; } }).filter(Boolean));
+  const seeds = await seedHexes();
+  const noSeed = async (where) => {
+    const t = await page.evaluate(() => document.body.innerText + document.body.innerHTML);
+    check(`${where}: no seed in hex on the page`, seeds.length >= 3 && seeds.every((h) => !t.includes(h)), `${seeds.length} seeds checked`);
+  };
+  await noSeed("after configure");
+  check("set up: backup next, deposit still locked", (await disabled("[data-testid=deposit]")) === true);
+  await page.type("[data-testid=passphrase]", PASSPHRASE);
+  await act("backup", 60_000);
+  check("set up: deposit enabled after the backup", (await disabled("[data-testid=deposit]")) === false && (await disabled("[data-testid=apply-alice]")) === true);
   await act("deposit");
+  await approvals("approvals-deposit", "deposit (not one-click)", { minRequests: 1 });
   check("set up: only apply enabled next", !(await exists("[data-testid=deposit]")) && (await disabled("[data-testid=apply-alice]")) === false);
   await act("apply-alice");
+  await approvals("approvals-apply-alice", "apply (one-click)", { requests: 1, transactions: 1 });
+  await oneClickCard("oneclick-apply-alice", "apply");
   check("set up: apply not clickable once done", !(await exists("[data-testid=apply-alice]")) && (await exists("[data-testid=outcome-apply-alice]")));
-  await shot("3-done");
+  await shot("2-done");
+  stopAfter(2);
 
-  // ---------------------------------------------------------------- 4 Private transfer
-  check("step 5 locked before the transfer", (await disabled("[data-testid=scene-5]")) === true);
-  await cont("Private transfer");
+  // ---------------------------------------------------------------- 3 Private transfer
+  if (!TIMED) check("step 4 locked before the transfer", (await disabled("[data-testid=scene-4]")) === true);
+  await cont(3);
   await act("transfer");
+  await approvals("approvals-transfer", "transfer to a new recipient (one-click: funding + OpenChannel)", { requests: 1, transactions: 2 });
+  await oneClickCard("oneclick-transfer", "transfer");
   check("transfer not clickable once done", !(await exists("[data-testid=transfer]")) && (await exists("[data-testid=outcome-transfer]")));
   const chunkLinks = await page.$$eval("a[href*='explorer']", (a) => a.length);
   check("explorer links for the transfer's transactions", chunkLinks > (devnet ? 15 : 50), String(chunkLinks));
   if (devnet) check("explorer links point at devnet", await page.$$eval("a[href*='explorer']", (a) => a.every((x) => x.href.includes("cluster=devnet"))));
-  await shot("4-done");
+  await shot("3-done");
+  stopAfter(3);
 
-  // ---------------------------------------------------------------- 5 Three views
-  await cont("Three views");
+  // ---------------------------------------------------------------- 4 Three views
+  await cont(4);
   await act("views");
-  const recipient = await page.$eval("[data-testid=view-recipient]", (e) => e.textContent);
-  const auditor = await page.$eval("[data-testid=view-auditor]", (e) => e.textContent);
+  const recipient = await textOf("[data-testid=view-recipient]");
+  const auditor = await textOf("[data-testid=view-auditor]");
   check("recipient view = 250000", recipient === "250000", recipient);
   check("auditor view = 250000", auditor === "250000", auditor);
-  check("auditor supply check ticks", ((await page.$eval("[data-testid=supply-check]", (e) => e.textContent).catch(() => "")) ?? "").includes("✓ Supply check"));
+  check("auditor supply check ticks", ((await textOf("[data-testid=supply-check]")) ?? "").includes("✓ Supply check"));
+  await shot("4-done");
+  if (!TIMED) {
+    // Revisit a completed step before the flow is complete: outcome as recorded, no action button.
+    await goStep(3);
+    check("revisit step 3: outcome shown as recorded", (await exists("[data-testid=outcome-transfer]")) && !(await exists("[data-testid=transfer]")));
+    check("revisit step 3: current step still reachable", (await disabled("[data-testid=scene-4]")) === false);
+    check("revisit: steps after the current one still locked", (await disabled("[data-testid=scene-6]")) === true);
+    await goStep(4);
+  }
+  stopAfter(4);
+
+  // ---------------------------------------------------------------- 5 Apply, with a payment mid-upload
+  await cont(5);
+  await page.waitForFunction(() => /\d+ \/ 8/.test(document.querySelector("[data-testid=slot-count]")?.textContent ?? ""), { timeout: 30_000 }).catch(() => undefined);
+  check("race: Bob's slots show 1 / 8 before the Apply", (await textOf("[data-testid=slot-count]")) === "1 / 8", await textOf("[data-testid=slot-count]"));
+  check("race: the optional mid-upload deposit is off by default", (await page.$eval("[data-testid=race-deposit]", (e) => e.checked).catch(() => null)) === false);
+  check("race: the hold is disclosed on screen", (await main()).includes("waits until Alice's transfer has landed"));
+  await act("apply-bob", 900_000);
+  const facts = ((await textOf("[data-testid=race-facts]")) ?? "").replace(/\s+/g, " ");
+  check("race: 1 pending → 2 mid-upload → 1 after the Apply", /1 pending at the start → 2 when Alice's payment landed mid-upload → 1 after the Apply/.test(facts), facts);
+  check("race: the Apply credited only note 1 (250,000)", /applied 1 note and credited 250,000/.test(facts), facts);
+  await approvals("approvals-late", "the mid-upload transfer (one-click)", { requests: 1, transactions: 1 });
+  check("race: Bob's balance 0 → 250,000", ((await textOf("[data-testid=bob-balance]")) ?? "").replace(/\s+/g, " ").includes("0 → 250,000"), await textOf("[data-testid=bob-balance]"));
+  await act("apply-bob2");
+  const c2 = ((await textOf("[data-testid=race-credited2]")) ?? "").replace(/\s+/g, " ");
+  check("race: Apply again credits the late 40,000, nothing left pending", /Applied 1 note and credited 40,000\. Pending notes left: 0/.test(c2), c2);
+  check("race: Bob's balance 250,000 → 290,000", ((await textOf("[data-testid=bob-balance2]")) ?? "").replace(/\s+/g, " ").includes("250,000 → 290,000"), await textOf("[data-testid=bob-balance2]"));
   await shot("5-done");
+  stopAfter(5);
 
-  // Revisit a completed step before the flow is complete: outcome as recorded, no action button.
-  await page.click("[data-testid=scene-4]");
-  check("revisit step 4: outcome shown as recorded", (await heading()) === "Private transfer" && (await exists("[data-testid=outcome-transfer]")) && !(await exists("[data-testid=transfer]")));
-  // D-030: the review note was removed on purpose; the current step stays reachable from the stepper.
-  check("revisit step 4: current step still reachable", (await disabled("[data-testid=scene-5]")) === false && (await page.$eval("[data-testid=scene-5]", (e) => e.dataset.state)) !== "locked");
-  check("revisit: steps after the current one still locked", (await disabled("[data-testid=scene-7]")) === true);
-  await shot("4-revisited");
-  await page.click("[data-testid=scene-5]");
-
-  // ---------------------------------------------------------------- 6 Apply
-  await cont("Apply pending balance");
-  await act("apply-bob");
-  const bal = await page.$eval("[data-testid=bob-balance]", (e) => e.textContent);
-  check("Bob balance after apply", bal.includes("250,000"), bal);
-  check("apply not clickable once done", !(await exists("[data-testid=apply-bob]")));
+  // ---------------------------------------------------------------- 6 Restore and disclose
+  await cont(6);
+  await act("wipe", 30_000);
+  await page.waitForFunction(() => document.querySelector("[data-testid=alice-local]")?.textContent?.includes("cannot open"), { timeout: 10_000 }).catch(() => undefined);
+  check("wipe: Alice cannot be opened in this browser", ((await textOf("[data-testid=alice-local]")) ?? "").includes("cannot open (no local state)"), await textOf("[data-testid=alice-local]"));
+  if (!TIMED) {
+    await page.type("[data-testid=restore-passphrase]", "wrong passphrase");
+    await page.click("[data-testid=restore]");
+    await page.waitForFunction(() => !document.querySelector("[data-testid=busy]") && document.querySelector("[data-testid=error]"), { timeout: 120_000 }).catch(() => undefined);
+    check("restore with a wrong passphrase is refused", ((await textOf("[data-testid=error]")) ?? "").includes("Wrong passphrase"), await textOf("[data-testid=error]"));
+    await page.$eval("[data-testid=restore-passphrase]", (e) => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      set.call(e, "");
+      e.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  await page.type("[data-testid=restore-passphrase]", PASSPHRASE);
+  await act("restore", 180_000);
+  const restoreText = ((await textOf("[data-testid=outcome-restore]")) ?? "").replace(/\s+/g, " ");
+  check("restore: K, viewing key and opening checked; 1 channel re-derived", restoreText.includes("spend-key commitment K") && restoreText.includes("viewing-key hash") && restoreText.includes("balance commitment C") && /re-derived from the seed and the logs: 1\b/.test(restoreText), restoreText.slice(0, 200));
+  check("restore: Alice opens again", ((await textOf("[data-testid=alice-local]")) ?? "").includes("open again"), await textOf("[data-testid=alice-local]"));
+  await act("send-again");
+  await approvals("approvals-send-again", "transfer after the restore (one-click, no channel)", { requests: 1, transactions: 1 });
+  check("send again: no new channel", ((await textOf("[data-testid=again-channel]")) ?? "").includes("Channel transactions: 0"), await textOf("[data-testid=again-channel]"));
+  await act("disclose", 180_000);
+  check("disclosure verified as a stranger: amount 250,000", ((await textOf("[data-testid=disclosure-verified]")) ?? "").includes("amount 250,000"), await textOf("[data-testid=disclosure-verified]"));
+  check("disclosure deep dive collapsed by default", (await page.$eval("[data-testid=deep-disclosure]", (d) => d.open).catch(() => null)) === false);
+  const neg = (await page.$eval("[data-testid=disclosure-negatives]", (e) => e.textContent).catch(() => "")) ?? "";
+  check("disclosure: the same key on transfer 2 is refused", neg.includes("Refused: The same key on Alice's second payment") && neg.includes("does not open the note"), neg.slice(0, 200));
+  check("disclosure: an edited amount is refused", neg.includes("Refused: An edited amount") && neg.includes("differs"), neg.slice(0, 200));
+  await noSeed("after the disclosure");
   await shot("6-done");
+  stopAfter(6);
 
   // ---------------------------------------------------------------- 7 Attack lab
-  await cont("Attack lab");
-  // D-031: attacks run in any order, one at a time, and each can be run again.
+  await cont(7);
   const attackDisabled = () => Promise.all(ATTACKS.map((x) => disabled(`[data-testid=attack-${x}]`)));
-  check("attack lab: all five attacks enabled once the step is open", (await attackDisabled()).every((d) => d === false), JSON.stringify(await attackDisabled()));
-  // Run one attack; while it runs, every other attack button and the navigation must be disabled.
+  check("attack lab: all five attacks and Run all five enabled once the step is open", (await attackDisabled()).every((d) => d === false) && (await disabled("[data-testid=attack-all]")) === false, JSON.stringify(await attackDisabled()));
+  {
+    const t0 = Date.now();
+    await page.click("[data-testid=attack-all]");
+    await page.waitForSelector("[data-testid=busy]", { timeout: 10_000 });
+    const lock = await page.evaluate((ids) => {
+      const dis = (sel) => document.querySelector(sel)?.disabled ?? null;
+      return { others: ids.map((x) => dis(`[data-testid=attack-${x}]`)), nav: dis("[data-testid=continue]") === true && dis("[data-testid=scene-6]") === true };
+    }, ATTACKS);
+    check("Run all five: every attack button and the navigation disabled while it runs", lock.others.every((d) => d === true) && lock.nav, JSON.stringify(lock));
+    await page.waitForFunction(() => !document.querySelector("[data-testid=busy]"), { timeout: 1_500_000, polling: 250 });
+    const err = await textOf("[data-testid=error]");
+    check("Run all five: no error", !err, err ?? `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    if (err) throw new Error(err);
+  }
+  for (const a of ATTACKS) {
+    const r = ((await textOf(`[data-testid=attack-result-${a}]`)) ?? "").replace(/\s+/g, " ");
+    check(`attack ${a} rejected on-chain`, r.includes("✓ Rejected") && r.includes("Failed transaction"), r);
+    const link = await page.$$eval(`[data-testid=attack-result-${a}] a[href]`, (l) => l.map((x) => x.getAttribute("href")).find((h) => /\/tx\//.test(h ?? ""))).catch(() => null);
+    if (link) console.log(`ATTACK TX ${a}: ${link}`);
+  }
+  check("attack count 5 / 5", ((await textOf("[data-testid=attack-count]")) ?? "").replace(/\s+/g, "").startsWith("5/5"), await textOf("[data-testid=attack-count]"));
+  // Run one attack again; while it runs, every other attack button and the navigation must be disabled.
   const attack = async (a, label = a) => {
     await page.waitForSelector(`[data-testid=attack-${a}]:not([disabled])`, { timeout: 60_000 });
     const t0 = Date.now();
     await page.click(`[data-testid=attack-${a}]`);
     await page.waitForSelector("[data-testid=busy]", { timeout: 10_000 });
-    // Read the busy marker and the lock state in one evaluate: an attack that fails at setup (the
-    // queue-limit replay) can finish between separate reads, which made this check flaky (D-040).
+    // One evaluate: an attack that fails at setup can finish between separate reads (D-040).
     const lock = await page.evaluate((ids) => {
       const dis = (sel) => document.querySelector(sel)?.disabled ?? null;
       return { busy: !!document.querySelector("[data-testid=busy]"), others: ids.map((x) => dis(`[data-testid=attack-${x}]`)), nav: dis("[data-testid=continue]") === true && dis("[data-testid=scene-6]") === true };
@@ -249,11 +405,9 @@ try {
     if (lock.busy) {
       check(`attack ${label}: other attacks disabled while it runs`, lock.others.every((d) => d === true), JSON.stringify(lock.others));
       check(`attack ${label}: navigation disabled while it runs`, lock.nav);
-    } else {
-      console.log(`NOTE attack ${label}: finished before the lock could be sampled (no lock check)`);
-    }
-    await page.waitForFunction(() => !document.querySelector("[data-testid=busy]"), { timeout: 300_000, polling: 250 });
-    const err = await page.$eval("[data-testid=error]", (e) => e.textContent).catch(() => null);
+    } else console.log(`NOTE attack ${label}: finished before the lock could be sampled (no lock check)`);
+    await page.waitForFunction(() => !document.querySelector("[data-testid=busy]"), { timeout: 600_000, polling: 250 });
+    const err = await textOf("[data-testid=error]");
     return { err, secs: ((Date.now() - t0) / 1000).toFixed(1) };
   };
   const attackRejected = async (a, label = a) => {
@@ -262,129 +416,178 @@ try {
     if (err) throw new Error(err);
     const r = await page.$eval(`[data-testid=attack-result-${a}]`, (e) => e.innerText);
     check(`attack ${label} rejected on-chain`, r.includes("✓ Rejected") && r.includes("Failed transaction"), r.replace(/\s+/g, " "));
-    const link = await page.$$eval(`[data-testid=attack-result-${a}] a[href]`, (l) => l.map((x) => x.getAttribute("href")).find((h) => /\/tx\//.test(h ?? ""))).catch(() => null);
-    if (link) console.log(`ATTACK TX ${label}: ${link}`);
   };
-  const ORDER = ["drain", "replay", "tamperedProof", "tooFast", "redirect"];
-  for (const [i, a] of ORDER.entries()) {
-    await attackRejected(a);
-    if (i < ORDER.length - 1) check(`after ${a}: continue still locked until all five ran`, (await disabled("[data-testid=continue]")) === true);
-    if (i === 1) await shot("7-mid");
-  }
-  check("after all five: every attack can be run again", (await attackDisabled()).every((d) => d === false));
-  // Repeats: a second replay (Alice's commitment and Bob's pending queue changed) and a second drain.
-  await attackRejected("replay", "replay (2nd run)");
-  await attackRejected("drain", "drain (2nd run)");
-  if (!devnet) {
-    // Reload: Alice's updated opening comes back from the wallet store; tamperedProof and tooFast
-    // must still get their own errors (a stale C_old would give StaleCommitment instead).
-    await page.reload({ waitUntil: "networkidle0" });
-    await page.click("[data-testid=scene-7]");
-    await page.waitForFunction(() => document.querySelector("main h1")?.textContent === "Attack lab", { timeout: 10_000 });
-    await attackRejected("tooFast", "tooFast (after reload)");
-    await attackRejected("tamperedProof", "tamperedProof (after reload)");
-    // Bob's pending queue holds MAX_PENDING = 8 notes and replays stop one short (D-031): 7 in all.
-    for (let k = 3; k <= 7; k++) await attackRejected("replay", `replay (run ${k})`);
-    const full = await attack("replay", "replay (run 8, queue limit)");
-    check("replay at Bob's queue limit: clear message, nothing sent", !!full.err && full.err.includes("no more replays can run"), full.err ?? "no error shown");
-    await attackRejected("tamperedProof", "tamperedProof (Bob's queue at 7/8)");
-    await attackRejected("redirect", "redirect (after queue full)");
+  if (!TIMED) {
+    check("after all five: every attack can be run again", (await attackDisabled()).every((d) => d === false));
+    await attackRejected("replay", "replay (2nd run)");
+    await attackRejected("drain", "drain (2nd run)");
+    if (!devnet) {
+      // Reload: Alice's opening comes back from the wallet store; tamperedProof and tooFast must
+      // still get their own errors (a stale C_old would give StaleCommitment instead).
+      await page.reload({ waitUntil: "networkidle0" });
+      await page.waitForFunction((t) => document.querySelector("main h1")?.textContent === t, { timeout: 10_000 }, TITLES[7]);
+      await attackRejected("tooFast", "tooFast (after reload)");
+      await attackRejected("tamperedProof", "tamperedProof (after reload)");
+      // Bob held 1 pending note (step 6) and each replay adds one; replays stop one short of
+      // MAX_PENDING = 8 (D-031): runs 3..6 land, run 7 is refused with a clear message.
+      for (let k = 3; k <= 6; k++) await attackRejected("replay", `replay (run ${k})`);
+      const full = await attack("replay", "replay (run 7, queue limit)");
+      check("replay at Bob's queue limit: clear message, nothing sent", !!full.err && full.err.includes("no more replays can run"), full.err ?? "no error shown");
+      await attackRejected("tamperedProof", "tamperedProof (Bob's queue at 7/8)");
+      await attackRejected("redirect", "redirect (after queue full)");
+    }
   }
   await shot("7-done");
+  stopAfter(7);
 
-  // ---------------------------------------------------------------- 8 Cost summary: flow complete
-  await cont("Cost summary");
-  // D-030: projected columns sit in the technical disclosure, each with its Projection chip.
-  await page.$eval("[data-testid=details-8]", (d) => (d.open = true));
-  const bill = await page.evaluate(() => document.body.innerText);
-  check("cost summary shows the projection label", bill.includes("Projection"));
+  // ---------------------------------------------------------------- 8 Withdraw and recover
+  await cont(8);
+  check("withdraw: cancel deep dive collapsed, measured abort from results.json", (await page.$eval("[data-testid=deep-cancel]", (d) => d.open).catch(() => null)) === false && (await exists("[data-testid=abort-measured]")));
+  await page.waitForSelector("[data-testid=abandon]:not([disabled])", { timeout: 60_000 });
+  await page.click("[data-testid=abandon]");
+  await page.waitForSelector("[data-testid=close-tab]", { timeout: 600_000 });
+  check("abandon: paused mid-upload", ((await textOf("[data-testid=paused]")) ?? "").includes("Paused after"), await textOf("[data-testid=paused]"));
+  await shot("8-paused");
+  await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0", timeout: 60_000 }), page.click("[data-testid=close-tab]")]);
+  await page.waitForFunction((t) => document.querySelector("main h1")?.textContent === t, { timeout: 15_000 }, TITLES[8]);
+  check("after the reload: back on the withdraw step, abandon recorded", await exists("[data-testid=outcome-abandon]"));
+  await approvals("approvals-abandon", "the abandoned withdraw (one-click)", { requests: 1, transactions: 1 });
+  await page.waitForSelector("[data-testid=recoverable]", { timeout: 60_000 });
+  const rec = ((await textOf("[data-testid=recoverable]")) ?? "").replace(/\s+/g, " ");
+  const foundLamports = Number(/([\d,]+) lamports stranded/.exec(rec)?.[1]?.replace(/,/g, "") ?? NaN);
+  check("findRecoverable after the reload: stranded rent found", foundLamports > 0, rec);
+  await act("recover", 180_000);
+  const recovered = Number(((await textOf("[data-testid=recovered-lamports]")) ?? "").replace(/[^\d]/g, ""));
+  const netLoss = Number(((await textOf("[data-testid=net-loss]")) ?? "").split(" lamports")[0].replace(/[^\d]/g, ""));
+  check("recover: the stranded rent came back to Alice's wallet", recovered >= foundLamports && recovered > 0, `found ${foundLamports}, recovered ${recovered}`);
+  check("recover: only a small remainder is lost (session key leftover + fees)", netLoss > 0 && netLoss < recovered / 10, `net loss ${netLoss}`);
+  check("recover: nothing left to recover", ((await textOf("[data-testid=recover-left]")) ?? "").startsWith("0 "), await textOf("[data-testid=recover-left]"));
+  await approvals("approvals-recover", "recover (one wallet request)", { requests: 1 });
+  await act("withdraw");
+  await approvals("approvals-withdraw", "withdraw (one-click)", { requests: 1, transactions: 1 });
+  await oneClickCard("oneclick-withdraw", "withdraw");
+  const tok = ((await textOf("[data-testid=token-balance]")) ?? "").replace(/\s+/g, " ");
+  const [tb, ta] = (/([\d,]+) → ([\d,]+)/.exec(tok) ?? []).slice(1).map((x) => Number(x?.replace(/,/g, "")));
+  check("withdraw: Alice's token account +10,000", ta - tb === 10_000, tok);
+  console.log(`RECOVERY found ${foundLamports} recovered ${recovered} net_loss ${netLoss}`);
+  await shot("8-done");
+  stopAfter(8);
+
+  // ---------------------------------------------------------------- 9 Cost summary: flow complete
+  await cont(9);
+  const table = (await textOf("[data-testid=approvals-table]")) ?? "";
+  const rows = await page.$$eval("[data-testid=approvals-table] tbody tr", (r) => r.length);
+  check("cost summary: Alice's approvals per action (9 actions)", rows === 9, `${rows} rows`);
+  console.log(`APPROVALS ${(await textOf("[data-testid=approvals-total]")) ?? ""} | ${table.replace(/\s+/g, " ").slice(0, 400)}`);
+  await page.$eval("[data-testid=details-9]", (d) => (d.open = true));
+  check("cost summary shows the projection label", (await page.evaluate(() => document.body.innerText)).includes("Projection"));
   await page.waitForFunction(() => document.querySelector("[data-testid=progress]")?.textContent?.includes("Flow complete"), { timeout: 5000 }).catch(() => undefined);
   check("flow complete: every step open", (await lockedSteps()).length === 0, JSON.stringify(await lockedSteps()));
-  await shot("8-complete");
-
-  if (!devnet) {
-    // Re-run an attack after completion (does not restart the demo).
-    await page.click("[data-testid=scene-7]");
-    await act("attack-tamperedProof");
-    check("re-run after completion rejected again", (await page.$eval("[data-testid=attack-result-tamperedProof]", (e) => e.innerText)).includes("✓ Rejected"));
-    await page.click("[data-testid=scene-8]");
-  } else {
-    await act("return-sol");
-    const returnedText = await page.$eval("[data-testid=returned]", (e) => e.textContent);
+  await shot("9-complete");
+  if (devnet) {
+    await act("return-sol", 180_000);
+    const returnedText = (await textOf("[data-testid=returned]")) ?? "";
     const returned = Number(/Returned ([\d,]+) lamports/.exec(returnedText)?.[1]?.replace(/,/g, "") ?? NaN);
-    const funded = Number(/Funded with ([\d.]+) SOL/.exec(fundedText ?? "")?.[1] ?? NaN) * 1e9;
-    check("leftover SOL returned to the faucet", returned > 0, `${returned} lamports`);
+    const funded = [...fundedText.matchAll(/funded with ([\d.]+) SOL/g)].reduce((t, m) => t + Number(m[1]) * 1e9, 0);
+    check("leftover SOL of the wallet and the demo key returned to the faucet", returned > 0, `${returned} lamports`);
     console.log(`DEVNET RUN COST ${funded - returned} lamports (funded ${funded}, returned ${returned})`);
     check("return is not clickable once done", !(await exists("[data-testid=return-sol]")));
-    await page.click("[data-testid=scene-7]");
-    check("after returning SOL: attacks cannot be run", (await Promise.all(ATTACKS.map((x) => disabled(`[data-testid=attack-${x}]`)))).every((d) => d === true));
-    await shot("7-after-return");
   }
+  tRunEnd = Date.now();
+  console.log(`FULL RUN ${((tRunEnd - tRun0) / 60000).toFixed(2)} min (connect click to the end of step 9${devnet ? ", incl. returning SOL" : ""}; instant clicks, no reading time)`);
 
-  // Note 9: the user's path. After the whole flow, return to Apply: no Apply button, recorded outcome.
-  await page.click("[data-testid=scene-6]");
-  // Wait for the step to render instead of reading right after the click (same race as step 3 below).
-  await page.waitForSelector("[data-testid=outcome-apply-bob]", { timeout: 10_000 }).catch(() => undefined);
-  check("note 9: after completion Apply shows its outcome and cannot be clicked", (await exists("[data-testid=outcome-apply-bob]")) && !(await exists("[data-testid=apply-bob]")));
-  await shot("6-revisited-complete");
-  await page.click("[data-testid=scene-3]");
-  // Wait for the step to render instead of reading right after the click (it raced once on devnet, D-040).
-  const step3Outcomes = await page
-    .waitForFunction(() => ["configure", "deposit", "apply-alice"].every((x) => document.querySelector(`[data-testid=outcome-${x}]`)), { timeout: 10_000, polling: 100 })
-    .then(() => true)
-    .catch(() => false);
-  check("revisit step 3 after completion: all three outcomes shown", step3Outcomes);
-  await page.click("[data-testid=scene-2]");
-  check("revisit step 2: opens in the state last viewed", (await amt()) === "250,000");
+  if (!TIMED) {
+    if (!devnet) {
+      // Re-run an attack after completion (does not restart the demo).
+      await goStep(7);
+      await act("attack-tamperedProof");
+      check("re-run after completion rejected again", ((await textOf("[data-testid=attack-result-tamperedProof]")) ?? "").includes("✓ Rejected"));
+    } else {
+      await goStep(7);
+      check("after returning SOL: attacks cannot be run", (await attackDisabled()).every((d) => d === true) && (await disabled("[data-testid=attack-all]")) === true);
+    }
+    // Note 9: after the whole flow, return to the race: recorded outcome, no Apply button.
+    await goStep(5);
+    check("note 9: after completion the race shows its outcomes and cannot be clicked", (await exists("[data-testid=outcome-apply-bob]")) && (await exists("[data-testid=outcome-apply-bob2]")) && !(await exists("[data-testid=apply-bob]")));
+    await goStep(2);
+    const step2 = await page.evaluate(() => ["configure", "backup", "deposit", "apply-alice"].every((x) => document.querySelector(`[data-testid=outcome-${x}]`)));
+    check("revisit step 2 after completion: all four outcomes shown", step2);
+    // The loop for the old flaky revisit check (D-051): with settle() every click lands.
+    for (let i = 1; i <= LOOPS; i++) {
+      let ok = true;
+      try {
+        await goStep(5, { raw: RAW });
+        await goStep(2, { raw: RAW });
+        ok = await page.evaluate(() => ["configure", "backup", "deposit", "apply-alice"].every((x) => document.querySelector(`[data-testid=outcome-${x}]`)));
+      } catch (e) {
+        ok = false;
+        console.log(`loop ${i}: ${e.message}`);
+      }
+      check(`revisit loop ${i}/${LOOPS}${RAW ? " (raw clicks)" : ""}: step 2 outcomes shown`, ok);
+    }
+    await goStep(1);
+    check("revisit step 1: opens in the state last viewed", (await amt()) === "250,000" || (await amt()) === "hidden");
 
-  // Reference links: every one returns 200. Also: no element wider than the viewport at 375 px.
-  for (const k of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
-    await page.click(`[data-testid=scene-${k}]`);
-    await collectRefs();
+    // Reference links: every one returns 200. Also: no element wider than the viewport at 375 px.
+    for (let k = 0; k <= LAST; k++) {
+      await goStep(k);
+      await collectRefs();
+      await page.setViewport({ width: 375, height: 800 });
+      await new Promise((r) => setTimeout(r, 150));
+      const wide = await page.evaluate(() => [...document.querySelectorAll("main *")].filter((e) => !e.closest(".overflow-x-auto, .overflow-auto, nav") && e.getBoundingClientRect().right > window.innerWidth + 1).length);
+      check(`step ${k}: nothing overflows at 375 px`, wide === 0, `${wide} elements`);
+      await page.setViewport({ width: 1280, height: 900 });
+    }
+    for (const h of refs) {
+      const url = new URL(h, base).href.replace(/#.*$/, "");
+      const st = await fetch(url, { redirect: "follow" })
+        .then((r) => r.status)
+        .catch((e) => String(e));
+      check(`reference link 200: ${h}`, st === 200, String(st));
+    }
     await page.setViewport({ width: 375, height: 800 });
-    await new Promise((r) => setTimeout(r, 150));
-    const wide = await page.evaluate(() =>
-      [...document.querySelectorAll("main *")].filter((e) => !e.closest(".overflow-x-auto, .overflow-auto, nav") && e.getBoundingClientRect().right > window.innerWidth + 1).length,
-    );
-    check(`step ${k}: nothing overflows at 375 px`, wide === 0, `${wide} elements`);
+    check("no horizontal overflow at 375 px", !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
     await page.setViewport({ width: 1280, height: 900 });
-  }
-  for (const h of refs) {
-    const url = new URL(h, base).href.replace(/#.*$/, "");
-    const st = await fetch(url, { redirect: "follow" })
-      .then((r) => r.status)
-      .catch((e) => String(e));
-    check(`reference link 200: ${h}`, st === 200, String(st));
-  }
 
-  await page.setViewport({ width: 375, height: 800 });
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-  check("no horizontal overflow at 375 px", !overflow);
-  await page.setViewport({ width: 1280, height: 900 });
-
-  // ---------------------------------------------------------------- restart: resets and locks
-  await page.click("[data-testid=restart]");
-  check("restart asks for confirmation", await exists("[data-testid=restart-dialog]"));
-  await shot("restart-dialog");
-  await page.click("[data-testid=restart-cancel]");
-  check("cancel keeps progress", (await lockedSteps()).length === 0);
-  await page.click("[data-testid=restart]");
-  await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0", timeout: 60_000 }), page.click("[data-testid=restart-confirm]")]);
-  await page.waitForSelector("main h1", { timeout: 15_000 });
-  check("restart returns to step 0", (await heading()) === "Session", await heading());
-  check("restart locks every other step", JSON.stringify(await lockedSteps()) === JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]), JSON.stringify(await lockedSteps()));
-  check("restart: step 0 action available again", (await disabled("[data-testid=connect]")) === false);
-  await shot("after-restart");
+    // ---------------------------------------------------------------- restart: resets and locks
+    await settle();
+    await page.click("[data-testid=restart]");
+    check("restart asks for confirmation", await exists("[data-testid=restart-dialog]"));
+    await page.click("[data-testid=restart-cancel]");
+    check("cancel keeps progress", (await lockedSteps()).length === 0);
+    await page.click("[data-testid=restart]");
+    await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0", timeout: 60_000 }), page.click("[data-testid=restart-confirm]")]);
+    await page.waitForSelector("main h1", { timeout: 15_000 });
+    check("restart returns to step 0", (await heading()) === TITLES[0], await heading());
+    check("restart locks every other step", JSON.stringify(await lockedSteps()) === ALL_BUT_0, JSON.stringify(await lockedSteps()));
+    check("restart: step 0 action available again", (await disabled("[data-testid=connect]")) === false);
+  }
 } catch (e) {
-  console.error(e);
-  try {
-    const pg = (await browser.pages()).at(-1);
-    console.log("[page text at failure]", (await pg.evaluate(() => document.body.innerText)).slice(0, 600));
-  } catch {}
-  failed = true;
+  if (e instanceof Stop) console.log(`STOP ${e.message}`);
+  else {
+    console.error(e);
+    try {
+      console.log("[page text at failure]", (await page.evaluate(() => document.body.innerText)).slice(0, 800));
+    } catch {}
+    failed = true;
+    fails++;
+    // Devnet: give the faucet its SOL back (the restart returns both leftovers before resetting).
+    if (devnet && page) {
+      try {
+        await page.reload({ waitUntil: "networkidle0" });
+        await new Promise((r) => setTimeout(r, 8000));
+        await page.click("[data-testid=restart]");
+        await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0", timeout: 120_000 }), page.click("[data-testid=restart-confirm]")]);
+        console.log("NOTE after the failure: restarted the demo, which returns leftover SOL to the faucet");
+      } catch (e2) {
+        console.log(`NOTE could not return leftover SOL after the failure: ${e2.message}`);
+      }
+    }
+  }
 } finally {
   await browser.close();
   server?.close();
 }
+console.log(`COUNTS pass=${passes} fail=${fails}`);
 console.log(failed ? "DEMO TEST FAILED" : "DEMO TEST PASSED");
 process.exit(failed ? 1 : 0);

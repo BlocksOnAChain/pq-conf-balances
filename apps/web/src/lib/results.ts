@@ -51,3 +51,8 @@ export function projectTxCount(proofBytes: number, txSize: number, overhead = 23
 export const dash = (t: string | undefined | null) => (t ?? "").replace(/ — /g, " - ").replace(/[—–]/g, "-");
 
 export const fmt = (n: number | undefined | null, d = 0) => (n === undefined || n === null || Number.isNaN(n) ? "-" : n.toLocaleString("en-US", { maximumFractionDigits: d }));
+
+/** One-click on devnet (Stage 2c / 2c.1, D-048, D-050): the measured abort and abandoned runs. */
+export const ONECLICK_DEVNET = (R as Record<string, unknown>).oneclick_devnet_v1 as
+  | { abort?: Record<string, string>; abandoned?: Record<string, unknown>; generated_at?: string }
+  | undefined;
