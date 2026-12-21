@@ -1222,3 +1222,13 @@ Numbering: D-043 is used on the unmerged `docs-stage2` branch, so Stage 2b start
 - **Auditor service.** Its public key is derived at runtime from the same auditor seed
   (`PQCB_AUDITOR_SHARES`) by the new WASM, so no environment variable changes; the service and the
   site ship together in one Vercel deployment.
+- **Devnet result (v1, live program `ASzh…`, no deploy).** e2e on mint config
+  `GsmgEZUQBZsGjrrukPctubyxNfLzb4pFnfuRpFf86wQ1`: apply 17, transfer 19 (including 3 channel-open
+  transactions, payload 1,169 B, 2,146 B of transactions), apply 17, withdraw 15; Stage 2a was
+  17 / 20 (3 channel-open, payload 1,120 B) / 17 / 15 (`e2e_devnet_v1` vs `e2e_devnet_v1_stage2a`).
+  The X-Wing wrap adds 49 B per channel and no transaction; the transfer's one-transaction
+  difference follows the proof size (59,324 B vs 61,084 B), which varies per proof.
+  All 5 attacks rejected (`attacks_devnet_v1`). `demo restore` on mint config
+  `Hvm838UzGfQvPKDs6dCZNFnCEefGQ5fm61as26VKb7hA`: restored wallet's second transfer 16 transactions,
+  0 channel-open; the disclosure verified in a fresh `pqcb verify-disclosure` process, and a copy
+  with the amount changed was refused (`restore_devnet_v1`). Auditor reconcile ok.
