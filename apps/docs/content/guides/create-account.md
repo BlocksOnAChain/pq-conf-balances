@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Spend key sk | HKDF(seed, "pqcb/spend") | K = H(sk) |
 | Viewing keys (X-Wing: ML-KEM-768 + X25519) | From HKDF(seed, "pqcb/view") | Hash of the 1,216-byte public key; the key itself is logged |
-| Pair secret (per recipient) | From the seed and the recipient account | Never stored; delivered to the recipient in an X-Wing ciphertext |
+| Pair secret (per recipient) | From the seed and the recipient account | Never stored; delivered to the recipient in a channel payload, encrypted to its X-Wing viewing key |
 | Auditor key k_a (per epoch) | HKDF(seed, "pqcb/auditor" ‖ mint ‖ epoch) | A = H(k_a) |
 
 The SDK's `configureAccount` performs four steps: upload the viewing public key into a buffer, `ConfigureAccount`, upload the auditor channel payload, `OpenAuditorChannel`.
@@ -32,7 +32,7 @@ The SDK's `configureAccount` performs four steps: upload the viewing public key 
 
 ## Back up the seed
 
-The seed restores every key and every channel: the spend key, the viewing keys, the auditor key and every outgoing pair secret derive from it, and incoming channels reopen from the logged X-Wing ciphertexts.
+The seed restores every key and every channel: the spend key, the viewing keys, the auditor key and every outgoing pair secret derive from it, and incoming channels reopen from the logged channel payloads.
 
 - **Backup.** The seed is shown as 24 BIP-39 English words (an encoding of the 32 bytes, not a BIP-39 wallet phrase).
 - **Browser storage.** The SDK can store it in the browser, encrypted with a passphrase (PBKDF2-SHA256, 600,000 iterations, AES-256-GCM).

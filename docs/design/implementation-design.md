@@ -55,7 +55,7 @@ Each confidential account and the mint config store a few hundred bytes each (ex
 
 ## Instructions
 
-Three instructions need a proof. Configure and Open channel need no proof but take several transactions, because the post-quantum key or ciphertext goes through a buffer into the log; everything else is one transaction. The counts below are measured on devnet with 4,096-byte transactions (`bench/results.json`, `e2e_devnet_v1` and `instructions_devnet_v1`, Stage 1 build); the docs page Costs and limits has the full tables.
+Three instructions need a proof. Configure and Open channel need no proof but take several transactions, because the post-quantum key or channel payload goes through a buffer into the log; everything else is one transaction. The counts below are measured on devnet with 4,096-byte transactions (`bench/results.json`, `e2e_devnet_v1` and `instructions_devnet_v1`, Stage 1 build); the docs page Costs and limits has the full tables.
 
 | Instruction | Proof | Proof bytes | Devnet txs | Max verifier CU in one tx |
 | --- | --- | --- | --- | --- |
@@ -124,7 +124,7 @@ The program rejects any proof whose C\_old is not the account's current commitme
 
 **Levers for proof size**, roughly in order of effect:
 
-1. Keep the trace narrow. The opened column values at each query dominate proof size.
+1. Keep the trace narrow. Every query opens the value of every trace column, so fewer columns mean fewer bytes per query; Merkle authentication paths still dominate proof size (D-010).
 2. Use a higher blowup (128 is deployed), so fewer queries are needed.
 3. Grind proof-of-work bits (20 before the queries is deployed), which cuts queries further.
 4. Batch Merkle openings so that query paths share nodes.
@@ -157,7 +157,7 @@ Soundness and spend authorisation rest on two hash functions: Keccak-256 in the 
 **Defence in depth.** The most likely failure is a bug in a circuit or the verifier, not a broken hash: one missing range check on b − v lets the value wrap around and creates tokens. Four layers limit the damage, and none of them depends on the proofs being correct:
 
 1. **Pool cap and rate limit.** Withdrawals can never exceed deposits (W ≤ D), and a per-hour limit, set as a share of the pool, slows any drain. This bounds total loss to the pool. It does not stop a forged proof from taking other holders' share.
-2. **Supply check by the auditor (built).** Every auditor payload is proved to carry the true amount, so the auditor service rebuilds every balance and compares the total with the vault and with D − W when asked (`services/auditor`, `GET /reconcile`). A mismatch flags the account. Freezing it is a manual `Freeze` by the freeze authority; nothing freezes automatically.
+2. **Supply check by the auditor (built).** Every auditor payload is proved to carry the true amount, so the auditor service rebuilds every balance and compares the total with the vault and with D − W when asked (`services/auditor`, `GET /reconcile`). The response lists flagged accounts (an account whose rebuilt balance is negative, an account without a valid auditor channel, and the sender of any transfer whose auditor payload has no valid channel, fails to decrypt or does not open the note commitment cm) and sets `ok` to false when any account is flagged or the rebuilt total, the vault and D − W do not all agree. A total mismatch on its own sets `ok` to false without naming an account. Freezing an account is a manual `Freeze` by the freeze authority; nothing freezes automatically.
 3. **Two independent verifiers (not built).** The Plonky3 verifier port is the only verifier. A separately written or formally verified second verifier, run off-chain as a shadow at first, would stop a bug in one verifier alone from minting.
 4. **Post-quantum or no program authority (not built).** Authorities are classical keypairs without a timelock. A timelock would leave time to react to a malicious upgrade; immutability would remove the key entirely.
 

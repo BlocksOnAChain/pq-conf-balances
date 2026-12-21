@@ -1038,8 +1038,8 @@ count. D-011 stays as history; this entry replaces its security claim.
   proofs and aggregation are described as future work only.
 - **Ahead of the code.** These docs were written before the Stage 2 code landed on main. Mechanism
   details that were not final (account layout, field names, discriminator, error names, SDK function
-  names) are written generically. Every measured number still comes from `bench/results.json` at
-  commit `0264796` (Stage 1); Stage 2 changes with no measurement state no number.
+  names) are written generically. Every measured number still comes from `bench/results.json`, whose
+  `commit` field is `e2ddce7` (the Stage 1 code commit); Stage 2 changes with no measurement state no number.
 - **Disclaimers removed.** By user decision, the "Proposal · devnet demo · not audited" banners,
   the "not official / not endorsed" text and similar disclaimers were removed from the docs, the
   research reports' headers and the docs site. This **conflicts with CLAUDE.md** ("Label every page
