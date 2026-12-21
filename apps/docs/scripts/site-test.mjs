@@ -1,9 +1,9 @@
 // Phase 7 acceptance for the docs site (after `pnpm build:site`): every page in the nav renders
 // without the old proposal banner (D-043) and with the footer links; guide pages follow the template and have
-// TS/Rust/CLI tabs and a cost table; Mermaid diagrams render; TypeDoc output exists; no
+// TS/Rust/CLI tabs and a cost table; Mermaid diagrams render; TypeDoc output exists and has no disclaimer; no
 // horizontal overflow at 375 px; no console errors; every internal link resolves.
 import puppeteer from "puppeteer-core";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,7 +31,17 @@ const GUIDE_SECTIONS = ["Accounts", "Code", "On-chain vs private", "Cost", "Erro
 const base = `http://127.0.0.1:${port}`;
 const links = new Set();
 try {
-  check("typedoc output", existsSync(path.join(repo, "apps/web/out/docs/sdk-api/index.html")));
+  const sdkApi = path.join(repo, "apps/web/out/docs/sdk-api");
+  check("typedoc output", existsSync(path.join(sdkApi, "index.html")));
+  // D-043: the generated SDK reference carries no disclaimer either (file scan of the build output).
+  const apiBanned = ["Proposal · devnet demo · not audited", "not audited", "research proposal", "not endorsed"];
+  const apiFiles = existsSync(sdkApi) ? readdirSync(sdkApi, { recursive: true }).filter((f) => String(f).endsWith(".html")) : [];
+  check("sdk-api html files found", apiFiles.length > 0, String(apiFiles.length));
+  for (const f of apiFiles) {
+    const html = readFileSync(path.join(sdkApi, String(f)), "utf8");
+    const hits = apiBanned.filter((b) => html.includes(b));
+    check(`sdk-api/${f} no banner`, hits.length === 0, hits.join(" / "));
+  }
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -77,7 +87,7 @@ try {
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(`375 px ${slug}`, over <= 1, `${over}px`);
   }
-  console.log(`${slugs.length + 1} pages, ${links.size} internal links checked`);
+  console.log(`${slugs.length + 1} pages, ${links.size} internal links, ${apiFiles.length} sdk-api files checked`);
 } catch (e) {
   console.error(e);
   failed++;
