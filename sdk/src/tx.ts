@@ -130,6 +130,9 @@ export interface SendOpts {
   minContextSlot?: bigint;
 }
 
+/** Decode a transaction error into a PqcbTxError (pqcb or verifier error names). */
+export const describeTxError = describe;
+
 export class Sender {
   private sendAndConfirm: ReturnType<typeof sendAndConfirmTransactionFactory>;
   constructor(
@@ -299,8 +302,9 @@ export class Sender {
    * other failure the remaining writes stop, the buffer is closed (best effort) to refund its rent,
    * and an UploadError carrying the buffer address is thrown.
    */
-  async upload(kind: number, bytes: Uint8Array, chunk: number, concurrency = 8, onChunk?: (done: number, total: number, sig: Signature) => void): Promise<{ buffer: Address; signatures: Signature[]; txBytes: number; lastSlot?: bigint }> {
-    const buf = await generateKeyPairSigner();
+  async upload(kind: number, bytes: Uint8Array, chunk: number, concurrency = 8, onChunk?: (done: number, total: number, sig: Signature) => void, buffer?: TransactionSigner): Promise<{ buffer: Address; signatures: Signature[]; txBytes: number; lastSlot?: bigint }> {
+    // `buffer`: a fresh keypair chosen by the caller (one-click: its address is in a transaction the wallet signed first, D-048).
+    const buf = buffer ?? (await generateKeyPairSigner());
     const space = bufferSpace(bytes.length);
     const lamports = await this.rpc.getMinimumBalanceForRentExemption(BigInt(space)).send();
     let first: SentTx;
@@ -394,7 +398,7 @@ export class Sender {
   }
 
   /** Best-effort CloseProofBuffer (refunds the rent to the payer). Returns whether it landed. */
-  private async tryClose(buffer: Address, minContextSlot?: bigint): Promise<boolean> {
+  async tryClose(buffer: Address, minContextSlot?: bigint): Promise<boolean> {
     for (let t = 1; ; t++) {
       try {
         await this.send([closeProofBufferIx(this.programId, this.payer, buffer)], { minContextSlot });

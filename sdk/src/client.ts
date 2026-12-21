@@ -36,8 +36,10 @@ import {
   writeProofChunkIx,
   type SessionArgs,
 } from "./instructions.js";
+import { balanceAt, BlockhashExpiredError, feeForMessage, slotOf, hasSignatureOf, OneClickError, oneClickBudget, sendWireAndConfirm, sweep, transferSolIx, walletSignerOf, walletTransaction, type OneClickOptions, type OneClickReport } from "./oneclick.js";
 import { closeSessionIx, Grid, parseSections, plan, QPF, SESSION, sessionSpace, SHORT_LAST, STEP_BUDGET, triggers, verifierInitData, verifierInitIx, writeStepIx, type Plan, type Sections } from "./stream.js";
-import { PqcbTxError, Sender, type SolanaRpc, type SolanaRpcSubscriptions, type TxVersion } from "./tx.js";
+import { bufferSpace } from "./instructions.js";
+import { describeTxError, PqcbTxError, Sender, type SolanaRpc, type SolanaRpcSubscriptions, type TxVersion } from "./tx.js";
 import { detectMaxTxBytes } from "./txsize.js";
 import { AccountHandle, loadAccount, memoryStore, saveAccount, type Store } from "./wallet.js";
 
@@ -104,6 +106,8 @@ export interface WriteResult {
   /** On-chain verification: transactions that carried proof bytes or verification steps, the
    *  largest CU of any of them, and whether the pqcb instruction rode in the last one. */
   verify?: { txCount: number; maxComputeUnits: number; folded: boolean; cranks: number; chunkBytes: number; programComputeUnits: number | null };
+  /** One-click operations only (D-048): wallet requests, budget, spend and refund. */
+  oneClick?: OneClickReport;
 }
 
 /**
@@ -118,6 +122,16 @@ export const FINAL_STEP_BUDGET = 1_330_000;
 export type Progress = (stage: Stage, pct: number, info?: { signature?: Signature; done?: number; total?: number }) => void;
 
 const zeros8 = () => new Uint32Array(8);
+
+/** Options of one proof upload (`verifyAndSubmit`). */
+export interface VerifyOpts {
+  onProgress?: Progress;
+  landFailures?: boolean;
+  /** Test hook: runs right before the transaction that carries the pqcb instruction. */
+  beforeSubmit?: () => Promise<void>;
+  /** Checked between transactions; on abort the session is closed and the error rethrown. */
+  signal?: AbortSignal;
+}
 
 export function createPqcbClient(cfg: PqcbClientConfig) {
   const { rpc, programId, core } = cfg;
@@ -280,12 +294,21 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
    * Upload `proof` to a verify session, then send `mainIx`. `beforeSubmit` (tests) runs once every
    * other upload transaction has landed, right before the transaction that carries `mainIx`.
    */
-  async function verifyAndSubmit(kind: ProofKind, proof: Uint8Array, pubs: Uint8Array, mainIx: (v: SessionArgs) => Instruction, opts: { onProgress?: Progress; landFailures?: boolean; sectionsOf?: Uint8Array; beforeSubmit?: () => Promise<void> } = {}) {
-    const onProgress = opts.onProgress;
+  async function verifyAndSubmit(kind: ProofKind, proof: Uint8Array, pubs: Uint8Array, mainIx: (v: SessionArgs) => Instruction, opts: VerifyOpts & { sectionsOf?: Uint8Array } = {}) {
+    return runVerify(await planVerify(kind, proof, pubs, mainIx, { sectionsOf: opts.sectionsOf }), opts);
+  }
+
+  /**
+   * The upload plan of a proof: transactions, signatures and verify-session rent, computed before
+   * anything is sent (one-click budgets use it, D-048). `sender` pays and is the session authority
+   * (default: the client's payer).
+   */
+  async function planVerify(kind: ProofKind, proof: Uint8Array, pubs: Uint8Array, mainIx: (v: SessionArgs) => Instruction, opts: { sectionsOf?: Uint8Array; sender?: Sender } = {}) {
+    const s = opts.sender ?? tx;
     const k = BUFFER_KIND[kind];
     const sections: Sections = parseSections(core.proofSections(opts.sectionsOf ?? proof));
     const session = await generateKeyPairSigner();
-    const auth = cfg.payer;
+    const auth = s.payer;
     const v: SessionArgs = { session: session.address, authority: auth, verifier };
     await txSize();
     const len = proof.length;
@@ -293,10 +316,10 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     const space = sessionSpace(len);
     const lamports = await rpc.getMinimumBalanceForRentExemption(BigInt(space)).send();
     const hash = core.keccak(proof);
-    const initIxs = (grid: Grid, chunk0: Uint8Array) => [createAccountIx(cfg.payer, session, lamports, space, verifier), verifierInitIx(verifier, auth, session.address, verifierInitData({ kind: k, grid, proofHash: hash, sections, qpf: QPF, pubs, chunk0 }))];
+    const initIxs = (grid: Grid, chunk0: Uint8Array) => [createAccountIx(auth, session, lamports, space, verifier), verifierInitIx(verifier, auth, session.address, verifierInitData({ kind: k, grid, proofHash: hash, sections, qpf: QPF, pubs, chunk0 }))];
     // Sizes from real serializations with no chunk bytes: body chunk, Init chunk 0, and the last
     // chunk next to mainIx (Sender.room; any transaction size, D-040).
-    const room = (ixs: Instruction[], heavy: boolean, grow?: number) => tx.room(ixs, { heavy, grow });
+    const room = (ixs: Instruction[], heavy: boolean, grow?: number) => s.room(ixs, { heavy, grow });
     const cs = await room([writeStepIx(verifier, auth, session.address, 0, none, STEP_BUDGET)], true);
     const first = Math.max(0, Math.min(len - 1, await room(initIxs(new Grid(0, cs, len, SHORT_LAST), none), false)));
     const capLast = await room([writeStepIx(verifier, auth, session.address, 0, none, FINAL_STEP_BUDGET), mainIx(v)], true, 0);
@@ -329,6 +352,17 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     if (!p) throw new Error("pqcb: no upload plan for this proof");
     const grid = p.grid;
     const trig = triggers(k, sections, p, STEP_BUDGET, folded ? FINAL_STEP_BUDGET : STEP_BUDGET);
+    // Transactions: Init, one per planned chunk (the last carries mainIx when folded), then the
+    // planned cranks and mainIx alone when not folded. Init also carries the new session's signature.
+    const txCount = 1 + p.order.length + (folded ? 0 : p.cranks + 1);
+    return { s, k, session, auth, v, len, none, lamports, hash, initIxs, p, folded, grid, trig, mainIx, proof, txCount, signatures: txCount + 1 };
+  }
+
+  type VerifyPlan = Awaited<ReturnType<typeof planVerify>>;
+
+  async function runVerify(pl: VerifyPlan, opts: VerifyOpts = {}) {
+    const { s, session, auth, v, len, none, p, folded, grid, trig, mainIx, proof, initIxs } = pl;
+    const onProgress = opts.onProgress;
 
     onProgress?.("upload", 0);
     const t0 = performance.now();
@@ -350,22 +384,22 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     // minContextSlot (load-balanced devnet RPCs lag by a few slots between nodes, D-037).
     let floor: bigint | undefined;
     const advance = async (signatures: Signature[]) => {
-      const s = await tx.lastSlotOf(signatures);
-      if (s !== undefined && (floor === undefined || s > floor)) floor = s;
+      const slot = await s.lastSlotOf(signatures);
+      if (slot !== undefined && (floor === undefined || slot > floor)) floor = slot;
     };
-    const init = await tx.send(initIxs(grid, grid.first > 0 ? proof.subarray(a0, b0) : none));
+    const init = await s.send(initIxs(grid, grid.first > 0 ? proof.subarray(a0, b0) : none));
     record(init);
     await advance([init.signature]);
     const step = (i: number, budget: number, extra: Instruction[] = [], o: { readCu?: boolean; landFailures?: boolean } = {}) => {
       const [a, b] = grid.bounds(i);
-      return tx.sendAfter([writeStepIx(verifier, auth, session.address, a, proof.subarray(a, b), budget), ...extra], floor, { heavy: true, ...o });
+      return s.sendAfter([writeStepIx(verifier, auth, session.address, a, proof.subarray(a, b), budget), ...extra], floor, { heavy: true, ...o });
     };
     const last = p.order.length - 1;
     const concurrency = cfg.concurrency ?? 8;
     let main: Awaited<ReturnType<typeof tx.send>> | null = null;
     const cleanup = async () => {
       try {
-        record(await tx.send([closeSessionIx(verifier, auth, session.address)]));
+        record(await s.send([closeSessionIx(verifier, auth, session.address)]));
       } catch {
         /* already consumed or closed */
       }
@@ -374,6 +408,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       // Runs of chunks that start no unit go out in parallel; chunks that do go one at a time.
       let i = 0;
       while (i <= last && !rejected) {
+        opts.signal?.throwIfAborted();
         if (trig[i] || i === last) {
           if (i === last && folded) {
             await opts.beforeSubmit?.();
@@ -395,6 +430,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         const runSigs: Signature[] = [];
         const worker = async () => {
           while (next < run.length) {
+            opts.signal?.throwIfAborted();
             const c = run[next++]!;
             const r = await step(c, STEP_BUDGET);
             record(r);
@@ -409,14 +445,15 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       for (let c = 0; !main && !rejected && c < 8; c++) {
         const st = (await fetchData(session.address))?.[SESSION.O_STATUS];
         if (st !== SESSION.OPEN) break;
-        const r = await tx.sendAfter([writeStepIx(verifier, auth, session.address, 0, none, STEP_BUDGET)], floor, { heavy: true });
+        const r = await s.sendAfter([writeStepIx(verifier, auth, session.address, 0, none, STEP_BUDGET)], floor, { heavy: true });
         record(r);
         await advance([r.signature]);
       }
       if (!main) {
+        opts.signal?.throwIfAborted();
         await opts.beforeSubmit?.();
         onProgress?.("submit", 0);
-        main = await tx.sendAfter([mainIx(v)], floor, { readCu: true, landFailures: opts.landFailures });
+        main = await s.sendAfter([mainIx(v)], floor, { readCu: true, landFailures: opts.landFailures });
         record(main);
       }
     } catch (e) {
@@ -441,6 +478,194 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       txBytes,
       verify: { txCount: sigs.length - (folded ? 0 : 1), maxComputeUnits: maxCu, folded, cranks: p.cranks, chunkBytes: grid.cs, programComputeUnits: programCu(main.logs) },
     };
+  }
+
+  /** Where a transfer to `to` gets its channel root: cached, already on-chain, or a new OpenChannel (payload). */
+  async function channelPlan(h: AccountHandle, to: Address): Promise<{ chain0: string; next: number; payload: Uint8Array | null }> {
+    const cached = h.state.out[to];
+    if (cached) return { chain0: cached.chain0, next: cached.next, payload: null };
+    const chain0 = await outgoingRoot(h, to);
+    const existing = await channelOnChain(h.address, to);
+    if (existing) return { chain0: toHex(chain0), next: existing.next, payload: null };
+    const pk = await client.recipientViewKey(to);
+    return { chain0: toHex(chain0), next: 0, payload: core.sealChannel(pk, chain0, addrBytes(h.state.mintConfig), addrBytes(h.address), addrBytes(to)) };
+  }
+
+  /**
+   * One-click (D-048): a fresh session key pays for every upload and verification transaction of
+   * one proof; the wallet signs once: the funding transfer of the exact budget, plus OpenChannel
+   * when `channel` is set (owner-signed, wallet pays its fee; its buffer is uploaded by the session
+   * key and its rent returns to the session key). At the end, success or failure, the session key
+   * closes what it opened and sweeps every lamport back to the wallet.
+   */
+  async function oneClickRun(
+    o: OneClickOptions,
+    kind: ProofKind,
+    proof: Uint8Array,
+    pubs: Uint8Array,
+    mainIx: (v: SessionArgs) => Instruction,
+    channel: { payload: Uint8Array; from: Address; to: Address } | null,
+    vopts: VerifyOpts,
+    onChannelOpened?: () => Promise<void>,
+  ) {
+    const wallet = o.wallet;
+    o.signal?.throwIfAborted();
+    await txSize();
+    // Fresh Ed25519 key, WebCrypto CSPRNG, non-extractable, memory only (@solana/kit generateKeyPairSigner).
+    const session = await generateKeyPairSigner();
+    const s = new Sender(rpc, cfg.rpcSubscriptions, session, programId, txVersion, verifier);
+    s.setMaxTxBytes(tx.maxTxBytes);
+    const vp = await planVerify(kind, proof, pubs, mainIx, { sender: s });
+    let ch: { chunk: number; buffer: Awaited<ReturnType<typeof generateKeyPairSigner>>; rent: bigint; signatures: number } | null = null;
+    if (channel) {
+      const chunk = await uploadChunk();
+      const buffer = await generateKeyPairSigner();
+      const rent = BigInt(await rpc.getMinimumBalanceForRentExemption(BigInt(bufferSpace(channel.payload.length))).send());
+      // create + init (session key + new buffer sign), then one write per chunk (Sender.upload).
+      const txs = 1 + Math.ceil(channel.payload.length / chunk);
+      ch = { chunk, buffer, rent, signatures: txs + 1 };
+    }
+    const rentFloor = BigInt(await rpc.getMinimumBalanceForRentExemption(0n).send());
+    const sessionRent = BigInt(vp.lamports);
+    const w = walletSignerOf(wallet.address);
+    const latest = async () => (await rpc.getLatestBlockhash({ commitment: "confirmed" }).send()).value as { blockhash: string; lastValidBlockHeight: bigint };
+    let bh = await latest();
+    const fundTx = (lamports: bigint) => walletTransaction(wallet.address, [transferSolIx(w, session.address, lamports)], bh);
+    const lamportsPerSignature = await feeForMessage(rpc, fundTx(0n).messageBytes); // one signature: the wallet's
+    // The channel buffer is closed by OpenChannel (rent back to the session key) before the verify
+    // session is created, so the peak is the larger of the two, not the sum.
+    const peakRent = ch && ch.rent > sessionRent ? ch.rent : sessionRent;
+    const budget = oneClickBudget({ lamportsPerSignature, plannedSignatures: vp.signatures + (ch?.signatures ?? 0), cleanupSignatures: 1 + (ch ? 1 : 0), peakRent, rentFloor });
+    o.onSession?.({ sessionKey: session.address, budget });
+    const openTx = () => (ch && channel ? walletTransaction(wallet.address, [openChannelIx(programId, w, channel.from, channel.to, ch.buffer.address, session.address)], bh) : null);
+    let walletRequests = 0;
+    let walletTransactions = 0;
+    const ask = async (wires: Uint8Array[]) => {
+      walletRequests++;
+      walletTransactions += wires.length;
+      const out = await wallet.signTransactions(wires);
+      for (const x of out) if (!hasSignatureOf(x, wallet.address)) throw new Error("pqcb: the wallet returned a transaction without its signature");
+      return [...out];
+    };
+    const describeErr = (e: unknown, logs: string[]) => describeTxError(e, programId, logs, verifier);
+    const walletFee = async (sig: Signature) => BigInt((await tx.getTx(sig))?.meta?.fee ?? 0);
+    const sessionBalance = (slot?: bigint) => balanceAt(rpc, session.address, slot);
+
+    // 1. One wallet request: funding (+ OpenChannel).
+    const first = () => [fundTx(budget.total).wire, ...(openTx() ? [openTx()!.wire] : [])];
+    let [fundSigned, openSigned] = await ask(first());
+    let fundingSignature: Signature;
+    try {
+      fundingSignature = await sendWireAndConfirm(rpc, fundSigned!, { describeError: describeErr });
+    } catch (e) {
+      if (!(e instanceof BlockhashExpiredError)) throw e;
+      // Nothing was spent (the funding never landed): ask again with a fresh blockhash. Counted.
+      bh = await latest();
+      [fundSigned, openSigned] = await ask(first());
+      fundingSignature = await sendWireAndConfirm(rpc, fundSigned!, { describeError: describeErr });
+    }
+    let walletFees = await walletFee(fundingSignature);
+    const funded = await sessionBalance(await slotOf(rpc, fundingSignature));
+
+    let res: Awaited<ReturnType<typeof runVerify>> | null = null;
+    let chOut = { signatures: [] as Signature[], txBytes: 0, payloadBytes: 0 };
+    let openChannelSignature: Signature | undefined;
+    let sessionTxs = 0;
+    let failure: unknown = null;
+    try {
+      if (funded < budget.total) throw new Error(`pqcb: the session key received ${funded} lamports, less than the budget ${budget.total}`);
+      if (ch && channel) {
+        o.signal?.throwIfAborted();
+        const up = await s.upload(BUFFER_KIND.channel, channel.payload, ch.chunk, cfg.concurrency, undefined, ch.buffer);
+        sessionTxs += up.signatures.length;
+        o.signal?.throwIfAborted();
+        try {
+          openChannelSignature = await sendWireAndConfirm(rpc, openSigned!, { describeError: describeErr, minContextSlot: up.lastSlot });
+        } catch (e) {
+          if (!(e instanceof BlockhashExpiredError)) throw e;
+          // The pre-signed OpenChannel outlived its blockhash (150 blocks): one more wallet request. Counted.
+          bh = await latest();
+          [openSigned] = await ask([openTx()!.wire]);
+          openChannelSignature = await sendWireAndConfirm(rpc, openSigned!, { describeError: describeErr, minContextSlot: up.lastSlot });
+        }
+        walletFees += await walletFee(openChannelSignature);
+        chOut = { signatures: [...up.signatures, openChannelSignature], txBytes: up.txBytes + openSigned!.length, payloadBytes: channel.payload.length };
+        await onChannelOpened?.();
+      }
+      res = await runVerify(vp, { ...vopts, signal: o.signal });
+      sessionTxs += res.signatures.length;
+    } catch (e) {
+      failure = e;
+    }
+    // 2. Clean up (failure path only: on success the program closed both accounts) and sweep.
+    if (failure && ch) {
+      const left = await fetchData(ch.buffer.address).catch(() => null);
+      if (left && (await s.tryClose(ch.buffer.address))) sessionTxs++;
+    }
+    if (failure && (await fetchData(vp.session.address).catch(() => null))) {
+      try {
+        await s.send([closeSessionIx(verifier, session, vp.session.address)]);
+        sessionTxs++;
+      } catch {
+        /* not closable (already consumed) */
+      }
+    }
+    let swept: { refunded: bigint; signature: Signature | null } = { refunded: 0n, signature: null };
+    try {
+      swept = await sweep(rpc, session, wallet.address, res ? await s.lastSlotOf([res.signature]) : undefined);
+      if (swept.signature) sessionTxs++;
+    } catch (e) {
+      failure ??= e;
+    }
+    const report: OneClickReport = {
+      sessionKey: session.address,
+      walletRequests,
+      walletTransactions,
+      budget,
+      funded,
+      refunded: swept.refunded,
+      spent: funded - swept.refunded,
+      sessionTransactions: sessionTxs,
+      walletFees,
+      fundingSignature,
+      ...(openChannelSignature ? { openChannelSignature } : {}),
+      sweepSignature: swept.signature,
+      finalSessionLamports: await sessionBalance(swept.signature ? await slotOf(rpc, swept.signature) : undefined).catch(() => -1n),
+    };
+    if (failure || !res) throw new OneClickError(failure ?? new Error("pqcb: one-click operation did not finish"), report);
+    return { res, report, channel: chOut };
+  }
+
+  /** One-click transfer (D-048). OpenChannel, when needed, rides in the same wallet request as the funding. */
+  async function transferOneClick(a: { from: Address | AccountHandle; to: Address; amount: bigint; onProgress?: Progress; oneClick: OneClickOptions; beforeSubmit?: () => Promise<void> }) {
+    const h = await handle(a.from);
+    a.onProgress?.("prepare", 0);
+    const acct = await getAccount(h.address);
+    if (!eq(core.commitBalance(h.balance, h.r), acct.c)) throw new Error("pqcb: local balance opening does not match on-chain C (stale wallet state)");
+    const ch = await channelPlan(h, a.to);
+    if (ch.payload && h.state.owner !== a.oneClick.wallet.address) throw new Error("pqcb: a first transfer to this recipient opens a channel, which the account owner signs: connect the owner's wallet");
+    if (!ch.payload && !h.state.out[a.to]) {
+      h.state.out[a.to] = { chain0: ch.chain0, next: ch.next };
+      await saveAccount(store, h);
+    }
+    a.onProgress?.("prove", 0);
+    const prep = await client.prepareTransfer({ from: h, to: a.to, amount: a.amount, channel: { chain0: ch.chain0, next: ch.next } });
+    const r = await oneClickRun(
+      a.oneClick,
+      "transfer",
+      prep.out.proof,
+      prep.out.pubs,
+      (v) => transferIx(programId, { ...prep.args, ...v }),
+      ch.payload ? { payload: ch.payload, from: h.address, to: a.to } : null,
+      { onProgress: a.onProgress, beforeSubmit: a.beforeSubmit },
+      async () => {
+        h.state.out[a.to] = { chain0: ch.chain0, next: 0 };
+        await saveAccount(store, h);
+      },
+    );
+    await client.commitTransfer(h, a.to, prep);
+    const c = r.channel;
+    return { ...r.res, signatures: [...c.signatures, ...r.res.signatures], txCount: r.res.txCount + c.signatures.length, txBytes: r.res.txBytes + c.txBytes, channelTxCount: c.signatures.length, channelTxBytes: c.txBytes, channelPayloadBytes: c.payloadBytes, proveMs: prep.proveMs, cm: prep.args.cm, oneClick: r.report };
   }
 
   const client = {
@@ -591,7 +816,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
      * arrive during the upload stay pending for the next Apply (D-042). `beforeSubmit` is a test
      * hook (see verifyAndSubmit).
      */
-    async applyPending(a: { account: Address | AccountHandle; max?: number; onProgress?: Progress; beforeSubmit?: () => Promise<void> }): Promise<WriteResult & { credited: bigint; skipped: number; applied: number }> {
+    async applyPending(a: { account: Address | AccountHandle; max?: number; onProgress?: Progress; beforeSubmit?: () => Promise<void>; oneClick?: OneClickOptions }): Promise<WriteResult & { credited: bigint; skipped: number; applied: number }> {
       const h = await handle(a.account);
       a.onProgress?.("prepare", 0);
       const pending = await client.pendingNotes(h);
@@ -613,7 +838,9 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const out = await prover.apply({ sk: core.spendKey(h.seed), b: h.balance, r: h.r, rNew, cms, vs, rs, known, deposit: pendingDeposits, ctx });
       const proveMs = performance.now() - t0;
       const cNew = out.pubs.slice(32, 64);
-      const res = await verifyAndSubmit("apply", out.proof, out.pubs, (v) => applyPendingBalanceIx(programId, h.state.mintConfig, h.address, v, account.c, cNew, notes.length, pendingDeposits), { onProgress: a.onProgress, beforeSubmit: a.beforeSubmit });
+      const mainIx = (v: SessionArgs) => applyPendingBalanceIx(programId, h.state.mintConfig, h.address, v, account.c, cNew, notes.length, pendingDeposits);
+      const vopts = { onProgress: a.onProgress, beforeSubmit: a.beforeSubmit };
+      const res = a.oneClick ? await oneClickRun(a.oneClick, "apply", out.proof, out.pubs, mainIx, null, vopts).then((r) => ({ ...r.res, oneClick: r.report })) : await verifyAndSubmit("apply", out.proof, out.pubs, mainIx, vopts);
       const credited = notes.reduce((s, n) => s + (n.opening?.v ?? 0n), 0n) + pendingDeposits;
       h.setOpening(h.balance + credited, rNew);
       await saveAccount(store, h);
@@ -727,10 +954,10 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     verifyDisclosure: (d: Disclosure) => verifyDisclosure({ rpc, core, programId, disclosure: d }),
 
     /** Build a transfer proof and instruction inputs without sending (used by the attack lab). */
-    async prepareTransfer(a: { from: Address | AccountHandle; to: Address; amount: bigint }) {
+    async prepareTransfer(a: { from: Address | AccountHandle; to: Address; amount: bigint; channel?: { chain0: string; next: number } }) {
       const h = await handle(a.from);
       const m = await getMint(h.state.mintConfig);
-      const ch = h.state.out[a.to];
+      const ch = a.channel ?? h.state.out[a.to];
       if (!ch) throw new Error("pqcb: open a channel first (ensureChannel)");
       if (a.amount > h.balance) throw new Error("pqcb: amount above balance");
       const rNew = core.randomElems();
@@ -756,7 +983,9 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     },
 
     /** Confidential transfer: proves v ≤ b in-circuit, stores the note commitment in the recipient's next pending slot (D-042). */
-    async transfer(a: { from: Address | AccountHandle; owner: TransactionSigner; to: Address; amount: bigint; onProgress?: Progress }): Promise<WriteResult & { cm: Uint8Array; channelTxCount: number; channelTxBytes: number; channelPayloadBytes: number }> {
+    async transfer(a: { from: Address | AccountHandle; owner?: TransactionSigner; to: Address; amount: bigint; onProgress?: Progress; oneClick?: OneClickOptions; beforeSubmit?: () => Promise<void> }): Promise<WriteResult & { cm: Uint8Array; channelTxCount: number; channelTxBytes: number; channelPayloadBytes: number }> {
+      if (a.oneClick) return transferOneClick({ ...a, oneClick: a.oneClick });
+      if (!a.owner) throw new Error("pqcb: transfer needs the account owner (or oneClick)");
       const h = await handle(a.from);
       a.onProgress?.("prepare", 0);
       const acct = await getAccount(h.address);
@@ -796,11 +1025,13 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     },
 
     /** Withdraw to a token account. Cap (W + v ≤ D) and rate limit are checked on-chain first. */
-    async withdraw(a: { account: Address | AccountHandle; amount: bigint; destination: Address; onProgress?: Progress; zeroRandomness?: boolean }): Promise<WriteResult> {
+    async withdraw(a: { account: Address | AccountHandle; amount: bigint; destination: Address; onProgress?: Progress; zeroRandomness?: boolean; oneClick?: OneClickOptions; beforeSubmit?: () => Promise<void> }): Promise<WriteResult> {
       const h = await handle(a.account);
       a.onProgress?.("prove", 0);
       const prep = await client.prepareWithdraw({ account: h, amount: a.amount, destination: a.destination, zeroRandomness: a.zeroRandomness });
-      const res = await verifyAndSubmit("withdraw", prep.out.proof, prep.out.pubs, (v) => withdrawIx(programId, { ...prep.args, ...v }), { onProgress: a.onProgress });
+      const mainIx = (v: SessionArgs) => withdrawIx(programId, { ...prep.args, ...v });
+      const vopts = { onProgress: a.onProgress, beforeSubmit: a.beforeSubmit };
+      const res = a.oneClick ? await oneClickRun(a.oneClick, "withdraw", prep.out.proof, prep.out.pubs, mainIx, null, vopts).then((r) => ({ ...r.res, oneClick: r.report })) : await verifyAndSubmit("withdraw", prep.out.proof, prep.out.pubs, mainIx, vopts);
       h.setOpening(h.balance - a.amount, prep.rNew);
       await saveAccount(store, h);
       return { ...res, proveMs: prep.proveMs };

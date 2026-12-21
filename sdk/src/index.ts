@@ -18,3 +18,4 @@ export * from "./client.js";
 export * from "./auditor.js";
 export * from "./spl.js";
 export * from "./attacks.js";
+export * from "./oneclick.js";
