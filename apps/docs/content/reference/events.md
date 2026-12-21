@@ -4,8 +4,8 @@ The program logs events with `sol_log_data(["pqcb", [tag], fields…])`. They ap
 
 | Tag | Event | Fields |
 | --- | --- | --- |
-| 1 | ViewingKeyRegistered | account · owner · viewing public key (ML-KEM-768 ‖ X25519, 1,216 B) |
-| 2 | ChannelOpened | from · to · hybrid ciphertext (1,120 B) |
+| 1 | ViewingKeyRegistered | account · owner · viewing public key (X-Wing, 1,216 B) |
+| 2 | ChannelOpened | from · to · X-Wing ciphertext (1,120 B) carrying the pair secret |
 | 3 | AuditorChannelOpened | account · epoch u32 · A · payload (hybrid ciphertext ‖ AES-GCM(k_a)) |
 | 4 | Deposited | account · amount u64 · pending_deposits u64 |
 | 5 | Transferred | sender · recipient · C_old · C_new · cm · pending index u64 · ct_aud · sealed note |
@@ -16,5 +16,7 @@ The program logs events with `sol_log_data(["pqcb", [tag], fields…])`. They ap
 ## Rebuilding state from events
 
 - A **recipient** decrypts its notes from `ChannelOpened` (once per sender) and `Transferred` (each note), then applies them.
+- A **sender** restoring from its seed re-derives each pair secret and reads its note indices from its own `Transferred` events.
+- A party given one note key k_n decrypts that one `Transferred` note and checks it against cm.
 - The **auditor** opens each account's key from `AuditorChannelOpened`, decrypts `ct_aud` in each `Transferred`, and reconciles with `Deposited` and `Withdrawn`.
 - An **indexer** can follow D and W, pending counts and the transfer graph without keys.

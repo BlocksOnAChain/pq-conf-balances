@@ -1,6 +1,6 @@
 # pqcb roadmap
 
-*Proposal · devnet demo · not audited · written 2026-12-18, status updated 2026-12-18*
+*Written 2026-12-18, status updated 2026-12-21*
 
 This page keeps every stage pointed at the same goal. Read it before starting a stage, and check
 against it before merging one. The research behind each item is in [`docs/research/`](research/README.md).
@@ -14,12 +14,16 @@ against it before merging one. The research behind each item is in [`docs/resear
   Plonky3 0.8.0's own soundness calculator, checked in CI; earlier parameters rated about 98–101
   conjectured and 74 proven. Fewer transactions, lower verifier compute and a size-agnostic SDK
   came with it. Devnet runs a new verifier next to the Stage 0 one (D-038 to D-041).
-- Nothing is audited. Everything runs on devnet or localnet only.
+- **Stage 2 is done, except lanes.** Apply consumes exactly the pending entries its proof was
+  made for; X-Wing replaces the custom KEM combiner; pair secrets derive from the seed;
+  a single transfer can be disclosed with its note key; one wallet approval covers a proof upload
+  (D-042, D-043). Lanes stay a future item.
+- Everything runs on devnet or localnet. No third-party audit has been done.
 
 ## The goal
 
 **Confidential balances on Solana that are post-quantum on every layer, and good enough to take to
-mainnet.** This demo is the proof of concept for that.
+mainnet.** The devnet deployment is the working base for that.
 
 "Post-quantum on every layer" means:
 - **Hidden amounts:** hash commitments. Nothing a quantum computer can open.
@@ -96,18 +100,18 @@ rises by about 450 MB while proving, against about 130 MB (`browser_prove_bench`
 Research: [`pq128-prep.md`](research/pq128-prep.md), [`tx-reduction.md`](research/tx-reduction.md),
 [`tx-size-12kb.md`](research/tx-size-12kb.md).
 
-### Stage 2: user experience and robustness, plus ideas from Helius (about 2–3 weeks)
+### Stage 2: user experience and robustness, plus ideas from Helius (done, except lanes)
 
-| Item | Type | Note |
+| Item | Type | Status |
 |---|---|---|
-| Fix Apply: incoming payments during upload no longer block it (fixed pending slots) | ⚙ | Real bug: Apply requires `n == pending_count` and the recomputed chain to equal the stored P (`programs/pqcb/src/instructions/apply_pending_balance.rs:41-49`) |
-| One-click transfers: one wallet approval for the whole upload | ⚙ | Matches the "one approval" experience we expect from Helius (our reading of their plan) |
-| Lanes: several spends in flight per user | ⚙ | Closes the main UX gap against a note-based design |
-| X-Wing standard key combiner, replacing our custom combiner | 🛡 | Less custom crypto. Check the IETF draft status first. From Helius |
-| Stateless sender→recipient secret, derived from the user's root key | ⚙ | Wallet restore needs no saved state. From Helius |
-| Reveal a single transfer to an auditor without revealing the others | ⚙ | Compliance feature |
+| Fix Apply: incoming payments during upload no longer block it (fixed pending slots) | ⚙ | **Done.** An Apply proof applies exactly the pending entries it was made for; arrivals during the upload stay pending for the next Apply. No double-apply, skip or reorder; pending cap 8 unchanged. The old check required `n == pending_count` and the recomputed chain to equal the stored P (`apply_pending_balance.rs:41-49` before the fix) (D-042) |
+| One-click transfers: one wallet approval for the whole upload | ⚙ | **Done.** A freshly generated session key signs the upload; no key is derived from an Ed25519 signature |
+| X-Wing standard hybrid KEM, replacing our custom combiner | 🛡 | **Done.** Follows IETF Internet-Draft `draft-connolly-cfrg-xwing-kem` (an individual submission, not an RFC). From Helius |
+| Stateless sender→recipient secret, derived from the user's root key | ⚙ | **Done.** Channels restore from the seed; the ratchet stays. The balance opening (b, r) is still wallet state. From Helius |
+| Reveal a single transfer to an auditor without revealing the others | ⚙ | **Done.** Export of the per-transfer key k_n; no circuit or program change |
+| Lanes: several spends in flight per user | ⚙ | **Not done; future item.** Closes the main UX gap against a note-based design |
 
-**Done when:** all of the above run on devnet, and the demo flow still works end to end.
+**Done when:** all of the above except lanes run on devnet, and the site's flow still works end to end.
 Research: [`pq-design-comparison.md`](research/pq-design-comparison.md) §5,
 [`single-tx-pq-transfer.md`](research/single-tx-pq-transfer.md) §6.
 

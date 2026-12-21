@@ -5,7 +5,8 @@
 | Key | Derivation | Stored on-chain |
 | --- | --- | --- |
 | Spend key sk | HKDF(seed, "pqcb/spend") | K = H(sk) |
-| Viewing keys (ML-KEM-768 + X25519) | HKDF(seed, "pqcb/view") | Hash of the 1,216-byte public key; the key itself is logged |
+| Viewing keys (X-Wing: ML-KEM-768 + X25519) | From HKDF(seed, "pqcb/view") | Hash of the 1,216-byte public key; the key itself is logged |
+| Pair secret (per recipient) | From the seed and the recipient account | Never stored; delivered to the recipient in an X-Wing ciphertext |
 | Auditor key k_a (per epoch) | HKDF(seed, "pqcb/auditor" ‖ mint ‖ epoch) | A = H(k_a) |
 
 The SDK's `configureAccount` performs four steps: upload the viewing public key into a buffer, `ConfigureAccount`, upload the auditor channel payload, `OpenAuditorChannel`.
@@ -20,7 +21,7 @@ The SDK's `configureAccount` performs four steps: upload the viewing public key 
 | 1 | owner | | ✓ | |
 | 2 | mint_config | | | |
 | 3 | account | ✓ | | PDA `["acct", mint_config, owner]` |
-| 4 | key buffer | ✓ | | Buffer of kind KEYS holding ML-KEM-768 (1,184 B) ‖ X25519 (32 B); closed afterwards |
+| 4 | key buffer | ✓ | | Buffer of kind KEYS holding the 1,216-byte X-Wing public key; closed afterwards |
 | 5 | system program | | | |
 
 `OpenAuditorChannel` (tag 4): owner (s) · mint_config · account (w) · buffer (w) · payer (w). Data: `A [32] | epoch u32`.
@@ -31,11 +32,11 @@ The SDK's `configureAccount` performs four steps: upload the viewing public key 
 
 ## Back up the seed
 
-The seed is the only secret needed to recover the account: the spend key, the viewing keys and the auditor key all derive from it.
+The seed restores every key and every channel: the spend key, the viewing keys, the auditor key and every outgoing pair secret derive from it, and incoming channels reopen from the logged X-Wing ciphertexts.
 
-- **Backup.** The demo shows the seed as 24 BIP-39 English words (an encoding of the 32 bytes, not a BIP-39 wallet phrase).
-- **Browser storage.** The demo can store it in the browser, encrypted with a passphrase (PBKDF2-SHA256, 600,000 iterations, AES-256-GCM).
-- **Recovery.** The balance opening (b, r) can be recovered from the seed and the account's history.
+- **Backup.** The seed is shown as 24 BIP-39 English words (an encoding of the 32 bytes, not a BIP-39 wallet phrase).
+- **Browser storage.** The SDK can store it in the browser, encrypted with a passphrase (PBKDF2-SHA256, 600,000 iterations, AES-256-GCM).
+- **Balance opening.** The opening (b, r) is not derived from the seed: r is fresh randomness at every update and is never logged. Keep it with the seed; without it the balance cannot be spent.
 
 ## On-chain vs private
 

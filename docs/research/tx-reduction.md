@@ -1,6 +1,6 @@
 # Reducing transactions per operation (pqcb, post-128-bit-fix)
 
-*Proposal · devnet demo · not audited.* All measurements here were made on an experimental branch
+All measurements here were made on an experimental branch
 that is not merged (LiteSVM, native and localnet only); its evidence files under `bench/tx-reduce/`
 live on that branch. **Stage names in this report are its own:** its "Stage 1 quick wins" are in
 [ROADMAP](../ROADMAP.md) Stage 1, its "Stage 2" proof-format changes (P1–P3, C2) are ROADMAP
@@ -165,7 +165,7 @@ verified and every transaction succeeded [M]:
 
 ## First version (2026-12-18, superseded where R1–R5 say so)
 
-Proposal · devnet demo · not audited. Research and localnet/LiteSVM/native measurements only. No
+Research and localnet/LiteSVM/native measurements only. No
 devnet or mainnet transaction.
 
 - Measured on an experimental branch built on the 128-bit prep branch, not merged.

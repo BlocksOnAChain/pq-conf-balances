@@ -1,6 +1,6 @@
 # pq128-prep: groundwork for the 128-bit parameter fix
 
-Proposal · devnet demo · not audited. Preparation only: localnet and LiteSVM, no devnet
+Preparation only: localnet and LiteSVM, no devnet
 transaction.
 
 **Status.** This work was done on an experimental branch based on the Stage 0 code (commit

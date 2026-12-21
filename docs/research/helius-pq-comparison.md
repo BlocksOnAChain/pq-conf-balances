@@ -1,7 +1,6 @@
 # pqcb vs Helius Solana Privacy Rings: post-quantum confidential transfers
 
-2026-12-18 · Research report (read-only; nothing built, nothing deployed, no transactions sent) ·
-Proposal · devnet demo · not audited
+2026-12-18 · Research report (read-only; nothing built, nothing deployed, no transactions sent)
 
 > **Partly superseded.** This was the first comparison. Read [`pq-design-comparison.md`](pq-design-comparison.md)
 > and [`single-tx-pq-transfer.md`](single-tx-pq-transfer.md) first; where they differ, they win.

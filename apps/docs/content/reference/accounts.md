@@ -25,7 +25,9 @@ Layouts are in `programs/pqcb/src/state.rs`; the SDK decoders are `decodeMintCon
 | vault_bump | u8 | |
 | decimals | u8 | Of the underlying mint |
 
-## ConfidentialAccount (`"pqcbACCT"`)
+## ConfidentialAccount
+
+The exact field order, sizes and discriminator are in `state.rs`.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -33,10 +35,10 @@ Layouts are in `programs/pqcb/src/state.rs`; the SDK decoders are `decodeMintCon
 | owner | Pubkey | |
 | c | [u8; 32] | Balance commitment C = H(b, r) |
 | k | [u8; 32] | Spend-key commitment K = H(sk) |
-| viewing_key_hash | [u8; 32] | Hash of the ML-KEM-768 ‖ X25519 public key |
+| viewing_key_hash | [u8; 32] | Hash of the X-Wing public key |
 | a | [u8; 32] | Auditor key commitment A = H(k_a) |
 | auditor_epoch | u32 | Epoch of the account's auditor channel |
-| p | [u8; 32] | Keccak chain over pending note commitments |
+| pending slots | 8 slots of [u8; 32] | Pending note commitments, one per slot, in arrival order |
 | pending_count | u64 | Notes waiting for Apply (≤ 8) |
 | applied_count | u64 | Notes applied so far |
 | pending_deposits | u64 | Public deposit total waiting for Apply |

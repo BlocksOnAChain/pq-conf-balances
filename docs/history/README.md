@@ -1,7 +1,5 @@
 # History: the unattended first build
 
-*Proposal · devnet demo · not audited.*
-
 The first version of this repository (phases 0–8 of `SPEC.md` §11, localnet only) was built by
 Claude Code running headless and unattended on 2026-12-14. These files are the harness for that
 run, kept for provenance. They are not needed to build, run or test the project.
