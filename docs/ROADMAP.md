@@ -17,7 +17,7 @@ against it before merging one. The research behind each item is in [`docs/resear
 - **Stage 2 is done, except lanes.** Apply consumes exactly the pending entries its proof was
   made for; X-Wing replaces the custom KEM combiner; pair secrets derive from the seed;
   a single transfer can be disclosed with its note key; one wallet approval covers a proof upload
-  (D-042, D-043). Lanes stay a future item.
+  (D-043). Lanes stay a future item.
 - Everything runs on devnet or localnet. No third-party audit has been done.
 
 ## The goal
@@ -27,7 +27,7 @@ mainnet.** The devnet deployment is the working base for that.
 
 "Post-quantum on every layer" means:
 - **Hidden amounts:** hash commitments. Nothing a quantum computer can open.
-- **Proofs:** hash-based STARK proofs (Plonky3) at a real 128-bit security level.
+- **Proofs:** hash-based STARK proofs (Plonky3); today at 128 bits conjectured and 75 bits proven in Plonky3 0.8.0's own soundness calculator (D-038).
 - **Encryption:** ML-KEM, combined with X25519.
 - **Spending rights:** proved inside the proof, not by an elliptic-curve signature.
 - **Proof checking:** done on-chain by our own program. There is no trusted checker.
@@ -89,14 +89,14 @@ transactions), apply 20, withdraw 16; all five attacks rejected (`e2e_devnet_v1`
 | SDK works at any transaction size: size read from feature gates, chunks sized from real transactions, verifier costs generated from the Rust constants | ⚙ | **Done.** 8 KB tested in LiteSVM (D-040) |
 | Fold the state change into the last verify transaction, always when it fits (apply too) | ⚙ | **Done** (D-040) |
 
-**Result on devnet** (v1, new verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp`, pqcb
+**Result on devnet, Stage 1 build** (v1, new verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp`, pqcb
 unchanged): apply 17, transfer 20 (including 3 channel-open transactions), apply 17, withdraw 15;
 was 19 / 21 / 20 / 16. All five attacks rejected (`e2e_devnet_v1`, `attacks_devnet_v1`; D-041).
 LiteSVM at 4 KB: 16–17 / 17 / 14–15; at 8 KB: 9 / 10–11 / 8 (D-039).
 **Known cost:** slower browser proving. Median of 5 runs, headless desktop Chrome, same machine:
 transfer 1.4 s, apply 2.6 s, withdraw 0.7 s, against 0.4 / 0.9 / 0.5 s for Stage 0; Chrome's memory
 rises by about 450 MB while proving, against about 130 MB (`browser_prove_bench` in
-`bench/results.json`). Phones are not measured yet.
+`bench/results.json`). Phones are not measured.
 Research: [`pq128-prep.md`](research/pq128-prep.md), [`tx-reduction.md`](research/tx-reduction.md),
 [`tx-size-12kb.md`](research/tx-size-12kb.md).
 
@@ -104,8 +104,8 @@ Research: [`pq128-prep.md`](research/pq128-prep.md), [`tx-reduction.md`](researc
 
 | Item | Type | Status |
 |---|---|---|
-| Fix Apply: incoming payments during upload no longer block it (fixed pending slots) | ⚙ | **Done.** An Apply proof applies exactly the pending entries it was made for; arrivals during the upload stay pending for the next Apply. No double-apply, skip or reorder; pending cap 8 unchanged. The old check required `n == pending_count` and the recomputed chain to equal the stored P (`apply_pending_balance.rs:41-49` before the fix) (D-042) |
-| One-click transfers: one wallet approval for the whole upload | ⚙ | **Done.** A freshly generated session key signs the upload; no key is derived from an Ed25519 signature |
+| Fix Apply: incoming payments during upload no longer block it (fixed pending slots) | ⚙ | **Done.** An Apply proof applies exactly the pending entries it was made for; arrivals during the upload stay pending for the next Apply. No double-apply, skip or reorder; pending cap 8 unchanged. The old check required `n == pending_count` and the recomputed chain to equal the stored P (`apply_pending_balance.rs:41-49` before the fix) |
+| One-click transfers: one wallet approval for the whole upload | ⚙ | **Done.** A freshly generated session key signs the upload; no key is derived from an Ed25519 signature. The first transfer to a new recipient still needs the owner's signature on `OpenChannel` |
 | X-Wing standard hybrid KEM, replacing our custom combiner | 🛡 | **Done.** Follows IETF Internet-Draft `draft-connolly-cfrg-xwing-kem` (an individual submission, not an RFC). From Helius |
 | Stateless sender→recipient secret, derived from the user's root key | ⚙ | **Done.** Channels restore from the seed; the ratchet stays. The balance opening (b, r) is still wallet state. From Helius |
 | Reveal a single transfer to an auditor without revealing the others | ⚙ | **Done.** Export of the per-transfer key k_n; no circuit or program change |

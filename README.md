@@ -6,7 +6,7 @@ Post-quantum confidential token balances on Solana, running on devnet. The SDK, 
 
 ![Walkthrough: landing page, the interactive walkthrough on localnet, the attack lab, the bill and the docs](docs/walkthrough.gif)
 
-Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every change is proved by a Plonky3 STARK built on the client and verified on-chain; amounts reach the recipient and the auditor through X-Wing (ML-KEM-768 + X25519) channels. The flow is the same as Token-2022 Confidential Transfers: configure, deposit, apply, transfer, withdraw. One wallet approval covers each multi-transaction proof upload.
+Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every change is proved by a Plonky3 STARK built on the client and verified on-chain; amounts reach the recipient and the auditor through X-Wing (ML-KEM-768 + X25519) channels. The flow is the same as Token-2022 Confidential Transfers: configure, deposit, apply, transfer, withdraw. One wallet approval covers each multi-transaction proof upload; the first transfer to a new recipient also needs the owner's approval for `OpenChannel`.
 
 - Design: [docs/design/implementation-design.md](docs/design/implementation-design.md) · Background: [docs/design/research-paper.md](docs/design/research-paper.md)
 - Build spec: [SPEC.md](SPEC.md) · Decisions and deviations: [docs/DECISIONS.md](docs/DECISIONS.md) · Build log: [PROGRESS.md](PROGRESS.md)
@@ -31,7 +31,7 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 | Part | Status |
 | --- | --- |
 | Circuits (transfer, apply, withdraw), zero-knowledge proofs | Real |
-| On-chain program: accounts, all instructions, pool cap, rate limit, attack checks | Real (localnet and devnet `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu`) |
+| On-chain program: accounts, all instructions, pool cap, rate limit, attack checks | Real (localnet and devnet; the Stage 1 deployment is `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu`) |
 | X-Wing (ML-KEM-768 + X25519) channels, seed-derived pair secrets, ratchet, single-note disclosure, auditor channel, 24-word seed backup | Real |
 | One wallet approval per proof upload (fresh session key) | Real |
 | Proving in the browser (WASM in a Web Worker) and in the CLI | Real |
@@ -54,9 +54,9 @@ Tested with: Node 22 (≥ 20), pnpm 11, Rust stable with `cargo build-sbf`, Agav
 
 ```bash
 pnpm install
-pnpm build:program        # the program (+ a test-only build for the forged-balance demo)
+pnpm build:program        # the program (+ a test-only build for the forged-balance scene)
 pnpm -r build             # SDK, CLI, auditor service
-pnpm build:site           # landing page + interactive demo + docs → apps/web/out
+pnpm build:site           # landing page + interactive walkthrough + docs → apps/web/out
 
 # terminal 1: local validator with the program preloaded
 pnpm validator
@@ -77,7 +77,7 @@ Measured on a fresh `git clone` (`node scripts/fresh-clone-check.mjs`, Apple Sil
 
 The hosted site runs on Solana devnet. Mainnet is refused by the SDK, the CLI and the service (genesis-hash check).
 
-- Program `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu` and streaming verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp` (Stage 1 parameters), both built for SBPF v3 (`pnpm build:program:devnet`; devnet rejects the default v0 build) (D-021, D-037, D-041). The Stage 0 verifier `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd` stays deployed for rollback. Proofs are verified on-chain.
+- Stage 1 deployment: program `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu` and streaming verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp` (Stage 1 parameters), both built for SBPF v3 (`pnpm build:program:devnet`; devnet rejects the default v0 build) (D-021, D-037, D-041). The Stage 0 verifier `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd` stays deployed for rollback. Proofs are verified on-chain.
 - The earlier attestation build `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd` is still deployed but no longer used by this code (D-037).
 - Site and service: Vercel, configured by `vercel.json`. The build needs no Rust (the WASM prover is committed). `/api/*` is one Node function (`api/index.ts`).
 - Faucet: each session keypair gets a small amount of devnet SOL (`PQCB_FAUCET_LAMPORTS`); payouts are rate-limited per IP and overall, configurable with `PQCB_FAUCET_PER_IP_PER_DAY` and `PQCB_FAUCET_GLOBAL_PER_HOUR`; the last scene returns the leftover SOL (D-023).
@@ -112,7 +112,7 @@ The CLI reference is at `/docs/reference/cli/`.
 | Path | What |
 | --- | --- |
 | `circuits/` | Plonky3 AIRs (transfer, apply, withdraw), parameters, settings sweep (`cargo bench -p pqcb-circuits`) |
-| `crypto/` | Seed, HKDF key derivation, ML-KEM-768 + X25519 channels, ratchet, AES-GCM notes, Shamir shares |
+| `crypto/` | Seed, HKDF key derivation, X-Wing (ML-KEM-768 + X25519) channels, ratchet, AES-GCM notes, Shamir shares |
 | `prover/` | WASM bindings (`pnpm build:wasm`) |
 | `programs/pqcb/` | Native Solana program; `tests/flow.rs` runs the full flow and attack lab in LiteSVM |
 | `clients/rust/` | Rust client: instruction builders and native proving; `examples/` are the docs' Rust tabs |
@@ -146,7 +146,7 @@ CI (`.github/workflows/ci.yml`) runs these jobs on a local validator only; the d
 The full list is at `/docs/security/known-limitations/`. The main ones:
 
 1. No third-party audit has been done. The on-chain STARK verifier (a Plonky3 0.8.0 port with semantics-preserving patches, D-033/D-034/D-035) runs on devnet and localnet, not mainnet. The pqcb program trusts the verifier program named in `MintConfig.verifier`. The pool cap and rate limit still bound what can leave the vault.
-2. Proofs are tens of kilobytes, so each proof-bearing operation needs many transactions: on devnet with v1 (4,096-byte) transactions, apply 17, transfer 20 (including 3 to open a channel) and withdraw 15 (`e2e_devnet_v1`); dozens of 1,232-byte transactions on the default local validator. The wallet approves each upload once. The [roadmap](docs/ROADMAP.md) lowers the count in stages.
+2. Proofs are tens of kilobytes, so each proof-bearing operation needs many transactions: on devnet with v1 (4,096-byte) transactions, apply 17, transfer 20 (including 3 to open a channel) and withdraw 15 (`e2e_devnet_v1`, measured on the Stage 1 build); dozens of 1,232-byte transactions on the default local validator. The wallet approves each proof upload once; opening a channel on the first transfer to a new recipient is a separate owner approval. The [roadmap](docs/ROADMAP.md) lowers the count in stages.
 3. Security: Plonky3 0.8.0's own soundness calculator puts every circuit at 128 bits *conjectured* (random-words conjecture for Reed–Solomon proximity gaps) and 75 bits *proven* (Johnson-bound list decoding). Proven 128 bits needs a degree-8 challenge field and about twice the proof size (measured off-chain, not adopted). `circuits/tests/security.rs` checks the conjectured figure on every CI run (D-038).
 4. The in-circuit auditor cipher has not had external review. X-Wing is an IETF Internet-Draft, not an RFC.
 5. Authorities are classical keypairs; fee payers are Ed25519.

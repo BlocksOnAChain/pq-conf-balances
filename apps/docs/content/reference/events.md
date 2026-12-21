@@ -5,8 +5,8 @@ The program logs events with `sol_log_data(["pqcb", [tag], fields…])`. They ap
 | Tag | Event | Fields |
 | --- | --- | --- |
 | 1 | ViewingKeyRegistered | account · owner · viewing public key (X-Wing, 1,216 B) |
-| 2 | ChannelOpened | from · to · X-Wing ciphertext (1,120 B) carrying the pair secret |
-| 3 | AuditorChannelOpened | account · epoch u32 · A · payload (hybrid ciphertext ‖ AES-GCM(k_a)) |
+| 2 | ChannelOpened | from · to · channel payload carrying the pair secret, encrypted to the recipient's X-Wing key |
+| 3 | AuditorChannelOpened | account · epoch u32 · A · payload (X-Wing ciphertext ‖ AES-GCM(k_a)) |
 | 4 | Deposited | account · amount u64 · pending_deposits u64 |
 | 5 | Transferred | sender · recipient · C_old · C_new · cm · pending index u64 · ct_aud · sealed note |
 | 6 | Applied | account · C_old · C_new · n u8 · deposit u64 |

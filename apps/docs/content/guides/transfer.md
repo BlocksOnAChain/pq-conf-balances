@@ -12,7 +12,7 @@ The **transfer proof** shows:
 
 Before the first transfer to a recipient, the SDK opens a **channel** (`OpenChannel`, one per counterparty, signed by the owner): it derives the pair secret from the sender's seed and the recipient, and delivers it in an X-Wing (ML-KEM-768 + X25519) ciphertext to the recipient's viewing key. Each note is sealed with the next key of a SHA3 ratchet over that channel. See [Cryptography](/docs/concepts/cryptography/).
 
-**One approval.** The wallet approves the whole proof upload once. The SDK generates a fresh session keypair on the device for that upload; it signs the chunk transactions and the final `Transfer` and pays fees and rent. It holds no spending power: only a proof of knowledge of sk moves a balance. No key is derived from an Ed25519 signature.
+**One approval.** The wallet approves the whole proof upload once. The SDK generates a fresh session keypair on the device for that upload; it signs the chunk transactions and the final `Transfer` and pays fees and rent. It holds no spending power: only a proof of knowledge of sk moves a balance. No key is derived from an Ed25519 signature. The first transfer to a new recipient also sends `OpenChannel`, which the owner signs; that is a separate approval from the upload's.
 
 ## Accounts
 

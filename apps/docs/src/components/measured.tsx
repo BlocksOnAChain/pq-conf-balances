@@ -28,7 +28,7 @@ function Source() {
       Source: <code>bench/results.json</code> · generated {R.generated_at} · commit <code>{R.commit}</code> · cluster {R.cluster}
       {R.e2e_localnet ? ` · localnet e2e ${R.e2e_localnet.generated_at}` : ""}
       {R.e2e_devnet_v1 ? ` · devnet e2e ${R.e2e_devnet_v1.generated_at} (program ${R.e2e_devnet_v1.program_id})` : ""}. Localnet compute units of proof-bearing instructions are the largest CU of one transaction of the{" "}
-      <strong>on-chain streaming verifier</strong> (Verification: on-chain Plonky3 verifier (split across transactions)). Devnet rows were measured before on-chain verification and cover the earlier off-chain attestation check.
+      <strong>on-chain streaming verifier</strong> (Verification: on-chain Plonky3 verifier (split across transactions)). Devnet v1 rows were measured on the Stage 1 build with on-chain verification; their CU is the largest CU of one verifier transaction. Devnet legacy-transaction counts come from an earlier build that used an off-chain attestation check (D-013).
     </p>
   );
 }
