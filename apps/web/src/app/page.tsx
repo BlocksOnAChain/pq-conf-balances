@@ -39,9 +39,8 @@ const STEPS = [
 
 const LAYERS = [
   { t: "Pool cap and rate limit", s: "Withdrawals never exceed deposits (W ≤ D), and an hourly limit slows any drain, even with a forged proof." },
-  { t: "Continuous supply check", s: "The auditor rebuilds every balance from proved payloads and compares the total with the vault; a mismatch triggers a freeze." },
-  { t: "Second verifier", s: "An independently written verifier runs as a shadow, so one verifier bug is not enough to mint." },
-  { t: "Post-quantum authority", s: "Upgrade and freeze keys held in a Falcon-512 smart account with a timelock, or no upgrade key at all." },
+  { t: "Supply check on request", s: "The auditor rebuilds every balance from public deposits, withdrawals and decrypted transfers and compares the total with the vault. A mismatch is flagged in the result; nothing is frozen automatically." },
+  { t: "Manual freeze", s: "The mint's freeze authority can freeze an account, which then cannot deposit, transfer, apply or withdraw. In the demo the authority is a classical keypair." },
 ];
 
 const PHASES = [
@@ -208,12 +207,12 @@ export default function Home() {
         </Section>
 
         {/* 6 Defence in depth: split, numbered list */}
-        <Section id="defence" eyebrow="Defence in depth" title="Four layers that don't trust the proofs">
+        <Section id="defence" eyebrow="Defence in depth" title="Three layers that don't trust the proofs">
           <div className="grid gap-12 lg:grid-cols-[1fr_1.6fr]">
             <div className="text-muted">
               <p className="leading-relaxed">Each layer limits the damage if a proof or verifier is wrong.</p>
               <p className="mt-4 text-sm leading-relaxed">
-                The demo&apos;s attack lab sends five attack transactions; the program rejects each one. Layer 3 is not built in the demo; layer 4 uses a classical keypair in the demo.
+                The demo&apos;s attack lab sends five attack transactions; the program rejects each one. Not built yet: a second, independently written verifier and post-quantum (Falcon-512) authority keys.
               </p>
               <Link href="/demo" className="mt-6 inline-block text-sm font-semibold text-accent hover:underline">
                 Open the attack lab in the demo →
