@@ -31,7 +31,7 @@ sequenceDiagram
   participant Au as Auditor
   S->>P: sk, (b, r), v, r', r_o, k_a, ctx
   P-->>S: proof, public inputs (C_old, C_new, K, cm, A, ct_aud, ctx)
-  Note over S: one wallet approval funds a fresh session key with the exact budget; it signs the upload
+  Note over S: one wallet approval funds a fresh session key with the exact budget, which signs the upload
   S->>V: create verify session, Init (proof hash, public inputs, chunk 0)
   S->>V: WriteStep per chunk, each runs the verification steps that are ready
   V->>V: all checks pass: session Verified
