@@ -23,19 +23,48 @@ const client = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer,
 | `initializeMint({ underlyingMint, authority, auditorPublicKey, rateLimitBps })` | `{ mintConfig, signature, computeUnits }` |
 | `configureAccount({ owner, mint })` | `{ account, signatures, signature, txCount, computeUnits }` |
 | `deposit({ account, owner, amount, source })` | `{ signature, computeUnits, … }` |
-| `applyPending({ account, max?, onProgress? })` | write result + `credited`, `skipped`, `applied` (notes applied, oldest first, at most `max`) |
-| `transfer({ from, owner, to, amount, onProgress? })` | write result + `cm`, `channelTxCount`, `channelTxBytes`, `channelPayloadBytes` (0 when no channel was opened) |
+| `applyPending({ account, max?, onProgress?, oneClick? })` | write result + `credited`, `skipped`, `applied` (notes applied, oldest first, at most `max`) |
+| `transfer({ from, owner, to, amount, onProgress?, oneClick? })` | write result + `cm`, `channelTxCount`, `channelTxBytes`, `channelPayloadBytes` (0 when no channel was opened) |
 | `ensureChannel(handle, owner, to)` | `{ signatures, txBytes, payloadBytes }`; opens a channel only if no usable one is on-chain (`transfer` calls it) |
 | `restoreAccount({ owner, mint, seed, opening? })` | `{ account, channels, openingRestored }`; rebuilds keys and outgoing channels from the seed (see [Create an account](/docs/guides/create-account/#restore-from-the-seed)) |
 | `exportDisclosure({ account, signature, cluster? })` | a `Disclosure` (JSON) for one transfer of this account |
 | `verifyDisclosure(disclosure)` | `{ signature, slot, mintConfig, sender, recipient, amount }`, or throws |
-| `withdraw({ account, amount, destination, onProgress? })` | write result |
+| `withdraw({ account, amount, destination, onProgress?, oneClick? })` | write result |
 | `closeAccount({ account, owner, destination })` | `{ signature, computeUnits, withdraw }` |
 | `getBalance({ account })` | `{ balance, pendingDeposits, pendingNotes, inSync, frozen }` |
 | `pendingNotes(account)` | decrypted pending notes |
 | `freeze({ freezeAuthority, mintConfig, account, freeze })` | `{ signature, computeUnits }` |
 
 A write result is `{ signature, signatures, proofBytes, txCount, txBytes, computeUnits, proveMs }`, plus `verify` (verifier transaction count, largest CU, whether the state change was folded into the last one) for proof-bearing writes: every write reports its measured values. Failed sends throw `PqcbTxError` with `errorName` (see [Errors](/docs/reference/errors/)).
+
+## One-click operations
+
+Pass `oneClick: { wallet }` to `applyPending`, `transfer` or `withdraw` and the user approves once (DECISIONS D-048):
+
+1. The SDK proves, plans the upload, and creates a fresh **session key** in memory (`generateKeyPairSigner()`: WebCrypto Ed25519, not extractable). It is never stored and never derived from a wallet signature or the seed.
+2. The wallet gets **one signing request**: a transfer of the operation's exact budget to the session key and, for a first transfer to a new recipient, the owner-signed `OpenChannel`.
+3. The session key pays for and signs every upload and verification transaction.
+4. At the end, success or failure, it closes what it opened and sends every remaining lamport back to the wallet (`sweep`). The result's `oneClick` field reports the wallet requests, the budget, what was spent and refunded, and the session key's final balance (0).
+
+```ts
+import { walletStandardSigner } from "@pqcb/sdk";
+
+// standardWallet: a wallet-standard Wallet; account: one of its accounts.
+const wallet = walletStandardSigner({ account, feature: standardWallet.features["solana:signTransaction"], chain: "solana:devnet" });
+const r = await client.transfer({ from: handle, to: recipient, amount: 250_000n, oneClick: { wallet } });
+console.log(r.oneClick?.walletRequests, r.oneClick?.refunded);
+```
+
+| Piece | What it is |
+| --- | --- |
+| `OneClickWallet` | `{ address, signTransactions(wireTxs) }`: one wallet request that signs several transactions |
+| `walletStandardSigner({ account, feature, chain })` | A `OneClickWallet` over the wallet-standard `solana:signTransaction` feature; one `signTransaction(...inputs)` call per request. Use the feature directly: `@solana/react`'s `useWalletAccountTransactionSigner` signs one transaction per call |
+| `oneClickBudget(...)` | `lamports_per_signature × (planned + cleanup + 1 sweep + 10) + peak rent + rent-exempt minimum` |
+| `OneClickOptions` | `{ wallet, onSession?, signal? }`: `onSession` reports the session key and budget before the wallet is asked; aborting `signal` stops between transactions, then cleans up and sweeps |
+| `OneClickError` | Thrown when a one-click operation fails after funding; `report` says what came back |
+| `keypairWalletStandard(signer)` | Test and script use only: a keypair-backed wallet that counts requests (`pqcb demo oneclick`) |
+
+A first transfer to a new recipient needs the account owner's wallet (OpenChannel is owner-signed); apply and withdraw can be paid by any wallet. The wallet transactions are legacy transactions. If the page closes mid-operation, nothing is refunded: see [Known limitations](/docs/security/known-limitations/).
 
 ## Events
 

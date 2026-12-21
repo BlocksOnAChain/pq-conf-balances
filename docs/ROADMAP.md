@@ -101,12 +101,12 @@ Research: [`pq128-prep.md`](research/pq128-prep.md), [`tx-reduction.md`](researc
 | Item | Type | Note |
 |---|---|---|
 | Fix Apply: incoming payments during upload no longer block it (fixed pending slots) | ⚙ | **Done** (Stage 2a, D-042). The account stores pending note commitments in 8 slots; Apply proves the oldest n and a deposit amount, and later arrivals stay pending. Circuit and verifier unchanged. Account layout v2 leaves room for lanes. Devnet: new pqcb `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv` with verifier `3EML…`; the mid-upload race test passes there (`race_devnet_v1`) |
-| One-click transfers: one wallet approval for the whole upload | ⚙ | Matches the "one approval" experience we expect from Helius (our reading of their plan) |
+| One-click transfers: one wallet approval for the whole upload | ⚙ | **Done, backend** (Stage 2c, D-048). SDK `oneClick: { wallet }` on apply, transfer and withdraw: one wallet-standard `signTransaction` request funds a per-operation in-memory session key with the exact budget (plus OpenChannel on a first transfer to a new recipient); the session key pays every upload transaction and sweeps every lamport back. Measured on devnet: 1 wallet request per operation, every session key swept to 0, fees 85,000–105,000 lamports per operation (`oneclick_devnet_v1`). If the page closes mid-operation the budget is lost (mostly verify-session rent; recovering it would need a program change, not made). No program change |
 | Lanes: several spends in flight per user | ⚙ | Closes the main UX gap against a note-based design. Account layout v2 already fits it (D-042): one account per (mint, owner, lane), lane 0 keeps today's address |
 | X-Wing standard key combiner, replacing our custom combiner | 🛡 | **Done, backend** (Stage 2b, D-044). draft-connolly-cfrg-xwing-kem-11 (an individual draft) via RustCrypto `x-wing` 0.1.1, unaudited; audit or audited implementation before mainnet. Channel payload 1,169 B, still 3 channel-open transactions on devnet (`e2e_devnet_v1`) |
 | Stateless sender→recipient secret, derived from the user's root key | ⚙ | **Done, backend** (Stage 2b, D-045). A wallet restored from the seed reuses its channels (devnet: second transfer, 0 channel transactions, `restore_devnet_v1`). The balance opening still has to be backed up |
 | Reveal a single transfer to an auditor without revealing the others | ⚙ | **Done, backend** (Stage 2b, D-046). SDK `exportDisclosure` / `verifyDisclosure`, CLI `disclose` / `verify-disclosure`; no circuit or program change |
-| Show all of the above in the demo, step by step | ⚙ | Separate stage after 2b: frontend only, on the 2b SDK |
+| Show all of the above in the demo, step by step | ⚙ | **Next.** Separate stage: frontend only, on the 2b and 2c SDK (wallet connect, one-click) |
 
 **Done when:** all of the above run on devnet, and the demo flow still works end to end.
 Research: [`pq-design-comparison.md`](research/pq-design-comparison.md) §5,

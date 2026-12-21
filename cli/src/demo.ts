@@ -680,6 +680,12 @@ export async function oneclick(): Promise<boolean> {
     log();
     if (!ok) log(`  failed checks: ${failed.join(", ")} (Alice ${ab.balance} in sync ${ab.inSync}; Bob ${bb.balance} in sync ${bb.inSync})`);
     log(`oneclick ${ok ? "PASSED" : "FAILED"} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    // For `pnpm auditor reconcile` on this pool.
+    s.state.accounts = {
+      alice: { address: alice.handle.address, owner: alice.owner.address, ownerKey: "", token: alice.token },
+      bob: { address: bob.handle.address, owner: bob.owner.address, ownerKey: "", token: bob.token },
+    };
+    writeState(s.state);
     const cost = await runCost(s);
     if (ok) {
       const resultsPath = path.join(REPO, "bench/results.json");
