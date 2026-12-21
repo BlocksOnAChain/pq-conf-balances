@@ -7199,5 +7199,57 @@
       "deploy_signature": "55GSG2WT2XgMqBNyV1EByNbaQxPEVWvVc3HU8XTm4jPussSRoEaf5br9Rya4dJiM7yBNKzGQuSnHrKP4dinnsaFw"
     },
     "upgrade_authority": "AKfSF7SEDDHPiwJdp4MfWMV5tis8qp84TAnXRJ1Qdipw"
+  },
+  "demo_browser_devnet_showcase": {
+    "abandoned_recovery": {
+      "found_lamports": 176160900,
+      "net_loss_lamports": 479600,
+      "recovered_lamports": 176160900
+    },
+    "attack_signatures": {
+      "drain": "3qJaiVHGYSE2BJCae9fsSt2ZQWruqnLz9EJQkf9xH8bEG5yEGGGrfpmTc7MJtvxpBCaWNp8CQraHHMrB1VU5qDpL",
+      "redirect": "VvgosXqU7mwzSfNUgnF1N4XD44FTukoRwcCjrcUdkFiNDEnb6SirpGbp3gELUL9Ct4k7QhjG8DJuyST631UbL6u",
+      "replay": "64Z3HLV8XyaVcvikHNY9wswo1S6GsQkXYXm3u2D435qPf6QBP1QSpYYrmD1RravUoF6u4xAsgawBV28ZZhnJX3Dg",
+      "tamperedProof": "5SRMh3BYNPiqmpQZDYqr7BCUw347RvEc7gCgjEJ18BCMtHZYhtS4LmCrcrMUFUigcGzqNqGBTqt8qvAhLrewR6wJ",
+      "tooFast": "85ZNHFz3TyogUmcLhtwhPPEgm7dso4AtZLTAUdHaPFv3wUp7EhyHvTvwkZNXvKdfdDqYWg8rXu1CufrPrnW5d1c"
+    },
+    "checks_failed": 0,
+    "checks_passed": 179,
+    "cluster": "devnet",
+    "faucet_lamports_per_payout": 250000000,
+    "faucet_payouts": 2,
+    "full_run_minutes": 6.63,
+    "measured_at": "2026-12-21",
+    "passed": true,
+    "program_id": "7tgfVUjbm9BLAXLUwrm9V9hF74PeDLJMwzwu5G6Un17h",
+    "reruns": 0,
+    "returned_lamports": 488242475,
+    "sol_cost_lamports": 11757525,
+    "source": "apps/web/scripts/demo-test.mjs with PQCB_SITE_URL against a local build of the devnet site (v1 txs) and a local service with the production program IDs and faucet wallet; headless Chrome, all ten steps (D-051)",
+    "timed_run_minutes": 5.84,
+    "timed_run_note": "PQCB_DEMO_TIMED=1: required path only, instant clicks, no reading time; connect click to the end of step 9 incl. returning SOL",
+    "timed_sol_cost_lamports": 11502525,
+    "verifier_id": "4qSy3tj2S9hNxYEUCva1RUbYyzGnFRVCdP68sG1FJgak",
+    "wallet_approvals": {
+      "abandoned_withdraw": 1,
+      "apply": 1,
+      "configure": {
+        "requests": 4,
+        "transactions": 4
+      },
+      "deposit": {
+        "requests": 2,
+        "transactions": 2
+      },
+      "recover": 1,
+      "total": 13,
+      "transfer_after_restore": 1,
+      "transfer_mid_upload": 1,
+      "transfer_new_recipient": {
+        "requests": 1,
+        "transactions": 2
+      },
+      "withdraw": 1
+    }
   }
 }

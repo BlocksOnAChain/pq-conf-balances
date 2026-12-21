@@ -596,3 +596,29 @@ Merged main (D-030..D-032) into exp/onchain-verify, then deployed blue/green on 
 - **Production switch (not done; needs the user).** Set `PQCB_PROGRAM_ID` / `PQCB_VERIFIER_ID` to the
   green IDs in Vercel, then push `stage2c1` (fast-forward of main). Rollback: promote the previous
   deployment and set the env back to ASzh… / 3EML… (both stay deployed).
+
+## Stage 2 showcase: the whole Stage 2 design in the demo (2026-12-21, D-051 to D-055)
+
+- **Change (frontend and tests only; no program, SDK or service change).** `/demo` has ten steps:
+  setup, why post-quantum, account setup (configure, passphrase backup, deposit, one-click Apply),
+  private transfer (one-click, opens the channel), three views, Apply with a payment landing mid-upload
+  (held with `beforeSubmit`, said on screen), restore and disclose, attack lab with "Run all five",
+  withdraw with an abandoned operation recovered after a real page reload, cost summary. Alice acts
+  through a demo-generated wallet (no picker); each of her actions shows "With a real wallet: N
+  approval(s)" from the SDK result. Deep dives are collapsed by default. Session format 3 resets older
+  saved sessions. `demo-test.mjs` rewritten; every stepper click goes through `goStep` (waits until
+  scrolling stops before and after), the root cause of the flaky "revisit step 3" check.
+- **Tests (local).** Localnet `test:demo` with 5 revisit loops 211 / 0 (an earlier run stopped at
+  "Run all five" on Puppeteer's 180 s protocol timeout, fixed in the test; no app change). Full suite
+  once: cargo 42 / 0, security test, stream-verifier tests, clippy, SDK 43 / 0, typecheck and lint,
+  docs examples (rust, TypeScript, localnet), site build, landing 14 / 0, docs site test, localnet e2e /
+  attacks (5 / 5) / forge / restore / disclosure (valid and tampered) / one-click / reconcile: all pass.
+- **Devnet (production IDs pqcb `7tgf…Un17h`, verifier `4qSy…FJgak`; nothing redeployed).**
+  `test:demo` against a local build of the devnet site and a local service with the production IDs
+  and faucet wallet: 179 / 0 on the first run, no rerun, revisit loop 5 / 5. Approvals: configure 4
+  (v1 signs twice per owner transaction), deposit 2, every one-click operation 1, recover 1; 13 in
+  total. Abandoned withdraw: 176,160,900 lamports found and recovered, net loss 479,600. Full run
+  6.63 min; timed run (required path only, instant clicks) 5.84 min. Run cost about 0.0118 SOL from two
+  0.25 SOL payouts, the rest returned. Record: `demo_browser_devnet_showcase`.
+- **Ship.** No env change: push `showcase` (fast-forward of main). The per-IP faucet limit must allow
+  two payouts per visitor when limits are set before sharing.
