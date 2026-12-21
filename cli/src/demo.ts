@@ -380,8 +380,8 @@ export async function restore(): Promise<boolean> {
     const opening = { b: alice.handle.balance, r: alice.handle.r };
     const fresh = createPqcbClient({ ...rpcs(), programId: s.client.programId, core: s.core, payer: s.payer, verifierProgram: s.client.verifierProgram, txVersion: txVersion(), store: memoryStore(), auditorPublicKey: s.core.viewPublicKey(s.auditorSeed) });
     const rs = await fresh.restoreAccount({ owner: alice.owner.address, mint: s.mint, seed: s.core.wordsToSeed(words), opening });
-    const ch = rs.account.state.out[bob.handle.address];
-    log(`  restored Alice from the seed into an empty wallet: ${rs.channels} channel(s), next index to Bob ${ch?.next}`);
+    const restoredNext = rs.account.state.out[bob.handle.address]?.next; // read now: the transfer below advances it
+    log(`  restored Alice from the seed into an empty wallet: ${rs.channels} channel(s), next index to Bob ${restoredNext}`);
     const t2 = await fresh.transfer({ from: rs.account, owner: alice.owner, to: bob.handle.address, amount: 30_000n });
     log(`  restored Alice → Bob 30,000: ${t2.txCount} txs, channel txs ${t2.channelTxCount}  ${explorerTx(t2.signature)}`);
     const bApply = await s.client.applyPending({ account: bob.handle });
@@ -405,8 +405,22 @@ export async function restore(): Promise<boolean> {
     log(`  the disclosed key opens the first transfer's note: ${otherOpens ? "YES (bad)" : "no"}`);
     const bb = await s.client.getBalance({ account: bob.handle });
     const ab = await fresh.getBalance({ account: rs.account });
-    const ok = t1.channelTxCount > 0 && rs.channels === 1 && ch?.next === 1 && t2.channelTxCount === 0 && bApply.applied === 2 && bApply.credited === 130_000n && bApply.skipped === 0 && v.amount === 30_000n && !otherOpens && n1 !== undefined && bb.inSync && ab.inSync && ab.balance === 870_000n;
+    const checks: Record<string, boolean> = {
+      first_transfer_opened_channel: t1.channelTxCount > 0,
+      restored_one_channel: rs.channels === 1,
+      restored_next_index_1: restoredNext === 1,
+      second_transfer_no_channel: t2.channelTxCount === 0,
+      bob_applied_two_notes: bApply.applied === 2 && bApply.credited === 130_000n && bApply.skipped === 0,
+      disclosure_amount: v.amount === 30_000n,
+      disclosed_key_opens_only_its_note: !otherOpens && n1 !== undefined,
+      bob_in_sync: bb.inSync,
+      restored_alice_in_sync: ab.inSync,
+      restored_alice_balance_870000: ab.balance === 870_000n,
+    };
+    const failed = Object.entries(checks).filter(([, pass]) => !pass).map(([k]) => k);
+    const ok = failed.length === 0;
     log();
+    if (!ok) log(`  failed checks: ${failed.join(", ")} (Alice balance ${ab.balance}, in sync ${ab.inSync}; Bob in sync ${bb.inSync})`);
     log(`restore ${ok ? "PASSED" : "FAILED"} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     const cost = await runCost(s);
     if (ok) {

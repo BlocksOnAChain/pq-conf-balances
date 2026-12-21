@@ -8,7 +8,7 @@ It keeps the account model and the five-step flow of Token-2022 Confidential Tra
 | --- | --- | --- |
 | Balance on-chain | Twisted ElGamal ciphertexts | A Poseidon2 hash commitment C = H(b, r) |
 | Proofs | Sigma protocols and Bulletproofs (discrete log) | A Plonky3 STARK per state change (hash-based) |
-| Amount to the recipient | ElGamal ciphertext under the recipient key | A note sealed with a key from an ML-KEM-768 + X25519 channel |
+| Amount to the recipient | ElGamal ciphertext under the recipient key | A note sealed with a key from a channel opened with X-Wing (ML-KEM-768 + X25519) |
 | Amount to the auditor | ElGamal ciphertext under the auditor key | A ciphertext the proof shows carries the true amount, under a per-epoch auditor key |
 | Encryption keys | Derived from an Ed25519 signature | Derived from a separate 32-byte seed |
 

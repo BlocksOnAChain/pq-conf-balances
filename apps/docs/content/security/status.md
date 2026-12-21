@@ -12,7 +12,8 @@
 | --- | --- |
 | Circuits and proofs (Plonky3, zero knowledge) | Built; positive and negative tests pass |
 | Program (accounts, instructions, cap, rate limit, attack checks) | Built; tested in LiteSVM, on a local validator and on Solana devnet |
-| Encryption, ratchet, auditor channel | Built |
+| Encryption (X-Wing), ratchet, auditor channel | Built; the X-Wing crate is used as released and is not audited |
+| Restore from the seed, single-transfer disclosure | Built in the SDK and the CLI |
 | Supply check | Built |
 | On-chain proof verification | Built: streaming Plonky3 verifier program, split across transactions (Verification: on-chain Plonky3 verifier (split across transactions)); deployed on Solana devnet and tested on a local validator; not audited. The off-chain attestor of the first build is removed |
 | Threshold auditor | **Demo key shares** (2-of-3, held by one process) |

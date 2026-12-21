@@ -1167,8 +1167,11 @@ Numbering: D-043 is used on the unmerged `docs-stage2` branch, so Stage 2b start
   (b, r) cannot come from the seed (r is fresh randomness at every update and is not logged), so
   `restoreAccount` takes it from the backup and checks it against C; without it the account can
   receive, read and disclose, and spending reports a stale opening.
-- **Consequence:** forward secrecy now covers theft of wallet *state* only; a leaked seed
-  re-derives every outgoing chain_0 and opens every incoming channel.
+- **Consequence:** no forward secrecy inside a pair against a leaked seed: the seed re-derives
+  every outgoing chain_0 and opens every incoming channel. The SDK's wallet state holds the seed
+  and each channel's chain_0 (`sdk/src/wallet.ts`, `AccountState`), so stolen wallet state exposes
+  every channel note too. What the ratchet still gives: one k_n per note, bound to its cm, so a
+  disclosed k_n opens only that note (D-046).
 - **Deviation from SPEC:** "Channel chain keys" row.
 
 ## D-046 — Single-transfer disclosure; event attribution (Stage 2b)

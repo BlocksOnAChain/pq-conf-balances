@@ -5,10 +5,10 @@
 | Key | Derivation | Stored on-chain |
 | --- | --- | --- |
 | Spend key sk | HKDF(seed, "pqcb/spend") | K = H(sk) |
-| Viewing keys (ML-KEM-768 + X25519) | HKDF(seed, "pqcb/view") | Hash of the 1,216-byte public key; the key itself is logged |
+| Viewing key (X-Wing: ML-KEM-768 + X25519) | X-Wing private key = HKDF(seed, "pqcb/view/xwing") | Hash of the 1,216-byte public key; the key itself is logged |
 | Auditor key k_a (per epoch) | HKDF(seed, "pqcb/auditor" ‖ mint ‖ epoch) | A = H(k_a) |
 
-The SDK's `configureAccount` performs four steps: upload the viewing public key into a buffer, `ConfigureAccount`, upload the auditor channel payload, `OpenAuditorChannel`.
+The SDK's `configureAccount` performs four steps: upload the viewing public key into a buffer, `ConfigureAccount`, upload the auditor channel payload (k_a wrapped to the auditor's X-Wing key, 1,169 bytes), `OpenAuditorChannel`.
 
 ## Accounts
 
@@ -20,7 +20,7 @@ The SDK's `configureAccount` performs four steps: upload the viewing public key 
 | 1 | owner | | ✓ | |
 | 2 | mint_config | | | |
 | 3 | account | ✓ | | PDA `["acct", mint_config, owner]` |
-| 4 | key buffer | ✓ | | Buffer of kind KEYS holding ML-KEM-768 (1,184 B) ‖ X25519 (32 B); closed afterwards |
+| 4 | key buffer | ✓ | | Buffer of kind KEYS holding the X-Wing public key: ML-KEM-768 (1,184 B) ‖ X25519 (32 B); closed afterwards |
 | 5 | system program | | | |
 
 `OpenAuditorChannel` (tag 4): owner (s) · mint_config · account (w) · buffer (w) · payer (w). Data: `A [32] | epoch u32`.
@@ -31,11 +31,22 @@ The SDK's `configureAccount` performs four steps: upload the viewing public key 
 
 ## Back up the seed
 
-The seed is the only secret needed to recover the account: the spend key, the viewing keys and the auditor key all derive from it.
+The seed derives the spend key, the viewing key, the auditor key and every outgoing channel root.
 
 - **Backup.** The demo shows the seed as 24 BIP-39 English words (an encoding of the 32 bytes, not a BIP-39 wallet phrase).
 - **Browser storage.** The demo can store it in the browser, encrypted with a passphrase (PBKDF2-SHA256, 600,000 iterations, AES-256-GCM).
-- **Recovery.** The balance opening (b, r) can be recovered from the seed and the account's history.
+- **Also back up the balance opening.** The opening (b, r) of C cannot come from the seed: r is fresh randomness at every update and is never logged. Keep a backup of the latest (b, r) next to the seed. Without it the account can still receive, read and disclose notes, but spending reports a stale opening.
+
+## Restore from the seed
+
+`client.restoreAccount({ owner, mint, seed, opening? })` rebuilds the wallet state of an existing account (CLI: `pqcb restore <name> <24 words>`):
+
+1. It checks the seed against the account's on-chain K and viewing-key hash.
+2. If `opening` is given, it checks H(b, r) against the on-chain C.
+3. It re-derives the root chain_0 of every outgoing channel from the seed. It takes the next ratchet index from the account's own `Transferred` events. A channel counts as open if its `ChannelOpened` was logged after the latest `ConfigureAccount` of both accounts; the next transfer then sends no new `OpenChannel`.
+4. Incoming channel roots are reopened from the logged channel payloads when notes are read.
+
+It returns `{ account, channels, openingRestored }`. `pnpm pqcb demo restore` runs the whole path: Alice pays Bob, her wallet is rebuilt in an empty store from the 24 words and the opening backup, and she pays Bob again without a new channel.
 
 ## On-chain vs private
 

@@ -4,8 +4,9 @@
 | --- | --- | --- |
 | Balance and note commitments | Poseidon2 (width 16, BabyBear), 8-element output | `circuits/src/common.rs` |
 | Proofs | Plonky3 uni-STARK, FRI, Keccak-256 Merkle trees | `circuits/` |
-| Viewing keys and channels | ML-KEM-768 + X25519 hybrid KEM | `crypto/` (RustCrypto `ml-kem`, `x25519-dalek`) |
+| Viewing keys and channels | X-Wing hybrid KEM (ML-KEM-768 + X25519), IETF draft `draft-connolly-cfrg-xwing-kem-11` | `crypto/` (RustCrypto `x-wing` 0.1.1) |
 | Key derivation | HKDF-SHA256, salt "pqcb/v1" | `crypto/` |
+| Pair secrets | HKDF of the sender's seed, the pair and the recipient's viewing-key hash | `crypto/` |
 | Ratchet | chain_{n+1} = SHA3-256("pqcb/ratchet" ‖ chain_n) | `crypto/` |
 | Note payloads | AES-256-GCM, one key per message | `crypto/` |
 | Auditor ciphertext | Poseidon2 keystream under k_a, nonce = sender's C_old | in-circuit |
@@ -16,16 +17,49 @@
 
 C = H(b, r) with b split into 16-bit limbs and r eight field elements (about 248 bits). A note is cm = H(v, r_o). The commitment to an empty account is H(0, 0), a public constant.
 
-## Hybrid channel
+## Hybrid KEM: X-Wing
 
-To open a channel the sender encapsulates to the recipient's ML-KEM-768 key and to its X25519 key, and combines both shared secrets:
+Viewing keys and channels use **X-Wing**, a hybrid KEM built from ML-KEM-768 and X25519. It is specified in the IETF Internet-Draft [draft-connolly-cfrg-xwing-kem-11](https://datatracker.ietf.org/doc/html/draft-connolly-cfrg-xwing-kem-11). The draft is an individual submission (Independent Submission stream), not an RFC.
+
+- **Sizes.** Public key 1,216 bytes (ML-KEM-768 encapsulation key, 1,184 B, then X25519 public key, 32 B). Ciphertext 1,120 bytes. Private key 32 bytes. Shared secret 32 bytes (draft §5.1).
+- **Combiner.** The shared secret is SHA3-256 over the ML-KEM shared secret, the X25519 shared secret, the X25519 ciphertext, the X25519 public key and a fixed label (draft §5.3).
+- **Security claim.** The draft says, informally, that X-Wing is secure if SHA3 is secure and either X25519 or ML-KEM-768 is secure (draft §6).
+- **Viewing key.** The wallet derives the 32-byte X-Wing private key as HKDF(seed, "pqcb/view/xwing"). The draft expands it with SHAKE256 into the ML-KEM-768 and X25519 keys (draft §5.2).
+- **Implementation.** The RustCrypto `x-wing` crate, version 0.1.1, used as released. Neither the crate nor this code is audited. `crypto/tests/xwing_draft11.rs` checks the three test vectors of draft-11 Appendix C.
+
+## Channels and the ratchet
+
+Each sender→recipient pair has one channel, opened once with `OpenChannel`.
+
+1. **Pair secret.** The sender derives the channel root chain_0 from its own seed. A wallet restored from the seed derives the same chain_0 again.
+2. **Delivery.** chain_0 reaches the recipient once, wrapped to the recipient's X-Wing viewing key. `OpenChannel` logs the wrapped value, the **channel payload** (1,169 bytes). The recipient opens it with its own seed.
+3. **Ratchet.** Each note n has its own key, which also depends on the note commitment cm.
 
 ```
-chain_0 = HKDF(ss_mlkem ‖ ss_x25519, info = "pqcb/channel" ‖ SHA3-256(ct ‖ pk))
-k_n     = HKDF(chain_n, "pqcb/msg")
+chain_0  = HKDF(seed, "pqcb/pair/v2" ‖ mint_config ‖ from_account ‖ to_account ‖ to_viewing_key_hash)
+(ct, ss) = X-Wing.Encapsulate(recipient viewing key)
+k_wrap   = HKDF(ss, "pqcb/wrap/v2" ‖ kind)                  kind = 1 for a pair channel
+payload  = 0x02 ‖ ct ‖ AES-256-GCM(k_wrap, chain_0, aad = 0x02 ‖ kind ‖ mint ‖ from ‖ to)
+
+chain_{n+1} = SHA3-256("pqcb/ratchet" ‖ chain_n)
+k_n         = HKDF(chain_n, "pqcb/msg/v2" ‖ cm)
+note        = 0x02 ‖ n ‖ AES-256-GCM(k_n, v ‖ r_o, aad = 0x02 ‖ n ‖ cm)
 ```
 
-The ciphertext (1,120 bytes) is logged once per sender–recipient pair. Each note payload is `n ‖ AES-256-GCM(k_n, v ‖ r_o, aad = cm)`; the zero nonce is safe because each k_n encrypts exactly one message. Confidentiality holds if either ML-KEM-768 or X25519 holds. The combiner binds the ciphertext and recipient key in the X-Wing style; it is not a standardised combiner.
+All HKDF calls are HKDF-SHA256 with salt "pqcb/v1". All chain_0 inputs are 32 bytes, so the encoding is unambiguous. The recipient's viewing-key hash is an input, so a recipient that registers a new viewing key gets a new chain_0.
+
+- **Channel payload.** 1 + 1,120 + 48 = 1,169 bytes: the version byte, the X-Wing ciphertext, then chain_0 under AES-256-GCM with its tag. The AAD binds it to (mint, from, to), so a payload copied to another pair, or changed in any bit, fails to decrypt.
+- **Sealed note.** 61 bytes: the version byte, the index n (u32, little-endian), then v ‖ r_o (40 bytes) under AES-256-GCM with its tag. n is in clear so the recipient knows how far to ratchet. The AAD authenticates the clear header and binds cm.
+- **Nonces.** AES-GCM uses an all-zero nonce. This is safe because every key encrypts one message: k_wrap comes from a fresh encapsulation, and k_n binds cm, which carries fresh randomness r_o. So two notes never share a key, even if a restored wallet reuses an index n.
+- **Format version.** Channel payloads, auditor payloads and sealed notes start with version byte 2. Readers reject any other value.
+
+**What the ratchet protects, and what it does not.** A holder that keeps only the newest chain key, and not the seed, cannot decrypt earlier notes from that key. The seed, however, re-derives every outgoing chain_0 and opens every incoming channel payload, so a leaked seed exposes every note on the account's channels. The SDK's wallet state (`sdk/src/wallet.ts`) stores the seed and each channel's chain_0, so in this build stolen wallet state exposes every note too.
+
+**Disclosing one note.** Exporting k_n reveals exactly one note: k_n is an HKDF output of chain_n and cm, so it does not give chain_n or any other note key. See [Auditor keys](/docs/overview/auditor-keys/#disclose-one-transfer).
+
+## Auditor channel
+
+The wallet sends its per-epoch auditor key k_a to the auditor's X-Wing key with the same wrap, kind 2, and aad = 0x02 ‖ 2 ‖ account ‖ epoch. `OpenAuditorChannel` logs it; it is also 1,169 bytes.
 
 ## Auditor ciphertext
 
