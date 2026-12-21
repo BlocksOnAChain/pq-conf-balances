@@ -24,6 +24,15 @@ ALL PHASES DONE
   `3EML…`; the Stage 1 program `Ekhb…` stays deployed for rollback. Devnet e2e (v1): apply 17,
   transfer 20 incl. 3 channel txs, apply 17, withdraw 15; all 5 attacks rejected; the mid-upload
   race test passes (`race_devnet_v1`).
+- **Stage 2b (backend) of the roadmap: done** (D-044 to D-047). X-Wing (draft-11, RustCrypto
+  `x-wing` 0.1.1, unaudited) replaces the custom ML-KEM + X25519 combiner; the pair secret is
+  derived from the sender's seed, so a wallet restored from the seed reuses its channels; each note
+  key binds the note commitment; single-transfer disclosure (`exportDisclosure` /
+  `verifyDisclosure`, CLI `disclose` / `verify-disclosure`); event parsing now attributes log lines
+  to the program that wrote them. Client-only: program `ASzh…` and verifier `3EML…` unchanged, new
+  mints (clean break). Devnet e2e (v1): apply 17, transfer 19 incl. 3 channel txs (payload 1,169 B),
+  apply 17, withdraw 15; 5 / 5 attacks rejected; restore + second transfer with 0 channel txs;
+  disclosure verified in a fresh process. Not yet shown in the demo UI (separate stage).
 - **Still fallbacks:** demo auditor key shares (2-of-3 in one process), classical authority
   keypairs, Q-day/CRQC is a simulation, 8 KB transactions are a projection, ephemeral session
   keypairs in the demo.
@@ -507,4 +516,25 @@ Merged main (D-030..D-032) into exp/onchain-verify, then deployed blue/green on 
   (`devnet_deploy_stage2a`). Transaction counts unchanged.
 - **CI.** The landing Lighthouse check runs mobile five times (median), with one retry of five more
   if the median is under 95; the bar stays 95 (D-027 update).
+
+## Stage 2b (backend): X-Wing, restore, single-transfer disclosure (2026-12-21, D-044 to D-047)
+
+- **Crypto.** X-Wing KEM via RustCrypto `x-wing` 0.1.1 as released (ml-kem 0.2 and
+  x25519-dalek 2 removed); `crypto/tests/xwing_draft11.rs` passes the three draft-11 Appendix C
+  vectors. Channel payload = version ‖ X-Wing ct ‖ AES-256-GCM(chain_0) = 1,169 B (was 1,120 B);
+  chain_0 = HKDF(seed, "pqcb/pair/v2" ‖ mint ‖ from ‖ to ‖ to_vk_hash); k_n = HKDF(chain_n,
+  "pqcb/msg/v2" ‖ cm); sealed note 61 B. Version byte 2 everywhere.
+- **SDK / CLI.** `restoreAccount` (seed + balance-opening backup), `ensureChannel` reuses an
+  on-chain channel, `exportDisclosure` / `verifyDisclosure`, `parseEvents(logs, programId)` and
+  `txEvents`; CLI `restore`, `disclose`, `verify-disclosure`, `demo restore`. Demo UI: only the
+  API rename, and old saved sessions reset to step 0.
+- **Event spoof (pre-existing gap).** LiteSVM `event_spoof_from_another_program`: a test-only
+  program logs a byte-identical pqcb `ChannelOpened`; the old parser accepted it (alone and next to
+  a real Deposit), the new one ignores it (`sdk/test/events.test.mjs`).
+- **Tests.** Full local suite: cargo tests 40 / 0, security test (128 conjectured), clippy, SBF
+  builds, verifier `sdk_params` / `pattern_render`, SDK tests 34 / 0, site build, landing, docs site
+  and examples, localnet e2e / attacks / forge / restore / verify-disclosure (valid; tampered
+  refused) / reconcile, `test:demo` localnet 169 / 0.
+- **Devnet (v1, no deploy).** See D-047: e2e, 5 / 5 attacks, restore, disclosure, reconcile
+  (`e2e_devnet_v1`, `attacks_devnet_v1`, `restore_devnet_v1`); Stage 2a values kept as `*_stage2a`.
 
