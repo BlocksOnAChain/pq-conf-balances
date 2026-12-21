@@ -304,6 +304,8 @@ try {
 
   // Note 9: the user's path. After the whole flow, return to Apply: no Apply button, recorded outcome.
   await page.click("[data-testid=scene-6]");
+  // Wait for the step to render instead of reading right after the click (same race as step 3 below).
+  await page.waitForSelector("[data-testid=outcome-apply-bob]", { timeout: 10_000 }).catch(() => undefined);
   check("note 9: after completion Apply shows its outcome and cannot be clicked", (await exists("[data-testid=outcome-apply-bob]")) && !(await exists("[data-testid=apply-bob]")));
   await shot("6-revisited-complete");
   await page.click("[data-testid=scene-3]");
