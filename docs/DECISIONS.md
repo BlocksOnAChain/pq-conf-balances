@@ -1414,7 +1414,17 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Rollout.** Blue/green: new verifier and pqcb program IDs and new mints on devnet; the live programs
   (pqcb `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv`, verifier
   `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp`) are left untouched for rollback.
-- **Localnet result (`oneclick_localnet`).** Abandoned after 3 upload transactions: budget 480,739,200
-  lamports; wallet down 480,744,200 before recovery; `recoverAbandoned` closed 1 account and returned
-  479,488,320 lamports in 1 wallet request (fee 5,000); the session key kept 1,210,880; wallet net loss
-  1,260,880 lamports (was the whole budget).
+- **Localnet result (`oneclick_localnet`, 1,232-byte legacy transactions).** Abandoned after 3 upload
+  transactions: budget 475,166,200 lamports; wallet down 475,171,200 before recovery;
+  `recoverAbandoned` closed 1 account and returned 473,920,320 lamports in 1 wallet request (fee
+  5,000); the session key kept 1,205,880; wallet net loss 1,255,880 lamports (was the whole budget).
+- **Devnet result (green programs, v1 4,096-byte session-key transactions, `oneclick_devnet_v1`).**
+  Deployed verifier `4qSy3tj2S9hNxYEUCva1RUbYyzGnFRVCdP68sG1FJgak` (768,024 B, sha256 `cf6df1be…cd28`)
+  and pqcb `7tgfVUjbm9BLAXLUwrm9V9hF74PeDLJMwzwu5G6Un17h` (126,616 B, sha256 `691fbb54…807d`); the
+  dumped on-chain bytes match the local builds. One-click: 1 wallet request per operation, every
+  session key ended at 0, rent of every closed session and buffer returned to the wallet. Abandoned
+  after 3 upload transactions: budget 172,919,925; wallet down 172,924,925 before recovery; recovery
+  returned 172,450,325 in 1 wallet request (fee 5,000); session key kept 449,600; wallet net loss
+  479,600 lamports. 5 / 5 attacks rejected (`attacks_devnet_v1`); auditor reconcile OK. The Stage 2c
+  devnet values (programs ASzh… / 3EML…) are kept as `oneclick_devnet_v1_stage2c` and
+  `attacks_devnet_v1_stage2c`.
