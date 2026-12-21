@@ -1556,3 +1556,91 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - The transfer amount cap in step 3 is 800,000: the tooFast attack withdraws the pool's remaining rate
   limit plus one (`sdk/src/attacks.ts`; the demo pool has `rateLimitBps: 500`, 5%), so Alice must keep
   more than that after the transfers.
+
+## D-056 — Proof security stays at 128 bits conjectured / 75 proven; proven 128 is deferred (2026-12-21)
+
+- **Context.** The deployed parameters are a BabyBear degree-5 extension field, log_blowup 7
+  (blowup 128), 16 FRI queries, 20 bits of query proof-of-work and 8 bits each at the
+  batch-combination, FRI-commit and out-of-domain steps (`bench/results.json` `security`,
+  config `keccak256-b128-g20-a8-c0-f5-p8.8.8`). Plonky3 0.8.0's calculator rates every circuit at
+  128 bits conjectured and 75 proven (`circuits/tests/security.rs`, D-038).
+  `docs/research/proof-security-and-aggregation.md` §4 measured the proven-128 option: the same
+  field, 34 queries instead of 16 and a little more grinding, confirmed at 128 proven by Plonky3's
+  calculator and by `soundcalc`. Proofs grow from 61 / 64 / 55 KB to 114 / 121 / 104 KB
+  (transfer / apply / withdraw, measured); transactions at 4 KB grow from 17 / 17 / 15 to about
+  29–31 / 31–33 / 27–28 (estimate); compute per proof from 5.7–7.3M CU to about 12–14M CU
+  (estimate), so about 3–4 confidential transfers fit in a block instead of about 7 (estimate).
+- **Decision (user, 2026-12-21).** Keep 128 bits conjectured / 75 proven with the parameters above.
+  Proven 128 is deferred.
+- **Reason.** Without aggregation, proven 128 nearly doubles the transactions per operation and
+  halves the transfers per block (research doc §4 and §7). Aggregation, which would make it
+  affordable, is itself deferred (D-057).
+- **Consequences.** The docs keep the wording "128 bits conjectured / 75 proven". The CI gate stays
+  "conjectured ≥ 128". Proven 128 is listed under "What we are waiting for" in `docs/ROADMAP.md` and
+  on the docs roadmap page. No circuit, verifier or SDK change.
+
+## D-057 — Proof aggregation is deferred until upstream Plonky3 recursion supports what pqcb needs (2026-12-21)
+
+- **Context.** Aggregation (an aggregator combines many users' finished proofs into one proof that
+  Solana checks) is the only option found that cuts both transactions per transfer and transfers per
+  block: the combined proof is about 283 KB whatever the batch size (measured), and at a batch of 64
+  a transfer costs about 1.2 transactions at 4 KB (estimate)
+  (`docs/research/proof-security-and-aggregation.md` §5,
+  `docs/research/aggregation-proven128-path.md` §1). It would be built on Plonky3-recursion, the only
+  tool that can combine this kind of proof.
+- **Decision (user, 2026-12-21).** Aggregation is deferred until upstream Plonky3 recursion supports
+  what pqcb needs. pqcb waits for these seven upstream items (`aggregation-proven128-path.md` §3):
+  1. combining private (zero-knowledge) proofs on our field (today the build fails; hiding fixes
+     are open upstream, PR #484);
+  2. accepting the extra grinding steps proven 128 needs (today rejected in code, capping the
+     result at 115 proven, measured);
+  3. a wider internal hash output (the 8-element output caps it at 123 proven, measured);
+  4. support for our field, BabyBear degree 5 (today only KoalaBear degree 5);
+  5. a security calculator for combined proofs;
+  6. final releases (it depends on Plonky3 0.9.0-rc.2; the latest stable Plonky3 is 0.8.0);
+  7. an audit (its README advises against production use).
+- **Solana.** Aggregation needs nothing new from Solana: it works with today's 4 KB transactions.
+  12 KB transactions (SIMD-0784) and the other listed Solana changes only reduce the transaction
+  count further (`aggregation-proven128-path.md` §4).
+- **Reason.** Every item above is upstream work; D-049 / D-058 rule out patching or forking
+  Plonky3 to get there.
+- **Consequences.** No aggregation code is written. `docs/ROADMAP.md` and the docs roadmap page list
+  these items under "What we are waiting for". The direct path stays the only path.
+
+## D-058 — No patching or forking of third-party code from now on (confirms D-049, 2026-12-21)
+
+- **Context.** D-049 recorded the rule and the exception on the same day; the user confirmed it
+  again when deferring proven 128 and aggregation (D-056, D-057).
+- **Decision (user, 2026-12-21).** pqcb does not patch or fork Plonky3 or any other library. The
+  five existing local Plonky3 0.8.0 patches (`p3-util`, `p3-uni-stark`, `p3-keccak`, `p3-matrix`,
+  `p3-challenger` in `bench/verifier-cu/patches/`, documented in its README and on the docs page
+  Proof system) stay as the recorded exception. No new patches. Upgrades wait for upstream releases.
+- **Reason.** User decision, as recorded in D-049.
+- **Consequences.** Same as D-049. Any change that would need a patch stops and goes to the user.
+  This is also why aggregation waits for upstream (D-057).
+
+## D-059 — Stage 3 is not decided; whatever it becomes stays in our own code (2026-12-21)
+
+- **Context.** `docs/ROADMAP.md` listed a Stage 3 ("smaller proofs") with a schedule, including one
+  item that needs a modified Plonky3.
+- **Decision (user, 2026-12-21).** Stage 3 is not decided. Whatever it becomes is limited to pqcb's
+  own code: no third-party changes (D-058).
+- **Consequences.** `docs/ROADMAP.md` keeps a short Stage 3 entry, "Not decided; limited to our own
+  code", and may name the candidate directions already written in the research docs, marked
+  undecided, with no schedule. The docs site carries no Stage 3 content.
+
+## D-060 — Transaction-size projections at 12,288 bytes (SIMD-0784) instead of 8,192 (SIMD-0742) (2026-12-21)
+
+- **Context.** SPEC.md:195 and :253 specify an 8 KB (SIMD-0742) projection column. SIMD-0742 is a
+  draft with no feature gate (`docs/research/aggregation-proven128-path.md` §4). SIMD-0784
+  ("Increase TxV1/TxV2 Size Limit to 12288 Bytes", PR #784 in solana-improvement-documents) was
+  opened on 2026-12-20, is open and not merged, has status Idea, and keeps the 1,400,000 CU
+  per-transaction cap.
+- **Decision (user, 2026-12-21).** The docs and the docs site project transaction-size comparisons at
+  12,288 bytes (SIMD-0784, labelled an open proposal) instead of 8,192 bytes.
+- **Deviation from SPEC.** SPEC.md:195 and :253 (SPEC is not edited; this entry records it). Already
+  in the docs site's cost tables (`apps/docs/src/components/measured.tsx`) and in the docs; 8 KB stays
+  only in historical measurements (the LiteSVM runs of D-039 / D-040).
+- **Open follow-up.** apps/web still shows the 8,192-byte projection (`apps/web/src/app/page.tsx`
+  landing page, `apps/web/src/components/demo/scenes/cost.tsx`, `apps/web/src/lib/results.ts`). That
+  is a separate code change, not part of this docs entry.

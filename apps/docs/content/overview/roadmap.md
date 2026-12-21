@@ -24,11 +24,15 @@ Rules that hold at every stage: nothing elliptic-curve in the trust path, no tru
   - **One-click.** One wallet approval per apply, transfer or withdraw, including the `OpenChannel` of a first transfer to a new recipient. A per-operation session key with the exact budget signs the upload, and the rent of an abandoned operation goes back to the wallet with `recoverAbandoned` (see [SDK](/docs/reference/sdk/#one-click-operations)).
   - **The live site shows all of it.** `/demo` shows all of it on Solana devnet in ten steps, signed by a wallet generated in the browser.
 
-## What comes next
+## What we are waiting for
 
-| Next | What | Why |
+Three things would lower the cost per operation or raise the proven security level. Each depends on work outside this project, and none of it is done by patching or forking third-party code.
+
+| What | What it would give | What it needs, and from whom |
 | --- | --- | --- |
-| Aggregation | Many users' proofs combined into one recursive proof that anyone can build, with the direct path kept | The only route found to a per-transfer cost near today's confidential transfers |
+| Proven 128-bit security | 128 bits proven instead of 75, with 34 queries instead of 16. Proofs grow to 114 / 121 / 104 KB (transfer / apply / withdraw, measured), about 29–31 / 31–33 / 27–28 transactions at 4 KB and about half the transfers per block (estimates) | Affordable only with aggregation, so it waits for aggregation |
+| Proof aggregation | Many users' proofs combined into one proof of about 283 KB (measured); at a batch of 64, about 1.2 transactions per transfer at 4 KB (estimate). Users still prove on their own device | Upstream Plonky3 recursion: combining private (zero-knowledge) proofs on BabyBear degree 5, the extra grinding steps proven 128 needs, a wider internal hash output, a security calculator for combined proofs, final releases and an audit. Nothing new from Solana |
+| 12 KB transactions | About 7–8 / 8 / 7 transactions per transfer / apply / withdraw instead of 17 / 17 / 15 (measured in a local Solana test VM). Transfers per block stay the same: compute is the limit | Solana: SIMD-0784, an open proposal (status Idea). The SDK reads the transaction size from the cluster, so no code change is needed |
 
 ## Not on the roadmap, and why
 
@@ -43,6 +47,6 @@ Rules that hold at every stage: nothing elliptic-curve in the trust path, no tru
 - Per-account hash commitments with a client-built STARK and ML-KEM channels remain the best replacement for ElGamal found; lattice schemes are not smaller in an account model and are less mature.
 - At today's transaction size the number of transactions is set by proof bytes, not by compute.
 
-The full roadmap and the research reports, with their evidence and sources, are in the repository under `docs/ROADMAP.md` and `docs/research/`.
+The full roadmap, the decisions (`docs/DECISIONS.md` D-056 to D-060) and the research reports with their evidence and sources (`docs/research/proof-security-and-aggregation.md`, `docs/research/aggregation-proven128-path.md`) are in the repository.
 
 See also [Status](/docs/security/status/) and [Known limitations](/docs/security/known-limitations/).
