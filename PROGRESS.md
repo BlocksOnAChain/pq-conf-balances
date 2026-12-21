@@ -538,3 +538,34 @@ Merged main (D-030..D-032) into exp/onchain-verify, then deployed blue/green on 
 - **Devnet (v1, no deploy).** See D-047: e2e, 5 / 5 attacks, restore, disclosure, reconcile
   (`e2e_devnet_v1`, `attacks_devnet_v1`, `restore_devnet_v1`); Stage 2a values kept as `*_stage2a`.
 
+
+## Stage 2c (backend): one-click apply, transfer and withdraw (2026-12-21, D-048, D-049)
+
+- **Design.** One wallet-standard `signTransaction` request per operation funds a fresh in-memory
+  Ed25519 session key (CSPRNG, non-extractable, never derived from a signature or the seed) with the
+  exact budget: fees for the planned transactions + cleanup + sweep + 10 spare signatures, the peak
+  rent, and a rent-exempt floor. On a first transfer to a new recipient the owner-signed OpenChannel
+  is pre-signed in the same request (2 transactions, 1 approval). The session key signs every upload
+  and verify transaction, then sweeps every lamport back to the wallet with no second prompt.
+- **Security check.** The session key can only pay fees and rent: owner-only instructions refuse it,
+  another key's verify session and proof buffer are refused, recipient and withdraw destination are
+  bound by the proof (LiteSVM `session_key_powers`). No program change.
+- **SDK / CLI.** `oneClick: { wallet, onSession?, signal? }` on `transfer`, `applyPending`,
+  `withdraw`; `walletStandardSigner`, `keypairWalletStandard` (tests and scripts), `oneClickBudget`;
+  `verifyAndSubmit` split into `planVerify` + `runVerify`. Keypair-payer flows unchanged. CLI keeps
+  one keypair; `pqcb demo oneclick` runs the one-click path with a test wallet.
+- **Failure.** Errors and aborts close the session and buffer and sweep. A closed page loses the
+  budget (no recovery path without a program change; open point for the user).
+- **Tests.** SDK 40 / 0 (6 new one-click tests: budget formula, never-short ledger replay, one
+  request for 2 transactions, legacy-only wallets refused, transaction shape, sweep to 0), cargo tests
+  41 / 0, security test (128 conjectured / 75 proven), clippy, docs site and examples, localnet e2e /
+  attacks / forge / restore / disclosure / one-click / reconcile, `test:demo` localnet 169 / 0.
+- **Devnet (v1, live program, no deploy).** One-click: 1 wallet request per operation, every session
+  key swept to 0 (`oneclick_devnet_v1`); 5 / 5 attacks rejected (`attacks_devnet_v1`, Stage 2b values
+  kept as `attacks_devnet_v1_stage2b`); reconcile OK; `test:demo` against a local build of the devnet
+  site (service on the live program) 133 / 0. The demo UI is unchanged.
+- **Docs.** SDK reference, integration guide, known limitations (session-key maximum loss), threat
+  model, CLI reference; Plonky3 modifications section on the proof-system page; D-049 (no patching of
+  third-party code; the five Plonky3 patches are a recorded exception); SIMD-0784 notes; the
+  aggregation path report under docs/research.
+- **Next.** Demo showcase stage (frontend only, on the 2b and 2c SDK).

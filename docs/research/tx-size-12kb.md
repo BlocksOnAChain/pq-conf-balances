@@ -31,6 +31,7 @@ Labels used throughout:
 1. **12 KB transactions do not exist on Solana and nothing proposes them.** Today v1
    transactions are capped at 4,096 B (live on mainnet and devnet). The only proposed next step is
    **8,192 B** (SIMD-0742, Draft, no feature gate, "not scheduled" per the official upgrades page).
+   **Update 2026-12-21:** SIMD-0784, "Increase TxV1/TxV2 Size Limit to 12288 Bytes", was opened on 2026-12-20 as [PR #784](https://github.com/solana-foundation/solana-improvement-documents/pull/784) in solana-foundation/solana-improvement-documents: status Idea, not merged; it does not change compute-unit costs, so the 1,400,000 CU per-transaction cap stays.
    SIMD-0742 explicitly rejects 8,193 B even after activation, and it picked 8,192 because the
    contributors wanted a power of two. No SIMD, open SIMD pull request, feature gate, Agave or
    Firedancer code mentions any size above 8 KB [C]. Treat this note as a **what-if**: it shows how
