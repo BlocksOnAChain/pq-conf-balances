@@ -179,6 +179,14 @@ impl Env {
         }
     }
 
+    /// Send with `fee_payer` instead of `self.payer` (one-click: the wallet pays its own transactions).
+    fn send_as(&mut self, fee_payer: &Keypair, ixs: &[Instruction], extra: &[&Keypair]) -> Result<u64, (Option<u32>, Vec<String>)> {
+        let saved = std::mem::replace(&mut self.payer, fee_payer.insecure_clone());
+        let r = self.send(ixs, extra);
+        self.payer = saved;
+        r
+    }
+
     fn ix(&self, data: Vec<u8>, accounts: Vec<AccountMeta>) -> Instruction {
         Instruction { program_id: self.program, accounts, data }
     }
@@ -969,4 +977,141 @@ fn event_spoof_from_another_program() {
         });
         std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/../../sdk/test/fixtures/event-spoof.json"), serde_json::to_string_pretty(&j).unwrap() + "\n").unwrap();
     }
+}
+
+/// Verifier instruction error Unauthorized (bench/verifier-cu/streaming/src/processor.rs: 0x5600 + 3).
+const SV_UNAUTHORIZED: u32 = 0x5603;
+
+fn expect_missing_signature(r: Result<u64, (Option<u32>, Vec<String>)>) {
+    match r {
+        Ok(_) => panic!("expected MissingRequiredSignature, got success"),
+        Err((code, logs)) => {
+            assert_eq!(code, None, "logs: {:#?}", logs);
+            assert!(logs.iter().any(|l| l.contains("missing required signature")), "logs: {:#?}", logs);
+        }
+    }
+}
+
+/// Stage 2c (D-048): a per-operation session key is a fresh keypair that pays fees and rent and is
+/// the verify-session authority. It runs apply / transfer / withdraw without the owner's signature
+/// (spend authority is the proof), and can do nothing else: owner-only instructions, another key's
+/// verify session and another payer's proof buffer are refused; it cannot redirect a transfer or a
+/// withdraw. The one-click OpenChannel (owner signs and pays, the session key's buffer, its rent back
+/// to the session key) works.
+#[test]
+fn session_key_powers() {
+    let mut env = Env::new();
+    env.init_mint(10_000);
+    let mut alice = env.new_user(1, 5_000_000);
+    let mut bob = env.new_user(2, 300_000);
+    let carol = env.new_user(3, 0);
+    env.deposit(&alice, 1_000_000);
+    env.deposit(&bob, 100_000);
+    let main = env.payer.insecure_clone();
+    let (s_a, s_b) = (Keypair::new(), Keypair::new());
+    for k in [&s_a, &s_b] {
+        env.svm.airdrop(&k.pubkey(), 50_000_000_000).unwrap();
+    }
+    let sa = s_a.pubkey();
+
+    // 1. Apply: the session key is fee payer and session authority; Alice does not sign.
+    env.payer = s_a.insecure_clone();
+    let r1 = rand_elems(11);
+    let (pr, nb) = prepare_apply(&env, &alice, &[], r1);
+    submit_apply(&mut env, &alice, &pr, Sess::Verify).expect("apply signed only by the session key");
+    alice.b = nb;
+    alice.r = r1;
+
+    // 2. Owner-only instructions with the session key as the signer: Unauthorized.
+    let mut dep = env.deposit_ix(&alice, 1);
+    dep.accounts[0] = AccountMeta::new_readonly(sa, true);
+    expect_err(env.send(&[dep], &[]), PqcbError::Unauthorized);
+    let (buf, _) = env.upload(buffer_kind::CHANNEL, &[5u8; 1169]);
+    let open = |owner: Address, signer: bool, payer: Address| {
+        Instruction {
+            program_id: env.program,
+            accounts: vec![AccountMeta::new_readonly(owner, signer), AccountMeta::new_readonly(alice.acct, false), AccountMeta::new_readonly(bob.acct, false), AccountMeta::new(buf, false), AccountMeta::new(payer, false)],
+            data: vec![tag::OPEN_CHANNEL],
+        }
+    };
+    let (o_sess, o_unsigned, o_wrong_payer, o_ok) = (open(sa, true, sa), open(alice.kp.pubkey(), false, sa), open(alice.kp.pubkey(), true, main.pubkey()), open(alice.kp.pubkey(), true, sa));
+    expect_err(env.send(&[o_sess], &[]), PqcbError::Unauthorized);
+    expect_missing_signature(env.send(&[o_unsigned], &[]));
+    let alice_kp = alice.kp.insecure_clone();
+    // The buffer's rent may only go back to the account that paid for it (util.rs close_buffer).
+    expect_err(env.send_as(&alice_kp, &[o_wrong_payer], &[]), PqcbError::Unauthorized);
+    let mut aud = vec![tag::OPEN_AUDITOR_CHANNEL];
+    aud.extend_from_slice(&elems_to_bytes(&auditor_key_commitment(&alice.ka)));
+    aud.extend_from_slice(&1u32.to_le_bytes());
+    let aud_ix = env.ix(aud, vec![AccountMeta::new_readonly(sa, true), AccountMeta::new_readonly(env.mint_cfg, false), AccountMeta::new(alice.acct, false), AccountMeta::new(buf, false), AccountMeta::new(sa, false)]);
+    expect_err(env.send(&[aud_ix], &[]), PqcbError::Unauthorized);
+    let close = env.ix(vec![tag::CLOSE_ACCOUNT], vec![AccountMeta::new_readonly(sa, true), AccountMeta::new(alice.acct, false), AccountMeta::new(sa, false)]);
+    expect_err(env.send(&[close], &[]), PqcbError::Unauthorized);
+    let credits = env.ix(vec![tag::DISABLE_CONFIDENTIAL_CREDITS], vec![AccountMeta::new_readonly(sa, true), AccountMeta::new(alice.acct, false)]);
+    expect_err(env.send(&[credits], &[]), PqcbError::Unauthorized);
+    // One-click OpenChannel: Alice (the wallet) signs and pays; the buffer's rent returns to the session key.
+    let before = env.svm.get_balance(&sa).unwrap();
+    let buf_rent = env.svm.get_account(&buf).unwrap().lamports;
+    env.send_as(&alice_kp, &[o_ok], &[]).expect("one-click OpenChannel");
+    assert_eq!(env.svm.get_balance(&sa).unwrap(), before + buf_rent, "buffer rent back to the session key");
+    assert!(env.svm.get_account(&buf).map(|a| a.lamports == 0).unwrap_or(true), "buffer closed");
+
+    // 3. Another key's verify session: Bob's session key verifies Bob's Apply proof.
+    env.payer = s_b.insecure_clone();
+    let rb = rand_elems(21);
+    let (pr_b, nb_b) = prepare_apply(&env, &bob, &[], rb);
+    let (sess_b, _) = env.verified(buffer_kind::APPLY, &pr_b.proof, &pr_b.pubs, &pr_b.proof);
+    assert_eq!(env.session_status(&sess_b), Some(session::ST_VERIFIED));
+    let (buf_b, _) = env.upload(buffer_kind::CHANNEL, &[6u8; 64]);
+    env.payer = s_a.insecure_clone();
+    expect_err(submit_apply(&mut env, &bob, &pr_b, Sess::Given(sess_b)), PqcbError::ProofInvalid);
+    let mut consume = vec![session::IX_CONSUME, buffer_kind::APPLY];
+    consume.extend_from_slice(&((pr_b.pubs.len() / 4) as u16).to_le_bytes());
+    consume.extend_from_slice(&pr_b.pubs);
+    let mut step = vec![1u8];
+    step.extend_from_slice(&0u32.to_le_bytes());
+    step.push(255);
+    step.extend_from_slice(&SV_BUDGET.to_le_bytes());
+    for data in [vec![2u8], consume, step] {
+        let ix = env.sv_ix(data, &sess_b);
+        let r = env.send(&[ix], &[]);
+        assert_eq!(r.as_ref().err().and_then(|e| e.0), Some(SV_UNAUTHORIZED), "verifier must refuse another authority: {:?}", r.err().map(|e| e.1));
+    }
+    // 4. Another payer's proof buffer: no write, no close.
+    let mut wr = vec![tag::WRITE_PROOF_CHUNK];
+    wr.extend_from_slice(&0u32.to_le_bytes());
+    wr.extend_from_slice(&[0u8; 8]);
+    let wr_ix = env.ix(wr, vec![AccountMeta::new_readonly(sa, true), AccountMeta::new(buf_b, false)]);
+    expect_err(env.send(&[wr_ix], &[]), PqcbError::Unauthorized);
+    let cl_ix = env.ix(vec![tag::CLOSE_PROOF_BUFFER], vec![AccountMeta::new(sa, true), AccountMeta::new(buf_b, false)]);
+    expect_err(env.send(&[cl_ix], &[]), PqcbError::Unauthorized);
+    // Bob's own session key still consumes it.
+    env.payer = s_b.insecure_clone();
+    submit_apply(&mut env, &bob, &pr_b, Sess::Given(sess_b)).expect("Bob's session key consumes its session");
+    bob.b = nb_b;
+    bob.r = rb;
+
+    // 5. Transfer via the session key: redirect refused, honest transfer lands; Alice never signs.
+    env.payer = s_a.insecure_clone();
+    let t = prepare_transfer(&env, &alice, &bob, 200_000, 31);
+    let (sess_t, _) = env.verified(buffer_kind::TRANSFER, &t.pr.proof, &t.pr.pubs, &t.pr.proof);
+    let redirect = transfer_ix(&env, &alice, carol.acct, &t.pr, sess_t, env.verifier);
+    expect_err(env.send(&[redirect], &[]), PqcbError::WrongRecipient);
+    submit_transfer(&mut env, &alice, bob.acct, &t.pr, Sess::Given(sess_t)).expect("transfer via the session key");
+    alice.b = t.new_b;
+    alice.r = t.r_new;
+
+    // 6. Withdraw via the session key: another destination refused (bound in the proof), honest one lands.
+    let r2 = rand_elems(41);
+    let pw = prepare_withdraw(&env, &alice, 50_000, r2, &alice.token);
+    let (sess_w, _) = env.verified(buffer_kind::WITHDRAW, &pw.proof, &pw.pubs, &pw.proof);
+    expect_err(submit_withdraw(&mut env, &alice, &pw, &carol.token, Sess::Given(sess_w)), PqcbError::ProofInvalid);
+    let t0 = token_amount(&env.svm, &alice.token);
+    submit_withdraw(&mut env, &alice, &pw, &alice.token, Sess::Given(sess_w)).expect("withdraw via the session key");
+    assert_eq!(token_amount(&env.svm, &alice.token), t0 + 50_000);
+    alice.b -= 50_000;
+    alice.r = r2;
+    assert_eq!(env.account(&alice).c, elems_to_bytes(&commit_balance(alice.b, &alice.r)));
+    assert_eq!(env.account(&bob).pending_count, 1);
+    env.payer = main;
 }

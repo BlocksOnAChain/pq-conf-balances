@@ -14,7 +14,15 @@ import {
   PQCB_BADGE,
   VERIFICATION_LABEL,
   AUTHORITY_LABEL,
+  balanceAt,
+  keypairWalletStandard,
+  OneClickError,
+  slotOf,
+  sweep,
+  transferSolIx,
   type AccountHandle,
+  type OneClickReport,
+  type WriteResult,
   type PqcbClient,
   type PqcbCore,
   type Reconciliation,
@@ -548,4 +556,172 @@ export async function forge(): Promise<boolean> {
     log(`  production build rejects instruction 200: ${String(e).split("\n")[0]}`);
   }
   return flagged && prodRejects;
+}
+
+/**
+ * Stage 2c (D-048): one-click operations. Each owner is a keypair-backed wallet-standard wallet
+ * (`keypairWalletStandard`, test use only) that counts signing requests. Every operation must take
+ * exactly one wallet request, sweep its session key to 0 and stay within its budget. Then an
+ * aborted operation (cleanup + sweep) and, on localnet only, an abandoned one (page closed: nothing
+ * comes back, the loss is the budget).
+ */
+export async function oneclick(): Promise<boolean> {
+  log(`pqcb demo oneclick — ${PQCB_BADGE}`);
+  const t0 = Date.now();
+  return withSetup({ label: "oneclick" }, async (s) => {
+    const cl = currentCluster();
+    const rpc = s.client.sender.rpc;
+    log(`${rpcLabel()} · ${txVersion() === 1 ? "v1" : "legacy"} (${(await s.client.maxTxBytes()).toLocaleString("en-US")}-byte) session-key transactions · legacy wallet transactions · program ${s.client.programId}`);
+    const alice = await persona(s, "Alice", 2_000_000n);
+    const bob = await persona(s, "Bob", 0n);
+    // The owners' wallets pay the budgets: fund them from the burner payer, return the rest at the end.
+    const walletSol = BigInt(process.env.PQCB_ONECLICK_WALLET_LAMPORTS ?? "1500000000");
+    for (const p of [alice, bob]) await s.client.sender.send([transferSolIx(s.payer, p.owner.address, walletSol)]);
+    await s.client.deposit({ account: alice.handle, owner: alice.owner, amount: 1_000_000n, source: alice.token });
+    const chain = cl === "devnet" ? "solana:devnet" : "solana:localnet";
+    const aw = keypairWalletStandard(alice.owner, chain);
+    const bw = keypairWalletStandard(bob.owner, chain);
+    const bal = (a: Address) => balanceAt(rpc, a);
+    type Op = { op: string; expectedRequests: number; mockRequests: number; mockTransactions: number; r: WriteResult; walletNetCost: bigint; channelTxCount?: number };
+    const ops: Op[] = [];
+    const run = async <T extends WriteResult & { channelTxCount?: number }>(op: string, w: ReturnType<typeof keypairWalletStandard>, owner: Address, f: () => Promise<T>): Promise<T> => {
+      const [q0, t0w, b0] = [w.log.requests, w.log.transactions, await bal(owner)];
+      const r = await f();
+      const o = r.oneClick!;
+      const b1 = await balanceAt(rpc, owner, o.sweepSignature ? await slotOf(rpc, o.sweepSignature) : undefined);
+      ops.push({ op, expectedRequests: 1, mockRequests: w.log.requests - q0, mockTransactions: w.log.transactions - t0w, r, walletNetCost: b0 - b1, channelTxCount: r.channelTxCount });
+      log(`  ✓ ${op}: ${w.log.requests - q0} wallet request (${w.log.transactions - t0w} tx signed), ${r.txCount} txs; budget ${fmt(o.budget.total)} = fees ${fmt(o.budget.fees)} + rent ${fmt(o.budget.peakRent)} + floor ${fmt(o.budget.rentFloor)}; spent ${fmt(o.spent)} (${o.sessionTransactions} session txs), refunded ${fmt(o.refunded)}, session key left ${fmt(o.finalSessionLamports)}`);
+      log(`    ${explorerTx(r.signature)}`);
+      return r;
+    };
+    log("1. One-click operations");
+    await run("apply (deposit)", aw, alice.owner.address, () => s.client.applyPending({ account: alice.handle, oneClick: { wallet: aw.wallet } }));
+    await run("transfer (new recipient)", aw, alice.owner.address, () => s.client.transfer({ from: alice.handle, to: bob.handle.address, amount: 250_000n, oneClick: { wallet: aw.wallet } }));
+    await run("transfer (existing recipient)", aw, alice.owner.address, () => s.client.transfer({ from: alice.handle, to: bob.handle.address, amount: 50_000n, oneClick: { wallet: aw.wallet } }));
+    const bApply = await run("apply (notes)", bw, bob.owner.address, () => s.client.applyPending({ account: bob.handle, oneClick: { wallet: bw.wallet } }));
+    await run("withdraw", aw, alice.owner.address, () => s.client.withdraw({ account: alice.handle, amount: 40_000n, destination: alice.token, oneClick: { wallet: aw.wallet } }));
+
+    log("2. Abort mid-operation: the session key closes its verify session and sweeps");
+    const ac = new AbortController();
+    let uploads = 0;
+    let abortReport: Partial<OneClickReport> | null = null;
+    let abortedWith = "";
+    const a0 = await bal(alice.owner.address);
+    try {
+      await s.client.withdraw({
+        account: alice.handle,
+        amount: 10_000n,
+        destination: alice.token,
+        oneClick: { wallet: aw.wallet, signal: ac.signal },
+        onProgress: (st) => {
+          if (st === "upload" && ++uploads === 3) ac.abort(new Error("test abort after 3 upload transactions"));
+        },
+      });
+    } catch (e) {
+      if (e instanceof OneClickError) {
+        abortReport = e.report;
+        abortedWith = e.message;
+      } else throw e;
+    }
+    const a1 = await balanceAt(rpc, alice.owner.address, abortReport?.sweepSignature ? await slotOf(rpc, abortReport.sweepSignature) : undefined);
+    const aSync = await s.client.getBalance({ account: alice.handle });
+    log(`  ${abortReport ? "✓" : "✗"} aborted: ${abortedWith.split(" (one-click")[0]}; funded ${fmt(abortReport?.funded ?? 0n)}, refunded ${fmt(abortReport?.refunded ?? 0n)}, session key left ${fmt(abortReport?.finalSessionLamports ?? -1n)}; wallet net cost ${fmt(a0 - a1)}; Alice in sync ${aSync.inSync}`);
+
+    let abandoned: { budget: bigint; sessionKeyLamports: bigint; walletNetCost: bigint } | null = null;
+    if (cl === "localnet") {
+      log("3. Page closed mid-operation (localnet only): nothing is swept; the loss is bounded by the budget");
+      let info: { sessionKey: Address; budget: bigint } | null = null;
+      let reached!: () => void;
+      const atSubmit = new Promise<void>((r) => (reached = r));
+      const b0 = await bal(alice.owner.address);
+      void s.client
+        .withdraw({
+          account: alice.handle,
+          amount: 5_000n,
+          destination: alice.token,
+          oneClick: { wallet: aw.wallet, onSession: (x) => (info = { sessionKey: x.sessionKey, budget: x.budget.total }) },
+          beforeSubmit: () => new Promise<void>(() => reached()), // never resolves: the page is gone
+        })
+        .catch(() => undefined);
+      await atSubmit;
+      const i = info as { sessionKey: Address; budget: bigint } | null;
+      const b1 = await bal(alice.owner.address);
+      abandoned = { budget: i!.budget, sessionKeyLamports: await bal(i!.sessionKey), walletNetCost: b0 - b1 };
+      log(`  wallet lost ${fmt(abandoned.walletNetCost)} lamports (budget ${fmt(abandoned.budget)} + funding fee); session key still holds ${fmt(abandoned.sessionKeyLamports)}, the rest is verify-session rent only the session key could close`);
+    }
+
+    log("4. Auditor reconcile");
+    const auditor = createAuditor({ rpc, programId: s.client.programId, core: s.core, seed: s.auditorSeed });
+    const rec = await auditor.reconcileSupply({ mint: s.mintConfig });
+    printReconcile(rec);
+    const ab = await s.client.getBalance({ account: alice.handle });
+    const bb = await s.client.getBalance({ account: bob.handle });
+
+    // Return what the owners' wallets hold to the burner payer.
+    for (const p of [alice, bob]) await sweep(rpc, p.owner, s.payer.address);
+
+    const checks: Record<string, boolean> = {
+      one_wallet_request_each: ops.every((o) => o.mockRequests === 1 && o.r.oneClick!.walletRequests === 1),
+      first_transfer_opened_channel_in_same_request: (ops[1]!.channelTxCount ?? 0) > 0 && ops[1]!.mockTransactions === 2,
+      second_transfer_no_channel: ops[2]!.channelTxCount === 0 && ops[2]!.mockTransactions === 1,
+      session_keys_swept_to_zero: ops.every((o) => o.r.oneClick!.finalSessionLamports === 0n),
+      refund_plus_spend_equals_funding: ops.every((o) => o.r.oneClick!.refunded + o.r.oneClick!.spent === o.r.oneClick!.funded && o.r.oneClick!.funded === o.r.oneClick!.budget.total),
+      fees_within_budget: ops.every((o) => o.r.oneClick!.spent <= o.r.oneClick!.budget.fees),
+      wallet_cost_is_fees_only: ops.every((o) => o.walletNetCost === o.r.oneClick!.spent + o.r.oneClick!.walletFees),
+      bob_credited_300000: bApply.credited === 300_000n,
+      abort_swept: !!abortReport && abortReport.finalSessionLamports === 0n && (abortReport.refunded ?? 0n) > 0n && a0 - a1 <= (abortReport.budget?.fees ?? 0n) + 5_000n,
+      alice_in_sync_after_abort: aSync.inSync,
+      balances: ab.balance === 660_000n && bb.balance === 300_000n && ab.inSync && bb.inSync,
+      reconcile_ok: rec.ok,
+      ...(abandoned ? { abandoned_loss_bounded_by_budget: abandoned.walletNetCost <= abandoned.budget + 5_000n } : {}),
+    };
+    const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
+    const ok = failed.length === 0;
+    log();
+    if (!ok) log(`  failed checks: ${failed.join(", ")} (Alice ${ab.balance} in sync ${ab.inSync}; Bob ${bb.balance} in sync ${bb.inSync})`);
+    log(`oneclick ${ok ? "PASSED" : "FAILED"} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    const cost = await runCost(s);
+    if (ok) {
+      const resultsPath = path.join(REPO, "bench/results.json");
+      const res = JSON.parse(readFileSync(resultsPath, "utf8")) as Record<string, unknown>;
+      const n = (x: bigint) => x.toString();
+      res[`oneclick_${cl}${txVersion() === 1 ? "_v1" : ""}`] = {
+        generated_at: new Date().toISOString(),
+        cluster: cl,
+        program_id: s.client.programId,
+        mint_config: s.mintConfig,
+        source: "pqcb demo oneclick (cli/src/demo.ts): keypair-backed wallet-standard test wallet that counts signTransaction requests (D-048)",
+        tx_format: { session_key: txVersion() === 1 ? "v1" : "legacy", wallet: "legacy" },
+        operations: ops.map((o) => {
+          const r = o.r.oneClick!;
+          return {
+            op: o.op,
+            wallet_requests: o.mockRequests,
+            wallet_transactions_signed: o.mockTransactions,
+            tx_count: o.r.txCount,
+            channel_tx_count: o.channelTxCount ?? 0,
+            session_transactions: r.sessionTransactions,
+            budget_lamports: { total: n(r.budget.total), fees: n(r.budget.fees), peak_rent: n(r.budget.peakRent), rent_floor: n(r.budget.rentFloor), lamports_per_signature: n(r.budget.lamportsPerSignature), planned_signatures: r.budget.plannedSignatures, cleanup_signatures: r.budget.cleanupSignatures, margin_signatures: r.budget.marginSignatures },
+            funded_lamports: n(r.funded),
+            spent_lamports: n(r.spent),
+            refunded_lamports: n(r.refunded),
+            session_key_final_lamports: n(r.finalSessionLamports),
+            wallet_fees_lamports: n(r.walletFees),
+            wallet_net_cost_lamports: n(o.walletNetCost),
+            funding_signature: r.fundingSignature,
+            open_channel_signature: r.openChannelSignature ?? null,
+            sweep_signature: r.sweepSignature,
+            signature: o.r.signature,
+          };
+        }),
+        abort: abortReport ? { funded_lamports: n(abortReport.funded ?? 0n), refunded_lamports: n(abortReport.refunded ?? 0n), spent_lamports: n(abortReport.spent ?? 0n), session_key_final_lamports: n(abortReport.finalSessionLamports ?? -1n), wallet_net_cost_lamports: n(a0 - a1), sweep_signature: abortReport.sweepSignature ?? null } : null,
+        abandoned: abandoned ? { budget_lamports: n(abandoned.budget), wallet_net_cost_lamports: n(abandoned.walletNetCost), session_key_lamports_left: n(abandoned.sessionKeyLamports), note: "page closed before the last transaction: nothing swept; the rest is verify-session rent that only the session key could close" } : null,
+        reconcile_ok: rec.ok,
+        sol_cost_lamports: cost.toString(),
+        elapsed_s: Math.round((Date.now() - t0) / 1000),
+      };
+      writeFileSync(resultsPath, JSON.stringify(res, null, 2) + "\n");
+    }
+    return ok;
+  });
 }
