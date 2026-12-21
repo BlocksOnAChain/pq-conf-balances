@@ -1,8 +1,8 @@
-# Local Plonky3 0.8.0 patches (measurement workspace only)
+# Local Plonky3 0.8.0 patches (verifier workspace)
 
-Used only by `bench/verifier-cu` through `[patch.crates-io]`. The root workspace, the deployed
-program, the prover and the SDK keep using the unpatched crates.io releases. See
-docs/DECISIONS.md D-033.
+Used only by `bench/verifier-cu` through `[patch.crates-io]` (`bench/verifier-cu/Cargo.toml:15`),
+which includes the deployed on-chain verifier program. The root workspace (the pqcb program), the
+prover and the SDK keep using the unpatched crates.io releases. See docs/DECISIONS.md D-033 and D-049.
 
 | Crate | Change | Why | Effect on verification |
 | --- | --- | --- | --- |

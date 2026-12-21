@@ -42,6 +42,20 @@ Amounts are four 16-bit limbs; subtraction uses a borrow chain whose final borro
 
 The verifier is not audited; see [Known limitations](/docs/security/known-limitations/).
 
+## Plonky3 modifications
+
+The on-chain verifier program is built with five locally patched Plonky3 0.8.0 crates (`bench/verifier-cu/patches/`, applied through `[patch.crates-io]` in `bench/verifier-cu/Cargo.toml`). The pqcb program, the prover and the SDK use the unpatched crates.io releases. These patches are a recorded exception to the rule that pqcb never patches third-party code (DECISIONS D-049); no new ones are allowed.
+
+| Crate | What it changes | Why |
+| --- | --- | --- |
+| `p3-util` | One unstable Rust call (`assume_init_ref` on a slice) becomes the equivalent pointer cast | It does not compile with the Solana toolchain's Rust 1.89 (D-033) |
+| `p3-uni-stark` | (a) A verify variant that takes the number of quotient chunks computed off-chain instead of re-deriving it from the AIR; (b) under `p3_hoist_zv`, the vanishing polynomial at zeta is evaluated once per chunk domain instead of once per pair | (a) Re-deriving it on-chain exceeds Solana's 64-frame call depth for apply and costs 5.6–9.4M CU for withdraw and transfer (D-033); (b) saves compute, same products |
+| `p3-keccak` | Under `p3_keccak_syscall`, Keccak-256 goes through Solana's `sol_keccak256` syscall | Far cheaper than Keccak in program code; same digest |
+| `p3-matrix` | Under `p3_sparse_dot`, one column-wise dot product skips zero entries | Saves compute on mostly-zero columns; same sum |
+| `p3-challenger` | Under `p3_fast_pattern_hash`, the transcript-pattern bytes are written directly instead of through `format!` | Formatting cost about a quarter of verifier unit T (D-039); byte-identical, checked natively in CI (`streaming/tests/pattern_render.rs`) |
+
+**Verification results are unchanged.** At the Stage 1 parameters, a differential check against the unpatched crates.io releases gave 5,286 cases with 0 mismatches, and the SBF build on Solana's VM gave 186 cases with 0 mismatches (D-038, `bench/stage1/`).
+
 ## Measured
 
 {{costs}}

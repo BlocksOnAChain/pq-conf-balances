@@ -26,6 +26,7 @@ public plan, docs and code at the cited commits. Helius has not published a PQ d
 |---|---|---|
 | [`pq-conf-balances-onepager.md`](pq-conf-balances-onepager.md) | In plain language: what is our post-quantum design, how does it differ from Helius's announced direction, and can a PQ transfer fit in one transaction? | Current summary |
 | [`proof-security-and-aggregation.md`](proof-security-and-aggregation.md) | For readers with no context: what is our proof security level, how many transactions each operation takes, what proven 128-bit security would change, and what aggregation would solve? | Current summary |
+| [`aggregation-proven128-path.md`](aggregation-proven128-path.md) | What would aggregation plus proven 128-bit security take, what do Plonky3 and Solana need, and can a transfer ever be one transaction? | Current summary |
 | [`pq-design-comparison.md`](pq-design-comparison.md) | Which end-state design is better for PQ confidential balances on Solana: our per-account model, or a note pool with nullifiers and recursive STARKs? | Current. Its top-of-file corrections override the body; contradicted passages are marked |
 | [`single-tx-pq-transfer.md`](single-tx-pq-transfer.md) | Can a post-quantum, proof-verified confidential transfer fit in one Solana transaction, today or with announced changes? Which routes give "one click"? | Current. Source of the corrections in the two comparison reports |
 

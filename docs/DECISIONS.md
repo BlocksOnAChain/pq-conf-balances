@@ -1339,3 +1339,21 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   `attacks_devnet_v1_stage2b`) and the auditor reconcile was OK. The abandoned-page test runs on localnet
   only.
 
+## D-049 — No patching or forking of third-party code; the five Plonky3 patches are a recorded exception (2026-12-21)
+
+- **Decision (user, 2026-12-21).** pqcb never patches or forks third-party code (Plonky3, @solana/kit,
+  wallet-standard and so on). Dependencies are used as released. If something would need a patch, the
+  work stops and the question goes to the user.
+- **Recorded exception.** The five local Plonky3 0.8.0 patches the on-chain verifier is built with stay:
+  `p3-util`, `p3-uni-stark`, `p3-keccak`, `p3-matrix`, `p3-challenger` (`bench/verifier-cu/patches/`,
+  `[patch.crates-io]` in `bench/verifier-cu/Cargo.toml:15`). They are deployed (verifier
+  `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp`) and verified not to change results: unpatched
+  crates.io refcheck 5,286 cases / 0 mismatches, SBF differential 186 cases / 0 mismatches (D-038).
+  What each does and why: the proof-system docs page, section "Plonky3 modifications", and
+  `bench/verifier-cu/patches/README.md`.
+- **No new patches.** Upgrading or extending Plonky3 (for example for recursion or proven 128 bits,
+  `docs/research/aggregation-proven128-path.md`) waits for upstream releases.
+- **Docs fixed with it.** `bench/verifier-cu/patches/README.md` said the deployed program uses the
+  unpatched crates; true for the pqcb program, not for the verifier. SIMD-0784 (12,288-byte v1/v2
+  transactions, PR #784, opened 2026-12-20, status Idea, not merged, 1.4M CU cap unchanged) noted in
+  `docs/research/tx-size-12kb.md` and `docs/research/proof-security-and-aggregation.md`.
