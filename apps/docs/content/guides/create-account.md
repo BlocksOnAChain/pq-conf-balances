@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Spend key sk | HKDF(seed, "pqcb/spend") | K = H(sk) |
 | Viewing key (X-Wing: ML-KEM-768 + X25519) | X-Wing private key = HKDF(seed, "pqcb/view/xwing") | Hash of the 1,216-byte public key; the key itself is logged |
-| Pair secret chain_0 (per recipient) | HKDF(seed, "pqcb/pair/v2" ‖ mint_config ‖ from_account ‖ to_account ‖ to_viewing_key_hash) | Never stored; delivered once to the recipient in a 1,169-byte channel payload wrapped to its X-Wing viewing key |
+| Pair secret chain_0 (per recipient) | HKDF(seed, "pqcb/pair/v2" ‖ mint_config ‖ from_account ‖ to_account ‖ to_viewing_key_hash) | Not on-chain; delivered once to the recipient in a 1,169-byte channel payload wrapped to its X-Wing viewing key |
 | Auditor key k_a (per epoch) | HKDF(seed, "pqcb/auditor" ‖ mint ‖ epoch) | A = H(k_a) |
 
 The SDK's `configureAccount` performs four steps: upload the viewing public key into a buffer, `ConfigureAccount`, upload the auditor channel payload (k_a wrapped to the auditor's X-Wing key, 1,169 bytes), `OpenAuditorChannel`.

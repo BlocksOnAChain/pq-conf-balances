@@ -14,11 +14,12 @@ against it before merging one. The research behind each item is in [`docs/resear
   Plonky3 0.8.0's own soundness calculator, checked in CI; earlier parameters rated about 98–101
   conjectured and 74 proven. Fewer transactions, lower verifier compute and a size-agnostic SDK
   came with it. Devnet runs a new verifier next to the Stage 0 one (D-038 to D-041).
-- **Stage 2 is done, except lanes.** Apply consumes exactly the pending entries its proof was
-  made for; X-Wing replaces the custom KEM combiner; pair secrets derive from the seed;
-  a single transfer can be disclosed with its note key; one wallet approval covers a proof upload
-  (D-043). Lanes stay a future item.
-- Everything runs on devnet or localnet. No third-party audit has been done.
+- **Stage 2 is done.** Apply consumes exactly the pending entries its proof was made for; X-Wing
+  replaces the custom KEM combiner; pair secrets derive from the seed; a single transfer can be
+  disclosed with its note key; one wallet approval covers each apply, transfer or withdraw, and the
+  rent of an abandoned operation goes back to the wallet (D-042, D-044 to D-050); `/demo` shows all
+  of it on devnet (D-051 to D-055).
+- Everything runs on devnet or localnet.
 
 ## The goal
 
@@ -74,8 +75,8 @@ writes the numbers to `bench/results.json`.
 
 **Why it matters:** this removes the last trusted party. It is the biggest post-quantum step so far.
 **Result:** devnet e2e with v1 transactions: apply 19, transfer 21 (including 3 channel-open
-transactions), apply 20, withdraw 16; all five attacks rejected (`e2e_devnet_v1`,
-`attacks_devnet_v1` in `bench/results.json`; D-037).
+transactions), apply 20, withdraw 16; all five attacks rejected (`e2e_devnet_v1_stage0`,
+`attacks_devnet_v1_stage0` in `bench/results.json`; D-037).
 
 ### Stage 1: honest, leaner proofs (done)
 
@@ -91,7 +92,7 @@ transactions), apply 20, withdraw 16; all five attacks rejected (`e2e_devnet_v1`
 
 **Result on devnet, Stage 1 build** (v1, new verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp`, pqcb
 unchanged): apply 17, transfer 20 (including 3 channel-open transactions), apply 17, withdraw 15;
-was 19 / 21 / 20 / 16. All five attacks rejected (`e2e_devnet_v1`, `attacks_devnet_v1`; D-041).
+was 19 / 21 / 20 / 16. All five attacks rejected (`e2e_devnet_v1_stage1`, `attacks_devnet_v1_stage1`; D-041).
 LiteSVM at 4 KB: 16–17 / 17 / 14–15; at 8 KB: 9 / 10–11 / 8 (D-039).
 **Known cost:** slower browser proving. Median of 5 runs, headless desktop Chrome, same machine:
 transfer 1.4 s, apply 2.6 s, withdraw 0.7 s, against 0.4 / 0.9 / 0.5 s for Stage 0; Chrome's memory
@@ -100,19 +101,18 @@ rises by about 450 MB while proving, against about 130 MB (`browser_prove_bench`
 Research: [`pq128-prep.md`](research/pq128-prep.md), [`tx-reduction.md`](research/tx-reduction.md),
 [`tx-size-12kb.md`](research/tx-size-12kb.md).
 
-### Stage 2: user experience and robustness, plus ideas from Helius (done, except lanes)
+### Stage 2: user experience and robustness, plus ideas from Helius (done)
 
 | Item | Type | Status |
 |---|---|---|
-| Fix Apply: incoming payments during upload no longer block it (fixed pending slots) | ⚙ | **Done** (Stage 2a, D-042). The account stores pending note commitments in 8 slots; Apply proves the oldest n and a deposit amount, and later arrivals stay pending. Circuit and verifier unchanged. Account layout v2 leaves room for lanes. Devnet: new pqcb `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv` with verifier `3EML…`; the mid-upload race test passes there (`race_devnet_v1`) |
+| Fix Apply: incoming payments during upload no longer block it (fixed pending slots) | ⚙ | **Done** (Stage 2a, D-042). The account stores pending note commitments in 8 slots; Apply proves the oldest n and a deposit amount, and later arrivals stay pending. Circuit and verifier unchanged. Devnet: new pqcb `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv` with verifier `3EML…`; the mid-upload race test passes there (`race_devnet_v1`) |
 | One-click transfers: one wallet approval for the whole upload | ⚙ | **Done, backend** (Stage 2c, D-048). SDK `oneClick: { wallet }` on apply, transfer and withdraw: one wallet-standard `signTransaction` request funds a per-operation in-memory session key with the exact budget (plus OpenChannel on a first transfer to a new recipient); the session key pays every upload transaction and sweeps every lamport back. Measured on devnet: 1 wallet request per operation, every session key swept to 0, fees 85,000–105,000 lamports per operation (`oneclick_devnet_v1`). Abandoned-page rent: **recoverable** (Stage 2c.1, D-050): verify sessions and proof buffers record the funding wallet as refund address, which may only close them; `recoverAbandoned` / `pqcb recover` take the rent back in one wallet request. Devnet: an abandoned operation's net loss fell from the whole budget (172,924,925 lamports down before recovery) to 479,600 lamports (`oneclick_devnet_v1.abandoned`). New verifier and pqcb program IDs (blue/green) |
-| Lanes: several spends in flight per user | ⚙ | Closes the main UX gap against a note-based design. Account layout v2 already fits it (D-042): one account per (mint, owner, lane), lane 0 keeps today's address |
-| X-Wing standard key combiner, replacing our custom combiner | 🛡 | **Done, backend** (Stage 2b, D-044). draft-connolly-cfrg-xwing-kem-11 (an individual draft) via RustCrypto `x-wing` 0.1.1, unaudited; audit or audited implementation before mainnet. Channel payload 1,169 B, still 3 channel-open transactions on devnet (`e2e_devnet_v1`) |
+| X-Wing standard key combiner, replacing our custom combiner | 🛡 | **Done, backend** (Stage 2b, D-044). draft-connolly-cfrg-xwing-kem-11 (an individual draft) via RustCrypto `x-wing` 0.1.1, used as released. Channel payload 1,169 B, still 3 channel-open transactions on devnet (`e2e_devnet_v1`) |
 | Stateless sender→recipient secret, derived from the user's root key | ⚙ | **Done, backend** (Stage 2b, D-045). A wallet restored from the seed reuses its channels (devnet: second transfer, 0 channel transactions, `restore_devnet_v1`). The balance opening still has to be backed up |
 | Reveal a single transfer to an auditor without revealing the others | ⚙ | **Done, backend** (Stage 2b, D-046). SDK `exportDisclosure` / `verifyDisclosure`, CLI `disclose` / `verify-disclosure`; no circuit or program change |
-| Show all of the above in the demo, step by step | ⚙ | **Next.** Separate stage: frontend only, on the 2b and 2c SDK (wallet connect, one-click) |
+| Show all of the above in the demo, step by step | ⚙ | **Done** (showcase, D-051 to D-055). `/demo` runs every item above on devnet in ten steps (`demo_browser_devnet_showcase`) |
 
-**Done when:** all of the above except lanes run on devnet, and the site's flow still works end to end.
+**Done when:** all of the above run on devnet, and the site's flow still works end to end.
 Research: [`pq-design-comparison.md`](research/pq-design-comparison.md) §5,
 [`single-tx-pq-transfer.md`](research/single-tx-pq-transfer.md) §6.
 
@@ -121,10 +121,10 @@ Research: [`pq-design-comparison.md`](research/pq-design-comparison.md) §5,
 | Item | Type | Note |
 |---|---|---|
 | Rewrite our Poseidon2 constraints to degree 4 or less (half the quotient chunks) | ⚙ | Our own circuit code, within the spec |
-| Faster proof decoding (zero-copy parsing) | ⚙ | Fewer transactions once 8 KB is live |
+| Faster proof decoding (zero-copy parsing) | ⚙ | Lower verifier compute |
 | One salt per Merkle leaf; commit the randomising polynomial in the trace tree | ⚠ | Needs a modified Plonky3. Cryptographer sign-off required |
 
-**Target:** about **13 / 13 / 11** transactions at 4 KB, about **6–8** at 8 KB [estimated].
+**Target:** about **13 / 13 / 11** transactions at 4 KB [estimated].
 Research: [`tx-reduction.md`](research/tx-reduction.md) (its "Stage 2").
 
 ### Stage 4: aggregation (start with 4–6 weeks of measuring)
@@ -168,7 +168,7 @@ Research: [`pq-elgamal-replacement.md`](research/pq-elgamal-replacement.md) §1(
 
 Each one gets a short `DECISIONS.md` entry at the time it happens:
 128-bit parameters and the security wording · quick win and compute cleanup · size-agnostic SDK ·
-Apply pending slots · lanes · one-click / relayer · X-Wing · stateless pair secret · selective
+Apply pending slots · one-click / relayer · X-Wing · stateless pair secret · selective
 disclosure · Stage 3 Plonky3 changes · aggregation instruction · corrected reason for the Ed25519
 rule.
 

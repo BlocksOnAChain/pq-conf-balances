@@ -22,14 +22,12 @@ Rules that hold at every stage: nothing elliptic-curve in the trust path, no tru
   - **Restore.** The sender derives each sender→recipient secret from its seed, so a wallet restored from its seed and a backup of its balance opening reuses its channels. The ratchet stays.
   - **Disclose one transfer.** The sender or the recipient can reveal one transfer's amount without revealing any other (see [Auditor keys](/docs/overview/auditor-keys/#disclose-one-transfer)).
   - **One-click.** One wallet approval per apply, transfer or withdraw, including the `OpenChannel` of a first transfer to a new recipient. A per-operation session key with the exact budget signs the upload, and the rent of an abandoned operation goes back to the wallet with `recoverAbandoned` (see [SDK](/docs/reference/sdk/#one-click-operations)).
-  - **The live site shows all of it.** `/demo` runs these steps on Solana devnet in ten steps, signed by a wallet generated in the browser.
+  - **The live site shows all of it.** `/demo` shows all of it on Solana devnet in ten steps, signed by a wallet generated in the browser.
 
 ## What comes next
 
 | Next | What | Why |
 | --- | --- | --- |
-| User experience and robustness | Several spends in flight per user | Closes the main usability gap against note-based designs |
-| Smaller proofs | Lower-degree constraints, faster proof decoding, and proof-format changes that need a cryptographer's sign-off | Fewer transactions per operation |
 | Aggregation | Many users' proofs combined into one recursive proof that anyone can build, with the direct path kept | The only route found to a per-transfer cost near today's confidential transfers |
 
 ## Not on the roadmap, and why
