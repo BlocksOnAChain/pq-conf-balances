@@ -6,7 +6,7 @@ Incoming transfers do not touch the recipient's C. The account has 8 fixed **pen
 
 Apply always consumes a prefix: the first n slots, `pending[0..n]`. The instruction does not carry the commitments. The program reads them from the account and uses them, with zeros in the unused slots, as the proof's public inputs. After the proof checks out it removes those n notes, moves the remaining notes to the front, and subtracts the applied deposit amount from `pending_deposits`.
 
-So a proof stays valid while it uploads. A transfer or deposit that lands during the upload goes after the proved notes and stays pending for the next Apply; until this Apply lands, those notes still count toward the 8-slot limit. Only the balance commitment C must not change in between (one spend per account in flight).
+So a proof stays valid while it uploads. A transfer that lands during the upload takes the next slot after the proved notes and counts toward the 8-slot limit until this Apply lands; a deposit that lands then adds to `pending_deposits`. Both stay pending for the next Apply. Only the balance commitment C must not change in between (one spend per account in flight).
 
 The SDK proves against the state it reads when you call `applyPending`: all stored notes and the whole `pending_deposits`. Pass `max` to apply at most that many notes (the oldest first); the deposit total is still applied in full.
 

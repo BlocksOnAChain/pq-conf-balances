@@ -1135,6 +1135,17 @@ count. D-011 stays as history; this entry replaces its security claim.
   from the seed and the event history. It cannot: r is fresh randomness at every update
   (`core.randomElems()` in `sdk/src/client.ts`) and is never logged. The docs now say the wallet
   must keep (b, r) next to the seed.
+- **Note (2026-12-21).** Parts of this entry are superseded since `docs-stage2` was merged onto the
+  built Stage 2 (merge `2970a82`, branch `docs-stage2-final`):
+  - "Lanes, smaller proofs and aggregation are described as future work only": lanes are removed
+    from the docs and from `docs/ROADMAP.md`; smaller proofs (Stage 3) are not decided and appear
+    only in `docs/ROADMAP.md` (D-059); proven 128 bits, aggregation and 12 KB transactions are
+    described only as upstream dependencies, in "What we are waiting for" (D-056, D-057, D-060).
+  - "Ahead of the code": no longer true. The docs now describe the merged code and cite its names
+    (instruction layouts, field and error names, HKDF labels, SDK functions) and Stage 2
+    measurements (`oneclick_devnet_v1`, `demo_browser_devnet_showcase` in `bench/results.json`).
+  - The docs site's transaction-size projection moved from 8,192 to 12,288 bytes (D-060).
+  - The disclaimer decision and "What stays true" still hold.
 
 ## D-044 — X-Wing replaces the custom hybrid combiner (Stage 2b; supersedes D-014 for viewing keys and channels)
 
@@ -1176,6 +1187,10 @@ Numbering: D-043 is used on the unmerged `docs-stage2` branch, so Stage 2b start
   layer or move to an audited/verified implementation (e.g. libcrux).
 - **Deviation from SPEC:** the "Client crypto" rows for viewing keys and channels (SPEC is not
   edited; this entry records it).
+- **Note (2026-12-21).** The numbering line ("D-043 is used on the unmerged `docs-stage2` branch")
+  is out of date: `docs-stage2` is merged (`2970a82`) and D-043 is on main. The "Not audited"
+  bullet still holds as a fact; how it is worded in the docs follows D-043 (status and known
+  limitations pages only).
 
 ## D-045 — Stateless pair secret from the seed; cm-bound note keys (Stage 2b)
 

@@ -10,7 +10,7 @@ Dec 14, 2026 · @Gagi · updated 2026-12-21 for the design as built through Stag
 - **Same user flow as Confidential Transfers:** configure, deposit, transfer, apply pending balance, withdraw.
 - **No global Merkle tree.** Transfers to different recipients touch different accounts, so they run in parallel.
 - **Post-quantum throughout.** Soundness and spend authorisation rest on hash functions. Confidentiality rests on X-Wing (ML-KEM-768 + X25519) and AES-256.
-- **Plonky3 is the proof system**, because its field, hash and proof parameters can be configured: BabyBear, Poseidon2 inside the circuit, and Keccak-256 through the syscall for verification. A STARK has been verified on Solana at about 1.1M CU \[2\] for a small 4,437-byte statement. Our proofs are larger, so a streaming verifier checks them across the upload transactions, using at most 1,247,248 CU in any one transaction (`instructions_devnet_v1` `verify_cu`; D-034, D-035).
+- **Plonky3 is the proof system**, because its field, hash and proof parameters can be configured: BabyBear, Poseidon2 inside the circuit, and Keccak-256 through the syscall for verification. A STARK has been verified on Solana at about 1.1M CU \[2\] for a small 4,437-byte statement. Our proofs are larger, so a streaming verifier checks them across the upload transactions, using at most 1,247,248 CU in any one transaction (measured on the previous deployment, program `ASzh…` with verifier `3EML…`, `instructions_devnet_v1` `verify_cu`; D-034, D-035).
 
 ## Goals and non-goals
 
@@ -149,7 +149,7 @@ Soundness and spend authorisation rest on two hash functions: Keccak-256 in the 
 
 | Property | Mechanism | Rests on |
 | --- | --- | --- |
-| Amounts stay hidden, including from future quantum attackers | Hash commitments with 256-bit randomness; payloads under keys from X-Wing, a hybrid KEM; AES-256 | Poseidon2; MLWE *or* ECDH; AES-256 |
+| Amounts stay hidden, including from future quantum attackers | Hash commitments with 248-bit randomness (8 BabyBear elements); payloads under keys from X-Wing, a hybrid KEM; AES-256 | Poseidon2; MLWE *or* ECDH; AES-256 |
 | No inflation | STARK soundness; 64-bit range checks on every sum and difference; public cap W ≤ D | Keccak-256 in the proof system and Poseidon2 for commitments, at the stated conjectured and proven FRI security levels. The cap holds unconditionally |
 | Only the owner can spend | K = H(sk) proved in-circuit; recipient and mint bound as public inputs | Poseidon2 preimage resistance |
 | Bounded audit exposure | Threshold epoch keys; channel checked by the auditor against A; payloads proved in-circuit | MLWE; k-of-n auditor honesty |
@@ -175,25 +175,29 @@ Two other designs are viable on Solana. Neither beats this one on size, compute 
 
 Lattice proofs, FHE and pairing-based SNARKs are out of scope: they don't fit Solana's limits today or are not post-quantum. The companion research paper covers them: research-paper.md.
 
-## Open items
+## What is built and what is not
 
-Done items are ticked; open items are unticked.
+Built:
 
-- [x] **Milestone 1:** build the transfer, apply and withdraw circuits in Plonky3; measure proof bytes and verification CU on localnet and devnet (`bench/results.json`). Winterfell was not benchmarked
-- [x] Configuration sweep: blowup 16 vs 32, grinding 16–24 bits, Keccak-256 vs SHA-256 syscall, FRI arity (D-011); then 128-bit conjectured parameters (D-038, D-039)
-- [ ] Sweep KoalaBear and a 12-element Poseidon2 output (not swept, D-011)
-- [x] Confirm the Plonky3 verifier compiles for Solana programs (`no_std`, SBF target) and port it (D-034)
-- [x] Verification exceeds 1.4M CU, so it streams across the proof-upload transactions (D-035)
-- [ ] Move upgrade and freeze authorities to a Falcon-512 Squads smart account with a 7-day timelock; decide whether to make the program immutable after audits
-- [ ] Fix Poseidon2 parameters (output size, round counts) and get them reviewed externally
-- [x] Build the auditor's supply-check service (`services/auditor`)
-- [ ] Write the freeze runbook; decide whether a flagged mismatch should freeze automatically
-- [ ] Build the second, independent verifier; run it off-chain as a shadow first
-- [ ] Choose the in-circuit cipher for auditor payloads and get it reviewed by an outside cryptographer
-- [ ] Set the withdrawal rate limit and freeze policy with the issuer and compliance
-- [ ] Decide whether to partner with Helius/Anza on Rings v2 or build independently
-- [ ] Two independent audits plus formal verification of the circuits before mainnet
-- [ ] Back SIMD-0784 (12,288-byte transactions, an open proposal), SIMD-0579 (Keccak-p1600 syscall) and SIMD-0759 (post-quantum fee payers) in the Solana Post-Quantum Working Group
+- **Milestone 1:** the transfer, apply and withdraw circuits in Plonky3, with proof bytes and verification CU measured on localnet and devnet (`bench/results.json`). Winterfell was not benchmarked
+- Configuration sweep: blowup 16 vs 32, grinding 16–24 bits, Keccak-256 vs SHA-256 syscall, FRI arity (D-011); then the 128-bit conjectured parameters (D-038, D-039)
+- The Plonky3 verifier compiled for Solana programs (`no_std`, SBF target) and ported (D-034)
+- Verification exceeds 1.4M CU, so it streams across the proof-upload transactions (D-035)
+- The auditor's supply-check service (`services/auditor`)
+
+Not built or not reviewed (known limitations of the built system):
+
+- KoalaBear and a 12-element Poseidon2 output were not swept (D-011)
+- Upgrade and freeze authorities are classical keypairs, with no timelock; the program is upgradeable
+- The Poseidon2 parameters (output size, round counts) have had no external review
+- There is no freeze runbook, and a flagged supply-check mismatch does not freeze anything automatically
+- There is no second, independent verifier
+- The in-circuit cipher for auditor payloads has had no review by an outside cryptographer
+- The withdrawal rate limit and the freeze policy are per-pool settings chosen by the deployer; no issuer or compliance policy sets them
+- pqcb is built independently of Helius/Anza Rings v2
+- There is no independent audit and no formal verification of the circuits
+
+The Solana and Plonky3 changes that would lower the transaction count or raise the proven security level are listed in `docs/ROADMAP.md`, section "What we are waiting for", and on the docs roadmap page.
 
 ## Sources
 

@@ -10,7 +10,7 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 
 - Design: [docs/design/implementation-design.md](docs/design/implementation-design.md) · Background: [docs/design/research-paper.md](docs/design/research-paper.md)
 - Build spec: [SPEC.md](SPEC.md) · Decisions and deviations: [docs/DECISIONS.md](docs/DECISIONS.md) · Build log: [PROGRESS.md](PROGRESS.md)
-- Where it's going: [docs/ROADMAP.md](docs/ROADMAP.md) · Research behind it: [docs/research/](docs/research/README.md) · How the first build was run: [docs/history/](docs/history/README.md)
+- Roadmap and what we are waiting for: [docs/ROADMAP.md](docs/ROADMAP.md) · Research behind it: [docs/research/](docs/research/README.md) · How the first build was run: [docs/history/](docs/history/README.md)
 
 ## Project status
 
@@ -24,10 +24,10 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
   - One-click: one wallet approval per apply, transfer or withdraw, including the `OpenChannel` of a first transfer to a new recipient. A per-operation session key with an exact budget signs the upload. If the page closes mid-operation, the wallet takes the rent back with `recoverAbandoned` or `pqcb recover` (D-048, D-050).
   - `/demo` runs all of it on devnet in ten steps (D-051 to D-055).
   - No key is ever derived from an Ed25519 signature.
-- **Main research conclusions** ([docs/research/](docs/research/README.md)): keep the architecture (hash commitments + client STARK + ML-KEM channels); no fully post-quantum, proof-verified transfer fits in one Solana transaction today or with any announced change, so the route to low cost is fewer transactions, one-click UX and, later, aggregation; the earlier proof parameters rated only 98–101 bits conjectured and 74 proven in Plonky3's own calculator; Stage 1 raised them to 128 conjectured / 75 proven (D-038).
-- Devnet and localnet only. No third-party audit has been done.
+- **Main research conclusions** ([docs/research/](docs/research/README.md)): keep the architecture (hash commitments + client STARK + ML-KEM channels); no fully post-quantum, proof-verified transfer fits in one Solana transaction today or with any announced change, so the built route to lower cost is fewer transactions and one-click UX; the earlier proof parameters rated only 98–101 bits conjectured and 74 proven in Plonky3's own calculator; Stage 1 raised them to 128 conjectured / 75 proven (D-038).
+- Devnet and localnet only.
 
-## What is real and what is a fallback
+## What is built
 
 | Part | Status |
 | --- | --- |
@@ -82,7 +82,7 @@ The hosted site runs on Solana devnet. Mainnet is refused by the SDK, the CLI an
 - Program `7tgfVUjbm9BLAXLUwrm9V9hF74PeDLJMwzwu5G6Un17h` and streaming verifier `4qSy3tj2S9hNxYEUCva1RUbYyzGnFRVCdP68sG1FJgak` (refund address on verify sessions and proof buffers, D-050), both built for SBPF v3 (`pnpm build:program:devnet`; devnet rejects the default v0 build) (D-021, D-037, D-041, D-042, D-050). The previous program `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv` with verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp`, the Stage 1 program `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu` and the Stage 0 verifier `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd` stay deployed for rollback. Proofs are verified on-chain.
 - The earlier attestation build `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd` is still deployed but no longer used by this code (D-037).
 - Site and service: Vercel, configured by `vercel.json`. The build needs no Rust (the WASM prover is committed). `/api/*` is one Node function (`api/index.ts`).
-- Faucet: a `/demo` run takes two payouts of devnet SOL (`PQCB_FAUCET_LAMPORTS` each), one for Alice's wallet and one for the key that sets up the pool and pays for Bob and Carol; payouts are rate-limited per IP and overall, configurable with `PQCB_FAUCET_PER_IP_PER_DAY` and `PQCB_FAUCET_GLOBAL_PER_HOUR`; the last step returns the leftover SOL of both (D-023, D-052).
+- Faucet: a `/demo` run takes two payouts of devnet SOL (`PQCB_FAUCET_LAMPORTS` each), one for Alice's wallet and one for the key that sets up the pool and pays for Bob and Carol; the service enforces a per-IP limit per 24 hours and a global limit per hour, set with `PQCB_FAUCET_PER_IP_PER_DAY` and `PQCB_FAUCET_GLOBAL_PER_HOUR` (`services/auditor/src/service.ts`); the last step returns the leftover SOL of both (D-023, D-052).
 
 Vercel environment variables (production):
 
@@ -152,13 +152,13 @@ CI (`.github/workflows/ci.yml`) runs these jobs on a local validator only; the d
 The full list is at `/docs/security/known-limitations/`. The main ones:
 
 1. No third-party audit has been done. The on-chain STARK verifier (a Plonky3 0.8.0 port with semantics-preserving patches, D-033/D-034/D-035) runs on devnet and localnet, not mainnet. The pqcb program trusts the verifier program named in `MintConfig.verifier`. The pool cap and rate limit still bound what can leave the vault.
-2. Proofs are tens of kilobytes, so each proof-bearing operation needs many transactions: on devnet with v1 (4,096-byte) transactions, apply 17, transfer 17 (19 for a first transfer to a new recipient, including 3 that open the channel) and withdraw 15 (`oneclick_devnet_v1`, on the live program); dozens of 1,232-byte transactions on the default local validator. With a wallet each of these operations is one approval (2 transactions signed in it for a first transfer to a new recipient); the session key sends and pays for the rest. The [roadmap](docs/ROADMAP.md) covers reducing the count.
+2. Proofs are tens of kilobytes, so each proof-bearing operation needs many transactions: on devnet with v1 (4,096-byte) transactions, apply 17, transfer 17 (19 for a first transfer to a new recipient, including 3 that open the channel) and withdraw 15 (`oneclick_devnet_v1`, on the live program); dozens of 1,232-byte transactions on the default local validator. With a wallet each of these operations is one approval (2 transactions signed in it for a first transfer to a new recipient); the session key sends and pays for the rest. What would reduce the count further is listed under "What we are waiting for" in the [roadmap](docs/ROADMAP.md).
 3. Security: Plonky3 0.8.0's own soundness calculator puts every circuit at 128 bits *conjectured* (random-words conjecture for Reed–Solomon proximity gaps) and 75 bits *proven* (Johnson-bound list decoding). Proven 128 bits needs a degree-8 challenge field and about twice the proof size (measured off-chain, not adopted). `circuits/tests/security.rs` checks the conjectured figure on every CI run (D-038).
 4. The in-circuit auditor cipher has not had external review. X-Wing is an IETF individual draft (`draft-connolly-cfrg-xwing-kem-11`), not an RFC, and the `x-wing` 0.1.1 crate is used as released, with no third-party audit (D-044).
 5. Authorities are classical keypairs; fee payers and one-click session keys are Ed25519.
 6. Senders, recipients, deposit and withdrawal amounts are public.
 7. The Token-2022 comparison is only partly measured: on the local validator only configure works, and on devnet even configure fails with the tested spl-token CLIs (see PROGRESS.md and D-024).
-8. Receiving needs an Apply proof, and at most 8 notes can be pending. Transfers and deposits that land while an Apply uploads stay pending for the next Apply and count toward the 8 until it lands (fixed pending slots, D-042; `pqcb demo race` shows it). One spend per account can be in flight.
+8. Receiving needs an Apply proof, and at most 8 notes can be pending. Transfers that land while an Apply uploads stay pending for the next Apply and keep their slot, counting toward the 8, until it lands; deposits that land then add to `pending_deposits`, which has no slot limit (fixed pending slots, D-042; `pqcb demo race` shows it). One spend per account can be in flight.
 9. The seed restores keys and channels, but not the balance opening (b, r): r is fresh randomness at every update, so the wallet must back it up next to the seed (`restoreAccount` takes it). A leaked seed, or stolen wallet state, exposes every note of the account's channels (D-045).
 10. If the page closes during a one-click operation, the session key is lost with it. The wallet takes back the verify-session and buffer rent with `recoverAbandoned`; the session key's own leftover and the fees stay lost: 479,600 lamports net on devnet (`oneclick_devnet_v1.abandoned`, D-050).
 
