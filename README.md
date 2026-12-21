@@ -93,6 +93,7 @@ The CLI against devnet: `PQCB_RPC=<devnet rpc> PQCB_FUNDER=<keypair.json> [PQCB_
 ```bash
 pnpm pqcb demo attacks    # tampered proof, replay, redirect, drain, too fast: all rejected
 pnpm pqcb demo forge      # test-only build: a forged balance is flagged by the supply check
+pnpm pqcb demo race       # a transfer and a deposit land during an Apply upload; the Apply still lands
 pnpm pqcb mint create && pnpm pqcb account create alice --tokens 5000000 && pnpm pqcb deposit alice 1000000
 pnpm pqcb apply alice && pnpm pqcb balance alice
 ```
@@ -144,7 +145,7 @@ The full list is at `/docs/security/known-limitations/`. The main ones:
 5. Authorities are classical keypairs; fee payers are Ed25519.
 6. Senders, recipients, deposit and withdrawal amounts are public.
 7. The Token-2022 comparison is only partly measured: on the local validator only configure works, and on devnet even configure fails with the tested spl-token CLIs (see PROGRESS.md and D-024).
-8. Receiving needs an Apply proof, at most 8 notes can be pending, and an Apply that is uploading fails if another transfer or deposit lands first (`apply_pending_balance.rs` requires `n == pending_count` and a matching chain). One spend per account can be in flight. Fixes are planned in roadmap Stage 2.
+8. Receiving needs an Apply proof, and at most 8 notes can be pending. Transfers and deposits that land while an Apply uploads stay pending for the next Apply (fixed pending slots, D-042; `pqcb demo race` shows it). One spend per account can be in flight; lanes for parallel spends are planned in roadmap Stage 2.
 
 ## Security
 

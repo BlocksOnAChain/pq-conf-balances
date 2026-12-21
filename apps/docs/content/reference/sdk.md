@@ -23,7 +23,7 @@ const client = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer,
 | `initializeMint({ underlyingMint, authority, auditorPublicKey, rateLimitBps })` | `{ mintConfig, signature, computeUnits }` |
 | `configureAccount({ owner, mint })` | `{ account, signatures, signature, txCount, computeUnits }` |
 | `deposit({ account, owner, amount, source })` | `{ signature, computeUnits, … }` |
-| `applyPending({ account, onProgress? })` | write result + `credited`, `skipped` |
+| `applyPending({ account, max?, onProgress? })` | write result + `credited`, `skipped`, `applied` (notes applied, oldest first, at most `max`) |
 | `transfer({ from, owner, to, amount, onProgress? })` | write result + `cm`, `channelTxCount` |
 | `withdraw({ account, amount, destination, onProgress? })` | write result |
 | `closeAccount({ account, owner, destination })` | `{ signature, computeUnits, withdraw }` |

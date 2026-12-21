@@ -421,8 +421,13 @@ fn pubs_bytes(p: &[F]) -> Vec<u8> {
 }
 
 fn prepare_apply(env: &Env, u: &User, notes: &[(Digest, Option<Note>)], r_new: Rand) -> (Prepared, u64) {
-    let acc = env.account(u);
-    let w = ApplyWitness { sk: u.sk, b: u.b, r: u.r, r_new, notes: notes.to_vec(), deposit: acc.pending_deposits };
+    let dep = env.account(u).pending_deposits;
+    prepare_apply_dep(env, u, notes, r_new, dep)
+}
+
+/// Apply proof over `notes` (in this order) and `deposit`; data `c_old | c_new | n | deposit` (D-042).
+fn prepare_apply_dep(env: &Env, u: &User, notes: &[(Digest, Option<Note>)], r_new: Rand, deposit: u64) -> (Prepared, u64) {
+    let w = ApplyWitness { sk: u.sk, b: u.b, r: u.r, r_new, notes: notes.to_vec(), deposit };
     let ctx = env.ctx(buffer_kind::APPLY, &u.acct, 0);
     let (t, p) = apply::honest_trace(&apply::machine(), &w, ctx);
     let proof = prove_kind(Kind::Apply, &DEFAULT_PARAMS, t, &p, pqcb_circuits::config::os_seed());
@@ -431,9 +436,7 @@ fn prepare_apply(env: &Env, u: &User, notes: &[(Digest, Option<Note>)], r_new: R
     d.extend_from_slice(&elems_to_bytes(&commit_balance(u.b, &u.r)));
     d.extend_from_slice(&elems_to_bytes(&w.public(ctx).c_new));
     d.push(notes.len() as u8);
-    for (cm, _) in notes {
-        d.extend_from_slice(&elems_to_bytes(cm));
-    }
+    d.extend_from_slice(&deposit.to_le_bytes());
     (Prepared { proof, pubs, data: d }, w.new_balance())
 }
 
@@ -709,4 +712,176 @@ fn full_flow_and_attack_lab() {
         "chunk_bytes": SV_CHUNK,
     });
     std::fs::write(path, serde_json::to_string_pretty(&root).unwrap() + "\n").unwrap();
+}
+
+/// Send a transfer `from -> to` with its own verified session and update the sender's wallet state.
+fn send_transfer(env: &mut Env, from: &mut User, to: &User, v: u64, seed: u64) -> TransferOut {
+    let t = prepare_transfer(env, from, to, v, seed);
+    submit_transfer(env, from, to.acct, &t.pr, Sess::Verify).expect("transfer");
+    from.b = t.new_b;
+    from.r = t.r_new;
+    t
+}
+
+fn deposit_and_apply(env: &mut Env, u: &mut User, amount: u64, seed: u64) {
+    env.deposit(u, amount);
+    let r = rand_elems(seed);
+    let (pr, nb) = prepare_apply(env, u, &[], r);
+    submit_apply(env, u, &pr, Sess::Verify).expect("apply deposit");
+    u.b = nb;
+    u.r = r;
+}
+
+fn assert_pending(env: &Env, u: &User, cms: &[Digest], applied: u64, deposits: u64) {
+    let acc = env.account(u);
+    assert_eq!(acc.pending_count, cms.len() as u64, "pending count");
+    assert_eq!(acc.applied_count, applied, "applied count");
+    assert_eq!(acc.pending_deposits, deposits, "pending deposits");
+    for (i, slot) in acc.pending.iter().enumerate() {
+        let want = cms.get(i).map(elems_to_bytes).unwrap_or([0u8; 32]);
+        assert_eq!(*slot, want, "pending slot {i}");
+    }
+}
+
+/// Stage 2a (D-042): an Apply proof stays valid when notes and deposits land during its upload;
+/// it applies exactly the stored prefix it was proved against. Plus the cap and the negative cases
+/// (skip, reorder, forged note, double apply, more than pending, deposit not bound).
+#[test]
+fn apply_pending_slots_race_and_negatives() {
+    let mut env = Env::new();
+    env.init_mint(10_000);
+    let mut alice = env.new_user(1, 5_000_000);
+    let mut bob = env.new_user(2, 300_000);
+    let mut carol = env.new_user(3, 5_000_000);
+    deposit_and_apply(&mut env, &mut alice, 2_000_000, 11);
+
+    // ---- deposit-only Apply with a deposit landing mid-upload ----
+    env.deposit(&carol, 500_000);
+    let rc = rand_elems(12);
+    let (pr, nb) = prepare_apply(&env, &carol, &[], rc);
+    let (sess, _) = env.verified(buffer_kind::APPLY, &pr.proof, &pr.pubs, &pr.proof);
+    env.deposit(&carol, 100_000); // lands after the proof was made and uploaded
+    submit_apply(&mut env, &carol, &pr, Sess::Given(sess)).expect("deposit apply survives a mid-upload deposit");
+    carol.b = nb;
+    carol.r = rc;
+    assert_eq!(carol.b, 500_000);
+    assert_pending(&env, &carol, &[], 0, 100_000);
+    let rc = rand_elems(13);
+    let (pr, nb) = prepare_apply(&env, &carol, &[], rc);
+    submit_apply(&mut env, &carol, &pr, Sess::Verify).expect("late deposit applies next time");
+    carol.b = nb;
+    carol.r = rc;
+    assert_eq!(carol.b, 600_000);
+    assert_pending(&env, &carol, &[], 0, 0);
+
+    // ---- the race: Bob's Apply over [t1]; a transfer and a deposit land during its upload ----
+    let t1 = send_transfer(&mut env, &mut alice, &bob, 100_000, 100);
+    assert_pending(&env, &bob, &[t1.cm], 0, 0);
+    let rb = rand_elems(21);
+    let (pr, nb) = prepare_apply(&env, &bob, &[(t1.cm, Some(t1.note.clone()))], rb);
+    let (sess, _) = env.open_session(buffer_kind::APPLY, &pr.proof, &pr.pubs, &pr.proof);
+    let t2 = send_transfer(&mut env, &mut carol, &bob, 50_000, 200); // lands mid-upload
+    env.verify_session(&sess, &pr.proof);
+    assert_eq!(env.session_status(&sess), Some(2), "Bob's apply session is Verified");
+    env.deposit(&bob, 20_000); // lands after the upload, before the final transaction
+    assert_pending(&env, &bob, &[t1.cm, t2.cm], 0, 20_000);
+    submit_apply(&mut env, &bob, &pr, Sess::Given(sess)).expect("apply survives notes and deposits that land during its upload");
+    bob.b = nb;
+    bob.r = rb;
+    assert_eq!(bob.b, 100_000);
+    assert_eq!(env.account(&bob).c, elems_to_bytes(&commit_balance(100_000, &rb)));
+    assert_pending(&env, &bob, &[t2.cm], 1, 20_000);
+    // The late arrivals apply next time.
+    let rb = rand_elems(22);
+    let (pr, nb) = prepare_apply(&env, &bob, &[(t2.cm, Some(t2.note.clone()))], rb);
+    submit_apply(&mut env, &bob, &pr, Sess::Verify).expect("late arrivals apply next time");
+    bob.b = nb;
+    bob.r = rb;
+    assert_eq!(bob.b, 170_000);
+    assert_pending(&env, &bob, &[], 2, 0);
+
+    // ---- negatives with two pending notes [t3, t4] and a pending deposit ----
+    let t3 = send_transfer(&mut env, &mut alice, &bob, 10_000, 300);
+    let t4 = send_transfer(&mut env, &mut carol, &bob, 20_000, 400);
+    env.deposit(&bob, 5_000);
+    assert_pending(&env, &bob, &[t3.cm, t4.cm], 2, 5_000);
+    let n3 = (t3.cm, Some(t3.note.clone()));
+    let n4 = (t4.cm, Some(t4.note.clone()));
+    let r = rand_elems(31);
+    // Skip: prove only the second note -> the rebuilt public values hold t3 in slot 1.
+    let (skip, _) = prepare_apply_dep(&env, &bob, std::slice::from_ref(&n4), r, 5_000);
+    expect_err(submit_apply(&mut env, &bob, &skip, Sess::Verify), PqcbError::ProofInvalid);
+    // Reorder: [t4, t3].
+    let (reorder, _) = prepare_apply_dep(&env, &bob, &[n4.clone(), n3.clone()], r, 5_000);
+    expect_err(submit_apply(&mut env, &bob, &reorder, Sess::Verify), PqcbError::ProofInvalid);
+    // Forged note: a commitment Bob can open but nobody sent.
+    let fake = Note { v: 1_000_000, r: rand_elems(999) };
+    let (forged, _) = prepare_apply_dep(&env, &bob, &[(commit_note(fake.v, &fake.r), Some(fake))], r, 5_000);
+    expect_err(submit_apply(&mut env, &bob, &forged, Sess::Verify), PqcbError::ProofInvalid);
+    // A forged note appended after the real ones (n = 3 > 2 pending) -> PendingMismatch.
+    let fake = Note { v: 1_000_000, r: rand_elems(998) };
+    let (beyond, _) = prepare_apply_dep(&env, &bob, &[n3.clone(), n4.clone(), (commit_note(fake.v, &fake.r), Some(fake))], r, 5_000);
+    expect_err(submit_apply(&mut env, &bob, &beyond, Sess::None), PqcbError::PendingMismatch);
+    // Deposit above what is pending -> PendingMismatch.
+    let (too_much, _) = prepare_apply_dep(&env, &bob, std::slice::from_ref(&n3), r, 5_001);
+    expect_err(submit_apply(&mut env, &bob, &too_much, Sess::None), PqcbError::PendingMismatch);
+    // Deposit not bound: the proof folds 5,000 but the instruction claims 0 -> ProofInvalid.
+    let (mut dep_lie, _) = prepare_apply_dep(&env, &bob, std::slice::from_ref(&n3), r, 5_000);
+    dep_lie.data[1 + 65..1 + 73].copy_from_slice(&0u64.to_le_bytes());
+    expect_err(submit_apply(&mut env, &bob, &dep_lie, Sess::Verify), PqcbError::ProofInvalid);
+    // Count not bound: proof over [t3], instruction says n = 2 (t4's slot would be removed unpaid).
+    let (mut n_lie, _) = prepare_apply_dep(&env, &bob, std::slice::from_ref(&n3), r, 5_000);
+    n_lie.data[1 + 64] = 2;
+    expect_err(submit_apply(&mut env, &bob, &n_lie, Sess::Verify), PqcbError::ProofInvalid);
+    assert_pending(&env, &bob, &[t3.cm, t4.cm], 2, 5_000);
+
+    // Honest prefix: apply only t3 (max = 1) and the deposit; t4 stays pending.
+    let (prefix, nb) = prepare_apply_dep(&env, &bob, std::slice::from_ref(&n3), r, 5_000);
+    let (prefix_sess, _) = env.verified(buffer_kind::APPLY, &prefix.proof, &prefix.pubs, &prefix.proof);
+    let replay_sess = env.verified(buffer_kind::APPLY, &prefix.proof, &prefix.pubs, &prefix.proof).0;
+    submit_apply(&mut env, &bob, &prefix, Sess::Given(prefix_sess)).expect("apply a prefix");
+    bob.b = nb;
+    bob.r = r;
+    assert_eq!(bob.b, 185_000);
+    assert_pending(&env, &bob, &[t4.cm], 3, 0);
+    // Double apply: the same proof again, with a fresh verified session -> StaleCommitment.
+    expect_err(submit_apply(&mut env, &bob, &prefix, Sess::Given(replay_sess)), PqcbError::StaleCommitment);
+    assert_pending(&env, &bob, &[t4.cm], 3, 0);
+    // A note the owner cannot open is consumed as skipped (not credited) and cannot come back.
+    let r = rand_elems(32);
+    let (skipped, nb) = prepare_apply_dep(&env, &bob, &[(t4.cm, None)], r, 0);
+    submit_apply(&mut env, &bob, &skipped, Sess::Verify).expect("apply with a skipped note");
+    bob.b = nb;
+    bob.r = r;
+    assert_eq!(bob.b, 185_000);
+    assert_pending(&env, &bob, &[], 4, 0);
+
+    // ---- cap: arrivals during an Apply count against the 8 slots until it lands ----
+    let mut sent = Vec::new();
+    for i in 0..3 {
+        sent.push(send_transfer(&mut env, &mut alice, &bob, 1_000 + i, 500 + 10 * i));
+    }
+    let r = rand_elems(41);
+    let first3: Vec<_> = sent.iter().map(|t| (t.cm, Some(t.note.clone()))).collect();
+    let (pr, nb) = prepare_apply(&env, &bob, &first3, r);
+    let (sess, _) = env.verified(buffer_kind::APPLY, &pr.proof, &pr.pubs, &pr.proof);
+    for i in 3..8 {
+        sent.push(send_transfer(&mut env, &mut alice, &bob, 1_000 + i, 500 + 10 * i));
+    }
+    let ninth = prepare_transfer(&env, &alice, &bob, 9, 600);
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &ninth.pr, Sess::Verify), PqcbError::PendingFull);
+    submit_apply(&mut env, &bob, &pr, Sess::Given(sess)).expect("apply with a full queue");
+    bob.b = nb;
+    bob.r = r;
+    let cms: Vec<Digest> = sent[3..].iter().map(|t| t.cm).collect();
+    assert_pending(&env, &bob, &cms, 7, 0);
+    // Room again: the ninth transfer (same proof, sender state unchanged) now lands.
+    submit_transfer(&mut env, &alice, bob.acct, &ninth.pr, Sess::Verify).expect("transfer after the apply freed slots");
+    alice.b = ninth.new_b;
+    alice.r = ninth.r_new;
+    let mut cms = cms;
+    cms.push(ninth.cm);
+    assert_pending(&env, &bob, &cms, 7, 0);
+    assert_eq!(bob.b, 185_000 + 1_000 + 1_001 + 1_002);
+    assert_eq!(env.account(&bob).c, elems_to_bytes(&commit_balance(bob.b, &bob.r)));
 }

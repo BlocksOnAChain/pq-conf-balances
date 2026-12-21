@@ -396,7 +396,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
         refs={[REF.designState, REF.designEncryption, REF.docsCreateAccount, REF.docsDeposit, REF.docsCrypto]}
         points={[
           <>
-            On-chain the account keeps only hashes and commitments: the balance commitment C, the spend-key commitment K = H(sk), the viewing-key hash and a pending accumulator P. The
+            On-chain the account keeps only hashes and commitments: the balance commitment C, the spend-key commitment K = H(sk), the viewing-key hash and 8 pending-note slots. The
             large post-quantum public keys go to the transaction log.
           </>,
           <>
@@ -623,8 +623,8 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
         ]}
         lead={
           <>
-        Alice sends Bob an amount that never appears on-chain. Her browser proves, in one STARK, that the transfer is valid; the transaction replaces her balance commitment and appends a
-        note commitment to Bob&apos;s pending chain. The proof shows:
+        Alice sends Bob an amount that never appears on-chain. Her browser proves, in one STARK, that the transfer is valid; the transaction replaces her balance commitment and stores a
+        note commitment in Bob&apos;s next pending slot. The proof shows:
           </>
         }
 
@@ -872,13 +872,13 @@ export function Apply({ s, run, busy, err }: SceneProps) {
         basis={<>This project&apos;s proposal (implementation design, Circuits: Apply pending balance). Verification: on-chain Plonky3 verifier, split across transactions.</>}
         refs={[REF.designCircuits, REF.designState, REF.docsApply]}
         points={[
-          <>The proof opens the pending notes against the accumulator chain P and sets C_new = H(b + Σv ‖ r&apos;), with the sum below 2^64.</>,
+          <>The proof opens the oldest pending notes stored on the account and sets C_new = H(b + Σv ‖ r&apos;), with the sum below 2^64.</>,
           <>A note Bob cannot open can be skipped and is never credited, so a sender cannot block his account.</>,
-          <>The pending chain is a hash chain, so the account never grows and cannot be filled with dust.</>,
+          <>Notes wait in 8 fixed slots, so the account never grows. Notes that arrive while the proof uploads stay pending for the next Apply.</>,
         ]}
         lead={
           <>
-        Incoming transfers wait in Bob&apos;s pending chain until he folds them into his balance commitment, as in Token-2022&apos;s apply step.
+        Incoming transfers wait in Bob&apos;s pending slots until he folds them into his balance commitment, as in Token-2022&apos;s apply step.
           </>
         }
 

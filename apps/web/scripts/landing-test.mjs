@@ -40,16 +40,23 @@ try {
   for (const formFactor of ["mobile", "desktop"]) {
     // Lighthouse's own presets: default (mobile) and core/config/desktop-config.js.
     const config = formFactor === "desktop" ? desktopConfig : { extends: "lighthouse:default" };
-    // Mobile throttling makes the performance score swing on slow shared CI runners, so mobile
-    // runs three times and the run with the median performance score is used (D-027).
-    const runs = formFactor === "mobile" ? 3 : 1;
+    // Mobile throttling makes the performance score swing on slow shared CI runners (D-027):
+    // mobile runs five times and the run with the median performance score is used. If that
+    // median is under the bar, five more runs are made once and the lower median of all ten is used.
+    // The bar itself stays at 95 (SPEC Phase 6).
+    const audit = () => lighthouse(url, { port: debugPort, output: "json", logLevel: "error", onlyCategories: ["performance", "accessibility", "best-practices", "seo"] }, config);
+    const perf = (x) => x.lhr.categories.performance.score;
+    // Lower median for an even count (10 runs), so the retry never rounds the score up.
+    const median = (rs) => [...rs].sort((a, b) => perf(a) - perf(b))[(rs.length - 1) >> 1];
+    const batch = formFactor === "mobile" ? 5 : 1;
     const results = [];
-    for (let i = 0; i < runs; i++) {
-      results.push(await lighthouse(url, { port: debugPort, output: "json", logLevel: "error", onlyCategories: ["performance", "accessibility", "best-practices", "seo"] }, config));
+    for (let i = 0; i < batch; i++) results.push(await audit());
+    if (formFactor === "mobile" && perf(median(results)) < 0.95) {
+      console.log(`   ${formFactor} median of ${batch} under 95 (runs ${results.map((x) => Math.round(perf(x) * 100)).join(", ")}); ${batch} more runs, median of all used`);
+      for (let i = 0; i < batch; i++) results.push(await audit());
     }
-    results.sort((a, b) => a.lhr.categories.performance.score - b.lhr.categories.performance.score);
-    if (runs > 1) console.log(`   ${formFactor} performance per run: ${results.map((x) => Math.round(x.lhr.categories.performance.score * 100)).join(", ")} (median used)`);
-    const r = results[Math.floor(results.length / 2)];
+    if (results.length > 1) console.log(`   ${formFactor} performance per run: ${results.map((x) => Math.round(perf(x) * 100)).join(", ")} (median used)`);
+    const r = median(results);
     const c = r.lhr.categories;
     scores[formFactor] = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, Math.round(v.score * 100)]));
     const m = (id) => r.lhr.audits[id]?.displayValue;

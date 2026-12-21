@@ -26,5 +26,6 @@ line next to the runtime's `custom program error: 0x5`. Successful instructions 
 | `InvalidAccount` | An account is not the expected PDA, owner or type. |
 | `Unauthorized` | The wrong signer. |
 | `NotEmpty` | CloseAccount on an account whose C is not H(0, 0) or that has pending items. |
-| `InvalidCommitment` | A commitment or ciphertext word is not a canonical field element, or the pending chain does not match. |
+| `InvalidCommitment` | A commitment or ciphertext word is not a canonical field element. |
 | `Overflow` | An arithmetic overflow in a public counter. |
+| `PendingMismatch` | Apply asked for more pending notes or a larger deposit amount than the account holds. |
