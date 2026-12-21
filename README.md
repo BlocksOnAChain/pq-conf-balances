@@ -15,7 +15,8 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 ## Project status
 
 - **Stage 0 is done: every proof is verified on-chain.** Transfer, apply and withdraw proofs are checked by our streaming Plonky3 verifier program, split across the proof-upload transactions. The off-chain attestor is removed. The live demo runs this build on devnet (D-035, D-037).
-- **Stage 1 is done: honest, leaner proofs.** New proof parameters (degree-5 extension field, blowup 128, 16 queries, grinding at four points) reach 128 bits *conjectured* and 75 bits *proven* in Plonky3's own soundness calculator, checked in CI (D-038). Fewer transactions per operation on devnet: apply 17, transfer 17, withdraw 15 (Stage 0: 19–20, 18, 16; transfer excludes the one-time channel opening), lower verifier compute (D-039), and an SDK that reads the transaction size from the cluster (D-040). Devnet runs a new verifier next to the old one (D-041). See the [roadmap](docs/ROADMAP.md) for Stages 2–4 (one-click transfers and a robust Apply, smaller proofs, aggregation).
+- **Stage 1 is done: honest, leaner proofs.** New proof parameters (degree-5 extension field, blowup 128, 16 queries, grinding at four points) reach 128 bits *conjectured* and 75 bits *proven* in Plonky3's own soundness calculator, checked in CI (D-038). Fewer transactions per operation on devnet: apply 17, transfer 17, withdraw 15 (Stage 0: 19–20, 18, 16; transfer excludes the one-time channel opening), lower verifier compute (D-039), and an SDK that reads the transaction size from the cluster (D-040). Devnet runs a new verifier next to the old one (D-041). See the [roadmap](docs/ROADMAP.md) for Stages 2–4 (one-click transfers and lanes, smaller proofs, aggregation).
+- **Stage 2a is done: Apply survives incoming transfers.** The account stores pending note commitments in 8 slots; an Apply proof covers the oldest notes it was made for, and transfers or deposits that land during its upload stay pending for the next Apply. Circuit and verifier are unchanged; devnet runs a new pqcb program for the new account layout (D-042).
 - **Main research conclusions** ([docs/research/](docs/research/README.md)): keep the architecture (hash commitments + client STARK + ML-KEM channels); no fully post-quantum, proof-verified transfer fits in one Solana transaction today or with any announced change, so the route to low cost is fewer transactions, one-click UX and, later, aggregation; the earlier proof parameters rated only 98–101 bits conjectured and 74 proven in Plonky3's own calculator; Stage 1 raised them to 128 conjectured / 75 proven (D-038).
 - Not audited. Devnet and localnet only.
 
@@ -24,7 +25,7 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 | Part | Status |
 | --- | --- |
 | Circuits (transfer, apply, withdraw), zero-knowledge proofs | Real |
-| On-chain program: accounts, all instructions, pool cap, rate limit, attack checks | Real (localnet and devnet `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu`) |
+| On-chain program: accounts, all instructions, pool cap, rate limit, attack checks | Real (localnet and devnet `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv`) |
 | Hybrid ML-KEM + X25519 channels, ratchet, auditor channel, 24-word seed backup | Real |
 | Proving in the browser (WASM in a Web Worker) and in the CLI | Real |
 | Auditor decryption and supply check | Real |
@@ -69,7 +70,7 @@ Measured on a fresh `git clone` (`node scripts/fresh-clone-check.mjs`, Apple Sil
 
 The hosted demo runs on Solana devnet. Mainnet is refused by the SDK, the CLI and the service (genesis-hash check).
 
-- Program `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu` and streaming verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp` (Stage 1 parameters), both built for SBPF v3 (`pnpm build:program:devnet`; devnet rejects the default v0 build) (D-021, D-037, D-041). The Stage 0 verifier `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd` stays deployed for rollback. Proofs are verified on-chain.
+- Program `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv` (account layout v2 with stored pending slots, D-042) and streaming verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp` (Stage 1 parameters), both built for SBPF v3 (`pnpm build:program:devnet`; devnet rejects the default v0 build) (D-021, D-037, D-041, D-042). The Stage 1 program `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu` and the Stage 0 verifier `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd` stay deployed for rollback. Proofs are verified on-chain.
 - The earlier attestation build `FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd` is still deployed but no longer used by this code (D-037).
 - Site and service: Vercel, configured by `vercel.json`. The build needs no Rust (the WASM prover is committed). `/api/*` is one Node function (`api/index.ts`).
 - Faucet: each burner wallet gets 0.25 devnet SOL, at most 3 payouts per IP per 24 h and 4 payouts per hour overall; the last scene returns the leftover SOL (D-023).

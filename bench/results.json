@@ -2323,9 +2323,9 @@
     }
   },
   "attacks_devnet_v1": {
-    "generated_at": "2026-12-18T18:11:39.278Z",
+    "generated_at": "2026-12-21T12:21:32.575Z",
     "cluster": "devnet",
-    "program_id": "Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu",
+    "program_id": "ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv",
     "all_rejected": true,
     "results": [
       {
@@ -2333,44 +2333,43 @@
         "expected": "ProofInvalid",
         "got": "ProofInvalid",
         "rejected": true,
-        "signature": "58aQKc1y7P8ZheZJ8XpzB2aZusMvpVrMBXFztR9e9qyK4MdBGZtScfDsNzX1Mjb1GYy4TVhqwuQ54yktiKFADWWj"
+        "signature": "4DVrHzHDVegFgpKTmzS9k3WzFPLnz89tTvD1ootWDVtiLGNccjAkC5umcyWgkPiem1n4Vzx7D9cPCTXHn7rKQBwF"
       },
       {
         "attack": "replay",
         "expected": "StaleCommitment",
         "got": "StaleCommitment",
         "rejected": true,
-        "signature": "GymnvfGNgWU7sHRtH718Dks3inWDEZhsUW8zirftcjBYgC9PTiS6SCDQqphZVMxNA9dSSzYkXgSW3ahf33ELyRm"
+        "signature": "4KQVgdMMbteDbKfCW2rEaS9Bm1jJ3B4em52zqUXnMLLGK1uA5192Lh2mKEPcYtKHVjybZ8WHgkRzj8jXyXG3XQr4"
       },
       {
         "attack": "redirect",
         "expected": "WrongRecipient",
         "got": "WrongRecipient",
         "rejected": true,
-        "signature": "4spH9as5DHBSPqjKfR8SHwbkUwjsgiUvnsQYUwPUJDuhWvKUTpSRfCK82wztjLfYcouUT6xdesuzjJ5crrCdVjT3"
+        "signature": "kzdSqE4Zv34VaQvengKTNZYrpgkSgabEfpfZLEedTjkYwBDm7dfgncGTAYa5CZpLijde4GQ71abQCHGqKVXFdTC"
       },
       {
         "attack": "drain",
         "expected": "CapExceeded",
         "got": "CapExceeded",
         "rejected": true,
-        "signature": "jepWSXGTwV6ZpcDWcpzxMkiXwrEr2Qzgwz8qqk65E7VAfxWo9j1Eei2W7dW8PFcftH5ajmrw5LtjDsZsDmtMynh"
+        "signature": "3vbZe8SfesZkoadvzVQRFrRn2nDKGN9q7shLPjbFsPETK2UVkHBqYHXxFtf4xVzB47z2g84GF4omm25XGMMsShni"
       },
       {
         "attack": "tooFast",
         "expected": "RateLimited",
         "got": "RateLimited",
         "rejected": true,
-        "signature": "5Mv3CyMrTXtpNQnRQdwx22LEc5as5CZJ66pA2XfNAYF8GAVrsTfWB6zdPzaCfnxAbWACLTNWgvNAW7qwB5TZqjW"
+        "signature": "rwPm7kQobeAKAtzqXdYSTuPTFsaoinRkPvGpjpUeD66w2mFgNbVedo81fNs1SCChTvXH1CqLr4NcRa3TuGH8un8"
       }
     ],
-    "sol_cost_lamports": "8683925",
-    "verifier_id": "3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp"
+    "sol_cost_lamports": "10537925"
   },
   "e2e_devnet_v1": {
-    "generated_at": "2026-12-18T18:08:36.918Z",
+    "generated_at": "2026-12-21T12:18:25.837Z",
     "cluster": "devnet",
-    "program_id": "Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu",
+    "program_id": "ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv",
     "source": "pqcb demo e2e (cli/src/demo.ts) on Solana devnet, v1 4,096-byte txs, WASM prover in Node",
     "verification": "Verification: on-chain Plonky3 verifier (split across transactions)",
     "steps": [
@@ -2378,7 +2377,7 @@
         "step": "configure",
         "tx_count": 6,
         "total_tx_bytes": null,
-        "compute_units": 13122,
+        "compute_units": 16624,
         "proof_bytes": 0,
         "prove_ms_wasm_node": 0
       },
@@ -2386,77 +2385,76 @@
         "step": "deposit",
         "tx_count": 1,
         "total_tx_bytes": 486,
-        "compute_units": 5233,
+        "compute_units": 5650,
         "proof_bytes": 0,
         "prove_ms_wasm_node": 0
       },
       {
         "step": "apply (deposit)",
         "tx_count": 17,
-        "total_tx_bytes": 68498,
-        "compute_units": 368447,
-        "proof_bytes": 63772,
-        "prove_ms_wasm_node": 2894,
-        "verify_max_cu_per_tx": 1170187,
-        "pqcb_instruction_cu": 10787,
+        "total_tx_bytes": 68826,
+        "compute_units": 370624,
+        "proof_bytes": 64092,
+        "prove_ms_wasm_node": 5163,
+        "verify_max_cu_per_tx": 1170534,
+        "pqcb_instruction_cu": 11262,
         "state_change_folded_into_last_verify_tx": true,
         "cranks": 0,
-        "chunk_bytes": 3791
+        "chunk_bytes": 3813
       },
       {
         "step": "transfer",
         "tx_count": 20,
-        "total_tx_bytes": 68113,
-        "compute_units": 352371,
-        "proof_bytes": 61244,
-        "prove_ms_wasm_node": 1360,
-        "verify_max_cu_per_tx": 1237175,
-        "pqcb_instruction_cu": 10739,
+        "total_tx_bytes": 67953,
+        "compute_units": 352244,
+        "proof_bytes": 61084,
+        "prove_ms_wasm_node": 2888,
+        "verify_max_cu_per_tx": 1236679,
+        "pqcb_instruction_cu": 11458,
         "state_change_folded_into_last_verify_tx": true,
         "cranks": 0,
-        "chunk_bytes": 3625
+        "chunk_bytes": 3615
       },
       {
         "step": "apply (note)",
         "tx_count": 17,
-        "total_tx_bytes": 69170,
-        "compute_units": 372285,
-        "proof_bytes": 64412,
-        "prove_ms_wasm_node": 2741,
-        "verify_max_cu_per_tx": 1169879,
-        "pqcb_instruction_cu": 11076,
+        "total_tx_bytes": 69466,
+        "compute_units": 374280,
+        "proof_bytes": 64732,
+        "prove_ms_wasm_node": 3125,
+        "verify_max_cu_per_tx": 1168116,
+        "pqcb_instruction_cu": 11270,
         "state_change_folded_into_last_verify_tx": true,
         "cranks": 0,
-        "chunk_bytes": 3836
+        "chunk_bytes": 3855
       },
       {
         "step": "withdraw",
         "tx_count": 15,
-        "total_tx_bytes": 58802,
-        "compute_units": 677453,
-        "proof_bytes": 54620,
-        "prove_ms_wasm_node": 806,
-        "verify_max_cu_per_tx": 1247267,
-        "pqcb_instruction_cu": 21124,
+        "total_tx_bytes": 60082,
+        "compute_units": 679462,
+        "proof_bytes": 55900,
+        "prove_ms_wasm_node": 646,
+        "verify_max_cu_per_tx": 1246333,
+        "pqcb_instruction_cu": 15551,
         "state_change_folded_into_last_verify_tx": true,
         "cranks": 0,
-        "chunk_bytes": 3664
+        "chunk_bytes": 3762
       }
     ],
     "transfer_channel_open_tx_count": 3,
     "reconcile_ok": true,
-    "mint_config": "77u6ZrJpLMZj7zahrZZYJJkNmBgWzsVHcp2qgqkzJhnT",
-    "final_signature": "VGnP8HoZCEHvB1cxaEXxoN89DuUXGcH7mwEvxTbyGW65pXjiGMrd25BkdJ6TBFzs41ZEfcEkQgxjHuJbZorBudk",
-    "sol_cost_lamports": "6530200",
+    "mint_config": "B3ReNez7wqQg6gXeakRoTwM8jZNzv9imGe3jtRPnoDqm",
+    "final_signature": "4H9TdcxWng2up8nEb76Kgq2ieLnoNEgNGKNxW9SEkWsaGSTs6vxW76QcXxuYs7m7RaUrJ48UYHnynjs9x6Mp27g3",
+    "sol_cost_lamports": "7766200",
     "sol_cost_note": "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
-    "elapsed_s": 112,
-    "verifier_id": "3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp"
+    "elapsed_s": 114
   },
   "instructions_devnet_v1": {
     "apply": {
       "tx_count": 17,
-      "total_tx_bytes": 69170,
-      "verify_cu": 1169879,
+      "total_tx_bytes": 69466,
+      "verify_cu": 1168116,
       "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
       "folded": true,
       "cluster": "devnet",
@@ -2464,8 +2462,8 @@
     },
     "withdraw": {
       "tx_count": 15,
-      "total_tx_bytes": 58802,
-      "verify_cu": 1247267,
+      "total_tx_bytes": 60082,
+      "verify_cu": 1246333,
       "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
       "folded": true,
       "cluster": "devnet",
@@ -2473,8 +2471,8 @@
     },
     "transfer": {
       "tx_count": 17,
-      "total_tx_bytes": 66016,
-      "verify_cu": 1237175,
+      "total_tx_bytes": 65856,
+      "verify_cu": 1236679,
       "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
       "folded": true,
       "cluster": "devnet",
@@ -6111,5 +6109,206 @@
     "bob_balance": "170000",
     "reconcile_ok": true,
     "sol_cost_lamports": "0"
+  },
+  "race_devnet_v1": {
+    "generated_at": "2026-12-21T12:24:29.155Z",
+    "cluster": "devnet",
+    "program_id": "ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv",
+    "verifier_id": "3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp",
+    "source": "pqcb demo race (cli/src/demo.ts): a transfer and a deposit land after every Apply verification transaction but the last (D-042)",
+    "apply_tx_count": 17,
+    "apply_signature": "64TXpmVoYgMwzLkpvBh62a5XQevPH5KXJFedhFA2P6hMWatd6hwaVcaM2cP5Nsj1586GbaEgEHtDcx4TMxBbs8h8",
+    "late_transfer_signature": "4ZZa8FoVKkFatV3CSQSUX8UsV65LD8CexBBxgpZugvbVvv8QWh1rMUCsr7cUWgaVwZqzGdAGMpbsCLb8Bdruijg1",
+    "late_deposit_signature": "5MdLLLKC3RktMHpgY94eA4tAki6YqsfNGGvXGSSfJyP6qY4ighnQy5h8fUCzmV51ZPQrZHpNJW7ECuNSdQekBq1i",
+    "pending_notes_before_final_tx": 2,
+    "pending_after_apply": {
+      "notes": 1,
+      "deposits": "20000"
+    },
+    "next_apply_signature": "z19fGzeSkt8iAHvNuze2xCWSELZ44xLkiZmQNmHJrCAi8enXhS5dxyJnmwSEPaEyp7mcXAYMWng3bvW4MoeHQMm",
+    "bob_balance": "170000",
+    "reconcile_ok": true,
+    "sol_cost_lamports": "10422925"
+  },
+  "e2e_devnet_v1_stage1": {
+    "generated_at": "2026-12-18T18:08:36.918Z",
+    "cluster": "devnet",
+    "program_id": "Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu",
+    "source": "pqcb demo e2e (cli/src/demo.ts) on Solana devnet, v1 4,096-byte txs, WASM prover in Node",
+    "verification": "Verification: on-chain Plonky3 verifier (split across transactions)",
+    "steps": [
+      {
+        "step": "configure",
+        "tx_count": 6,
+        "total_tx_bytes": null,
+        "compute_units": 13122,
+        "proof_bytes": 0,
+        "prove_ms_wasm_node": 0
+      },
+      {
+        "step": "deposit",
+        "tx_count": 1,
+        "total_tx_bytes": 486,
+        "compute_units": 5233,
+        "proof_bytes": 0,
+        "prove_ms_wasm_node": 0
+      },
+      {
+        "step": "apply (deposit)",
+        "tx_count": 17,
+        "total_tx_bytes": 68498,
+        "compute_units": 368447,
+        "proof_bytes": 63772,
+        "prove_ms_wasm_node": 2894,
+        "verify_max_cu_per_tx": 1170187,
+        "pqcb_instruction_cu": 10787,
+        "state_change_folded_into_last_verify_tx": true,
+        "cranks": 0,
+        "chunk_bytes": 3791
+      },
+      {
+        "step": "transfer",
+        "tx_count": 20,
+        "total_tx_bytes": 68113,
+        "compute_units": 352371,
+        "proof_bytes": 61244,
+        "prove_ms_wasm_node": 1360,
+        "verify_max_cu_per_tx": 1237175,
+        "pqcb_instruction_cu": 10739,
+        "state_change_folded_into_last_verify_tx": true,
+        "cranks": 0,
+        "chunk_bytes": 3625
+      },
+      {
+        "step": "apply (note)",
+        "tx_count": 17,
+        "total_tx_bytes": 69170,
+        "compute_units": 372285,
+        "proof_bytes": 64412,
+        "prove_ms_wasm_node": 2741,
+        "verify_max_cu_per_tx": 1169879,
+        "pqcb_instruction_cu": 11076,
+        "state_change_folded_into_last_verify_tx": true,
+        "cranks": 0,
+        "chunk_bytes": 3836
+      },
+      {
+        "step": "withdraw",
+        "tx_count": 15,
+        "total_tx_bytes": 58802,
+        "compute_units": 677453,
+        "proof_bytes": 54620,
+        "prove_ms_wasm_node": 806,
+        "verify_max_cu_per_tx": 1247267,
+        "pqcb_instruction_cu": 21124,
+        "state_change_folded_into_last_verify_tx": true,
+        "cranks": 0,
+        "chunk_bytes": 3664
+      }
+    ],
+    "transfer_channel_open_tx_count": 3,
+    "reconcile_ok": true,
+    "mint_config": "77u6ZrJpLMZj7zahrZZYJJkNmBgWzsVHcp2qgqkzJhnT",
+    "final_signature": "VGnP8HoZCEHvB1cxaEXxoN89DuUXGcH7mwEvxTbyGW65pXjiGMrd25BkdJ6TBFzs41ZEfcEkQgxjHuJbZorBudk",
+    "sol_cost_lamports": "6530200",
+    "sol_cost_note": "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
+    "elapsed_s": 112,
+    "verifier_id": "3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp"
+  },
+  "attacks_devnet_v1_stage1": {
+    "generated_at": "2026-12-18T18:11:39.278Z",
+    "cluster": "devnet",
+    "program_id": "Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu",
+    "all_rejected": true,
+    "results": [
+      {
+        "attack": "tamperedProof",
+        "expected": "ProofInvalid",
+        "got": "ProofInvalid",
+        "rejected": true,
+        "signature": "58aQKc1y7P8ZheZJ8XpzB2aZusMvpVrMBXFztR9e9qyK4MdBGZtScfDsNzX1Mjb1GYy4TVhqwuQ54yktiKFADWWj"
+      },
+      {
+        "attack": "replay",
+        "expected": "StaleCommitment",
+        "got": "StaleCommitment",
+        "rejected": true,
+        "signature": "GymnvfGNgWU7sHRtH718Dks3inWDEZhsUW8zirftcjBYgC9PTiS6SCDQqphZVMxNA9dSSzYkXgSW3ahf33ELyRm"
+      },
+      {
+        "attack": "redirect",
+        "expected": "WrongRecipient",
+        "got": "WrongRecipient",
+        "rejected": true,
+        "signature": "4spH9as5DHBSPqjKfR8SHwbkUwjsgiUvnsQYUwPUJDuhWvKUTpSRfCK82wztjLfYcouUT6xdesuzjJ5crrCdVjT3"
+      },
+      {
+        "attack": "drain",
+        "expected": "CapExceeded",
+        "got": "CapExceeded",
+        "rejected": true,
+        "signature": "jepWSXGTwV6ZpcDWcpzxMkiXwrEr2Qzgwz8qqk65E7VAfxWo9j1Eei2W7dW8PFcftH5ajmrw5LtjDsZsDmtMynh"
+      },
+      {
+        "attack": "tooFast",
+        "expected": "RateLimited",
+        "got": "RateLimited",
+        "rejected": true,
+        "signature": "5Mv3CyMrTXtpNQnRQdwx22LEc5as5CZJ66pA2XfNAYF8GAVrsTfWB6zdPzaCfnxAbWACLTNWgvNAW7qwB5TZqjW"
+      }
+    ],
+    "sol_cost_lamports": "8683925",
+    "verifier_id": "3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp"
+  },
+  "instructions_devnet_v1_stage1": {
+    "apply": {
+      "tx_count": 17,
+      "total_tx_bytes": 69170,
+      "verify_cu": 1169879,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
+      "folded": true,
+      "cluster": "devnet",
+      "tx_format": "v1 (4,096 B)"
+    },
+    "withdraw": {
+      "tx_count": 15,
+      "total_tx_bytes": 58802,
+      "verify_cu": 1247267,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
+      "folded": true,
+      "cluster": "devnet",
+      "tx_format": "v1 (4,096 B)"
+    },
+    "transfer": {
+      "tx_count": 17,
+      "total_tx_bytes": 66016,
+      "verify_cu": 1237175,
+      "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
+      "folded": true,
+      "cluster": "devnet",
+      "tx_format": "v1 (4,096 B)"
+    }
+  },
+  "stage1_devnet_note": "Keys ending in _stage1 are the Stage 1 devnet runs (pqcb Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu, account layout v1 with the pending hash chain, verifier 3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp). The unsuffixed keys are Stage 2a (pqcb ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv, layout v2 with stored pending slots, D-042, same verifier).",
+  "devnet_deploy_stage2a": {
+    "program_id": "ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv",
+    "programdata": "CGZ4re38vZSArmW8BByiDBtjfYP64TsWd4JCgX3R7vDJ",
+    "deploy_signature": "X9jBFhRNeBjjDJsYi2equ3gtTdFJ6R9gNiUxzfSJTkf7cuy2mK5qotE4vg7iT1gtPjy9nJE19jbkP7L5ibUHN75",
+    "slot": 535499527,
+    "elf_bytes": 124768,
+    "elf_sha256": "1f8060974f7d2c47f15b1a579d5d0278a93d61a4c007db6680a2305ae4419dec",
+    "onchain_dump_matches": true,
+    "build": "pnpm build:program:devnet (SBPF v3, platform tools v1.54)",
+    "verifier_reused": "3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp (circuit and verifier sources unchanged since 5c4de81)",
+    "upgrade_authority": "AKfSF7SEDDHPiwJdp4MfWMV5tis8qp84TAnXRJ1Qdipw",
+    "deployer_lamports_before_after": [
+      2022129275,
+      1699343900
+    ],
+    "account_rent_exempt_lamports": {
+      "layout_v1_262_bytes": 1004250,
+      "layout_v2_502_bytes": 1622250,
+      "source": "getMinimumBalanceForRentExemption on devnet, 2026-12-21"
+    }
   }
 }
