@@ -1,6 +1,6 @@
 ALL PHASES DONE
 
-## Current status (2026-12-18)
+## Current status (2026-12-21)
 
 - **SPEC phases 0–8: done** (2026-12-14 localnet, 2026-12-15 devnet). The morning summary below is
   the record of that first build; its "Fallbacks" list is out of date where noted here.
@@ -17,6 +17,13 @@ ALL PHASES DONE
   `H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd` stays deployed for rollback. Devnet e2e (v1):
   apply 17, transfer 20 incl. 3 channel txs, apply 17, withdraw 15; all 5 attacks rejected.
   Plan and later stages: [docs/ROADMAP.md](docs/ROADMAP.md). Research: [docs/research/](docs/research/README.md).
+- **Stage 2a of the roadmap: done** (D-042). An Apply proof no longer breaks when a transfer or
+  deposit lands during its upload: the account stores pending note commitments in 8 slots and Apply
+  consumes the oldest n it was proved for. Circuit and verifier unchanged. New account layout v2, so
+  devnet runs a new pqcb program `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv` with verifier
+  `3EML…`; the Stage 1 program `Ekhb…` stays deployed for rollback. Devnet e2e (v1): apply 17,
+  transfer 20 incl. 3 channel txs, apply 17, withdraw 15; all 5 attacks rejected; the mid-upload
+  race test passes (`race_devnet_v1`).
 - **Still fallbacks:** demo auditor key shares (2-of-3 in one process), classical authority
   keypairs, Q-day/CRQC is a simulation, 8 KB transactions are a projection, ephemeral session
   keypairs in the demo.
@@ -469,4 +476,35 @@ Merged main (D-030..D-032) into exp/onchain-verify, then deployed blue/green on 
   localnet and against a local devnet build, devnet e2e / attacks / reconcile: all pass.
 - **Devnet rollout:** new verifier only (pqcb build byte-identical, reused). `H5wk…`, `Ekhb…`,
   `FxX2…` untouched. Old-key results kept as `*_stage0` in `bench/results.json`.
+
+## Stage 2a: Apply survives incoming transfers (2026-12-21, D-042)
+
+- **Bug fixed.** Apply required `n == pending_count` and a matching Keccak chain, and folded all
+  pending deposits, so any transfer or deposit landing during its ~17-transaction upload made the
+  final transaction fail.
+- **Mechanism.** `ConfidentialAccount` layout v2 (`pqcbACC2`, 502 B): 8 stored pending slots replace
+  the chain value P; a `lane` byte and 15 reserved bytes leave room for lanes without another layout
+  change. Apply data is `c_old | c_new | n | deposit`; the program builds the proof's public values
+  from the stored `pending[0..n]` and the named deposit, then shifts the rest forward. New error
+  `PendingMismatch`. SDK: `applyPending({ max })`, `pendingNotes` reads the slots. CLI:
+  `pqcb demo race`. Circuit, prover and verifier unchanged.
+- **Tests.**
+  - LiteSVM `apply_pending_slots_race_and_negatives`: Apply survives a transfer and a deposit that
+    land mid-upload, and a deposit landing during a deposit-only Apply; late arrivals apply next.
+    Rejected: skip (ProofInvalid), reorder (ProofInvalid), forged note (ProofInvalid), n beyond
+    pending (PendingMismatch), deposit beyond pending (PendingMismatch), deposit and count not
+    matching the proof (ProofInvalid), double apply (StaleCommitment). Cap: a 9th note during an
+    in-flight Apply gets PendingFull and lands once the Apply frees slots.
+  - Full local suite: cargo tests 34 / 0, security test (128 conjectured), clippy, SBF builds,
+    verifier `sdk_params` / `pattern_render`, SDK tests 24 / 0, site build, landing, docs site and
+    examples, localnet CLI e2e / attacks / forge / race, auditor reconcile, `test:demo` localnet
+    168 / 0.
+  - Devnet (v1): e2e, 5 / 5 attacks rejected, race, reconcile ok (`e2e_devnet_v1`,
+    `attacks_devnet_v1`, `race_devnet_v1`); Stage 1 values kept as `*_stage1`.
+  - `test:demo` against a local build of the devnet site (service on the new program): 131 / 1
+    ("revisit step 3" re-render check, no SDK call), then 132 / 0 on the single re-run.
+- **Cost.** Rent-exempt deposit per account 1,004,250 → 1,622,250 lamports on devnet
+  (`devnet_deploy_stage2a`). Transaction counts unchanged.
+- **CI.** The landing Lighthouse check runs mobile five times (median), with one retry of five more
+  if the median is under 95; the bar stays 95 (D-027 update).
 

@@ -100,9 +100,9 @@ Research: [`pq128-prep.md`](research/pq128-prep.md), [`tx-reduction.md`](researc
 
 | Item | Type | Note |
 |---|---|---|
-| Fix Apply: incoming payments during upload no longer block it (fixed pending slots) | ⚙ | Real bug: Apply requires `n == pending_count` and the recomputed chain to equal the stored P (`programs/pqcb/src/instructions/apply_pending_balance.rs:41-49`) |
+| Fix Apply: incoming payments during upload no longer block it (fixed pending slots) | ⚙ | **Done** (Stage 2a, D-042). The account stores pending note commitments in 8 slots; Apply proves the oldest n and a deposit amount, and later arrivals stay pending. Circuit and verifier unchanged. Account layout v2 leaves room for lanes. Devnet: new pqcb `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv` with verifier `3EML…`; the mid-upload race test passes there (`race_devnet_v1`) |
 | One-click transfers: one wallet approval for the whole upload | ⚙ | Matches the "one approval" experience we expect from Helius (our reading of their plan) |
-| Lanes: several spends in flight per user | ⚙ | Closes the main UX gap against a note-based design |
+| Lanes: several spends in flight per user | ⚙ | Closes the main UX gap against a note-based design. Account layout v2 already fits it (D-042): one account per (mint, owner, lane), lane 0 keeps today's address |
 | X-Wing standard key combiner, replacing our custom combiner | 🛡 | Less custom crypto. Check the IETF draft status first. From Helius |
 | Stateless sender→recipient secret, derived from the user's root key | ⚙ | Wallet restore needs no saved state. From Helius |
 | Reveal a single transfer to an auditor without revealing the others | ⚙ | Compliance feature |

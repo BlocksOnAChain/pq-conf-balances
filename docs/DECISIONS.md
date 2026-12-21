@@ -1087,5 +1087,16 @@ count. D-011 stays as history; this entry replaces its security claim.
 - **Deviations from SPEC.** The `ConfidentialAccount` row (P replaced by slots; `lane` and reserved
   bytes added) and the Apply public inputs keep the D-008 deviation (Keccak/Poseidon2 chain
   endpoints are no longer used at all). The account seeds are unchanged.
-- **Rollout.** New pqcb program id on devnet (layout change); new mint and pool. The old pqcb
-  program and both old verifiers stay deployed and untouched.
+- **Rollout (devnet, green).** New pqcb program `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv`
+  (SBPF v3, 124,768 B, sha256 `1f806097…19dec`; the on-chain dump matches), deploy signature and
+  rent figures in `devnet_deploy_stage2a`. The verifier `3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp`
+  is reused: circuits, prover and verifier sources are unchanged since the commit it was deployed
+  from. Every run makes a fresh mint and pool. The Stage 1 pqcb
+  `Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu` and the older programs are not upgraded or closed,
+  so rolling back is a configuration change. `sdk/src/cluster.ts`: `DEVNET_PROGRAM_ID` is the new
+  id, `DEVNET_PROGRAM_ID_STAGE1` the old one.
+- **Runs.** Devnet (v1) e2e, the five attacks, `pqcb demo race` and auditor reconcile pass
+  (`e2e_devnet_v1`, `attacks_devnet_v1`, `race_devnet_v1`); transaction counts are the same as
+  Stage 1 (kept as `*_stage1`). `test:demo` against a local build of the devnet site passed
+  132 / 0 on a re-run after one failure of the "revisit step 3" re-render check. Production switches by setting `PQCB_PROGRAM_ID` to the new id
+  before the push; `PQCB_VERIFIER_ID` stays `3EML…`.
