@@ -296,3 +296,145 @@ fn neg_apply_overflow_past_2_64() {
     let (t, p) = apply::build_trace(&m, &regs, &w.cms(), 0, ctx(3));
     assert!(!prove_and_verify(Kind::Apply, &TP, t, &p, &p));
 }
+
+// ---------- Stage 3b P3 (D-067): degree-4 Poseidon2, S-box auxiliary columns ----------
+
+/// One honest (kind, machine, trace, pubs) per circuit.
+fn p3_cases(seed: u64) -> Vec<(Kind, pqcb_circuits::machine::Machine, p3_matrix::dense::RowMajorMatrix<F>, Vec<F>)> {
+    let mut rng = Rng(seed);
+    let mut v = Vec::new();
+    let m = transfer::machine();
+    let (t, p) = transfer::honest_trace(&m, &tw(&mut rng, 900_000, 1_234), ctx(5));
+    v.push((Kind::Transfer, m, t, p));
+    let m = withdraw::machine();
+    let w = WithdrawWitness { sk: rng.rand(), b: 50_000, r: rng.rand(), v: 7, r_new: rng.rand() };
+    let (t, p) = withdraw::honest_trace(&m, &w, ctx(6));
+    v.push((Kind::Withdraw, m, t, p));
+    let m = apply::machine();
+    let w = apply_w(&mut rng, 10, &[Some(5), None, Some(9)], 3);
+    let (t, p) = apply::honest_trace(&m, &w, ctx(7));
+    v.push((Kind::Apply, m, t, p));
+    v
+}
+
+/// S-box input x = state[lane] + rc[lane] of `row`.
+fn sbox_in(t: &p3_matrix::dense::RowMajorMatrix<F>, row: usize, lane: usize) -> F {
+    t.values[row * t.width + lane] + pqcb_circuits::poseidon2::round_constants(row)[lane]
+}
+
+/// Every constraint has degree <= 4, so the quotient has 1 << (2 + is_zk) = 8 chunks; the honest
+/// trace fills the aux cells exactly as specified (x^3 where used, 0 elsewhere) and proves.
+#[test]
+fn p3_degree_4_and_honest_aux_layout() {
+    use p3_air::symbolic::AirLayout;
+    use p3_matrix::Matrix;
+    use pqcb_circuits::poseidon2::{row_kind, RowKind};
+    for (kind, m, t, p) in p3_cases(77) {
+        let air = pqcb_circuits::AnyAir::new(kind);
+        macro_rules! sym {
+            ($a:expr) => {{
+                let lay = AirLayout::from_air::<F>($a);
+                (
+                    p3_uni_stark::get_max_constraint_degree::<F, _>($a, lay.clone(), t.height()),
+                    p3_uni_stark::get_log_num_quotient_chunks::<F, _>($a, lay, t.height(), 1),
+                )
+            }};
+        }
+        let (deg, logq) = match &air {
+            pqcb_circuits::AnyAir::Transfer(a) => sym!(a),
+            pqcb_circuits::AnyAir::Apply(a) => sym!(a),
+            pqcb_circuits::AnyAir::Withdraw(a) => sym!(a),
+        };
+        assert_eq!(deg, 4, "{kind:?} max constraint degree");
+        assert_eq!(logq, 2, "{kind:?} log quotient chunks");
+        assert_eq!(t.width(), m.width());
+        assert_eq!(m.aux_col(15), m.width() - 1, "aux columns are the last 16");
+        for row in 0..t.height() {
+            let used = match row_kind(row) {
+                RowKind::Full => 16,
+                RowKind::Partial => 1,
+                RowKind::Copy | RowKind::Boundary => 0,
+            };
+            for lane in 0..16 {
+                let y = t.values[row * t.width + m.aux_col(lane)];
+                let x = sbox_in(&t, row, lane);
+                let want = if lane < used { x * x * x } else { F::ZERO };
+                assert_eq!(y, want, "{kind:?} row {row} lane {lane}");
+            }
+        }
+        assert!(prove_and_verify(kind, &TP, t, &p, &p), "{kind:?} honest");
+    }
+}
+
+/// y != (s + rc)^3 in one row: y + 1 on a first-half full-round row (lanes 0 and 7) and on a
+/// partial-round row (lane 0), in the first and in a later block. Each must fail.
+#[test]
+fn neg_p3_aux_not_the_cube() {
+    use p3_matrix::Matrix;
+    for (kind, m, t, p) in p3_cases(78) {
+        let mut tried = 0;
+        for &(row, lane) in &[(0usize, 0usize), (2, 7), (5, 0), (16, 0), (32 + 1, 11), (32 + 9, 0)] {
+            assert!(row < t.height());
+            let mut bad = t.clone();
+            bad.values[row * t.width() + m.aux_col(lane)] += F::ONE;
+            assert!(!prove_and_verify(kind, &TP, bad, &p, &p), "{kind:?} row {row} lane {lane}");
+            tried += 1;
+        }
+        assert_eq!(tried, 6);
+    }
+}
+
+/// Final-round rows (the 4 full rounds after the partial rounds: block rows 17..=20) with a
+/// tampered aux value: must fail. Includes row 20 lane 15, the last S-box of a permutation.
+#[test]
+fn neg_p3_aux_tampered_in_final_rounds() {
+    use p3_matrix::Matrix;
+    use pqcb_circuits::poseidon2::{row_kind, RowKind};
+    for (kind, m, t, p) in p3_cases(79) {
+        for &(row, lane) in &[(17usize, 3usize), (20, 15), (32 + 18, 0), (64 + 20, 9)] {
+            assert!(row < t.height());
+            assert_eq!(row_kind(row), RowKind::Full);
+            assert!(row % 32 > 16, "final-round row");
+            let mut bad = t.clone();
+            bad.values[row * t.width() + m.aux_col(lane)] += F::from_u32(12_345);
+            assert!(!prove_and_verify(kind, &TP, bad, &p, &p), "{kind:?} row {row} lane {lane}");
+        }
+    }
+}
+
+/// The aux constraint is load-bearing on its own: y -> -y keeps y^2 * x (the S-box output) and
+/// so every round constraint satisfied; only `y - sel * x^3 = 0` rejects it. Full row (first
+/// half), partial row, final-round row.
+#[test]
+fn neg_p3_aux_negated_keeps_round_output() {
+    use p3_matrix::Matrix;
+    for (kind, m, t, p) in p3_cases(80) {
+        for &(row, lane) in &[(1usize, 4usize), (6, 0), (19, 12)] {
+            let col = row * t.width() + m.aux_col(lane);
+            let y = t.values[col];
+            assert_ne!(y, F::ZERO);
+            let mut bad = t.clone();
+            bad.values[col] = -y;
+            let x = sbox_in(&t, row, lane);
+            assert_eq!(bad.values[col] * bad.values[col] * x, y * y * x, "round output unchanged");
+            assert!(!prove_and_verify(kind, &TP, bad, &p, &p), "{kind:?} row {row} lane {lane}");
+        }
+    }
+}
+
+/// Cells whose transition uses no S-box on that lane are pinned to 0: a partial-round row on
+/// lanes 1..15, a copy row, the block boundary row and the last trace row. Must fail.
+#[test]
+fn neg_p3_unused_aux_cells_are_pinned_to_zero() {
+    use p3_matrix::Matrix;
+    for (kind, m, t, p) in p3_cases(81) {
+        let last = t.height() - 1;
+        for &(row, lane) in &[(7usize, 1usize), (10, 15), (25, 0), (31, 6), (32 + 22, 2), (last, 0)] {
+            let col = row * t.width() + m.aux_col(lane);
+            assert_eq!(t.values[col], F::ZERO, "{kind:?} row {row} lane {lane} is unused");
+            let mut bad = t.clone();
+            bad.values[col] = F::from_u32(5);
+            assert!(!prove_and_verify(kind, &TP, bad, &p, &p), "{kind:?} row {row} lane {lane}");
+        }
+    }
+}

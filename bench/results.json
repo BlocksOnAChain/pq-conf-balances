@@ -7913,5 +7913,284 @@
       },
       "withdraw": 1
     }
+  },
+  "stage3b": {
+    "3b.1": {
+      "what": "Stage 3b.1 P3: degree-4 Poseidon2 constraints with 16 S-box auxiliary columns (D-067). Local only (LiteSVM), not deployed.",
+      "branch": "stage3b",
+      "base_commit": "276e427",
+      "label": "M",
+      "air": {
+        "max_constraint_degree": 4,
+        "log_quotient_chunks": 2,
+        "quotient_chunks_zk": 8,
+        "before": {
+          "max_constraint_degree": 8,
+          "quotient_chunks_zk": 16
+        }
+      },
+      "params": "DEFAULT_PARAMS unchanged (keccak256-b128-g20-a8-c0-f5-p8.8.8, 16 queries)",
+      "sources": {
+        "proof_bytes": "10 real proofs per kind: 5 from `pqcb-stream-harness units 5` + 5 from `pqcb-stream-harness flow 5` (DEFAULT_PARAMS)",
+        "units": "bench/stage3b/3b.1/units-*.json (SBPF v3 .so, LiteSVM, devnet feature set, one unit per tx, CU cap 10M for measurement only)",
+        "flows": "`SV_RANDOM=3 pqcb-stream-harness flow 5` per kind: real limits (1.4M CU, 256 KiB heap, 4,096-byte v1 txs); 8 chunk orders per proof, all verified",
+        "security": "circuits/tests/security.rs (p3-uni-stark 0.8.0 calculator)"
+      },
+      "costs_refit": "processor.rs COSTS refit from bench/stage3b/3b.1/units-*.json: max over 5 proofs + 6 %, rounded up to 5,000 CU",
+      "kinds": {
+        "transfer": {
+          "trace": {
+            "rows": 512,
+            "width": 95,
+            "width_before": 79
+          },
+          "proof_bytes": {
+            "n": 10,
+            "mean": 53076,
+            "min": 52260,
+            "max": 53860,
+            "values": [
+              53060,
+              52260,
+              52740,
+              53860,
+              53860,
+              53060,
+              52260,
+              53060,
+              53380,
+              53220
+            ]
+          },
+          "cu_units_alone_total_per_proof": {
+            "values": [
+              5522808,
+              5540265,
+              5551208,
+              5568287,
+              5568795
+            ],
+            "min": 5522808,
+            "max": 5568795
+          },
+          "unit_max_cu": {
+            "T": 687163,
+            "Z": 336930,
+            "R0": 199316,
+            "R1": 643857,
+            "R2": 417402,
+            "M0": 290269,
+            "M1": 386005,
+            "M2": 459333,
+            "C": 592636,
+            "F0": 354383,
+            "F1": 354705,
+            "F2": 271673,
+            "P0": 302438,
+            "P1": 244589,
+            "H": 32177
+          },
+          "flow_4k_planned_max_grid": {
+            "txs": [
+              14,
+              14,
+              14,
+              14,
+              14
+            ],
+            "cranks": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "total_cu_per_proof": [
+              5577985,
+              5555963,
+              5576784,
+              5585759,
+              5577543
+            ],
+            "max_cu_per_tx": 1277830,
+            "peak_heap": 110944,
+            "flows_run_all_orders": 40,
+            "all_verified": true
+          },
+          "security": {
+            "conjectured": 128,
+            "proven": 75
+          }
+        },
+        "apply": {
+          "trace": {
+            "rows": 1024,
+            "width": 95,
+            "width_before": 79
+          },
+          "proof_bytes": {
+            "n": 10,
+            "mean": 56180,
+            "min": 55428,
+            "max": 57188,
+            "values": [
+              56388,
+              57188,
+              55748,
+              56708,
+              56388,
+              56388,
+              55428,
+              55748,
+              56228,
+              55588
+            ]
+          },
+          "cu_units_alone_total_per_proof": {
+            "values": [
+              6293852,
+              6308959,
+              6313762,
+              6322251,
+              6333687
+            ],
+            "min": 6293852,
+            "max": 6333687
+          },
+          "unit_max_cu": {
+            "T": 697354,
+            "Z": 572959,
+            "R0": 204457,
+            "R1": 649650,
+            "R2": 422588,
+            "M0": 309017,
+            "M1": 404753,
+            "M2": 478095,
+            "C": 803298,
+            "F0": 419064,
+            "F1": 419065,
+            "F2": 322190,
+            "P0": 321255,
+            "P1": 278876,
+            "H": 33855
+          },
+          "flow_4k_planned_max_grid": {
+            "txs": [
+              15,
+              15,
+              15,
+              15,
+              15
+            ],
+            "cranks": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "total_cu_per_proof": [
+              6341950,
+              6315370,
+              6324009,
+              6337857,
+              6318095
+            ],
+            "max_cu_per_tx": 1270251,
+            "peak_heap": 216224,
+            "flows_run_all_orders": 40,
+            "all_verified": true
+          },
+          "security": {
+            "conjectured": 128,
+            "proven": 75
+          }
+        },
+        "withdraw": {
+          "trace": {
+            "rows": 256,
+            "width": 71,
+            "width_before": 55
+          },
+          "proof_bytes": {
+            "n": 10,
+            "mean": 46570,
+            "min": 44515,
+            "max": 48836,
+            "values": [
+              44515,
+              46019,
+              48836,
+              46915,
+              47396,
+              44515,
+              46275,
+              46595,
+              47076,
+              47556
+            ]
+          },
+          "cu_units_alone_total_per_proof": {
+            "values": [
+              4709718,
+              4746415,
+              4773430,
+              4783096,
+              4825117
+            ],
+            "min": 4709718,
+            "max": 4825117
+          },
+          "unit_max_cu": {
+            "T": 626993,
+            "Z": 260444,
+            "R0": 184094,
+            "R1": 522985,
+            "R2": 402204,
+            "M0": 274204,
+            "M1": 346900,
+            "M2": 443268,
+            "C": 469552,
+            "F0": 270858,
+            "F1": 271227,
+            "F2": 211556,
+            "P0": 286599,
+            "P1": 226423,
+            "H": 29638
+          },
+          "flow_4k_planned_max_grid": {
+            "txs": [
+              13,
+              13,
+              13,
+              13,
+              13
+            ],
+            "cranks": [
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            "total_cu_per_proof": [
+              4720522,
+              4782452,
+              4787243,
+              4800529,
+              4816188
+            ],
+            "max_cu_per_tx": 1249894,
+            "peak_heap": 96528,
+            "flows_run_all_orders": 40,
+            "all_verified": true
+          },
+          "security": {
+            "conjectured": 128,
+            "proven": 75
+          }
+        }
+      }
+    }
   }
 }

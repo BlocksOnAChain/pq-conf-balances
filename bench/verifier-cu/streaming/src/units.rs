@@ -184,8 +184,10 @@ fn rej<T>(c: u32) -> Result<T, Reject> {
 /// evaluation of the AIR on every call. It depends only on the AIR and the trace height, so it
 /// is pinned here like a verifying-key entry (the D-033 `verify_with_log_quotient_chunks`
 /// variant). The test `logq_constant_matches_symbolic` checks this function equals the symbolic
-/// derivation for every degree the PCS admits (log heights 1..=27): 3, except base height 1.
-pub const LOG_QUOTIENT_CHUNKS: usize = 3;
+/// derivation for every degree the PCS admits (log heights 1..=27): 2, except base height 1.
+/// Stage 3b P3 (D-067): the AIRs' maximum constraint degree is 4, so this is
+/// log2_ceil(4 + is_zk - 1) = 2, i.e. 1 << (2 + is_zk) = 8 quotient chunks (was 3 / 16 at degree 8).
+pub const LOG_QUOTIENT_CHUNKS: usize = 2;
 pub fn log_quotient_chunks(degree_bits: usize) -> usize {
     if degree_bits <= 1 {
         0

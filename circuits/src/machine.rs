@@ -3,7 +3,7 @@
 //! Trace layout (one row per Poseidon2 round, 32 rows per permutation block):
 //!
 //! ```text
-//! | state[16] | registers[R] | range accumulators[A] |
+//! | state[16] | registers[R] | range accumulators[A] | S-box aux[16] |
 //! ```
 //!
 //! * `state` runs one Poseidon2 permutation per 32-row block (rows 0..21 rounds, 21..31 copy).
@@ -13,6 +13,10 @@
 //!   constant over the whole trace; segment registers are constant inside a segment.
 //! * `range accumulators` decompose a register into bits over each 16-row window (MSB first),
 //!   proving it is below 2^16 (or 2^5 for carries).
+//! * `S-box aux` (Stage 3b P3, D-067): `aux[i] = (state[i] + rc[i])^3` on the rows whose
+//!   transition applies the S-box to lane `i` (all lanes on full-round rows, lane 0 on
+//!   partial-round rows) and 0 on every other cell. The S-box `x^7` is evaluated as
+//!   `aux^2 * x`, so every constraint has degree <= 4 (8 quotient chunks under ZK instead of 16).
 //!
 //! Round constants and all selectors are periodic columns: computed by prover and verifier
 //! from the circuit description, never committed.
@@ -24,8 +28,8 @@ use p3_matrix::dense::RowMajorMatrix;
 
 use crate::params::{BLOCK_ROWS, CARRY_BITS, LIMB_BITS, OUT_ROW, WIDTH};
 use crate::poseidon2::{
-    external_linear, fresh_state, full_round, partial_round, permute_rows, round_constants,
-    row_kind, RowKind, F,
+    external_linear, fresh_state, full_round, internal_linear, partial_round, permute_rows,
+    round_constants, row_kind, RowKind, F,
 };
 
 mod alloc_vec {
@@ -102,6 +106,10 @@ pub struct Machine {
     periodic: Vec<Vec<F>>,
 }
 
+/// Committed S-box auxiliary columns (P3, D-067): one per state lane, shared by full and partial
+/// rounds. See the module docs and `Machine::eval` section 1.
+pub const N_AUX: usize = WIDTH;
+
 // Periodic column indices.
 const P_RC: usize = 0;
 const P_FULL: usize = WIDTH;
@@ -145,7 +153,12 @@ impl Machine {
         WIDTH + self.n_regs() + i
     }
     pub fn width(&self) -> usize {
-        WIDTH + self.n_regs() + self.ranges.len()
+        WIDTH + self.n_regs() + self.ranges.len() + N_AUX
+    }
+    /// Column of S-box auxiliary `i` (after the range accumulators).
+    pub fn aux_col(&self, i: usize) -> usize {
+        assert!(i < N_AUX);
+        WIDTH + self.n_regs() + self.ranges.len() + i
     }
     pub fn periodic(&self) -> &[Vec<F>] {
         &self.periodic
@@ -246,8 +259,27 @@ impl Machine {
         // 1. Poseidon2 rounds.
         let s: [AB::Expr; WIDTH] = core::array::from_fn(|i| ls[i].into());
         let rc: [AB::Expr; WIDTH] = core::array::from_fn(|i| per[P_RC + i].clone());
-        let full = full_round(&s, &rc);
-        let part = partial_round(&s, rc[0].clone());
+        // P3 (D-067): the S-box input of lane i is x_i = s_i + rc_i. The committed auxiliary
+        // y_i is pinned on EVERY row by one constraint per lane:
+        //   lane 0:  y_0 - (full + part) * x_0^3 = 0
+        //   lane i:  y_i - full * x_i^3          = 0   (i >= 1)
+        // The selectors are 0/1 and mutually exclusive on the trace domain, so y_i = x_i^3 on
+        // the rows whose transition uses it, and y_i = 0 everywhere else: no aux cell is free.
+        // Degree: selector (1) x cube (3) = 4. The S-box output is then x^7 = y^2 * x (degree
+        // 3), and the round constraints below are selector (1) x 3 = 4 (was 1 x 7 = 8).
+        // Vec, not arrays: keeps the SBF stack frame of `eval` small.
+        let x: Vec<AB::Expr> = (0..WIDTH).map(|i| s[i].clone() + rc[i].clone()).collect();
+        let y: Vec<AB::Expr> = (0..WIDTH).map(|i| local[self.aux_col(i)].into()).collect();
+        for i in 0..WIDTH {
+            let sel = if i == 0 { per[P_FULL].clone() + per[P_PART].clone() } else { per[P_FULL].clone() };
+            let cube = x[i].clone() * x[i].clone() * x[i].clone();
+            builder.assert_zero(y[i].clone() - sel * cube);
+        }
+        let mut full: [AB::Expr; WIDTH] = core::array::from_fn(|i| y[i].clone() * y[i].clone() * x[i].clone());
+        external_linear(&mut full);
+        let mut part: [AB::Expr; WIDTH] = s.clone();
+        part[0] = y[0].clone() * y[0].clone() * x[0].clone();
+        internal_linear(&mut part);
         for i in 0..WIDTH {
             let n: AB::Expr = ns[i].into();
             let c = per[P_FULL].clone() * (n.clone() - full[i].clone())
@@ -386,6 +418,20 @@ impl Machine {
                     acc = if i == 0 { bit } else { (2 * acc + bit) % (crate::poseidon2::P as u64) };
                     values[(row0 + i) * w + col] = F::from_u64(acc);
                 }
+            }
+        }
+        // S-box auxiliaries (P3, D-067): y_i = (s_i + rc_i)^3 on the rows whose transition
+        // applies the S-box to lane i; every other aux cell stays 0 (the constraint pins it).
+        for row in 0..n {
+            let lanes = match row_kind(row) {
+                RowKind::Full => WIDTH,
+                RowKind::Partial => 1,
+                RowKind::Copy | RowKind::Boundary => 0,
+            };
+            let rc = round_constants(row);
+            for i in 0..lanes {
+                let x = values[row * w + i] + rc[i];
+                values[row * w + self.aux_col(i)] = x * x * x;
             }
         }
         // Sanity: round transitions hold (cheap native check of our own generator).

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadNodeCore } from "../dist/node.js";
-import { Grid, parseSections, plan, planExhaustive, PERM_MAX, QPF, QPF_CHOICES, simulate, SHORT_LAST } from "../dist/index.js";
+import { COSTS, Grid, parseSections, plan, planExhaustive, PERM_MAX, QPF, QPF_CHOICES, simulate, SHORT_LAST } from "../dist/index.js";
 
 const core = loadNodeCore();
 const fx = JSON.parse(readFileSync(new URL("./fixtures/stream-plan.json", import.meta.url), "utf8"));
@@ -97,8 +97,11 @@ test("planner: a stalled schedule is never a plan; folded apply plan verifies", 
   const s = { nb: 3, nr: 3, table: [0, 5115, 5864, 13751, 21100, 28987, 40626, 54123, 56611, 62386, 64873, 68599, 69678, 72060, 72198] };
   const g = new Grid(360, 960, 72198, SHORT_LAST);
   // D-038: with the refit bounds every apply unit fits 1.25M (T split into T + Z), so the
-  // stall is provoked with a budget below apply's largest bound (C, 1,220,000; D-039).
-  const stalled = simulate(1, s, g, [...Array(75).keys()].map((i) => i + 1), Array(75).fill(1_200_000));
+  // stall is provoked with a budget below apply's largest static bound (C: 1,220,000 under
+  // D-039, 855,000 after the 3b.1 refit, D-067), taken from COSTS so a refit keeps the intent.
+  const k = COSTS[1];
+  const largest = Math.max(k.t, k.z, k.c, ...k.r, ...k.m, ...k.p, k.h, k.fBase + QPF * k.fQ);
+  const stalled = simulate(1, s, g, [...Array(75).keys()].map((i) => i + 1), Array(75).fill(largest - 5_000));
   assert.equal(stalled.cranks, Infinity);
   const p = plan(1, s, g, 1_380_000, 1_250_000, 799);
   assert.ok(p);

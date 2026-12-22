@@ -1796,3 +1796,31 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Deviation (coordinator, 2026-12-22).** The localnet `test:demo` of the full suite was stopped
   after 129 / 0 checks (through the attack lab, after the configure and deposit checks that Stage 3a
   changes) because the devnet `test:demo` covers the same steps; every other suite part ran in full.
+
+## D-067 — P3: degree-4 Poseidon2 constraints with S-box auxiliary columns (Stage 3b.1, 2026-12-22)
+
+- **Change (supersedes the degree and widths in D-005).** `circuits/src/machine.rs` commits one
+  auxiliary column per Poseidon2 lane (16, after the range accumulators). One constraint per lane
+  pins every aux cell on every row: `y_0 - (full + part) * (s_0 + rc_0)^3 = 0` and
+  `y_i - full * (s_i + rc_i)^3 = 0` for `i >= 1` (`full`, `part` = the periodic 0/1 round
+  selectors). So `y = x^3` where the transition applies the S-box and `y = 0` on every other cell.
+  The S-box output `x^7` is written `y^2 * x`, so the round constraints have degree 1 + 3 = 4 and
+  the AIR's maximum constraint degree is 4 (was 8). Quotient: 1 << (log2_ceil(4 + 1 - 1) + 1) = 8
+  chunks (was 16). Widths: transfer 95 × 512, apply 95 × 1024, withdraw 71 × 256 (each +16).
+  Same statement; the proof format changes (new opened-value and quotient shapes).
+- **Why.** Smaller proofs and cheaper verification (`stage3-measure.md` P3; measured here in
+  `bench/results.json` `stage3b."3b.1"`). Built from the `deg4` spike (`exp/stage3-measure`), with
+  one hardening: the spike's `sel * (y - x^3)` left the aux cells of unused rows and lanes free; the
+  form above pins them to 0 at the same degree and constraint count. No feature flag remains; the
+  degree-7 path is removed.
+- **Carried through.** Streaming verifier `LOG_QUOTIENT_CHUNKS` 3 → 2 (`units.rs`, checked against
+  the symbolic derivation by `tests/logq.rs`); `processor.rs` COSTS refit by the existing rule
+  (trace-batch unit R1 exceeded its old bound for all three kinds; logs `bench/stage3b/3b.1/`), so
+  `sdk/src/verifier-params.ts` and `sdk/test/fixtures/stream-plan.json` are regenerated; the
+  checked-in WASM prover (`sdk/wasm/*/pqcb_prover_bg.wasm`) is rebuilt. The SDK stall test now
+  takes its budget from COSTS (it hard-coded the old apply C bound).
+- **Not changed here.** FRI/security parameters (128 conjectured / 75 proven per kind, unchanged).
+  The vk hash is `keccak("pqcb/vk/v1/{kind}/{label}")` with a parameters-only label, so P3 does
+  not change it; adding the AIR revision to the label is step 3b.2.
+- **Open (step 3b.4).** The SBF build warns that `Machine::eval`'s frame is 5,440 bytes (4,096 limit;
+  4,800 before P3 per `stage3-measure.md`).

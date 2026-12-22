@@ -88,44 +88,46 @@ pub struct Costs {
 
 /// Indexed by kind (0 transfer, 1 apply, 2 withdraw). Each bound is the measured maximum over 5
 /// proofs per kind plus 6 %, rounded up to 5,000 CU (SBPF v3, LiteSVM, each unit alone in one
-/// transaction: `pqcb-stream-harness units 5`). D-038 (degree-5 field, blowup 128, 16 queries,
-/// unit Z) and D-039 (final polynomial 32, no verifier RNG, fmt-free pattern hash); logs in
-/// bench/stage1/. F units: `f_base + f_per_query * n`, fitted to the 6-query and 4-query units.
-/// Unused trailing entries repeat a used bound. `sdk/src/verifier-params.ts` is generated from
-/// these values (tests/sdk_params.rs, D-040).
+/// transaction: `pqcb-stream-harness units 5`). F units: `f_base + f_per_query * n`, with
+/// f_per_query = (bound(6-query unit) - bound(4-query unit)) / 2 rounded up to 5,000 and f_base the
+/// smallest value covering both bounds. Unused trailing entries repeat a used bound.
+/// `sdk/src/verifier-params.ts` is generated from these values (tests/sdk_params.rs, D-040).
+/// Stage 3b.1 refit (P3, D-067): degree-4 AIR, 8 quotient chunks, +16 trace columns. The trace
+/// batch units (R1, M1) grew past the D-038/D-039 bounds, the rest shrank; logs in
+/// bench/stage3b/3b.1/units-*.json. The 3b.5 integration step refits again over more proofs.
 pub const COSTS: [Costs; 3] = [
     Costs {
-        t: 895_000,
-        z: 370_000,
-        c: 995_000,
-        r: [235_000, 630_000, 730_000, 730_000],
-        m: [320_000, 405_000, 695_000, 695_000],
-        f_base: 120_000,
-        f_per_query: 45_000,
-        p: [330_000, 270_000, 330_000, 330_000, 330_000, 330_000, 330_000, 330_000],
-        h: 40_000,
-    },
-    Costs {
-        t: 905_000,
-        z: 625_000,
-        c: 1_220_000,
-        r: [240_000, 640_000, 735_000, 735_000],
-        m: [335_000, 420_000, 710_000, 710_000],
-        f_base: 145_000,
-        f_per_query: 55_000,
-        p: [350_000, 305_000, 350_000, 350_000, 350_000, 350_000, 350_000, 350_000],
-        h: 40_000,
-    },
-    Costs {
-        t: 830_000,
-        z: 290_000,
-        c: 855_000,
-        r: [220_000, 505_000, 715_000, 715_000],
-        m: [300_000, 355_000, 675_000, 675_000],
+        t: 730_000,
+        z: 360_000,
+        c: 630_000,
+        r: [215_000, 685_000, 445_000, 445_000],
+        m: [310_000, 410_000, 490_000, 490_000],
         f_base: 110_000,
-        f_per_query: 35_000,
-        p: [310_000, 250_000, 310_000, 310_000, 310_000, 310_000, 310_000, 310_000],
+        f_per_query: 45_000,
+        p: [325_000, 260_000, 325_000, 325_000, 325_000, 325_000, 325_000, 325_000],
+        h: 35_000,
+    },
+    Costs {
+        t: 740_000,
+        z: 610_000,
+        c: 855_000,
+        r: [220_000, 690_000, 450_000, 450_000],
+        m: [330_000, 430_000, 510_000, 510_000],
+        f_base: 145_000,
+        f_per_query: 50_000,
+        p: [345_000, 300_000, 345_000, 345_000, 345_000, 345_000, 345_000, 345_000],
         h: 40_000,
+    },
+    Costs {
+        t: 665_000,
+        z: 280_000,
+        c: 500_000,
+        r: [200_000, 555_000, 430_000, 430_000],
+        m: [295_000, 370_000, 470_000, 470_000],
+        f_base: 85_000,
+        f_per_query: 35_000,
+        p: [305_000, 245_000, 305_000, 305_000, 305_000, 305_000, 305_000, 305_000],
+        h: 35_000,
     },
 ];
 
