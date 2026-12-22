@@ -224,6 +224,78 @@ export function plan(kind: number, s: Sections, base: Grid, budget: number, budg
   return best;
 }
 
+/**
+ * Queries-per-fold values the SDK planner may choose (D-064). The verifier accepts any qpf with
+ * ceil(NUM_QUERIES / qpf) <= MAX_NF (streaming/src/processor.rs Init). Only values whose fold
+ * units were measured on LiteSVM within the static CU bounds (COSTS) are listed: qpf 4, 8 and 16
+ * use at most 93 % of the bound, like today's 6 (3 proofs per kind, devnet verifier build;
+ * bench/results.json `stage3a.qpf_units`).
+ */
+export const QPF_CHOICES: readonly number[] = [QPF, 4, 8, 16];
+
+/** Body chunks up to which `planExhaustive` tries every landing order (exp/stage3-measure `SV_PERM_MAX`, D-064). */
+export const PERM_MAX = 8;
+
+/** Every permutation of `a` (Heap's algorithm), until `visit` returns true. */
+function permutations(a: number[], visit: (p: number[]) => boolean): void {
+  const v = a.slice();
+  if (visit(v)) return;
+  const c = new Array<number>(v.length).fill(0);
+  let i = 0;
+  while (i < v.length) {
+    if (c[i]! < i) {
+      const j = i % 2 === 0 ? 0 : c[i]!;
+      [v[j], v[i]] = [v[i]!, v[j]!];
+      if (visit(v)) return;
+      c[i]!++;
+      i = 0;
+    } else {
+      c[i] = 0;
+      i++;
+    }
+  }
+}
+
+/**
+ * `plan`, then, when that plan needs cranks (or there is none) and the grid has at most `permMax`
+ * body chunks, every landing order of them (port of exp/stage3-measure
+ * `stream-harness/src/lib.rs` `plan_exhaustive`, extended to the SDK's capped last chunk: with
+ * `capLast` the short chunk is still sent last, at every body position). Returns the plan with the
+ * fewest cranks; the heuristic plan wins ties, so this is never worse than `plan` (D-064).
+ */
+export function planExhaustive(kind: number, s: Sections, base: Grid, budget: number, budgetLast: number, capLast: number | null, qpf = QPF, permMax = PERM_MAX): Plan | null {
+  const h = plan(kind, s, base, budget, budgetLast, capLast, qpf);
+  if (h && h.cranks === 0) return h;
+  const start = base.k0();
+  if (base.nChunks() - start > permMax) return h;
+  let best = h;
+  const grids: Grid[] = [];
+  if (capLast === null) grids.push(base);
+  else for (let sh = base.nChunks() - 1; sh >= start; sh--) grids.push(new Grid(base.first, base.cs, base.len, sh));
+  for (const grid of grids) {
+    if (!grid.valid()) continue;
+    let last: number | null = null;
+    if (capLast !== null) {
+      const [a, b] = grid.bounds(grid.shortIndex());
+      if (b - a > capLast) continue;
+      last = grid.shortIndex();
+    }
+    const body: number[] = [];
+    for (let c = start; c < grid.nChunks(); c++) if (c !== last) body.push(c);
+    let done = false;
+    permutations(body, (o) => {
+      const order = last === null ? o.slice() : [...o, last];
+      const budgets = order.map((_, i) => (i === order.length - 1 ? budgetLast : budget));
+      const { cranks } = simulate(kind, s, grid, order, budgets, qpf);
+      if (cranks !== Infinity && (!best || cranks < best.cranks)) best = { grid, order, cranks };
+      done = !!best && best.cranks === 0;
+      return done;
+    });
+    if (done) break;
+  }
+  return best;
+}
+
 /** Steps of an order whose landing makes units run ("trigger" chunks); others can be sent in parallel. */
 export function triggers(kind: number, s: Sections, p: Plan, budget: number, budgetLast: number, qpf = QPF): boolean[] {
   const budgets = p.order.map((_, i) => (i === p.order.length - 1 ? budgetLast : budget));
