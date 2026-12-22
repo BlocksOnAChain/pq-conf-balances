@@ -34,6 +34,7 @@ public plan, docs and code at the cited commits. Helius has not published a PQ d
 |---|---|---|
 | [`pq128-prep.md`](pq128-prep.md) | What security do our proof parameters really give (about 98–101 bits conjectured, 74 proven), and what does a true 128-bit conjectured configuration cost on-chain and in the browser? | Current. The fix is being built in ROADMAP Stage 1 |
 | [`proof-size-comparison.md`](proof-size-comparison.md) | How big is our STARK proof against Token-2022 Confidential Transfer proofs and signatures, and where do the bytes go? | Snapshot from before Stage 0 (attestor-era transaction counts) |
+| [`p1-p2-plonky3.md`](p1-p2-plonky3.md) | How much would one salt per Merkle leaf (P1) and committing R with the trace (P2) shrink our proofs, is one salt per leaf safe, and what salt size should we use? Compared with Token-2022 confidential transfers | Current (2026-12-22). P1 and P2 need upstream Plonky3 changes; none is proposed |
 
 ## Cost and transaction count
 
@@ -49,6 +50,8 @@ public plan, docs and code at the cited commits. Helius has not published a PQ d
 |---|---|---|
 | [`pq-elgamal-replacement.md`](pq-elgamal-replacement.md) | What should replace ElGamal to make Solana confidential balances post-quantum? Hash-based STARKs, lattice schemes, staged designs and aggregation compared | Current. Its revision section overrides its first pass |
 | [`helius-pq-comparison.md`](helius-pq-comparison.md) | First comparison with Helius Solana Privacy Rings, today and after their announced PQ roadmap | **Partly superseded** by `pq-design-comparison.md` and `single-tx-pq-transfer.md`. Its key-derivation argument is wrong; see the note at its top |
+| [`ml-dsa-44.md`](ml-dsa-44.md) | Where does a post-quantum signature (ML-DSA-44) fit in pqcb, which parts are still Ed25519, and what can Solana verify today? | Current (2026-12-22) |
+| [`pq-alternatives-2026-12.md`](pq-alternatives-2026-12.md) | Are there better post-quantum, zero-knowledge proof systems than Plonky3 FRI for pqcb (WHIR, STIR, Binius, Stwo, lattices, batch proofs)? | Current (2026-12-22). Zero-knowledge WHIR measured and ruled out |
 
 ## Conclusions so far
 
