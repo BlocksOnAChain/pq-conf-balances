@@ -1325,3 +1325,158 @@ fn one_click_refund_recovery() {
     env.refund = None;
     env.payer = main;
 }
+
+/// Serialized length of a transaction (bincode, as sent on the wire) signed by the payer + `extra`.
+fn tx_len(env: &Env, ixs: &[Instruction], extra: &[&Keypair]) -> usize {
+    let mut signers: Vec<&Keypair> = vec![&env.payer];
+    signers.extend_from_slice(extra);
+    let tx = Transaction::new(&signers, Message::new(ixs, Some(&env.payer.pubkey())), env.svm.latest_blockhash());
+    bincode_len(&tx)
+}
+
+fn bincode_len(tx: &Transaction) -> usize {
+    // Legacy wire format: shortvec(signatures) + 64 B each + message bytes.
+    let n = tx.signatures.len();
+    let sv = if n < 0x80 { 1 } else { 2 };
+    sv + 64 * n + tx.message.serialize().len()
+}
+
+impl Env {
+    /// [create, InitProofBuffer, WriteProofChunk(0, all of `bytes`)] in ONE transaction (D-062).
+    /// `writer` signs the write (normally the payer). Returns the buffer and the wire length.
+    fn upload_folded(&mut self, kind: u8, bytes: &[u8], writer: Option<&Keypair>) -> (Address, Result<u64, (Option<u32>, Vec<String>)>, usize) {
+        let buf = Keypair::new();
+        let space = BUF_HDR + bytes.len();
+        let lamports = self.svm.minimum_balance_for_rent_exemption(space);
+        let create = solana_system_interface_v3::instruction::create_account(&self.payer.pubkey(), &buf.pubkey(), lamports, space as u64, &self.program);
+        let mut init = vec![tag::INIT_PROOF_BUFFER, kind];
+        init.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+        init.extend_from_slice(self.refund_addr().as_ref());
+        let init_ix = self.ix(init, vec![AccountMeta::new(self.payer.pubkey(), true), AccountMeta::new(buf.pubkey(), false)]);
+        let mut d = vec![tag::WRITE_PROOF_CHUNK];
+        d.extend_from_slice(&0u32.to_le_bytes());
+        d.extend_from_slice(bytes);
+        let w = writer.map(|k| k.pubkey()).unwrap_or(self.payer.pubkey());
+        let write_ix = self.ix(d, vec![AccountMeta::new_readonly(w, true), AccountMeta::new(buf.pubkey(), false)]);
+        let ixs = [create, init_ix, write_ix];
+        let mut extra: Vec<&Keypair> = vec![&buf];
+        if let Some(k) = writer {
+            extra.push(k);
+        }
+        let len = tx_len(self, &ixs, &extra);
+        let r = self.send(&ixs, &extra);
+        (buf.pubkey(), r, len)
+    }
+
+    fn configure_ix(&self, owner: &Keypair, acct: &Address, keys_buf: Address, sk: &Rand) -> Instruction {
+        let mut d = vec![tag::CONFIGURE_ACCOUNT];
+        d.extend_from_slice(&elems_to_bytes(&spend_key_commitment(sk)));
+        self.ix(
+            d,
+            vec![
+                AccountMeta::new(self.payer.pubkey(), true),
+                AccountMeta::new_readonly(owner.pubkey(), true),
+                AccountMeta::new_readonly(self.mint_cfg, false),
+                AccountMeta::new(*acct, false),
+                AccountMeta::new(keys_buf, false),
+                AccountMeta::new_readonly(SYSTEM, false),
+            ],
+        )
+    }
+
+    fn auditor_ix(&self, owner: &Address, acct: &Address, buf: Address, ka: &Rand, epoch: u32) -> Instruction {
+        let mut d = vec![tag::OPEN_AUDITOR_CHANNEL];
+        d.extend_from_slice(&elems_to_bytes(&auditor_key_commitment(ka)));
+        d.extend_from_slice(&epoch.to_le_bytes());
+        self.ix(
+            d,
+            vec![
+                AccountMeta::new_readonly(*owner, true),
+                AccountMeta::new_readonly(self.mint_cfg, false),
+                AccountMeta::new(*acct, false),
+                AccountMeta::new(buf, false),
+                AccountMeta::new(self.payer.pubkey(), false),
+            ],
+        )
+    }
+}
+
+/// Stage 3a (D-062, D-063), no program change: the client folds
+///   - create + InitProofBuffer + WriteProofChunk (the whole small payload) into one transaction;
+///   - ConfigureAccount + OpenAuditorChannel into one owner-signed transaction;
+/// and the program accepts both. Negative cases fail atomically (nothing is created).
+#[test]
+fn folded_uploads_and_configure() {
+    let mut env = Env::new();
+    env.init_mint(500);
+    let epoch = env.mint().auditor_epoch;
+
+    let owner = Keypair::new();
+    env.svm.airdrop(&owner.pubkey(), 10_000_000_000).unwrap();
+    let (acct, _) = util::account_pda(&p3(&env.program), &p3(&env.mint_cfg), &p3(&owner.pubkey()));
+    let acct = a(&acct);
+    let sk = rand_elems(501);
+    let ka = rand_elems(502);
+
+    // 1. Folded uploads: the X-Wing key (1,216 B) and the auditor payload (1,120 B), one tx each.
+    let keys: Vec<u8> = (0..1216).map(|i| (i * 7) as u8).collect();
+    let (kbuf, r, klen) = env.upload_folded(buffer_kind::KEYS, &keys, None);
+    let cu_up = r.expect("folded keys upload");
+    let (abuf, r, alen) = env.upload_folded(buffer_kind::CHANNEL, &[9u8; 1120], None);
+    r.expect("folded auditor-channel upload");
+    let kd = env.svm.get_account(&kbuf).unwrap().data;
+    assert_eq!(&kd[BUF_HDR..], &keys[..], "buffer holds every byte after one transaction");
+    println!("FOLD keys upload tx {klen} B, {cu_up} CU; auditor upload tx {alen} B");
+    assert!(klen <= 4096 && alen <= 4096, "fits a 4,096-byte v1 transaction");
+    assert!(klen > 1232, "a legacy (1,232-byte) transaction cannot carry it: the SDK falls back to more transactions");
+
+    // 2. Negative: OpenAuditorChannel with the wrong epoch in the folded configure tx fails and
+    //    rolls back the configure too.
+    let cfg = env.configure_ix(&owner, &acct, kbuf, &sk);
+    let bad_epoch = env.auditor_ix(&owner.pubkey(), &acct, abuf, &ka, epoch + 1);
+    expect_err(env.send(&[cfg.clone(), bad_epoch], &[&owner]), PqcbError::EpochMismatch);
+    assert!(env.svm.get_account(&acct).map(|x| x.data.is_empty()).unwrap_or(true), "configure rolled back");
+
+    // 3. Negative: OpenAuditorChannel signed by another key (not the account owner) fails.
+    let mallory = Keypair::new();
+    env.svm.airdrop(&mallory.pubkey(), 1_000_000_000).unwrap();
+    let wrong_owner = env.auditor_ix(&mallory.pubkey(), &acct, abuf, &ka, epoch);
+    expect_err(env.send(&[cfg.clone(), wrong_owner], &[&owner, &mallory]), PqcbError::Unauthorized);
+    assert!(env.svm.get_account(&acct).map(|x| x.data.is_empty()).unwrap_or(true), "configure rolled back");
+
+    // 4. The folded configure: one transaction, owner signs once.
+    let aud = env.auditor_ix(&owner.pubkey(), &acct, abuf, &ka, epoch);
+    let clen = tx_len(&env, &[cfg.clone(), aud.clone()], &[&owner]);
+    let cu = env.send(&[cfg, aud], &[&owner]).expect("ConfigureAccount + OpenAuditorChannel in one transaction");
+    println!("FOLD configure+auditor tx {clen} B, {cu} CU");
+    assert!(clen <= 1232, "fits even a legacy transaction ({clen} B)");
+    let st = ConfidentialAccount::load(&env.svm.get_account(&acct).unwrap().data).unwrap();
+    assert_eq!(a(&st.owner), owner.pubkey());
+    assert_eq!(st.a, elems_to_bytes(&auditor_key_commitment(&ka)));
+    assert_eq!(st.auditor_epoch, epoch);
+    assert_eq!(st.viewing_key_hash, solana_program::keccak::hash(&keys).to_bytes());
+    assert!(env.svm.get_account(&kbuf).map(|x| x.lamports == 0).unwrap_or(true), "keys buffer closed");
+    assert!(env.svm.get_account(&abuf).map(|x| x.lamports == 0).unwrap_or(true), "auditor buffer closed");
+
+    // 5. Negative: a write by a key other than the buffer's payer in the folded upload fails
+    //    (Unauthorized) and nothing is created.
+    let (nbuf, r, _) = env.upload_folded(buffer_kind::CHANNEL, &[7u8; 1169], Some(&mallory));
+    expect_err(r, PqcbError::Unauthorized);
+    assert!(env.svm.get_account(&nbuf).is_none_or(|x| x.lamports == 0), "nothing created");
+
+    // 6. Channel open: folded upload of the 1,169-byte payload, then OpenChannel (separate,
+    //    owner-signed, as in the D-048 one-click flow).
+    let bob = env.new_user(503, 0);
+    let (cbuf, r, clen) = env.upload_folded(buffer_kind::CHANNEL, &[5u8; 1169], None);
+    r.expect("folded channel upload");
+    println!("FOLD channel upload tx {clen} B");
+    assert!(clen <= 4096);
+    let payer = env.payer.pubkey();
+    let open = env.ix(
+        vec![tag::OPEN_CHANNEL],
+        vec![AccountMeta::new_readonly(owner.pubkey(), true), AccountMeta::new_readonly(acct, false), AccountMeta::new_readonly(bob.acct, false), AccountMeta::new(cbuf, false), AccountMeta::new(payer, false)],
+    );
+    let logs = env.send_logs(&[open], &[&owner]);
+    assert!(logs.iter().any(|l| l.starts_with("Program data: ")), "ChannelOpened logged");
+    assert!(env.svm.get_account(&cbuf).map(|x| x.lamports == 0).unwrap_or(true), "channel buffer closed");
+}

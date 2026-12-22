@@ -29,17 +29,13 @@ export function ApprovalsLabel({ a, testid, note }: { a: Approvals; testid: stri
   );
 }
 
-/** Note for ConfigureAccount and Deposit, which the SDK does not run as one-click (D-048 "Not covered"). */
-export function notOneClickNote(a: Approvals, ownerTxs: number): ReactNode {
-  return (
-    <>
-      Not one-click in the SDK yet (D-048). It sends {plural(ownerTxs, "transaction")} that the owner signs
-      {a.requests > ownerTxs
-        ? "; on v1 transactions the SDK asks the owner to sign each one twice, once to simulate it and once with a compute limit sized from that simulation (sdk/src/tx.ts Sender.send)"
-        : ""}
-      . The demo wallet signs these without asking.
-    </>
-  );
+/**
+ * Note for ConfigureAccount and Deposit, which the SDK does not run as one-click (D-048 "Not
+ * covered"). `ownerTxs` comes from the SDK result; the SDK asks each signer once per transaction
+ * (D-061).
+ */
+export function notOneClickNote(ownerTxs: number): ReactNode {
+  return <>Not one-click in the SDK yet (D-048). It sends {plural(ownerTxs, "transaction")} that the owner signs. The demo wallet signs these without asking.</>;
 }
 
 /** What one one-click operation did, from the SDK's OneClickReport. */

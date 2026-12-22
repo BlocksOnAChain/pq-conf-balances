@@ -15,11 +15,15 @@ interface ConfigureOutcome {
   signatures: Record<string, string>;
   txCount: number;
   approvals: Approvals;
+  /** Owner-signed transactions of Alice's configure, from the SDK result (D-063). Missing in sessions saved before Stage 3a. */
+  ownerTransactions?: number;
 }
 interface DepositOutcome {
   signature: string;
   computeUnits: number;
   approvals: Approvals;
+  /** From the SDK result (D-061). Missing in sessions saved before Stage 3a. */
+  ownerTransactions?: number;
 }
 export interface OneClickWriteOutcome extends WriteOutcome {
   approvals: Approvals;
@@ -55,12 +59,16 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
       const signatures: Record<string, string> = {};
       let txCount = 0;
       let approvals: Approvals = { requests: 0, transactions: 0, oneClick: false };
+      let ownerTransactions: number | undefined;
       for (const name of ["Alice", "Bob", "Carol"] as const) {
         const p = s.personas[name]!;
         if (!p.account) {
           const counted = name === "Alice" ? s.countedOwner() : null;
           const r = await s.client!.configureAccount({ owner: counted ? counted.signer : p.owner, mint: s.mint! });
-          if (counted) approvals = { requests: counted.log.requests, transactions: counted.log.transactions, oneClick: false };
+          if (counted) {
+            approvals = { requests: counted.log.requests, transactions: counted.log.transactions, oneClick: false };
+            ownerTransactions = r.ownerTransactions;
+          }
           p.account = r.account.address;
           const sig = r.signatures[r.signatures.length - 1]!;
           s.record(`${name}: ConfigureAccount + auditor channel (${r.txCount} txs)`, sig as Signature, r.computeUnits);
@@ -70,7 +78,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
         }
         accounts[name] = p.account!;
       }
-      s.setOutcome("configure", { accounts, signatures, txCount, approvals } satisfies ConfigureOutcome);
+      s.setOutcome("configure", { accounts, signatures, txCount, approvals, ownerTransactions } satisfies ConfigureOutcome);
       s.mark("configure");
     });
 
@@ -128,7 +136,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
                       </li>
                     ))}
                   </ul>
-                  {conf.approvals?.requests > 0 && <ApprovalsLabel a={conf.approvals} testid="approvals-configure" note={notOneClickNote(conf.approvals, 2)} />}
+                  {conf.approvals?.requests > 0 && <ApprovalsLabel a={conf.approvals} testid="approvals-configure" note={conf.ownerTransactions !== undefined ? notOneClickNote(conf.ownerTransactions) : undefined} />}
                 </div>
               )
             }
@@ -197,7 +205,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
                     const counted = s.countedOwner();
                     const r = await s.client!.deposit({ account: a.account!, owner: counted.signer, amount: 1_000_000n, source: a.token });
                     s.record("Alice: Deposit 1,000,000", r.signature, r.computeUnits);
-                    s.setOutcome("deposit", { signature: r.signature, computeUnits: r.computeUnits, approvals: { ...counted.log, oneClick: false } } satisfies DepositOutcome);
+                    s.setOutcome("deposit", { signature: r.signature, computeUnits: r.computeUnits, approvals: { ...counted.log, oneClick: false }, ownerTransactions: r.ownerTransactions } satisfies DepositOutcome);
                     s.mark("deposit");
                   })
                 }
@@ -212,7 +220,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
                   <p className="text-sm text-muted">
                     Deposited 1,000,000 base units ({fmt(dep.computeUnits)} compute units). Transaction <Addr s={s} value={dep.signature} kind="tx" />
                   </p>
-                  {dep.approvals && <ApprovalsLabel a={dep.approvals} testid="approvals-deposit" note={notOneClickNote(dep.approvals, 1)} />}
+                  {dep.approvals && <ApprovalsLabel a={dep.approvals} testid="approvals-deposit" note={dep.ownerTransactions !== undefined ? notOneClickNote(dep.ownerTransactions) : undefined} />}
                 </div>
               )
             }
