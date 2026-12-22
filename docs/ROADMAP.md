@@ -21,10 +21,9 @@ against it before merging one. The research behind each item is in [`docs/resear
   of it on devnet (D-051 to D-055).
 - **Stage 3a is done** (client only, D-061 to D-066): 9 wallet approvals for the whole `/demo`
   instead of 13.
-- **Stage 3b is built and tested on LiteSVM, not shipped** (own code only, D-067 to D-072):
-  smaller proofs, per-kind parameters at the same 128 / 75 bits, cheaper verification and
-  `InitTail`. It waits for its devnet record (TODO(3b.5-devnet)) and the user's review before it
-  ships. Proven 128-bit security, proof aggregation and 12 KB transactions still wait on upstream
+- **Stage 3b is done** (own code only, D-067 to D-073): smaller proofs, per-kind parameters at
+  the same 128 / 75 bits, cheaper verification and `InitTail`. On devnet a first payment takes 16
+  transactions instead of 18 and a withdraw 12 instead of 15 (`oneclick_devnet_v1`). Proven 128-bit security, proof aggregation and 12 KB transactions still wait on upstream
   work: see [What we are waiting for](#what-we-are-waiting-for).
 - Everything runs on devnet or localnet.
 
@@ -134,17 +133,17 @@ whole `/demo` instead of 13 (`demo_browser_devnet_stage3a`), configure 1 approva
 of 18 transactions instead of 19 (`oneclick_devnet_v1_stage3a`). The Init+tail plan needs a program
 change and moves to Stage 3b.
 
-**Stage 3b built and tested on LiteSVM, not shipped (D-067 to D-072).** One proof-format change,
-grouped into one stage (rule 7). It ships with new pqcb and verifier IDs after the devnet record
-and the user's review.
+**Stage 3b done (D-067 to D-073).** One proof-format change,
+grouped into one stage (rule 7). It runs on new pqcb and verifier IDs (`AnrheJu2…7utMjHwb`,
+`6n9qrRy7…NDL7H`); the Stage 2c.1 pair stays deployed for rollback.
 
 | Item | Type | Status |
 |---|---|---|
-| P3: degree-4 Poseidon2 constraints with 16 S-box auxiliary columns; 8 quotient chunks instead of 16; widths 95 / 95 / 71 | ⚠ | **Built** (D-067). Same statement; an independent review of the constraints found it sound |
-| Proof parameters per kind: blowup 256, 14 queries; withdraw final FRI polynomial 64; salt 5 field elements; vk label v2 with the AIR revision | 🛡 ⚙ | **Built** (D-068). 128 conjectured / 75 proven per kind (`circuits/tests/security.rs`). Browser apply proving +1,965 ms against Stage 3b.1, 35 ms inside the 2 s rule (Apple M4; a slower device is not measured) |
-| C2 hand-written proof decoders; C1 one AIR build per verify step | ⚠ | **Built** (D-069). Parse differential 839,489 cases, 0 mismatches. The one `unsafe` is kept; Plonky3 upgrades rerun the differentials first (D-072) |
-| `Machine::eval` split into heap-backed sections (SBF stack frame) | 🛡 | **Built** (D-070). No linked function over the 4,096-byte frame |
-| `InitTail`: the proof's tail chunk lands in Init's transaction | ⚙ | **Built** (D-071). Saves one transaction at 12 KB on LiteSVM, none at 4 KB |
+| P3: degree-4 Poseidon2 constraints with 16 S-box auxiliary columns; 8 quotient chunks instead of 16; widths 95 / 95 / 71 | ⚠ | **Done** (D-067). Same statement; an independent review of the constraints found it sound |
+| Proof parameters per kind: blowup 256, 14 queries; withdraw final FRI polynomial 64; salt 5 field elements; vk label v2 with the AIR revision | 🛡 ⚙ | **Done** (D-068). 128 conjectured / 75 proven per kind (`circuits/tests/security.rs`). Browser apply proving +1,965 ms against Stage 3b.1, 35 ms inside the 2 s rule (Apple M4; a slower device is not measured) |
+| C2 hand-written proof decoders; C1 one AIR build per verify step | ⚠ | **Done** (D-069). Parse differential 839,489 cases, 0 mismatches. The one `unsafe` is kept; Plonky3 upgrades rerun the differentials first (D-072) |
+| `Machine::eval` split into heap-backed sections (SBF stack frame) | 🛡 | **Done** (D-070). No linked function over the 4,096-byte frame |
+| `InitTail`: the proof's tail chunk lands in Init's transaction | ⚙ | **Done** (D-071). Saves one transaction at 12 KB on LiteSVM, none at 4 KB |
 
 **Result on LiteSVM** (`bench/results.json` `stage3b."3b.5"`, 20 proofs per kind with the final
 verifier cost bounds, pqcb instruction not counted): proofs of 50,001 / 53,228 / 41,816 B mean;
@@ -152,7 +151,13 @@ verifier cost bounds, pqcb instruction not counted): proofs of 50,001 / 53,228 /
 12 KB with `InitTail`. Verifier
 compute per proof in the planned 4 KB flows of the 3b.3 build: 4.52–4.54M / 5.13–5.20M /
 3.77–3.79M CU (`stage3b."3b.3"`; 3b.4 did not re-measure the totals).
-**Devnet record:** TODO(3b.5-devnet).
+**Devnet record** (pqcb `AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb`, verifier `6n9qrRy7XyEbqaMVMBDBquNssaabNuPfEyf2dTGNDL7H`; `oneclick_devnet_v1`, `e2e_devnet_v1`,
+`demo_browser_devnet_stage3b`): one-click apply 14, first payment 16 (2 channel), known recipient
+14, apply notes 16, withdraw 12 transactions (Stage 3a 17 / 18 / 16 / 17 / 15); proofs of 50,756 /
+52,868–53,668 / 42,002 B; max verifier CU in one transaction 1,168,872; `/demo` 9 approvals,
+11,472,525 lamports per full run; 5 / 5 attacks rejected. `InitTail` was forced once by a test
+script (11 transactions for a withdraw); in the LiteSVM 4 KB flows it saved no transaction, so the
+planner, which takes it only when it saves one, did not use it there.
 
 ## What we are waiting for
 
@@ -167,7 +172,8 @@ pqcb does not patch or fork third-party code to get there (D-058).
 - **What it costs, measured:** proven 128 roughly doubles proof size, and so roughly doubles the
   transactions per operation. The measured proven-128 option (degree-8 field, 32 queries) has
   proofs of 125,109–147,870 B (`proven128_tier_offchain`), against 54,620–64,892 B for the Stage 1
-  to 3a parameters on devnet (`e2e_devnet_v1`).
+  to 3a parameters on devnet (`e2e_devnet_v1_pre3b`) and 42,002–53,668 B for Stage 3b
+  (`e2e_devnet_v1`).
 - **What it needs:** the same field with 34 queries instead of 16 and a little more grinding
   (worked out against the Stage 1 to 3a parameters; not redone for Stage 3b's blowup 256).
   Proofs of 114 / 121 / 104 KB (transfer / apply / withdraw), about 29–31 / 31–33 / 27–28

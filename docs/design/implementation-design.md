@@ -4,13 +4,13 @@ Dec 14, 2026 · @Gagi · updated 2026-12-21 for the design as built through Stag
 
 ## Summary
 
-**Post-Quantum Confidential Balances is a wrapper confidential token that keeps today's account model and swaps its cryptography. Each account holds a hash commitment to its balance instead of an ElGamal ciphertext, and every change is proved by a small STARK built with Plonky3 and verified on-chain.** Measured on devnet, a proof is 54,620–64,892 bytes (`bench/results.json` `e2e_devnet_v1` `proof_bytes`), and a proof-bearing operation takes 15–17 transactions of 4,096 bytes on the live program (`oneclick_devnet_v1` `tx_count`, not counting the 3 channel-open transactions of a first transfer to a new recipient). The docs page Costs and limits shows every measured value.
+**Post-Quantum Confidential Balances is a wrapper confidential token that keeps today's account model and swaps its cryptography. Each account holds a hash commitment to its balance instead of an ElGamal ciphertext, and every change is proved by a small STARK built with Plonky3 and verified on-chain.** Measured on devnet, a proof is 42,002–53,668 bytes (`bench/results.json` `e2e_devnet_v1` `proof_bytes`), and a proof-bearing operation takes 12–16 transactions of 4,096 bytes on the live program (`oneclick_devnet_v1` `tx_count`, not counting the 2 channel-open transactions of a first transfer to a new recipient). The docs page Costs and limits shows every measured value.
 
 - **Only Solana features that exist today or are pending.** We use v1 transactions (4,096 bytes) \[1\], the 1.4M CU budget, and the existing Keccak and SHA-256 syscalls. Nothing depends on a lattice proof verifier or on BN254.
 - **Same user flow as Confidential Transfers:** configure, deposit, transfer, apply pending balance, withdraw.
 - **No global Merkle tree.** Transfers to different recipients touch different accounts, so they run in parallel.
 - **Post-quantum throughout.** Soundness and spend authorisation rest on hash functions. Confidentiality rests on X-Wing (ML-KEM-768 + X25519) and AES-256.
-- **Plonky3 is the proof system**, because its field, hash and proof parameters can be configured: BabyBear, Poseidon2 inside the circuit, and Keccak-256 through the syscall for verification. A STARK has been verified on Solana at about 1.1M CU \[2\] for a small 4,437-byte statement. Our proofs are larger, so a streaming verifier checks them across the upload transactions, using at most 1,247,248 CU in any one transaction (measured on the previous deployment, program `ASzh…` with verifier `3EML…`, `instructions_devnet_v1` `verify_cu`; D-034, D-035).
+- **Plonky3 is the proof system**, because its field, hash and proof parameters can be configured: BabyBear, Poseidon2 inside the circuit, and Keccak-256 through the syscall for verification. A STARK has been verified on Solana at about 1.1M CU \[2\] for a small 4,437-byte statement. Our proofs are larger, so a streaming verifier checks them across the upload transactions, using at most 1,168,872 CU in any one transaction (measured on program `Anrhe…` with verifier `6n9q…`, `instructions_devnet_v1` `verify_cu`; D-034, D-035, D-073).
 
 ## Goals and non-goals
 
@@ -56,16 +56,16 @@ The **pending slots** hold up to 8 incoming note commitments in arrival order, s
 
 ## Instructions
 
-Three instructions need a proof. Configure and Open channel need no proof but take several transactions, because the post-quantum key or channel payload goes through a buffer into the log; everything else is one transaction. The values below are measured on devnet with 4,096-byte transactions (`bench/results.json` `e2e_devnet_v1` and `instructions_devnet_v1`, a run on program `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv`, before the refund account of D-050). On the live program `oneclick_devnet_v1` measured apply 17, transfer 17 (19 with the channel), withdraw 15; proof size, and with it the count, varies per proof. The docs page Costs and limits has the full tables.
+Three instructions need a proof. Configure and Open channel need no proof but take several transactions, because the post-quantum key or channel payload goes through a buffer into the log; everything else is one transaction. The values below are measured on devnet with 4,096-byte transactions (`bench/results.json` `e2e_devnet_v1` and `instructions_devnet_v1`, a Stage 3b run on program `AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb`; Stage 1 to 3a values kept under `*_pre3b`). Proof size, and with it the count, varies per proof. The docs page Costs and limits has the full tables.
 
 | Instruction | Proof | Proof bytes | Devnet txs | Max verifier CU in one tx |
 | --- | --- | --- | --- | --- |
-| Configure account (includes opening the auditor channel) | None | - | 6 | - |
-| Open channel (first transfer to a counterparty) | None | - | 3 | - |
+| Configure account (includes opening the auditor channel) | None | - | 3 | - |
+| Open channel (first transfer to a counterparty) | None | - | 2 | - |
 | Deposit | None: amount is public | - | 1 (486 B) | - |
-| Transfer | Plonky3 STARK | 59,324 | 16 | 1,222,355 |
-| Apply pending balance | Plonky3 STARK | 64,412–64,892 | 17 | 1,169,800–1,171,030 |
-| Withdraw | Plonky3 STARK | 54,620 | 15 | 1,247,248 |
+| Transfer | Plonky3 STARK | 50,756 | 14 | 1,168,872 |
+| Apply pending balance | Plonky3 STARK | 52,868–53,668 | 14–16 | 1,167,259–1,167,977 |
+| Withdraw | Plonky3 STARK | 42,002 | 12 | 977,450 |
 
 Proof chunks are written to a verify session of the streaming verifier program over as many transactions as needed; each chunk transaction also runs the verification steps that are ready, within the 1.4M CU limit, and the state change rides in the last one when it fits. Since Stage 3b the verifier also has `InitTail` (D-071): Init plus a tail chunk, the proof's last section, that lands in Init's transaction so the first verification unit can run there; the SDK uses it only when it saves a transaction. The SDK reads the transaction size from the cluster (D-040), so larger transactions lower these counts without a code change; 12,288-byte transactions were proposed in SIMD-0784, whose PR was closed unmerged on 2026-12-22 and continued as a discussion; they are not active on Solana \[3\], so they are not measured on a cluster.
 
@@ -75,14 +75,14 @@ Anyone can pay the fee for the upload, because authorisation is proved inside th
 
 | Part | Bytes | Source |
 | --- | --- | --- |
-| Plonky3 STARK proof | 59,324 | `e2e_devnet_v1` transfer `proof_bytes` |
+| Plonky3 STARK proof | 50,756 | `e2e_devnet_v1` transfer `proof_bytes` |
 | Recipient payload: version byte, ratchet index, amount and randomness under AES-256-GCM | 61 | `SEALED_NOTE_LEN`, `crypto/src/lib.rs` |
 | Auditor payload `ct_aud`: amount and randomness under the in-circuit cipher | 48 | `programs/pqcb/src/instructions/transfer.rs` |
 | New sender commitment and pending note commitment | 64 | instruction data |
-| **All 16 transactions of a transfer over an open channel** | **63,867** | `instructions_devnet_v1` transfer `total_tx_bytes` |
-| The 3 channel-open transactions of a first transfer to a new recipient (1,169-byte payload) | 2,146 | `e2e_devnet_v1` `transfer_channel_tx_bytes` |
+| **All 14 transactions of a transfer over an open channel** | **54,872** | `instructions_devnet_v1` transfer `total_tx_bytes` |
+| The 2 channel-open transactions of a first transfer to a new recipient (1,169-byte payload) | 1,968 | `e2e_devnet_v1` `transfer_channel_tx_bytes` |
 
-**What sets the proof size.** The published 4,437-byte proof \[2\] covered a very small statement. Our circuits open the value of every trace column at each query, and Merkle authentication paths dominate (D-010). The parameters, blowup 256 with 14 queries and proof-of-work grinding since Stage 3b (blowup 128 with 16 queries up to Stage 3a), keep the query count low (see Proof system). The table above is the Stage 2 deployment; with the Stage 3b proofs the verifier upload takes 14 / 14–15 / 12 transactions for transfer / apply / withdraw on LiteSVM at 4,096 bytes, proofs of 47,876–51,236 / 51,268–54,148 / 41,874–42,770 bytes (`bench/results.json` `stage3b."3b.2"` and `"3b.4"`); on devnet: TODO(3b.5-devnet).
+**What sets the proof size.** The published 4,437-byte proof \[2\] covered a very small statement. Our circuits open the value of every trace column at each query, and Merkle authentication paths dominate (D-010). The parameters, blowup 256 with 14 queries and proof-of-work grinding since Stage 3b (blowup 128 with 16 queries up to Stage 3a), keep the query count low (see Proof system). The table above is the Stage 3b devnet run; with the same proofs the verifier upload takes 14 / 14–15 / 12 transactions for transfer / apply / withdraw on LiteSVM at 4,096 bytes, proofs of 47,876–51,236 / 51,268–54,148 / 41,874–42,770 bytes (`bench/results.json` `stage3b."3b.2"` and `"3b.4"`); the devnet counts in the table include the pqcb instruction, which rides in the last upload transaction when it fits and takes its own transaction otherwise (`instructions_devnet_v1` `folded`).
 
 ## Circuits
 

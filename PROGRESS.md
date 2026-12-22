@@ -711,4 +711,14 @@ Nothing is deployed yet.
   31 / 0 (differentials on the devnet `.so`), clippy `-D warnings`, SDK 67 / 67, site and docs
   tests, and on a local validator e2e, attacks 5 / 5, forge, restore, one-click, disclosure and
   reconcile all pass. v3 stack check clean on the final verifier `.so` (`1ea23da2…`).
-- **Devnet record:** TODO(3b.5-devnet). Not run in 3b.5: the deployer was underfunded (D-073).
+- **Devnet record** (new pqcb `AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb`, new verifier `6n9qrRy7XyEbqaMVMBDBquNssaabNuPfEyf2dTGNDL7H`, deployed next to
+  `7tgf…` / `4qSy…`, which stay for rollback; the dumped program bytes equal the local builds,
+  sha256 `1ea23da2…2761` / `691fbb54…807d`). `test:demo` against a local devnet build: 180 / 0
+  checks, no rerun, 9 approvals, full run 6.49 min, 11,472,525 lamports, abandoned withdraw
+  recovered with a net loss of 464,600 (`demo_browser_devnet_stage3b`). CLI one-click: apply 14,
+  first payment 16 (2 channel), known recipient 14, apply notes 16, withdraw 12 transactions
+  (Stage 3a 17 / 18 / 16 / 17 / 15), wallet net cost 75,000–100,000 lamports per operation (was
+  90,000–110,000), 1 wallet request each (`oneclick_devnet_v1`). e2e and reconcile OK; 5 / 5 attacks
+  rejected (`attacks_devnet_v1`). Forced `InitTail` over a real RPC (test script only, no SDK
+  change): a withdraw proof verified in 11 transactions, max 977,744 CU (`inittail_devnet_stage3b`).
+  The deployer funded the round; 2 SOL went back to the faucet afterwards (D-073).

@@ -2021,7 +2021,7 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   only; no dependency changed).
 - Docs: the proof-system page and known limitations name the `unsafe` and this rule.
 
-## D-073 — Final verifier cost bounds for Stage 3b; devnet round not run in 3b.5 (Stage 3b.5, 2026-12-22)
+## D-073 — Final verifier cost bounds for Stage 3b; devnet round on new IDs; site data refresh (Stage 3b.5, 2026-12-22)
 
 - **COSTS refit.** `processor.rs` `COSTS` refit with the D-038/D-067 rule (max + 6 %, rounded up to
   5,000) over a larger sample: 20 proofs per kind, each unit alone in one transaction (CU cap 10M,
@@ -2034,12 +2034,38 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   20 proofs per kind) verify under real limits, max 1,270,137 CU per transaction. Effect: 4 KB
   counts unchanged on the 3b.4 proofs (13–14 / 14–15 / 11–12 over 20 proofs); 12 KB with
   `InitTail` 5 / 6 / 4 (withdraw was 5). Numbers: `bench/results.json` `stage3b."3b.5"`.
-- **Devnet round not run in 3b.5.** The deployer wallet held 421,996,075 lamports; the verifier's
-  programdata alone needs 2,009,254,475 lamports of rent at its 780,120-byte size (devnet
-  `getMinimumBalanceForRentExemption`). Funding the deployer from the faucet would take the faucet
-  (8,709,128,725 lamports, also the live site's faucet) below the 8 SOL floor kept since Stage
-  2c.1. Per the step instruction the round stopped there; it needs a funding decision. Until then
-  the docs keep `TODO(3b.5-devnet)` markers where devnet numbers belong, and 3b must not ship.
-- **Full suite extra.** Because no devnet round followed, the full suite also ran the localnet CLI
+- **Devnet round (first attempt stopped, then funded).** The first attempt stopped before any deploy:
+  the deployer held 421,996,075 lamports, the verifier's programdata alone needs 2,009,254,475
+  lamports of rent at its 780,120-byte size, and taking that from the faucet (also the live
+  site's faucet) would have dropped it below the 8 SOL floor kept since Stage 2c.1. The user then
+  funded the deployer directly; nothing came from the faucet for the deploy.
+- **Deploy (blue/green).** New verifier `6n9qrRy7XyEbqaMVMBDBquNssaabNuPfEyf2dTGNDL7H` and new pqcb
+  `AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb`, next to `4qSy…` / `7tgf…`, which stay for
+  rollback. The pqcb source is unchanged since Stage 2c.1 (the build is byte-identical to `7tgf…`,
+  D-050); it is deployed under a new ID anyway so the live pair stays untouched until the switch.
+  Dumped on-chain bytes equal the local builds (sha256 `1ea23da2…2761` verifier, `691fbb54…807d`
+  pqcb); the SBPF v3 stack scan of the dumped verifier is clean. `devnet_deploy_stage3b`.
+- **Round, once each on the new IDs.** `test:demo` against a local devnet build: 180 / 0, 9
+  approvals, 11,472,525 lamports per full run. CLI e2e, one-click (apply 14, first payment 16,
+  known recipient 14, apply notes 16, withdraw 12 transactions; 17 / 18 / 16 / 17 / 15 in 3a),
+  reconcile OK, 5 / 5 attacks rejected. The deployer played the faucet's role in the round; 2 SOL
+  went to the faucet afterwards (`devnet_deploy_stage3b.faucet_refill_after_round`).
+- **`InitTail` over a real RPC.** In the LiteSVM 4 KB flows it saved no transaction, so the planner
+  (which takes it only when it saves one) did not use it there; on devnet it was forced once by a
+  test script built from SDK exports (`.localenv`, not shipped; no SDK or program change): a
+  withdraw proof verified in 11 transactions, max 977,744 CU, the init transaction carrying
+  Init + tail + the first steps (`inittail_devnet_stage3b`). Production use of `InitTail` waits
+  for 12 KB transactions.
+- **Site data refresh.** The top-level keys the site and docs read now hold the 3b values: `config`
+  and the proof fields of `instructions` from `PQCB_SWEEP=default cargo bench -p pqcb-circuits`;
+  `onchain`, `e2e_localnet`, `restore_localnet`, `oneclick_localnet`, `landing_lighthouse` and the
+  localnet transaction fields of `instructions` from the 3b.5 full suite; `e2e_devnet_v1`,
+  `instructions_devnet_v1`, `oneclick_devnet_v1`, `attacks_devnet_v1` from the devnet round;
+  `instructions.*.prove_ms_wasm` and `wasm_prover` from `test:browser`. The values they replace are
+  kept under `*_pre3b`. The SDK's `DEVNET_PROGRAM_ID` / `DEVNET_VERIFIER_ID` (CLI defaults) name
+  the new pair, the old pair is kept as `*_STAGE2C1`. The hosted site and service take their IDs
+  from the Vercel environment (`PQCB_PROGRAM_ID`, `PQCB_VERIFIER_ID`), so they flip only at the
+  environment switch.
+- **Full suite extra.** Because the devnet round could not follow at first, the full suite also ran the localnet CLI
   flows (e2e, attacks, forge, restore, one-click, disclosure, reconcile) on a local validator. The
   localnet `test:demo` stayed excluded.

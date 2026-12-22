@@ -39,7 +39,7 @@ It keeps the account model and the five-step flow of Token-2022 Confidential Tra
 8. **Withdraw and recover.** A one-click withdraw is stopped after 3 uploads and the page reloads; `findRecoverable` finds the stranded rent and `recoverAbandoned` returns it; then a real withdraw.
 9. **Cost summary.** Alice's wallet approvals per action, and the leftover SOL returned.
 
-Each of Alice's actions shows how many approvals a real wallet would ask for. Measured on devnet with the production program IDs (`demo_browser_devnet_stage3a` in `bench/results.json`): 9 approvals in a full run (configure 1 and deposit 1, each a single transaction the owner signs once; 1 for each one-click operation and for the recovery), the abandoned withdraw's rent recovered with a net loss of 479,600 lamports, a run of the required path in 5.6 minutes without reading time, and 11,702,525 lamports of devnet SOL for a full run.
+Each of Alice's actions shows how many approvals a real wallet would ask for. Measured on devnet with the production program IDs (`demo_browser_devnet_stage3b` in `bench/results.json`): 9 approvals in a full run (configure 1 and deposit 1, each a single transaction the owner signs once; 1 for each one-click operation and for the recovery), the abandoned withdraw's rent recovered with a net loss of 464,600 lamports, a full run of all steps in 6.49 minutes without reading time, and 11,472,525 lamports of devnet SOL for a full run.
 
 ## Where to go next
 
