@@ -11850,6 +11850,384 @@
         }
       },
       "wasm_sha256": "670c59ac2dc1321571824cbd6d8ba60800d8e0725ca508e20d15b521d7850dc1"
+    },
+    "3c.2": {
+      "what": "Stage 3c.2: Plonky3 change P2 on top of P1 (randomisation polynomial R committed in the trace Merkle tree, bound in the first transcript step; p3-commit + p3-fri + p3-uni-stark patches, D-076), devnet demo only",
+      "label": "M",
+      "branch": "stage3c",
+      "base_commit": "8a4340b",
+      "vk_labels": {
+        "transfer": "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay2",
+        "apply": "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay2",
+        "withdraw": "keccak256-b256-g20-a8-c0-f6-p8.8.8-q14-t128-s5-z5-e5-air2-lay2"
+      },
+      "layout": {
+        "source": "streaming/tests/p1_layout.rs and p2_transcript.rs on real proofs",
+        "batches": "0 = trace + R (2 matrices, one height, one tree), 1 = quotient (8 matrices, one height): 1 salt per query each (3c.1: 0 = R, 1 = trace, 2 = quotient)",
+        "commit_phase": "1 matrix per round, 1 salt per query (unchanged)",
+        "separate_r_commitment": "none (commitments.random = None; a proof carrying one is rejected)"
+      },
+      "sources": {
+        "flows": "bench/stage3c/3c.2/flows-summary.json",
+        "units": "bench/stage3c/3c.2/units-q6-{kind}.json (pqcb-stream-harness units 10 per kind at qpf 6, CU cap 10M)",
+        "so_sha256": "2deb7ed84d995924d8ade05381b1440246f741f4cc95801cdeb49bbbc721b8d6",
+        "so_bytes": 779712,
+        "costs_refit": "r[0]/m[0] (now trace + R) = max over 10 proofs + 6 %, rounded up to 5,000: transfer 590,000/295,000, apply 595,000/305,000, withdraw 490,000/275,000; r[1]/m[1] = the 3b.5 quotient bounds; other bounds unchanged"
+      },
+      "kinds": {
+        "transfer": {
+          "proof_bytes_20": {
+            "n": 20,
+            "min": 39313,
+            "max": 42642,
+            "mean": 41695,
+            "source": "4 KB run proofs"
+          },
+          "proof_bytes_all": {
+            "n": 39,
+            "min": 39313,
+            "max": 42642,
+            "mean": 41746,
+            "source": "4 KB run + 12 KB run (first proof shared)"
+          },
+          "proof_bytes_mean_delta_vs_3c1": -6595,
+          "proof_bytes_mean_delta_vs_3b5": -8306,
+          "flows_4k": {
+            "flows": 180,
+            "verified": 180,
+            "max_cu_per_tx": 1262582,
+            "max_tx_bytes": 4096,
+            "txs_planned_max_grid": [
+              11,
+              12
+            ],
+            "txs_planned_init_tail": [
+              11,
+              12
+            ]
+          },
+          "flows_12k": {
+            "flows": 120,
+            "verified": 120,
+            "max_cu_per_tx": 1162737,
+            "max_tx_bytes": 12288,
+            "txs_planned_max_grid": [
+              5,
+              5
+            ],
+            "txs_planned_init_tail": [
+              4,
+              4
+            ]
+          },
+          "baseline_3c1": {
+            "proof_bytes_20_mean": 48290,
+            "txs_4k_planned_max_grid": [
+              13,
+              13
+            ],
+            "txs_12k_planned_init_tail": [
+              4,
+              5
+            ],
+            "txs_12k_planned_max_grid": [
+              5,
+              6
+            ],
+            "sum_of_unit_max_cu_5_proofs": 4498987
+          },
+          "verifier_cu_per_proof": {
+            "total_cu_flow_4k_planned_max_grid": {
+              "n": 20,
+              "min": 4045824,
+              "max": 4119257,
+              "mean": 4095621
+            },
+            "total_cu_flow_12k_planned_init_tail": {
+              "n": 20,
+              "min": 4014423,
+              "max": 4061281,
+              "mean": 4041016
+            },
+            "sum_of_units_cu_10_proofs": {
+              "n": 10,
+              "min": 4076964,
+              "max": 4116976,
+              "mean": 4099621
+            },
+            "sum_of_unit_max_cu_10_proofs": 4125143,
+            "method": "total_cu: all transactions of one LiteSVM flow (Init, writes, units); sum_of_units: each unit alone in one transaction (pqcb-stream-harness units 10, qpf 6), summed per proof"
+          },
+          "unit_max_cu_10_proofs": {
+            "C": 524411,
+            "F0": 305646,
+            "F1": 305847,
+            "F2": 139242,
+            "H": 26475,
+            "M0": 274409,
+            "M1": 293648,
+            "P0": 218420,
+            "P1": 184728,
+            "R0": 554806,
+            "R1": 341030,
+            "T": 631888,
+            "Z": 324593
+          }
+        },
+        "apply": {
+          "proof_bytes_20": {
+            "n": 20,
+            "min": 43570,
+            "max": 45490,
+            "mean": 44517,
+            "source": "4 KB run proofs"
+          },
+          "proof_bytes_all": {
+            "n": 39,
+            "min": 43442,
+            "max": 45490,
+            "mean": 44397,
+            "source": "4 KB run + 12 KB run (first proof shared)"
+          },
+          "proof_bytes_mean_delta_vs_3c1": -6629,
+          "proof_bytes_mean_delta_vs_3b5": -8711,
+          "flows_4k": {
+            "flows": 180,
+            "verified": 180,
+            "max_cu_per_tx": 1289977,
+            "max_tx_bytes": 4096,
+            "txs_planned_max_grid": [
+              12,
+              12
+            ],
+            "txs_planned_init_tail": [
+              12,
+              12
+            ]
+          },
+          "flows_12k": {
+            "flows": 120,
+            "verified": 120,
+            "max_cu_per_tx": 1242543,
+            "max_tx_bytes": 12288,
+            "txs_planned_max_grid": [
+              5,
+              6
+            ],
+            "txs_planned_init_tail": [
+              5,
+              5
+            ]
+          },
+          "baseline_3c1": {
+            "proof_bytes_20_mean": 51146,
+            "txs_4k_planned_max_grid": [
+              13,
+              14
+            ],
+            "txs_12k_planned_init_tail": [
+              5,
+              6
+            ],
+            "txs_12k_planned_max_grid": [
+              6,
+              6
+            ],
+            "sum_of_unit_max_cu_5_proofs": 5135404
+          },
+          "verifier_cu_per_proof": {
+            "total_cu_flow_4k_planned_max_grid": {
+              "n": 20,
+              "min": 4718443,
+              "max": 4758014,
+              "mean": 4739062
+            },
+            "total_cu_flow_12k_planned_init_tail": {
+              "n": 20,
+              "min": 4662191,
+              "max": 4689296,
+              "mean": 4679374
+            },
+            "sum_of_units_cu_10_proofs": {
+              "n": 10,
+              "min": 4720497,
+              "max": 4747363,
+              "mean": 4737404
+            },
+            "sum_of_unit_max_cu_10_proofs": 4751631,
+            "method": "total_cu: all transactions of one LiteSVM flow (Init, writes, units); sum_of_units: each unit alone in one transaction (pqcb-stream-harness units 10, qpf 6), summed per proof"
+          },
+          "unit_max_cu_10_proofs": {
+            "C": 732926,
+            "F0": 355259,
+            "F1": 355347,
+            "F2": 161501,
+            "H": 27583,
+            "M0": 284985,
+            "M1": 304116,
+            "P0": 228894,
+            "P1": 199963,
+            "R0": 556850,
+            "R1": 342666,
+            "T": 641159,
+            "Z": 560382
+          }
+        },
+        "withdraw": {
+          "proof_bytes_20": {
+            "n": 20,
+            "min": 33247,
+            "max": 34688,
+            "mean": 34069,
+            "source": "4 KB run proofs"
+          },
+          "proof_bytes_all": {
+            "n": 39,
+            "min": 33247,
+            "max": 34688,
+            "mean": 34075,
+            "source": "4 KB run + 12 KB run (first proof shared)"
+          },
+          "proof_bytes_mean_delta_vs_3c1": -5772,
+          "proof_bytes_mean_delta_vs_3b5": -7747,
+          "flows_4k": {
+            "flows": 180,
+            "verified": 180,
+            "max_cu_per_tx": 1263272,
+            "max_tx_bytes": 4096,
+            "txs_planned_max_grid": [
+              9,
+              10
+            ],
+            "txs_planned_init_tail": [
+              9,
+              10
+            ]
+          },
+          "flows_12k": {
+            "flows": 120,
+            "verified": 120,
+            "max_cu_per_tx": 1262711,
+            "max_tx_bytes": 12288,
+            "txs_planned_max_grid": [
+              4,
+              4
+            ],
+            "txs_planned_init_tail": [
+              4,
+              4
+            ]
+          },
+          "baseline_3c1": {
+            "proof_bytes_20_mean": 39841,
+            "txs_4k_planned_max_grid": [
+              11,
+              11
+            ],
+            "txs_12k_planned_init_tail": [
+              4,
+              4
+            ],
+            "txs_12k_planned_max_grid": [
+              5,
+              5
+            ],
+            "sum_of_unit_max_cu_5_proofs": 3729110
+          },
+          "verifier_cu_per_proof": {
+            "total_cu_flow_4k_planned_max_grid": {
+              "n": 20,
+              "min": 3316345,
+              "max": 3349374,
+              "mean": 3332554
+            },
+            "total_cu_flow_12k_planned_init_tail": {
+              "n": 20,
+              "min": 3316418,
+              "max": 3334747,
+              "mean": 3325007
+            },
+            "sum_of_units_cu_10_proofs": {
+              "n": 10,
+              "min": 3369666,
+              "max": 3387973,
+              "mean": 3379109
+            },
+            "sum_of_unit_max_cu_10_proofs": 3391772,
+            "method": "total_cu: all transactions of one LiteSVM flow (Init, writes, units); sum_of_units: each unit alone in one transaction (pqcb-stream-harness units 10, qpf 6), summed per proof"
+          },
+          "unit_max_cu_10_proofs": {
+            "C": 413644,
+            "F0": 229092,
+            "F1": 228738,
+            "F2": 107475,
+            "H": 22415,
+            "M0": 257647,
+            "M1": 287405,
+            "P0": 211032,
+            "R0": 459744,
+            "R1": 330280,
+            "T": 586731,
+            "Z": 257569
+          }
+        }
+      },
+      "security_calculator": {
+        "transfer": [
+          128,
+          75
+        ],
+        "apply": [
+          128,
+          75
+        ],
+        "withdraw": [
+          128,
+          75
+        ],
+        "source": "circuits/tests/security.rs (conjectured, proven bits)"
+      },
+      "hiding_opening_budget": {
+        "rule": "N >= 2 * (num_queries + D * points) per matrix (p3-fri hiding_pcs.rs hiding_budget), num_queries 14, D 5",
+        "required": {
+          "trace (2 points)": 48,
+          "R (1 point)": 38,
+          "quotient chunk (1 point)": 38
+        },
+        "mask_height_N": {
+          "transfer": 512,
+          "apply": 1024,
+          "withdraw": 256
+        },
+        "note": "unchanged from layout 1: each polynomial is disclosed at the same 14 query rows and the same out-of-domain points; only the tree is shared (D-076)"
+      },
+      "gates": {
+        "circuits_tests": "32/32 (lib 2, circuits 24, security 2, vk 4)",
+        "patched_crate_tests": "p3-uni-stark 125 passed (56 lib incl. 3 new p2_* transcript tests, 69 integration incl. upstream ZK tests; 5 ignored upstream), p3-fri 147 passed (scratch copy with upstream dev-dependencies); p3-commit lib tests do not build from the published crate (its test module needs workspace-only deps), not run",
+        "native_differential": "4,674 cases, 81 accepted, 0 mismatches",
+        "c2_parse_differential": "706,378 cases, 0 mismatches (2 proofs per kind)",
+        "refcheck": "4,602 corpus cases, 36 accepted, 0 mismatches (crates.io p3 + P1/P2 patches only)",
+        "p1_layout_and_negatives": "34 tampered salts/openings rejected by reference and streaming (layout 2: 2 batches)",
+        "p2_transcript_and_s2_negatives": "87 rejected by reference and streaming: tampered R opening (R(zeta), R rows, R random-codeword values), layout-1 proof (and with its R commitment dropped), old transcript order, swapped commitments, re-added R commitment, missing/extra/short salts in both batches and FRI round 0; plus 3 honest P2 controls verified",
+        "streaming_other": "grid 2/2, logq 1/1, pattern_render 1/1, sdk_params 1/1, vk_agree 1/1",
+        "sbf_differential": "162 cases, 6 accepted, 0 mismatches",
+        "litesvm_security": "14/14",
+        "init_tail": "7/7",
+        "sdk": "67/67 (fresh WASM, regenerated planner fixture)",
+        "prover": "1/1",
+        "v3_stack_scan": {
+          "functions_touching_r10": 291,
+          "direct_r10_accesses": 17387,
+          "min_direct_offset": -4096,
+          "loads_above_r10": 0,
+          "stores_above_r10": 264,
+          "stores_not_reaching_call": 0,
+          "max_positive_store_offset": 104,
+          "highest_derived_pointer": -2588,
+          "text_identical_to_unstripped": true
+        }
+      },
+      "wasm_sha256": "663651072e998d0a7423c80639a855ae4fc03bc4c56a5ee42fbd94cbf44541da"
     }
   }
 }
