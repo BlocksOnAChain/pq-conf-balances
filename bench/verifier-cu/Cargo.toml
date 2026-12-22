@@ -23,3 +23,6 @@ p3-matrix = { path = "patches/p3-matrix" }
 # Stage 1 (D-039): fmt-free pattern_hash only with --cfg p3_fast_pattern_hash (byte-identical,
 # tested in streaming/tests/pattern_render.rs).
 p3-challenger = { path = "patches/p3-challenger" }
+# Stage 3c (D-075), devnet demo only: P1, one salt per hashed Merkle leaf (height group). Changes
+# the proof format; the root workspace (prover, WASM, SDK) patches the same crate.
+p3-merkle-tree = { path = "patches/p3-merkle-tree" }

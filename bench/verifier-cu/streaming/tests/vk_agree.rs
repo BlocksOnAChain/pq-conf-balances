@@ -3,7 +3,7 @@
 //! kind's vk label (`pqcb_circuits::params::vk_label`), so the vk hash a mint stores names exactly
 //! the proof format this verifier accepts.
 use p3_field::BasedVectorSpace;
-use pqcb_circuits::params::{params_for, vk_label_of, AIR_REVISION};
+use pqcb_circuits::params::{params_for, vk_label_of, AIR_REVISION, PLONKY3_LAYOUT};
 use pqcb_stream_verifier::config::{Challenge, Val};
 use pqcb_stream_verifier::processor::{cfg_for, circuit_kind, nq_of};
 use pqcb_stream_verifier::state::{KIND_APPLY, KIND_TRANSFER, KIND_WITHDRAW};
@@ -24,7 +24,9 @@ fn verifier_config_matches_vk_label_inputs() {
         assert_eq!(c.fri.query_proof_of_work_bits, p.grinding_bits);
         let ext = <Challenge as BasedVectorSpace<Val>>::DIMENSION;
         // The verifier's MMCS salt is `pqcb_circuits::config::SALT_ELEMS` (config.rs ValMmcs).
-        let label = vk_label_of(&p, pqcb_circuits::config::SALT_ELEMS, c.num_random_codewords, ext, AIR_REVISION);
+        // The verifier's MMCS is the P1 one (layout 1, D-075): the patched p3-merkle-tree marker.
+        const { assert!(p3_merkle_tree::PQCB_SALT_PER_LEAF) };
+        let label = vk_label_of(&p, pqcb_circuits::config::SALT_ELEMS, c.num_random_codewords, ext, AIR_REVISION, PLONKY3_LAYOUT);
         assert_eq!(label, pqcb_circuits::params::vk_label(k), "kind {kind}");
     }
     // Withdraw uses final polynomial log 6, transfer and apply log 5 (Q3, withdraw only).

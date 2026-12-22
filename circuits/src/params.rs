@@ -159,15 +159,29 @@ pub const fn params_for(kind: Kind) -> ProofParams {
 /// (stage 3b, P3, D-067). Bump on any change to a constraint, column or periodic column.
 pub const AIR_REVISION: u32 = 2;
 
+/// Revision of the local Plonky3 proof-layout changes, part of the vk label (D-075). 0: upstream
+/// Plonky3 0.8.0 layout (Stage 3b, the mainnet design basis; the label then has no `-lay` field
+/// and equals the 3b label). 1: P1, one salt per hashed Merkle leaf (Stage 3c, devnet demo only).
+/// Bump on any patch that changes what a proof contains.
+pub const PLONKY3_LAYOUT: u32 = 1;
+
 /// Version of the vk preimage format `pqcb/vk/v{N}/{kind}/{label}`. v1 (up to stage 3a): the
 /// label was the parameter label only. v2 (D-068): `vk_label_of`.
 pub const VK_FORMAT: u32 = 2;
 
 /// Everything that fixes the proof format of one kind, as a label: FRI/PoW parameters (with the
-/// query count), Merkle salt elements, hiding random codewords, challenge extension degree and the
-/// AIR revision. Two configurations that can produce different proofs never share a label.
-pub fn vk_label_of(p: &ProofParams, salt_elems: usize, random_codewords: usize, ext_degree: usize, air_revision: u32) -> String {
-    format!(
+/// query count), Merkle salt elements, hiding random codewords, challenge extension degree, the
+/// AIR revision and the Plonky3 layout revision (`-lay{N}`, omitted for 0, D-075). Two
+/// configurations that can produce different proofs never share a label.
+pub fn vk_label_of(
+    p: &ProofParams,
+    salt_elems: usize,
+    random_codewords: usize,
+    ext_degree: usize,
+    air_revision: u32,
+    plonky3_layout: u32,
+) -> String {
+    let mut l = format!(
         "{}-q{}-t{}-s{}-z{}-e{}-air{}",
         p.label(),
         p.num_queries(),
@@ -176,7 +190,11 @@ pub fn vk_label_of(p: &ProofParams, salt_elems: usize, random_codewords: usize, 
         random_codewords,
         ext_degree,
         air_revision
-    )
+    );
+    if plonky3_layout != 0 {
+        l.push_str(&format!("-lay{plonky3_layout}"));
+    }
+    l
 }
 
 /// The vk label of `kind` at the configured parameters.
@@ -187,6 +205,7 @@ pub fn vk_label(kind: Kind) -> String {
         crate::config::NUM_RANDOM_CODEWORDS,
         crate::config::CHALLENGE_DEGREE,
         AIR_REVISION,
+        PLONKY3_LAYOUT,
     )
 }
 

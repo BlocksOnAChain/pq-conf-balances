@@ -6,11 +6,11 @@
 use std::collections::HashSet;
 
 use pqcb_circuits::config::{CHALLENGE_DEGREE, NUM_RANDOM_CODEWORDS, SALT_ELEMS};
-use pqcb_circuits::params::{self, params_for, vk_hash, vk_hash_of, vk_label, vk_label_of, ProofParams, AIR_REVISION};
+use pqcb_circuits::params::{self, params_for, vk_hash, vk_hash_of, vk_label, vk_label_of, ProofParams, AIR_REVISION, PLONKY3_LAYOUT};
 use pqcb_circuits::Kind;
 
 fn hash(kind: Kind, p: &ProofParams, salt: usize, rc: usize, ext: usize, air: u32) -> [u8; 32] {
-    vk_hash_of(kind, &vk_label_of(p, salt, rc, ext, air))
+    vk_hash_of(kind, &vk_label_of(p, salt, rc, ext, air, PLONKY3_LAYOUT))
 }
 
 fn hex(b: &[u8]) -> String {
@@ -31,7 +31,7 @@ fn configured_labels_cover_salt_air_and_per_kind_params() {
         let l = vk_label(k);
         println!("{:8} {} {}", k.name(), l, hex(&vk_hash(k)));
         assert!(l.contains(&format!("-s{SALT_ELEMS}-")), "{l}");
-        assert!(l.ends_with(&format!("-air{AIR_REVISION}")), "{l}");
+        assert!(l.ends_with(&format!("-air{AIR_REVISION}-lay{PLONKY3_LAYOUT}")), "{l}");
         assert!(l.contains(&format!("-q{}-", params_for(k).num_queries())), "{l}");
         assert!(l.starts_with(&params_for(k).label()), "{l}");
     }
@@ -76,6 +76,13 @@ fn different_configurations_give_different_vk_hashes() {
     for v in &variants {
         assert!(seen.insert(hash(k, v, SALT_ELEMS, NUM_RANDOM_CODEWORDS, CHALLENGE_DEGREE, AIR_REVISION)), "{v:?}");
     }
+    // Plonky3 layout (D-075): the P1 label differs from the upstream-layout (Stage 3b) label, and
+    // layout 0 reproduces the shipped Stage 3b label and hash exactly.
+    assert_eq!(PLONKY3_LAYOUT, 1);
+    let lay0 = vk_label_of(&base, SALT_ELEMS, NUM_RANDOM_CODEWORDS, CHALLENGE_DEGREE, AIR_REVISION, 0);
+    assert_eq!(lay0, "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2");
+    assert_eq!(hex(&vk_hash_of(k, &lay0)), "fb27379c070b373ad3ee0b4250d3691f2e0df61aa113407c5865ee6f3ab2fd6d");
+    assert_ne!(now, vk_hash_of(k, &lay0));
     // The stage 3a vk (format v1: "pqcb/vk/v1/{kind}/{params label}" at blowup 128) differs too.
     use p3_symmetric::CryptographicHasher;
     let v1: [u8; 32] = p3_keccak::Keccak256Hash {}.hash_iter(b"pqcb/vk/v1/transfer/keccak256-b128-g20-a8-c0-f5-p8.8.8".to_vec());

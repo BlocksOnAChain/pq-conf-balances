@@ -2087,3 +2087,95 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   citing `stage3b."3b.2".browser`.
 - **User decision (2026-12-22).** The user accepts the overrun. P4 (blowup 256, 14 queries, D-068)
   stays. No slower-device check is run; the docs already say a slower device is not measured.
+
+## D-075 — Devnet-demo exception to D-049/D-058: Plonky3 changes P1 and P2; P1 one salt per hashed Merkle leaf (Stage 3c.1, 2026-12-22)
+
+- **Exception (user decision, 2026-12-22).** Two Plonky3 changes are built into the **devnet demo
+  only** (Stage 3c), on top of the five existing patches (D-033, D-049):
+  - **P1**, one salt per hashed Merkle leaf (this entry);
+  - **P2**, the randomisation polynomial R committed with the trace (Stage 3c.2, its own entry).
+  The Stage 3b proof format (upstream Plonky3 0.8.0) stays the **mainnet design basis**. No
+  cryptographer has reviewed P1 or P2, and none will for the demo; the docs say so. D-049/D-058
+  otherwise stand: no other patch, and nothing of P1/P2 goes to mainnet without upstream adoption
+  or a review.
+- **P1 change.** Vendored `p3-merkle-tree` 0.8.0 in `bench/verifier-cu/patches/p3-merkle-tree`,
+  only `src/hiding_mmcs.rs` changed (README row there). Upstream `MerkleTreeHidingMmcs::commit` adds
+  `SALT_ELEMS` random columns to **every** matrix; the inner tree then hashes the rows of all
+  same-height matrices into one leaf, so our quotient leaves (8 chunks) carried 8 salts. P1 adds
+  salt columns only to the last matrix of each height (`salt_carriers`); the others get a zero-width
+  `SaltColumns` block. Openings carry one salt per height group; verification derives the same
+  carriers from the heights. Salt length unchanged: 5 BabyBear elements (D-068).
+- **Prover and verifier build the same crate.** `[patch.crates-io] p3-merkle-tree` in the root
+  `Cargo.toml` (circuits, the WASM `pqcb-prover`, hence SDK, CLI and services), in
+  `bench/verifier-cu/Cargo.toml` (on-chain streaming verifier, harnesses) and in
+  `bench/verifier-cu/refcheck/Cargo.toml` (which otherwise keeps unpatched crates.io; without P1 the
+  corpus cannot verify). `circuits/src/config.rs` asserts the crate's `PQCB_SALT_PER_LEAF` marker
+  at compile time, so nothing that links `pqcb-circuits` builds against the unpatched crate. The
+  pqcb program does not link Plonky3 (`cargo tree -i p3-merkle-tree`: dev-dependency only), so its
+  build is unchanged.
+- **Proof format and vk label.** Fewer salts per opening, so P1 proofs fail the 3b verifier and 3b
+  proofs fail the P1 verifier (different salt counts). New `params::PLONKY3_LAYOUT = 1`, an argument
+  of `vk_label_of`: the label gains `-lay1` (e.g. transfer
+  `keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay1`). Layout 0 omits the field, so it
+  reproduces the shipped 3b label and hash exactly (`circuits/tests/vk.rs`). The preimage format
+  `pqcb/vk/v2/...` is unchanged (same pattern as D-068's label fields). `sdk/src/verifier-params.ts`
+  regenerated; prover WASM rebuilt (sha256 `670c59ac…0dc1`). Our own decoders (C2, D-069) read salts
+  as a generic `Vec<Vec<Vec<Val>>>` and needed no change; COSTS unchanged (every unit under its
+  bound over 5 proofs per kind; M2 is about 42–46k CU lower).
+- **Written argument: every hashed leaf of every tree still carries a fresh CSPRNG salt.**
+  Line numbers: patched crate `bench/verifier-cu/patches/p3-merkle-tree/src/`, upstream crates at
+  0.8.0.
+  1. *One salt per leaf inside the MMCS.* `commit` (hiding_mmcs.rs:265-295) computes
+     `salt_carriers` of the input heights (:271, defined :119-123): matrix i carries a salt iff no
+     later matrix has its height, so each distinct height has exactly one carrier. The carrier gets
+     `RowMajorMatrix::rand(&mut *rng, height, SALT_ELEMS)` (:280), one fresh salt row per matrix
+     row. The inner tree sorts matrices by descending height, stably (merkle_tree.rs:126), and
+     hashes the concatenated rows of the matrices of one height into one leaf (:132 first layer,
+     :158 injected layers, equal padded height). Every leaf is therefore built from one height group
+     and contains its carrier's salt row: exactly one salt when heights equal padded heights (all
+     our heights are powers of two), at least one otherwise. Openings split it back out for carriers
+     only (:304, :353); verification rebuilds carriers from the dimensions, requires exactly one salt
+     per carrier and re-attaches it before the unchanged inner check (:328-339, :374-400,
+     `attach_salts` :189-215).
+  2. *Every tree goes through this MMCS.* `circuits/src/config.rs:46` makes `ValMmcs` the hiding
+     MMCS; `ChallengeMmcs` (FRI) wraps a clone of it (:61), and the clone forks the RNG with a fresh
+     seed drawn from the original (hiding_mmcs.rs:98-103). Trace: p3-uni-stark prover.rs:228
+     `pcs.commit` → `HidingFriPcs::commit` (p3-fri hiding_pcs.rs:229-259) → `TwoAdicFriPcs`
+     (two_adic_pcs.rs:458 `self.mmcs.commit`). Quotient: prover.rs:337 `commit_quotient` (p3-commit
+     pcs/univariate.rs:157-177) → `HidingFriPcs::commit_ldes` (hiding_pcs.rs:575-583) →
+     two_adic_pcs.rs:957 `self.mmcs.commit`. R: prover.rs:354 →
+     `get_opt_randomization_poly_commitment` (hiding_pcs.rs:706-730) → two_adic_pcs.rs:458. FRI
+     commit phase: p3-fri prover.rs:293 `params.mmcs.commit_matrix` → `commit(vec![m])` (p3-commit
+     mmcs.rs:53-54) → `ExtensionMmcs::commit` (adapters/extension_mmcs.rs:45-48) → `ValMmcs` with one
+     matrix. Measured on real proofs (`streaming/tests/p1_layout.rs`): batch 0 = R (1 matrix), 1 =
+     trace (1 matrix), 2 = quotient (8 matrices of one height), every commit-phase round 1 matrix; each
+     opens exactly one 5-element salt per query.
+  3. *Fresh.* Real proofs seed the RNGs with 32 bytes of OS entropy (`config::os_seed`,
+     `getrandom`, config.rs:85; `prover/src/lib.rs:305, :328`); the MMCS RNG is `StdRng`
+     (`CryptoRng`). This is unchanged from 3b; P1 only stops drawing the 7 extra salts per quotient
+     row.
+  **Why tests cannot catch a missing salt.** The verifier checks `hash(row ‖ salt)` along the path
+  against a root the prover chose. A zero, constant, reused or absent salt (with the verifier
+  deriving the same layout) gives a consistent root and opening, so the proof verifies: binding and
+  soundness do not depend on the salt (Chiesa–Yogev §17.1), only hiding does, and hiding is a property
+  of the salt's distribution, which no verifier sees. The tests here pin the shape (one 5-element
+  salt per height group, `p1_layout.rs`, and the crate's `p1_*` tests) and that each salt is bound
+  into its leaf (any changed element is rejected), not its randomness.
+  **Evidence that one salt per leaf suffices** (cited from `.localenv/reports/p1-p2-plonky3.md`
+  and `docs/research/p1-p2-plonky3.md`, not re-fetched in this step): the textbook hiding Merkle
+  tree uses one salt per leaf over an arbitrary leaf alphabet, with an advantage bound that depends
+  on salt length and leaf count, not leaf size (Chiesa & Yogev, *Building Cryptographic Proofs from
+  Hash Functions*, Ch. 18, Lemmas 18.6.1 and 18.6.3); Miden VM PR #4296 salts each private leaf once
+  ("four fresh salt elements to each private leaf"). Upstream treats hiding as fragile (Plonky3 PR
+  #2438; open leak issue #2590), which is why this argument, not a test, is the gate. That Lemma
+  18.6.3 applies with Σ = one height group's rows under Plonky3's construction is unreviewed [U:
+  cryptographer].
+- **Measured** (`bench/results.json` `stage3c."3c.1"`, LiteSVM, SBPF v3, 20 proofs per kind):
+  proof bytes (mean) 48,290 / 51,146 / 39,841 (3b.5: 50,001 / 53,228 / 41,816), so −1.7 to
+  −2.1 KB; the quotient salts alone shrink by 2,058 B per proof (14 × 7 × 21 B). Transactions at
+  4 KB (planned max grid) 13 / 13–14 / 11 (3b.5: 13–14 / 14–15 / 11–12); at 12 KB with InitTail
+  4–5 / 5–6 / 4 (3b.5: 5 / 6 / 4). All 900 flows verified, max 1,269,291 CU per transaction.
+  The −4.1 KB estimate of the P1/P2 research note assumed 16 quotient chunks and 4-element salts;
+  after P3 (8 chunks) the saving is half.
+- **Not mainnet.** The changed format no longer matches upstream Plonky3, so these proofs would not
+  plug into upstream aggregation or recursion (Plonky3-recursion reads per-matrix salts).

@@ -13,9 +13,9 @@ export const PROOF_PARAMS: readonly { logBlowup: number; logFinalPolyLen: number
 ];
 /** vk label and hash per kind (circuits params::vk_label / vk_hash, D-068); a mint stores the hashes in MintConfig.vk_hash. */
 export const VK: readonly { kind: string; label: string; hash: string }[] = [
-  { kind: "transfer", label: "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2", hash: "fb27379c070b373ad3ee0b4250d3691f2e0df61aa113407c5865ee6f3ab2fd6d" },
-  { kind: "apply", label: "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2", hash: "5566b304552f26dc61d652b705a9ae2483175cc3719f659d1b250de923a0ad21" },
-  { kind: "withdraw", label: "keccak256-b256-g20-a8-c0-f6-p8.8.8-q14-t128-s5-z5-e5-air2", hash: "84e50cde6f798d599bc8ca98f2dc11e156c833eb2e7f3d4560543dc5d55b8e7a" },
+  { kind: "transfer", label: "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay1", hash: "03e022be1b28d6d5d6c839ad457dc0ced7a10644d4d23111d217453055777228" },
+  { kind: "apply", label: "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay1", hash: "e003cecbd78787a230ba7e8556eef401c666e9369b8ef26e995d2d8c0faf513b" },
+  { kind: "withdraw", label: "keccak256-b256-g20-a8-c0-f6-p8.8.8-q14-t128-s5-z5-e5-air2-lay1", hash: "6949b3ed13df165b8e20d0f474da764035c82c7ff976ad8d39271eef1ef58f04" },
 ];
 /** Queries per fold unit (testkit.rs QPF). */
 export const QPF = 6;
