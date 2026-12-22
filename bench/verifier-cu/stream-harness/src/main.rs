@@ -1,6 +1,9 @@
 //! Measurements for exp/streaming-verifier. Writes JSON to exp-results/.
 //!   units [n]   : each unit alone in one transaction (CU cap raised to 10M, measurement only)
 //!   flow  [n]   : full uploads under real limits (1.4M CU, 256 KiB heap), several chunk orders
+//!   dumpproofs [n] : n real proofs per kind with their public values, as JSON to $SV_OUT (stage 3a)
+//!   runplans    : run the upload plans in $SV_PLANS (made by the SDK planner from dumpproofs) under
+//!                 real limits and report transactions, cranks and CU (stage 3a, D-064)
 use pqcb_stream_harness::*;
 use pqcb_stream_verifier::state::*;
 use pqcb_stream_verifier::testkit::{chunk_ranges, plan_order, proof_of, uniform, Rng, BUDGET, CHUNK, QPF};
@@ -91,6 +94,84 @@ fn main() {
                     break;
                 }
             }
+        }
+        "dumpproofs" => {
+            // Stage 3a (D-064): proofs for the SDK planner measurement (sdk planUpload), one JSON file.
+            use p3_field::PrimeField32;
+            let mut v = vec![];
+            for k in [0u8, 1, 2] {
+                for _ in 0..n {
+                    let (proof, pubs) = proof_of(k, &mut rng);
+                    let hex: String = proof.iter().map(|b| format!("{b:02x}")).collect();
+                    v.push(json!({"kind": k, "proofHex": hex, "pubs": pubs.iter().map(|x| x.as_canonical_u32()).collect::<Vec<_>>()}));
+                }
+            }
+            std::fs::write(std::env::var("SV_OUT").expect("SV_OUT"), serde_json::to_string(&v).unwrap()).unwrap();
+        }
+        "runplans" => {
+            // Stage 3a (D-064): each plan = { kind, proofHex, pubs, grid {first, cs, len, short},
+            // order, qpf, budget, budgetLast, folded, txCount }. Init (chunk 0 rides in it), the
+            // chunks in order (the last with budgetLast when folded), then cranks until the session
+            // leaves Open. The pqcb instruction that the SDK puts next to the last chunk is not sent
+            // (this harness has no pqcb program); its room is the budgetLast margin.
+            use p3_field::PrimeCharacteristicRing;
+            let plans: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(std::env::var("SV_PLANS").expect("SV_PLANS")).unwrap()).unwrap();
+            let max = v1_max();
+            let mut rows = vec![];
+            for (pi, p) in plans.iter().enumerate() {
+                let hex = p["proofHex"].as_str().unwrap();
+                let proof: Vec<u8> = (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap()).collect();
+                let pubs: Vec<pqcb_circuits::F> = p["pubs"].as_array().unwrap().iter().map(|x| pqcb_circuits::F::from_u32(x.as_u64().unwrap() as u32)).collect();
+                let g = &p["grid"];
+                let grid = Grid { first: g["first"].as_u64().unwrap() as usize, cs: g["cs"].as_u64().unwrap() as usize, len: g["len"].as_u64().unwrap() as usize, short: g["short"].as_u64().unwrap() as usize };
+                assert_eq!(grid.len, proof.len());
+                let order: Vec<usize> = p["order"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap() as usize).collect();
+                let qpf = p["qpf"].as_u64().unwrap() as u8;
+                let budget = p["budget"].as_u64().unwrap() as u32;
+                let budget_last = p["budgetLast"].as_u64().unwrap() as u32;
+                let folded = p["folded"].as_bool().unwrap();
+                let mut env = Env::new();
+                let auth = env.new_signer();
+                let session = solana_keypair::Keypair::new();
+                let mut txs = vec![env.init_tx(&auth, &session, &proof, &pubs, None, grid, qpf)];
+                assert!(txs[0].ok, "plan {pi}: init failed {:?} {:?}", txs[0].err, txs[0].logs);
+                let ranges = grid.ranges();
+                for (j, &c) in order.iter().enumerate() {
+                    let (a, b) = ranges[c];
+                    let bud = if folded && j + 1 == order.len() { budget_last } else { budget };
+                    let o = env.write_step(&auth, &session.pubkey(), a, 255, bud, &proof[a..b]);
+                    let ok = o.ok;
+                    txs.push(o);
+                    assert!(ok, "plan {pi}: chunk {c} failed {:?}", txs.last().unwrap().logs);
+                }
+                let after_last = env.status(&session.pubkey());
+                let mut cranks = 0;
+                while env.status(&session.pubkey()) == Some(ST_OPEN) && cranks < 40 {
+                    let o = env.write_step(&auth, &session.pubkey(), 0, 255, budget, &[]);
+                    let progressed = o.ok && o.ran != 0;
+                    txs.push(o);
+                    cranks += 1;
+                    if !progressed {
+                        break;
+                    }
+                }
+                let verified = env.status(&session.pubkey()) == Some(ST_VERIFIED);
+                let max_cu = txs.iter().map(|t| t.cu).max().unwrap();
+                // The SDK sends Init without the 4-byte heap-frame config value this harness puts in
+                // every transaction (sdk/src/tx.ts: Init is not "heavy"), so Init counts 4 bytes less.
+                let max_size = txs.iter().enumerate().map(|(i, t)| if i == 0 { t.size - 4 } else { t.size }).max().unwrap();
+                // SDK count: verifier txs + the pqcb instruction alone when not folded.
+                let sdk_txs = txs.len() + usize::from(!folded);
+                let planned = p["txCount"].as_u64().unwrap() as usize;
+                let ok = verified && txs.iter().all(|t| t.ok) && max_size <= max && sdk_txs == planned && (!folded || (cranks == 0 && after_last == Some(ST_VERIFIED)));
+                eprintln!("plan {pi} kind {} len {} qpf {qpf} folded {folded} planned {planned} ran {sdk_txs} cranks {cranks} verified {verified} max_cu {max_cu} max_tx_bytes {max_size} ok {ok}", p["kind"], proof.len());
+                rows.push(json!({"kind": p["kind"], "proof_bytes": proof.len(), "qpf": qpf, "folded": folded, "planned_txs": planned, "ran_txs": sdk_txs, "cranks": cranks, "verified": verified, "max_cu": max_cu, "max_tx_bytes": max_size, "ok": ok}));
+                assert!(ok, "plan {pi} did not run as planned");
+            }
+            if let Ok(out) = std::env::var("SV_OUT") {
+                std::fs::write(out, serde_json::to_string_pretty(&json!({"tx_max": max, "rows": rows})).unwrap()).unwrap();
+            }
+            eprintln!("runplans: {} plans ran as planned", rows.len());
         }
         "flow" => {
             let budget: u32 = std::env::var("SV_BUDGET").ok().and_then(|v| v.parse().ok()).unwrap_or(BUDGET);

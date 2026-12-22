@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadNodeCore } from "../dist/node.js";
-import { Grid, parseSections, plan, simulate, SHORT_LAST } from "../dist/index.js";
+import { Grid, parseSections, plan, planExhaustive, PERM_MAX, QPF, QPF_CHOICES, simulate, SHORT_LAST } from "../dist/index.js";
 
 const core = loadNodeCore();
 const fx = JSON.parse(readFileSync(new URL("./fixtures/stream-plan.json", import.meta.url), "utf8"));
@@ -34,6 +34,45 @@ for (const c of fx.cases) {
     }
   });
 }
+
+// D-064: the exhaustive order search and the qpf-aware scheduler against independent Rust code
+// (plan_fixture.rs `exhaustive` and `simulate_q`).
+for (const c of fx.cases) {
+  const s = { nb: c.nb, nr: c.nr, table: c.table };
+  const len = c.proofHex.length / 2;
+  test(`kind ${c.kind}: exhaustive order search equals the Rust search, never worse than the heuristic`, () => {
+    assert.ok(c.exhaustive?.length, "fixture has exhaustive cases (regenerate with plan_fixture.rs)");
+    for (const p of c.exhaustive) {
+      const base = new Grid(p.first, p.cs, len, SHORT_LAST);
+      assert.ok(base.nChunks() - base.k0() <= PERM_MAX, "a grid the search covers");
+      const got = planExhaustive(c.kind, s, base, p.budget, p.budgetLast, p.capLast ?? null);
+      const heur = plan(c.kind, s, base, p.budget, p.budgetLast, p.capLast ?? null);
+      assert.equal(heur?.cranks ?? null, p.heuristicCranks ?? null, "heuristic cranks");
+      if (p.none) {
+        assert.equal(got, null, JSON.stringify(p));
+        continue;
+      }
+      assert.ok(got, JSON.stringify(p));
+      assert.equal(got.cranks, p.cranks, "cranks");
+      assert.deepEqual(got.order, p.order, "order");
+      assert.equal(got.grid.short, p.short, "short chunk position");
+      if (heur) assert.ok(got.cranks <= heur.cranks, "never worse than the heuristic");
+    }
+  });
+  test(`kind ${c.kind}: scheduler at other qpf values equals the Rust one`, () => {
+    for (const q of c.qpf) {
+      const grid = new Grid(q.first, q.cs, len, SHORT_LAST);
+      const r = simulate(c.kind, s, grid, q.order, q.order.map(() => q.budget), q.qpf);
+      assert.deepEqual(r.steps, q.steps, `qpf ${q.qpf} steps`);
+      assert.equal(r.cranks === Infinity ? null : r.cranks, q.cranks, `qpf ${q.qpf} cranks`);
+    }
+  });
+}
+
+test("QPF_CHOICES starts with today's QPF and only holds values the verifier accepts", () => {
+  assert.equal(QPF_CHOICES[0], QPF);
+  for (const q of QPF_CHOICES) assert.ok(Number.isInteger(q) && q >= 1 && Math.ceil(16 / q) <= 8, String(q));
+});
 
 test("grid: chunks partition the proof with the short chunk anywhere", () => {
   for (const short of [SHORT_LAST, 1, 5, 9]) {
