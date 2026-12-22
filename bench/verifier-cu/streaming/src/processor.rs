@@ -273,7 +273,9 @@ pub fn cost(h: &[u8], u: u32) -> u64 {
 
 fn load_tout(h: &[u8]) -> TOut {
     let n = rd_u32(h, O_TOUT_LEN) as usize;
-    postcard::from_bytes(&h[O_TOUT..O_TOUT + n]).expect("T wrote it")
+    // C2 (D-069): hand-written decoder, same result as `postcard::from_bytes` (the bytes are
+    // the program's own T/Z output; a failure is a program bug, as before).
+    crate::wire::tout(&h[O_TOUT..O_TOUT + n]).expect("T wrote it")
 }
 
 /// Run unit `u` (inputs ready). Ok(Err(reject)) = the proof failed a check.

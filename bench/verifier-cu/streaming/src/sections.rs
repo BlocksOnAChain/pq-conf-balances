@@ -19,8 +19,10 @@
 //!   tail    fri.final_poly | fri.query_pow_witness | degree_bits | ood_pow_witness
 //! ```
 //!
-//! Each section is decoded with the same serde types and the same postcard deserializer as the
-//! whole proof. The client supplies the section offsets as a hint. A unit decodes a section
+//! Each section is decoded to the same serde types as the whole proof. The head, rows, input
+//! proofs, siblings and commit-phase proofs use the hand-written decoders of `wire` (C2,
+//! D-069), which accept exactly the inputs the postcard deserializer accepts and return the
+//! same values (`tests/c2_parse.rs`); the tail uses the postcard deserializer. The client supplies the section offsets as a hint. A unit decodes a section
 //! from its declared start and requires the decoder to stop exactly at the declared end.
 //! Postcard reads strictly forward with no look-ahead, so by induction from offset 0 a table
 //! whose every section decodes exactly is the true table, and the values are the ones
@@ -34,9 +36,11 @@ use p3_uni_stark::Commitments;
 use serde::Deserialize;
 
 use crate::config::{Challenge, ChallengeMmcs, Com, Val, ValMmcs};
+use crate::wire;
 
-/// The head section (see module docs).
-#[derive(Deserialize)]
+/// The head section (see module docs). `Serialize` only for the C2 differential's value
+/// comparison (it writes the same fields in the same order).
+#[derive(Deserialize, serde::Serialize)]
 pub struct Head {
     pub commitments: Commitments<Com>,
     pub opened_values: p3_uni_stark::OpenedValues<Challenge>,
@@ -111,39 +115,80 @@ fn exact<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Option<T> {
 }
 
 /// Head: its fields, then the input-openings length, which must equal `nb`.
+/// C2 (D-069): hand-written decoder (`wire::head`), same results as `reference::head`.
 pub fn parse_head(bytes: &[u8], nb: usize) -> Option<Head> {
-    let (head, rest) = postcard::take_from_bytes::<Head>(bytes).ok()?;
-    let (len, rest) = take_len(rest)?;
-    (len == nb && rest.is_empty()).then_some(head)
+    wire::head(bytes, nb)
 }
 
 pub fn parse_rows(bytes: &[u8]) -> Option<Rows> {
-    exact(bytes)
+    wire::rows(bytes)
 }
 
 pub fn parse_iprf(bytes: &[u8]) -> Option<InputProof> {
-    exact(bytes)
+    wire::iprf(bytes)
 }
 
 /// sib[r]; for r = 0 the commit-phase-openings length comes first and must equal `nr`.
 pub fn parse_sib(bytes: &[u8], r: usize, nr: usize) -> Option<Siblings> {
     if r == 0 {
-        let (len, rest) = take_len(bytes)?;
+        let (len, rest) = wire::take_len(bytes)?;
         if len != nr {
             return None;
         }
-        exact(rest)
+        wire::sib_body(rest)
     } else {
-        exact(bytes)
+        wire::sib_body(bytes)
     }
 }
 
 pub fn parse_cprf(bytes: &[u8]) -> Option<CommitProof> {
-    exact(bytes)
+    wire::cprf(bytes)
 }
 
 pub fn parse_tail(bytes: &[u8]) -> Option<Tail> {
     exact(bytes)
+}
+
+/// The generic decoders (postcard + serde, the same types and deserializer as
+/// `postcard::from_bytes::<Proof<_>>`). Before C2 (D-069) the units used these; they stay as
+/// the reference for the C2 parse differential (`tests/c2_parse.rs`) and for the client-side
+/// `compute_offsets`.
+pub mod reference {
+    use super::*;
+
+    pub fn head(bytes: &[u8], nb: usize) -> Option<Head> {
+        let (head, rest) = postcard::take_from_bytes::<Head>(bytes).ok()?;
+        let (len, rest) = take_len(rest)?;
+        (len == nb && rest.is_empty()).then_some(head)
+    }
+    pub fn rows(bytes: &[u8]) -> Option<Rows> {
+        exact(bytes)
+    }
+    pub fn iprf(bytes: &[u8]) -> Option<InputProof> {
+        exact(bytes)
+    }
+    /// sib[r] without the r = 0 round count.
+    pub fn sib_body(bytes: &[u8]) -> Option<Siblings> {
+        exact(bytes)
+    }
+    pub fn sib(bytes: &[u8], r: usize, nr: usize) -> Option<Siblings> {
+        if r == 0 {
+            let (len, rest) = take_len(bytes)?;
+            if len != nr {
+                return None;
+            }
+            exact(rest)
+        } else {
+            exact(bytes)
+        }
+    }
+    pub fn cprf(bytes: &[u8]) -> Option<CommitProof> {
+        exact(bytes)
+    }
+    /// `TOut` as the units loaded it before C2: `postcard::from_bytes` (trailing bytes ignored).
+    pub fn tout(bytes: &[u8]) -> Option<crate::units::TOut> {
+        postcard::from_bytes(bytes).ok()
+    }
 }
 
 /// Client side: the canonical section table of `proof` (offsets, len = n_sections + 1), or
@@ -151,7 +196,7 @@ pub fn parse_tail(bytes: &[u8]) -> Option<Tail> {
 pub fn compute_offsets(proof: &[u8]) -> Option<(Layout, Vec<u32>)> {
     let mut offs = vec![0u32];
     let at = |rest: &[u8]| (proof.len() - rest.len()) as u32;
-    let (_head, rest) = postcard::take_from_bytes::<Head>(proof).ok()?;
+    let (_head, rest) = postcard::take_from_bytes::<Head>(proof).ok()?; // generic (reference) decoders
     let (nb, mut rest) = take_len(rest)?;
     offs.push(at(rest));
     for _ in 0..nb {

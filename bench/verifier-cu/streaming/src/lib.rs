@@ -9,6 +9,7 @@ extern crate alloc;
 
 pub mod config;
 pub mod sections;
+pub mod wire;
 pub mod state;
 pub mod units;
 pub mod processor;
