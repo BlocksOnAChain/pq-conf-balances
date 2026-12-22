@@ -308,7 +308,7 @@ pub mod prove {
     use pqcb_circuits::apply::ApplyWitness;
     pub use pqcb_circuits::common::{commit_balance, commit_note, elems_to_bytes, spend_key_commitment, auditor_key_commitment, auditor_decrypt, Digest, Rand};
     use pqcb_circuits::common::bytes_to_digest;
-    use pqcb_circuits::params::DEFAULT_PARAMS;
+    use pqcb_circuits::params::params_for;
     use pqcb_circuits::transfer::TransferWitness;
     use pqcb_circuits::withdraw::WithdrawWitness;
     use pqcb_circuits::{apply, prove_kind, transfer, verify_kind, withdraw, Kind, F};
@@ -350,7 +350,7 @@ pub mod prove {
         let w = TransferWitness { sk, b: from.b, r: from.r, v, r_new: rand_elems(), r_o: rand_elems(), k_a };
         let c = ctx(program, underlying, buffer_kind::TRANSFER, recipient, auditor_epoch);
         let (t, p) = transfer::honest_trace(&transfer::machine(), &w, c);
-        let proof = prove_kind(Kind::Transfer, &DEFAULT_PARAMS, t, &p, pqcb_circuits::config::os_seed());
+        let proof = prove_kind(Kind::Transfer, &params_for(Kind::Transfer), t, &p, pqcb_circuits::config::os_seed());
         let pubv = w.public(c);
         let mut d = vec![tag::TRANSFER];
         d.extend_from_slice(&elems_to_bytes(&pubv.c_old));
@@ -370,7 +370,7 @@ pub mod prove {
         let w = ApplyWitness { sk, b: from.b, r: from.r, r_new: rand_elems(), notes: notes.to_vec(), deposit: pending_deposits };
         let c = ctx(program, underlying, buffer_kind::APPLY, account, 0);
         let (t, p) = apply::honest_trace(&apply::machine(), &w, c);
-        let proof = prove_kind(Kind::Apply, &DEFAULT_PARAMS, t, &p, pqcb_circuits::config::os_seed());
+        let proof = prove_kind(Kind::Apply, &params_for(Kind::Apply), t, &p, pqcb_circuits::config::os_seed());
         let mut d = vec![tag::APPLY_PENDING_BALANCE];
         d.extend_from_slice(&elems_to_bytes(&commit_balance(from.b, &from.r)));
         d.extend_from_slice(&elems_to_bytes(&w.public(c).c_new));
@@ -395,7 +395,7 @@ pub mod prove {
         let w = WithdrawWitness { sk, b: from.b, r: from.r, v, r_new };
         let c = ctx(program, underlying, buffer_kind::WITHDRAW, destination, 0);
         let (t, p) = withdraw::honest_trace(&withdraw::machine(), &w, c);
-        let proof = prove_kind(Kind::Withdraw, &DEFAULT_PARAMS, t, &p, pqcb_circuits::config::os_seed());
+        let proof = prove_kind(Kind::Withdraw, &params_for(Kind::Withdraw), t, &p, pqcb_circuits::config::os_seed());
         let pubv = w.public(c);
         let mut d = vec![tag::WITHDRAW];
         d.extend_from_slice(&elems_to_bytes(&pubv.c_old));
@@ -413,6 +413,6 @@ pub mod prove {
             _ => return Err("unknown kind".into()),
         };
         let elems: Vec<F> = pubs.chunks(4).map(|w| F::from_u32(u32::from_le_bytes(w.try_into().unwrap()))).collect();
-        verify_kind(kind, &DEFAULT_PARAMS, proof, &elems)
+        verify_kind(kind, &params_for(kind), proof, &elems)
     }
 }

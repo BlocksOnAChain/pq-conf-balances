@@ -21,10 +21,13 @@ use crate::params::ProofParams;
 pub type Val = BabyBear;
 /// Degree-5 binomial extension of BabyBear (~154-bit challenge field). Degree 4 (~124 bits)
 /// capped Plonky3's calculated soundness near 100 bits (batch combination, DEEP-ALI terms).
-pub type Challenge = BinomialExtensionField<Val, 5>;
+pub type Challenge = BinomialExtensionField<Val, CHALLENGE_DEGREE>;
+/// Degree of the challenge extension field (part of the vk label, `params::vk_label`).
+pub const CHALLENGE_DEGREE: usize = 5;
 pub type Dft = Radix2DitParallel<Val>;
-/// Field elements of Merkle-leaf salt (zero-knowledge hiding).
-pub const SALT_ELEMS: usize = 4;
+/// Field elements of Merkle-leaf salt (zero-knowledge hiding). D-068 (stage 3b): 5 elements
+/// (5 x 31 = 155 bits; was 4, about 124 bits). Part of the vk label (`params::vk_label`).
+pub const SALT_ELEMS: usize = 5;
 /// Random codewords added by the hiding PCS. p3-fri 0.8.0 `HidingFriPcs` requires at least the
 /// extension degree (hiding_pcs.rs:158, 325).
 pub const NUM_RANDOM_CODEWORDS: usize = 5;

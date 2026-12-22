@@ -8191,6 +8191,503 @@
           }
         }
       }
+    },
+    "3b.2": {
+      "what": "Stage 3b.2: P4 (blowup 256, 14 queries, all kinds), Q3 (final polynomial log 6, withdraw only, per-kind parameters), salt 5 field elements, vk label v2 (params, queries, salt, random codewords, challenge degree, AIR revision) (D-068). Local only (LiteSVM), not deployed.",
+      "branch": "stage3b",
+      "base_commit": "fc86c1c",
+      "label": "M",
+      "salt_elems": 5,
+      "air_revision": 2,
+      "vk_format": "keccak256(\"pqcb/vk/v2/{kind}/{vk_label}\")",
+      "sources": {
+        "proof_bytes": "10 real proofs per kind: 5 from `pqcb-stream-harness units 5` + 5 from `pqcb-stream-harness flow 5` (params_for(kind))",
+        "units": "bench/stage3b/3b.2/units-*.json (SBPF v3 .so, LiteSVM, devnet feature set, one unit per tx, CU cap 10M for measurement only)",
+        "flows": "`SV_RANDOM=3 pqcb-stream-harness flow 5` per kind: real limits (1.4M CU, 256 KiB heap, 4,096-byte v1 txs); 8 chunk orders per proof, all verified; txs are the planned-max-grid order",
+        "security": "circuits/tests/security.rs (p3-uni-stark 0.8.0 calculator), each kind at its own parameters"
+      },
+      "costs": "processor.rs COSTS unchanged from 3b.1: no unit's 5-proof max exceeded its bound (withdraw T, Z, C, F2 within 6 % of the bound; 3b.5 refits over more proofs)",
+      "kinds": {
+        "transfer": {
+          "trace": {
+            "rows": 512,
+            "width": 95
+          },
+          "params": {
+            "blowup": 256,
+            "log_final_poly_len": 5,
+            "fri_arity": 8,
+            "num_queries": 14,
+            "vk_label": "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2",
+            "vk_hash": "fb27379c070b373ad3ee0b4250d3691f2e0df61aa113407c5865ee6f3ab2fd6d"
+          },
+          "proof_bytes": {
+            "n": 10,
+            "mean": 50084,
+            "min": 47876,
+            "max": 51236,
+            "values": [
+              50116,
+              47876,
+              49476,
+              50276,
+              50276,
+              50116,
+              50116,
+              51076,
+              50276,
+              51236
+            ]
+          },
+          "cu_units_alone_total_per_proof": {
+            "values": [
+              5175444,
+              5214072,
+              5234452,
+              5237802,
+              5239495
+            ],
+            "min": 5175444,
+            "max": 5239495
+          },
+          "unit_max_cu": {
+            "T": 686612,
+            "Z": 336997,
+            "R0": 192283,
+            "R1": 579506,
+            "R2": 383182,
+            "M0": 271127,
+            "M1": 354901,
+            "M2": 425390,
+            "C": 592553,
+            "F0": 347366,
+            "F1": 347623,
+            "F2": 180968,
+            "P0": 281739,
+            "P1": 230948,
+            "H": 30464
+          },
+          "flow_4k_planned_max_grid": {
+            "txs": [
+              14,
+              14,
+              14,
+              14,
+              14
+            ],
+            "cranks": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "total_cu_per_proof": [
+              5268573,
+              5268100,
+              5290427,
+              5274808,
+              5294868
+            ],
+            "max_cu_per_tx": 1209517,
+            "peak_heap": 110832,
+            "max_tx_bytes": 4096,
+            "flows_run_all_orders": 40,
+            "all_verified": true
+          },
+          "security": {
+            "conjectured": 128,
+            "proven": 75,
+            "degree_bits": 10
+          }
+        },
+        "apply": {
+          "trace": {
+            "rows": 1024,
+            "width": 95
+          },
+          "params": {
+            "blowup": 256,
+            "log_final_poly_len": 5,
+            "fri_arity": 8,
+            "num_queries": 14,
+            "vk_label": "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2",
+            "vk_hash": "5566b304552f26dc61d652b705a9ae2483175cc3719f659d1b250de923a0ad21"
+          },
+          "proof_bytes": {
+            "n": 10,
+            "mean": 53316,
+            "min": 51268,
+            "max": 54148,
+            "values": [
+              54148,
+              53188,
+              53188,
+              54148,
+              53828,
+              54148,
+              53188,
+              53668,
+              51268,
+              52388
+            ]
+          },
+          "cu_units_alone_total_per_proof": {
+            "values": [
+              5976778,
+              5977757,
+              5986682,
+              5997219,
+              5997343
+            ],
+            "min": 5976778,
+            "max": 5997343
+          },
+          "unit_max_cu": {
+            "T": 697340,
+            "Z": 572791,
+            "R0": 198603,
+            "R1": 586367,
+            "R2": 389421,
+            "M0": 293425,
+            "M1": 377185,
+            "M2": 447688,
+            "C": 803233,
+            "F0": 410465,
+            "F1": 410159,
+            "F2": 215935,
+            "P0": 303958,
+            "P1": 266748,
+            "H": 32418
+          },
+          "flow_4k_planned_max_grid": {
+            "txs": [
+              15,
+              14,
+              15,
+              14,
+              14
+            ],
+            "cranks": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "total_cu_per_proof": [
+              6036880,
+              6001041,
+              6022210,
+              5947327,
+              5978330
+            ],
+            "max_cu_per_tx": 1267760,
+            "peak_heap": 216080,
+            "max_tx_bytes": 4096,
+            "flows_run_all_orders": 40,
+            "all_verified": true
+          },
+          "security": {
+            "conjectured": 128,
+            "proven": 75,
+            "degree_bits": 11
+          }
+        },
+        "withdraw": {
+          "trace": {
+            "rows": 256,
+            "width": 71
+          },
+          "params": {
+            "blowup": 256,
+            "log_final_poly_len": 6,
+            "fri_arity": 8,
+            "num_queries": 14,
+            "vk_label": "keccak256-b256-g20-a8-c0-f6-p8.8.8-q14-t128-s5-z5-e5-air2",
+            "vk_hash": "84e50cde6f798d599bc8ca98f2dc11e156c833eb2e7f3d4560543dc5d55b8e7a"
+          },
+          "proof_bytes": {
+            "n": 10,
+            "mean": 42348,
+            "min": 41874,
+            "max": 42770,
+            "values": [
+              42770,
+              41874,
+              42386,
+              42386,
+              42002,
+              42770,
+              42130,
+              42386,
+              42514,
+              42258
+            ]
+          },
+          "cu_units_alone_total_per_proof": {
+            "values": [
+              4423018,
+              4427948,
+              4436374,
+              4438271,
+              4448271
+            ],
+            "min": 4423018,
+            "max": 4448271
+          },
+          "unit_max_cu": {
+            "T": 633267,
+            "Z": 275308,
+            "R0": 186189,
+            "R1": 481248,
+            "R2": 376994,
+            "M0": 270658,
+            "M1": 334258,
+            "M2": 424921,
+            "C": 477557,
+            "F0": 268179,
+            "F1": 267639,
+            "F2": 146526,
+            "P0": 280247,
+            "H": 26660
+          },
+          "flow_4k_planned_max_grid": {
+            "txs": [
+              12,
+              12,
+              12,
+              12,
+              12
+            ],
+            "cranks": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "total_cu_per_proof": [
+              4469832,
+              4451569,
+              4457442,
+              4460674,
+              4454117
+            ],
+            "max_cu_per_tx": 1087176,
+            "peak_heap": 76720,
+            "max_tx_bytes": 4096,
+            "flows_run_all_orders": 40,
+            "all_verified": true
+          },
+          "security": {
+            "conjectured": 128,
+            "proven": 75,
+            "degree_bits": 9
+          }
+        }
+      },
+      "browser": {
+        "what": "Browser prove time (WASM, one Web Worker), /lab page, headless Chrome, fresh Chrome profile per build, 1 discarded warm-up + 5 runs, fresh page per run. Harness from exp/browser-bench 184119a (apps/web/scripts/stage3-browser-bench.mjs + /lab proof-size change), ported temporarily, not committed. Each build = the WASM checked in at that commit. Apple M4 (same machine as browser_bench_stage3).",
+        "label": "M",
+        "rule": "3b.2 adds at most 2,000 ms per kind vs 3b.1 (median)",
+        "builds": {
+          "main_276e427": {
+            "commit": "276e427",
+            "wasm_sha256": "ae2f6aa4394b837d7e6ea9bc3885890e5369891e7d0ce5d7683384b3b2e785ee",
+            "wasm_bytes": 2684157,
+            "browser": "Chrome/148.0.7778.168",
+            "runs": 5,
+            "rss_peak_kib_median": 1264960,
+            "kinds": {
+              "transfer": {
+                "prove_ms_median": 1363,
+                "prove_ms_range": [
+                  1312,
+                  1427
+                ],
+                "prove_ms_values": [
+                  1359,
+                  1398,
+                  1363,
+                  1312,
+                  1427
+                ],
+                "proof_bytes_median": 60124
+              },
+              "apply": {
+                "prove_ms_median": 2741,
+                "prove_ms_range": [
+                  2584,
+                  2825
+                ],
+                "prove_ms_values": [
+                  2825,
+                  2779,
+                  2670,
+                  2584,
+                  2741
+                ],
+                "proof_bytes_median": 63772
+              },
+              "withdraw": {
+                "prove_ms_median": 650,
+                "prove_ms_range": [
+                  620,
+                  1070
+                ],
+                "prove_ms_values": [
+                  1070,
+                  620,
+                  650,
+                  737,
+                  625
+                ],
+                "proof_bytes_median": 54620
+              }
+            },
+            "env": {
+              "hardwareConcurrency": 10,
+              "crossOriginIsolated": false
+            }
+          },
+          "3b.1_fc86c1c": {
+            "commit": "fc86c1c",
+            "wasm_sha256": "d32ace7d79524c0d3d5d94f9b93b87d3432ab413d912895e5fcad12ab0d13f6f",
+            "wasm_bytes": 2763501,
+            "browser": "Chrome/148.0.7778.168",
+            "runs": 5,
+            "rss_peak_kib_median": 1169488,
+            "kinds": {
+              "transfer": {
+                "prove_ms_median": 980,
+                "prove_ms_range": [
+                  949,
+                  1279
+                ],
+                "prove_ms_values": [
+                  980,
+                  1279,
+                  949,
+                  1191,
+                  949
+                ],
+                "proof_bytes_median": 52260
+              },
+              "apply": {
+                "prove_ms_median": 1839,
+                "prove_ms_range": [
+                  1835,
+                  2170
+                ],
+                "prove_ms_values": [
+                  1839,
+                  2045,
+                  1838,
+                  2170,
+                  1835
+                ],
+                "proof_bytes_median": 56388
+              },
+              "withdraw": {
+                "prove_ms_median": 528,
+                "prove_ms_range": [
+                  434,
+                  638
+                ],
+                "prove_ms_values": [
+                  638,
+                  482,
+                  434,
+                  528,
+                  552
+                ],
+                "proof_bytes_median": 47556
+              }
+            },
+            "env": {
+              "hardwareConcurrency": 10,
+              "crossOriginIsolated": false
+            }
+          },
+          "3b.2": {
+            "commit": "3b.2 working tree (this commit)",
+            "wasm_sha256": "38464cc87758c771471920d2cd37d9f766b2ce582018dbb60888832db30c234d",
+            "wasm_bytes": 2757267,
+            "browser": "Chrome/148.0.7778.168",
+            "runs": 5,
+            "rss_peak_kib_median": 1505808,
+            "kinds": {
+              "transfer": {
+                "prove_ms_median": 2041,
+                "prove_ms_range": [
+                  1891,
+                  2757
+                ],
+                "prove_ms_values": [
+                  2004,
+                  2757,
+                  2121,
+                  2041,
+                  1891
+                ],
+                "proof_bytes_median": 50916
+              },
+              "apply": {
+                "prove_ms_median": 3804,
+                "prove_ms_range": [
+                  3696,
+                  3825
+                ],
+                "prove_ms_values": [
+                  3825,
+                  3804,
+                  3697,
+                  3696,
+                  3813
+                ],
+                "proof_bytes_median": 53028
+              },
+              "withdraw": {
+                "prove_ms_median": 923,
+                "prove_ms_range": [
+                  892,
+                  962
+                ],
+                "prove_ms_values": [
+                  904,
+                  962,
+                  923,
+                  892,
+                  937
+                ],
+                "proof_bytes_median": 41490
+              }
+            },
+            "env": {
+              "hardwareConcurrency": 10,
+              "crossOriginIsolated": false
+            }
+          }
+        },
+        "delta_ms_median_vs_3b.1": {
+          "transfer": 1061,
+          "apply": 1965,
+          "withdraw": 395
+        },
+        "delta_ms_median_vs_main": {
+          "transfer": 678,
+          "apply": 1063,
+          "withdraw": 273
+        },
+        "delta_ms_worst_case_vs_3b.1": {
+          "transfer": 1808,
+          "apply": 1990,
+          "withdraw": 528
+        },
+        "worst_case_note": "slowest 3b.2 run minus fastest 3b.1 run",
+        "rule_met": true
+      }
     }
   }
 }

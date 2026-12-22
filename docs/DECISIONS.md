@@ -1824,3 +1824,51 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   not change it; adding the AIR revision to the label is step 3b.2.
 - **Open (step 3b.4).** The SBF build warns that `Machine::eval`'s frame is 5,440 bytes (4,096 limit;
   4,800 before P3 per `stage3-measure.md`).
+
+## D-068 — Proof parameters per kind: blowup 256 / 14 queries, withdraw final polynomial 64, salt 5, vk label v2 (Stage 3b.2, 2026-12-22)
+
+- **Parameters (supersede D-038's blowup and query count and D-039's single final polynomial).**
+  `circuits/src/params.rs` drops the single `DEFAULT_PARAMS` for `params_for(kind)`:
+  - all kinds (P4): blowup 256 (log 8, was 128), 14 queries (ceil((128 - 20) / 8), was 16);
+    20 query-PoW bits, 8 PoW bits at the batch, commit and out-of-domain sites, arity 8, cap 0,
+    Keccak-256, degree-5 challenge field, all unchanged;
+  - transfer and apply: final FRI polynomial 32 (log 5, unchanged);
+  - withdraw (Q3): final FRI polynomial 64 (log 6). Withdraw's LDE is 2^12, so with arity 8 FRI
+    stops after one fold round instead of two. Transfer and apply keep log 5 (log 6 makes their
+    proofs bigger, `stage3-measure.md` Q3).
+  Plonky3 0.8.0's calculator (`circuits/tests/security.rs`, each kind at its own parameters):
+  128 conjectured, 75 proven for transfer, apply and withdraw. The test now also fails below
+  75 proven.
+- **Salt.** `config::SALT_ELEMS` 4 → 5 BabyBear elements per Merkle-leaf salt (155 bits, was
+  about 124). The streaming verifier and the v0 measurement program take the constant from
+  `pqcb-circuits`; nothing else pins it.
+- **Per kind everywhere.** The prover (`prove_kind` call sites, WASM `pqcb-prover`), the native
+  verifier (`verify_kind` callers), the streaming verifier (`processor.rs` `cfg_for`, and the query
+  count `nq_of(kind)` used by Init, the scheduler and the F units), the v0 measurement program, the
+  SDK planner (`stream.ts` `numQueries(kind)`) and the generated `sdk/src/verifier-params.ts`
+  (now `NUM_QUERIES` per kind, `PROOF_PARAMS`, `VK`) all pick parameters by proof kind. Today every
+  kind has 14 queries; only the final polynomial differs.
+- **vk label v2 (replaces D-015's `pqcb/vk/v1/{kind}/{params label}`).** `vk_hash(kind) =
+  keccak256("pqcb/vk/v2/{kind}/{vk_label(kind)}")` with
+  `vk_label = {params label}-q{queries}-t{target bits}-s{salt elems}-z{random codewords}-e{challenge degree}-air{AIR_REVISION}`,
+  e.g. transfer `keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2`. `AIR_REVISION` = 2
+  (1 = degree-8 Poseidon2 up to stage 3a, 2 = P3, D-067); bump it on any constraint or column
+  change. The old label missed the AIR, the salt, and the query target. The formula lives once in
+  Rust (`params::vk_label_of` / `vk_hash_of`); the WASM core exports `vkLabel(kind)` / `vkHash(kind)`
+  (replacing `proofConfig()`), `createMint` stores `core.vkHash(k)`, and the generated
+  `verifier-params.ts` carries the same hashes. Tests: `circuits/tests/vk.rs` (AIR revision 1 vs 2,
+  salt 4 vs 5, withdraw vs transfer parameters, every parameter field, the v1 hash all give
+  different hashes; Keccak is legacy Keccak-256), `streaming/tests/vk_agree.rs` (the on-chain
+  verifier's FRI parameters, random codewords and challenge degree are the label's inputs), and
+  `sdk/test/core.test.mjs` (WASM vk = generated constants = keccak of the preimage). The program
+  stores `MintConfig.vk_hash` as given at mint creation (SPEC, Accounts); the verifier does not read
+  it.
+- **COSTS.** Unchanged from D-067's refit: no unit's 5-proof maximum exceeded its bound under the new
+  parameters (`bench/stage3b/3b.2/units-*.json`). Withdraw T, Z, C and F2 are within 6 % of their
+  bounds; the 3b.5 refit over more proofs covers them.
+- **Measured** (`bench/results.json` `stage3b."3b.2"`, LiteSVM): proof bytes (10 per kind, mean)
+  50,084 / 53,316 / 42,348; transactions at 4 KB (planned max grid) 14 / 14-15 / 12; browser prove
+  time (headless Chrome, M4) adds +1,061 / +1,965 / +395 ms vs 3b.1 and +678 / +1,063 / +273 ms vs
+  main (medians), inside the 2 s rule with 35 ms to spare on apply.
+- **Breaks.** Every proof and vk hash changes; old proofs fail the new verifier (new parameters
+  and salt shapes). Shipped only with the new verifier and pqcb IDs (3b.5).

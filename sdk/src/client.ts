@@ -859,8 +859,9 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         ],
         data: Uint8Array.of(1), // CreateIdempotent
       };
-      const te = new TextEncoder();
-      const vk = concat(...(["transfer", "apply", "withdraw"] as const).map((k) => core.keccak(te.encode(`pqcb/vk/v1/${k}/${core.proofConfig()}`))));
+      // vk hash per kind = keccak("pqcb/vk/v2/{kind}/{label}"); the label covers the kind's own proof
+      // parameters, salt size, random codewords, challenge degree and AIR revision (D-068).
+      const vk = concat(...(["transfer", "apply", "withdraw"] as const).map((k) => core.vkHash(k)));
       const r = await tx.send(
         [
           createVault,

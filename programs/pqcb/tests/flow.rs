@@ -12,7 +12,7 @@ use litesvm::LiteSVM;
 use p3_field::PrimeCharacteristicRing;
 use pqcb_circuits::apply::{ApplyWitness, Note};
 use pqcb_circuits::common::*;
-use pqcb_circuits::params::DEFAULT_PARAMS;
+use pqcb_circuits::params::params_for;
 use pqcb_circuits::transfer::TransferWitness;
 use pqcb_circuits::withdraw::WithdrawWitness;
 use pqcb_circuits::{apply, prove_kind, transfer, withdraw, Kind, F};
@@ -480,7 +480,7 @@ fn prepare_apply_dep(env: &Env, u: &User, notes: &[(Digest, Option<Note>)], r_ne
     let w = ApplyWitness { sk: u.sk, b: u.b, r: u.r, r_new, notes: notes.to_vec(), deposit };
     let ctx = env.ctx(buffer_kind::APPLY, &u.acct, 0);
     let (t, p) = apply::honest_trace(&apply::machine(), &w, ctx);
-    let proof = prove_kind(Kind::Apply, &DEFAULT_PARAMS, t, &p, pqcb_circuits::config::os_seed());
+    let proof = prove_kind(Kind::Apply, &params_for(Kind::Apply), t, &p, pqcb_circuits::config::os_seed());
     let pubs = pubs_bytes(&p);
     let mut d = vec![tag::APPLY_PENDING_BALANCE];
     d.extend_from_slice(&elems_to_bytes(&commit_balance(u.b, &u.r)));
@@ -527,7 +527,7 @@ fn prepare_transfer(env: &Env, from: &User, to: &User, v: u64, seed: u64) -> Tra
     let w = TransferWitness { sk: from.sk, b: from.b, r: from.r, v, r_new: rand_elems(seed), r_o: rand_elems(seed + 1), k_a: from.ka };
     let ctx = env.ctx(buffer_kind::TRANSFER, &to.acct, 1);
     let (t, p) = transfer::honest_trace(&transfer::machine(), &w, ctx);
-    let proof = prove_kind(Kind::Transfer, &DEFAULT_PARAMS, t, &p, pqcb_circuits::config::os_seed());
+    let proof = prove_kind(Kind::Transfer, &params_for(Kind::Transfer), t, &p, pqcb_circuits::config::os_seed());
     let pubv = w.public(ctx);
     let mut d = vec![tag::TRANSFER];
     d.extend_from_slice(&elems_to_bytes(&pubv.c_old));
@@ -569,7 +569,7 @@ fn prepare_withdraw(env: &Env, u: &User, v: u64, r_new: Rand, dest: &Address) ->
     let w = WithdrawWitness { sk: u.sk, b: u.b, r: u.r, v, r_new };
     let ctx = env.ctx(buffer_kind::WITHDRAW, dest, 0);
     let (t, p) = withdraw::honest_trace(&withdraw::machine(), &w, ctx);
-    let proof = prove_kind(Kind::Withdraw, &DEFAULT_PARAMS, t, &p, pqcb_circuits::config::os_seed());
+    let proof = prove_kind(Kind::Withdraw, &params_for(Kind::Withdraw), t, &p, pqcb_circuits::config::os_seed());
     let pubv = w.public(ctx);
     let mut d = vec![tag::WITHDRAW];
     d.extend_from_slice(&elems_to_bytes(&pubv.c_old));

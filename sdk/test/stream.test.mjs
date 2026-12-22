@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadNodeCore } from "../dist/node.js";
-import { COSTS, Grid, parseSections, plan, planExhaustive, PERM_MAX, QPF, QPF_CHOICES, simulate, SHORT_LAST } from "../dist/index.js";
+import { COSTS, Grid, LIMITS, NUM_QUERIES, parseSections, plan, planExhaustive, PERM_MAX, QPF, QPF_CHOICES, simulate, SHORT_LAST } from "../dist/index.js";
 
 const core = loadNodeCore();
 const fx = JSON.parse(readFileSync(new URL("./fixtures/stream-plan.json", import.meta.url), "utf8"));
@@ -71,7 +71,10 @@ for (const c of fx.cases) {
 
 test("QPF_CHOICES starts with today's QPF and only holds values the verifier accepts", () => {
   assert.equal(QPF_CHOICES[0], QPF);
-  for (const q of QPF_CHOICES) assert.ok(Number.isInteger(q) && q >= 1 && Math.ceil(16 / q) <= 8, String(q));
+  // Every kind's query count (per-kind parameters, D-068) must fit MAX_NF fold units at every choice.
+  for (const nq of NUM_QUERIES) {
+    for (const q of QPF_CHOICES) assert.ok(Number.isInteger(q) && q >= 1 && Math.ceil(nq / q) <= LIMITS.MAX_NF, `qpf ${q} nq ${nq}`);
+  }
 });
 
 test("grid: chunks partition the proof with the short chunk anywhere", () => {

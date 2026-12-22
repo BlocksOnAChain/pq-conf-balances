@@ -80,3 +80,26 @@ test("event parsing and error table", () => {
   assert.equal(ERRORS[0], "StaleCommitment");
   assert.equal(ERRORS[6], "RateLimited");
 });
+
+test("vk hashes: WASM core matches the verifier's generated constants, one per kind (D-068)", async () => {
+  const { VK, PROOF_PARAMS } = await import("../dist/index.js");
+  const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  const kinds = ["transfer", "apply", "withdraw"];
+  const seen = new Set();
+  kinds.forEach((k, i) => {
+    assert.equal(VK[i].kind, k);
+    assert.equal(core.vkLabel(k), VK[i].label, k);
+    assert.equal(hex(core.vkHash(k)), VK[i].hash, k);
+    // The label names the salt size, AIR revision and this kind's FRI parameters.
+    assert.match(VK[i].label, /-s5-/);
+    assert.match(VK[i].label, /-air2$/);
+    assert.ok(VK[i].label.includes(`-b${1 << PROOF_PARAMS[i].logBlowup}-`), VK[i].label);
+    assert.ok(VK[i].label.includes(`-f${PROOF_PARAMS[i].logFinalPolyLen}-`), VK[i].label);
+    assert.ok(VK[i].label.includes(`-q${PROOF_PARAMS[i].numQueries}-`), VK[i].label);
+    // keccak256("pqcb/vk/v2/{kind}/{label}") computed here with the core's keccak.
+    assert.equal(hex(core.keccak(new TextEncoder().encode(`pqcb/vk/v2/${k}/${VK[i].label}`))), VK[i].hash, k);
+    seen.add(VK[i].hash);
+  });
+  assert.equal(seen.size, 3);
+  assert.throws(() => core.vkHash("nope"));
+});

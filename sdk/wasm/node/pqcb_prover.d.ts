@@ -72,11 +72,6 @@ export function openNoteWithKey(kn: Uint8Array | number[], sealed: Uint8Array | 
 export function pairSecret(seed: Uint8Array | number[], mint: Uint8Array | number[], from: Uint8Array | number[], to: Uint8Array | number[], to_vk_hash: Uint8Array | number[]): Uint8Array;
 
 /**
- * Proof configuration label (e.g. "keccak256-b32-g20-a8-c0-f3").
- */
-export function proofConfig(): string;
-
-/**
  * Section table of a proof for the on-chain streaming verifier (D-035): `[nb, nr, offsets...]`
  * (see `pqcb_circuits::sections`). Client-side only; proving and the proof format are unchanged.
  */
@@ -128,6 +123,18 @@ export function verify(kind: string, proof: Uint8Array | number[], pubs: Uint8Ar
  * Viewing public key (X-Wing encapsulation key: ML-KEM-768 ek ‖ X25519 pk), 1,216 bytes.
  */
 export function viewPublicKey(seed: Uint8Array | number[]): Uint8Array;
+
+/**
+ * vk hash of a proof kind: keccak256("pqcb/vk/v2/{kind}/{vkLabel}"), the value a mint stores in
+ * `MintConfig.vk_hash` (D-068).
+ */
+export function vkHash(kind: string): Uint8Array;
+
+/**
+ * vk label of a proof kind: its parameters, query count, salt size, random codewords, challenge
+ * degree and AIR revision (D-068), e.g. "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2".
+ */
+export function vkLabel(kind: string): string;
 
 export function wordsToSeed(words: string): Uint8Array;
 

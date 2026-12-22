@@ -18,7 +18,6 @@ export const openChannel: (a: number, b: number, c: number, d: number, e: number
 export const openNote: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const openNoteWithKey: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const pairSecret: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
-export const proofConfig: () => [number, number];
 export const proofSections: (a: number, b: number) => [number, number, number, number];
 export const proofout_proof: (a: number) => [number, number];
 export const proofout_pubs: (a: number) => [number, number];
@@ -36,6 +35,8 @@ export const spendKeyCommitment: (a: number, b: number) => [number, number, numb
 export const splitShares: (a: number, b: number) => [number, number, number, number];
 export const verify: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
 export const viewPublicKey: (a: number, b: number) => [number, number];
+export const vkHash: (a: number, b: number) => [number, number, number, number];
+export const vkLabel: (a: number, b: number) => [number, number, number, number];
 export const wordsToSeed: (a: number, b: number) => [number, number, number, number];
 export const zeroCommitment: () => [number, number];
 export const __wbindgen_exn_store: (a: number) => void;

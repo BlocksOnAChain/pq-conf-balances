@@ -18,12 +18,13 @@
  */
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 import { addrBytes, u32 } from "./bytes.js";
-import { COSTS, LIMITS, NUM_QUERIES, QPF, SESSION, STEP_BUDGET, UNIT } from "./verifier-params.js";
+import { COSTS, LIMITS, NUM_QUERIES, PROOF_PARAMS, QPF, SESSION, STEP_BUDGET, UNIT, VK } from "./verifier-params.js";
 
 export const VERIFIER_IX = { Init: 0, WriteStep: 1, Close: 2, Consume: 3 } as const;
-// Session layout, unit ids, static CU bounds and the query count come from the verifier's Rust
-// source through a generated file (one source of truth, D-040).
-export { COSTS, LIMITS, NUM_QUERIES, QPF, SESSION, STEP_BUDGET, UNIT };
+// Session layout, unit ids, static CU bounds, the per-kind proof parameters and query counts, and
+// the vk hashes come from the verifier's Rust source through a generated file (one source of
+// truth, D-040; per kind since D-068).
+export { COSTS, LIMITS, NUM_QUERIES, PROOF_PARAMS, QPF, SESSION, STEP_BUDGET, UNIT, VK };
 export type { Costs } from "./verifier-params.js";
 /** Verifier instruction errors (custom program error N), streaming/src/processor.rs SvError. */
 export const VERIFIER_ERRORS = ["", "BadInstruction", "BadAccount", "Unauthorized", "NotOpen", "ChunkAlreadyWritten", "BadChunk", "NotVerified", "StatementMismatch", "AlreadyInitialized"] as const;
@@ -67,7 +68,9 @@ export function parseSections(v: Uint32Array | number[]): Sections {
   return { nb: a[0]!, nr: a[1]!, table: a.slice(2) };
 }
 
-const nf = (qpf: number) => Math.ceil(NUM_QUERIES / qpf);
+/** FRI queries of a proof kind (0 transfer, 1 apply, 2 withdraw); processor.rs `nq_of` (other kinds map to withdraw). */
+export const numQueries = (kind: number) => NUM_QUERIES[Math.min(kind, 2)]!;
+const nf = (kind: number, qpf: number) => Math.ceil(numQueries(kind) / qpf);
 const head = (_s: Sections) => 0;
 const rowsS = (_s: Sections, b: number) => 1 + 2 * b;
 const iprfS = (_s: Sections, b: number) => 2 + 2 * b;
@@ -92,7 +95,7 @@ class SimState {
     for (let b = 0; b < this.s.nb; b++) v.push(U_R0 + b);
     for (let b = 0; b < this.s.nb; b++) v.push(U_M0 + b);
     v.push(U_C);
-    for (let k = 0; k < nf(this.qpf); k++) v.push(U_F0 + k);
+    for (let k = 0; k < nf(this.kind, this.qpf); k++) v.push(U_F0 + k);
     for (let r = 0; r < this.s.nr; r++) v.push(U_P0 + r);
     v.push(U_H);
     return v;
@@ -105,14 +108,14 @@ class SimState {
     if (u === U_H) return this.allChunks();
     if (u >= U_R0 && u < U_R0 + nb) return d.has(U_T) && this.landed(rowsS(s, u - U_R0));
     if (u >= U_M0 && u < U_M0 + nb) return d.has(U_R0 + (u - U_M0)) && this.landed(iprfS(s, u - U_M0));
-    if (u >= U_F0 && u < U_F0 + nf(this.qpf)) {
+    if (u >= U_F0 && u < U_F0 + nf(this.kind, this.qpf)) {
       if (!d.has(U_T)) return false;
       for (let b = 0; b < nb; b++) if (!d.has(U_R0 + b)) return false;
       for (let r = 0; r < s.nr; r++) if (!this.landed(sibS(s, r))) return false;
       return true;
     }
     if (u >= U_P0 && u < U_P0 + s.nr) {
-      for (let k = 0; k < nf(this.qpf); k++) if (!d.has(U_F0 + k)) return false;
+      for (let k = 0; k < nf(this.kind, this.qpf); k++) if (!d.has(U_F0 + k)) return false;
       return this.landed(cprfS(s, u - U_P0));
     }
     return false;
@@ -127,7 +130,7 @@ class SimState {
     if (u >= U_M0 && u < U_M0 + LIMITS.MAX_NB) return k.m[u - U_M0]!;
     if (u >= U_F0 && u < U_F0 + LIMITS.MAX_NF) {
       const f = u - U_F0;
-      const nqk = Math.max(0, Math.min(NUM_QUERIES, (f + 1) * this.qpf) - f * this.qpf);
+      const nqk = Math.max(0, Math.min(numQueries(this.kind), (f + 1) * this.qpf) - f * this.qpf);
       return k.fBase + k.fQ * nqk;
     }
     if (u >= U_P0 && u < U_P0 + LIMITS.MAX_NR) return k.p[u - U_P0]!;
@@ -226,7 +229,7 @@ export function plan(kind: number, s: Sections, base: Grid, budget: number, budg
 
 /**
  * Queries-per-fold values the SDK planner may choose (D-064). The verifier accepts any qpf with
- * ceil(NUM_QUERIES / qpf) <= MAX_NF (streaming/src/processor.rs Init). Only values whose fold
+ * ceil(numQueries(kind) / qpf) <= MAX_NF for every kind (streaming/src/processor.rs Init). Only values whose fold
  * units were measured on LiteSVM within the static CU bounds (COSTS) are listed: qpf 4, 8 and 16
  * use at most 93 % of the bound, like today's 6 (3 proofs per kind, devnet verifier build;
  * bench/results.json `stage3a.qpf_units`).

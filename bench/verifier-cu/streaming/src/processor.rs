@@ -140,10 +140,11 @@ pub fn circuit_kind(kind: u8) -> Option<pqcb_circuits::Kind> {
     }
 }
 
-/// The verifier configuration of `kind` (D-011 parameters, the kind's transcript domain).
+/// The verifier configuration of `kind`: the kind's own parameters (`params_for`, D-068) and
+/// transcript domain.
 pub fn cfg_for(kind: u8) -> Cfg {
     let k = circuit_kind(kind).expect("valid kind");
-    make(&pqcb_circuits::params::DEFAULT_PARAMS, &pqcb_circuits::config::domain(k))
+    make(&pqcb_circuits::params::params_for(k), &pqcb_circuits::config::domain(k))
 }
 
 /// Withdraw configuration (kept for the step-1 tests).
@@ -175,13 +176,20 @@ fn layout(h: &[u8]) -> Layout {
     Layout { nb: h[O_NB] as usize, nr: h[O_NR] as usize }
 }
 
-fn nq() -> usize {
-    pqcb_circuits::params::DEFAULT_PARAMS.num_queries()
+/// FRI queries of `kind` (its own parameters, D-068). Kinds other than 0..=2 never pass Init;
+/// like `cost`, they map to withdraw.
+pub fn nq_of(kind: u8) -> usize {
+    let k = circuit_kind(kind.min(KIND_WITHDRAW)).expect("valid kind");
+    pqcb_circuits::params::params_for(k).num_queries()
+}
+
+fn nq(h: &[u8]) -> usize {
+    nq_of(h[O_KIND])
 }
 
 fn nf(h: &[u8]) -> usize {
     let qpf = h[O_QPF] as usize;
-    nq().div_ceil(qpf)
+    nq(h).div_ceil(qpf)
 }
 
 fn section<'a>(h: &[u8], data: &'a [u8], i: usize) -> &'a [u8] {
@@ -255,7 +263,7 @@ pub fn cost(h: &[u8], u: u32) -> u64 {
         _ if (U_F0..U_F0 + MAX_NF as u32).contains(&u) => {
             let f = (u - U_F0) as usize;
             let qpf = h[O_QPF] as usize;
-            let nqk = (nq().min((f + 1) * qpf)).saturating_sub(f * qpf);
+            let nqk = (nq(h).min((f + 1) * qpf)).saturating_sub(f * qpf);
             k.f_base + k.f_per_query * nqk as u64
         }
         _ if (U_P0..U_P0 + MAX_NR as u32).contains(&u) => k.p[(u - U_P0) as usize],
@@ -271,7 +279,7 @@ fn load_tout(h: &[u8]) -> TOut {
 /// Run unit `u` (inputs ready). Ok(Err(reject)) = the proof failed a check.
 pub fn run_unit(cfg: &Cfg, h: &mut [u8], data: &[u8], u: u32) -> Result<(), Reject> {
     let l = layout(h);
-    let nqv = nq();
+    let nqv = nq(h);
     match u {
         U_T => {
             let head = sections::parse_head(section(h, data, l.head()), l.nb).ok_or(Reject(code::DECODE_HEAD))?;
@@ -416,7 +424,7 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
     if circuit_kind(kind).is_none() || chunk_size == 0 || proof_len == 0 || nb == 0 || nb > MAX_NB || nr == 0 || nr > MAX_NR {
         return Err(SvError::BadInstruction);
     }
-    if qpf == 0 || nq().div_ceil(qpf) > MAX_NF || nq() > MAX_NQ {
+    if qpf == 0 || nq_of(kind).div_ceil(qpf) > MAX_NF || nq_of(kind) > MAX_NQ {
         return Err(SvError::BadInstruction);
     }
     if first_len >= proof_len && first_len != 0 {

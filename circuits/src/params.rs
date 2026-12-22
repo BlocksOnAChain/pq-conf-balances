@@ -6,6 +6,8 @@
 //! round constants shipped with `p3-baby-bear` 0.8.0 (Grain LFSR, `default_babybear_poseidon2_16`).
 //! Sponge: rate 8, capacity 8, output 8 elements (~248 bits).
 
+use crate::Kind;
+
 /// Poseidon2 state width.
 pub const WIDTH: usize = 16;
 /// Sponge rate (elements absorbed per permutation).
@@ -113,16 +115,15 @@ impl ProofParams {
     }
 }
 
-/// The configuration the program, SDK and demo use.
+/// Base configuration (transfer and apply; withdraw differs only in the final polynomial).
 ///
-/// D-038: blowup 128 (log 7), 16 queries (ceil((128 - 20) / 7)), 20 query-PoW bits,
-/// 8 PoW bits at the batch-combination, FRI-commit and out-of-domain sites, with the degree-5
-/// challenge field (`config::Challenge`). Plonky3 0.8.0's own calculator gives >= 128 bits
-/// conjectured for all three circuits (tests/security.rs). Before: blowup 32, 22 queries, no
-/// site grinding, degree-4 field: about 99-101 bits conjectured (Phase 1 sweep, D-011).
-/// D-039: final FRI polynomial 32 (log 5, was 8): smaller proofs, same calculator result.
-pub const DEFAULT_PARAMS: ProofParams = ProofParams {
-    log_blowup: 7,
+/// D-038: 20 query-PoW bits, 8 PoW bits at the batch-combination, FRI-commit and out-of-domain
+/// sites, with the degree-5 challenge field (`config::Challenge`). D-039: final FRI polynomial
+/// 32 (log 5). D-068 (stage 3b, P4): blowup 256 (log 8, was 128), 14 queries
+/// (ceil((128 - 20) / 8), was 16). Plonky3 0.8.0's own calculator gives >= 128 bits conjectured
+/// for every kind at its own parameters (tests/security.rs).
+const BASE_PARAMS: ProofParams = ProofParams {
+    log_blowup: 8,
     grinding_bits: 20,
     max_log_arity: 3,
     log_final_poly_len: 5,
@@ -133,6 +134,77 @@ pub const DEFAULT_PARAMS: ProofParams = ProofParams {
     commit_pow_bits: 8,
     ood_pow_bits: 8,
 };
+
+/// Transfer parameters (D-068).
+pub const TRANSFER_PARAMS: ProofParams = BASE_PARAMS;
+/// Apply parameters (D-068).
+pub const APPLY_PARAMS: ProofParams = BASE_PARAMS;
+/// Withdraw parameters (D-068, Q3): final FRI polynomial 64 (log 6). Withdraw's LDE is 2^12, so
+/// with arity 8 FRI stops after one fold round instead of two. Transfer and apply keep log 5
+/// (log 6 makes their proofs bigger: they still need two rounds and the final polynomial doubles).
+pub const WITHDRAW_PARAMS: ProofParams = ProofParams { log_final_poly_len: 6, ..BASE_PARAMS };
+
+/// The proof parameters of `kind`: the prover, the native verifier, the on-chain streaming
+/// verifier and the SDK all pick parameters through this function (D-068).
+pub const fn params_for(kind: Kind) -> ProofParams {
+    match kind {
+        Kind::Transfer => TRANSFER_PARAMS,
+        Kind::Apply => APPLY_PARAMS,
+        Kind::Withdraw => WITHDRAW_PARAMS,
+    }
+}
+
+/// Revision of the pqcb AIRs (constraint system and trace layout), part of the vk label.
+/// 1: degree-8 Poseidon2 rounds (up to stage 3a). 2: degree-4 rounds with S-box aux columns
+/// (stage 3b, P3, D-067). Bump on any change to a constraint, column or periodic column.
+pub const AIR_REVISION: u32 = 2;
+
+/// Version of the vk preimage format `pqcb/vk/v{N}/{kind}/{label}`. v1 (up to stage 3a): the
+/// label was the parameter label only. v2 (D-068): `vk_label_of`.
+pub const VK_FORMAT: u32 = 2;
+
+/// Everything that fixes the proof format of one kind, as a label: FRI/PoW parameters (with the
+/// query count), Merkle salt elements, hiding random codewords, challenge extension degree and the
+/// AIR revision. Two configurations that can produce different proofs never share a label.
+pub fn vk_label_of(p: &ProofParams, salt_elems: usize, random_codewords: usize, ext_degree: usize, air_revision: u32) -> String {
+    format!(
+        "{}-q{}-t{}-s{}-z{}-e{}-air{}",
+        p.label(),
+        p.num_queries(),
+        p.target_bits,
+        salt_elems,
+        random_codewords,
+        ext_degree,
+        air_revision
+    )
+}
+
+/// The vk label of `kind` at the configured parameters.
+pub fn vk_label(kind: Kind) -> String {
+    vk_label_of(
+        &params_for(kind),
+        crate::config::SALT_ELEMS,
+        crate::config::NUM_RANDOM_CODEWORDS,
+        crate::config::CHALLENGE_DEGREE,
+        AIR_REVISION,
+    )
+}
+
+/// The vk preimage of `kind` with an explicit label: `pqcb/vk/v2/{kind}/{label}`.
+pub fn vk_preimage_of(kind: Kind, label: &str) -> String {
+    format!("pqcb/vk/v{}/{}/{}", VK_FORMAT, kind.name(), label)
+}
+
+/// Keccak-256 of a vk preimage (legacy Keccak, as `sol_keccak256` and the SDK's `keccak`).
+pub fn vk_hash_of(kind: Kind, label: &str) -> [u8; 32] {
+    use p3_symmetric::CryptographicHasher;
+    p3_keccak::Keccak256Hash {}.hash_iter(vk_preimage_of(kind, label).into_bytes())
+}
+
+/// The vk hash of `kind` that a mint stores in `MintConfig.vk_hash` (SPEC, Accounts).
+pub fn vk_hash(kind: Kind) -> [u8; 32] {
+    vk_hash_of(kind, &vk_label(kind))
+}
 
 /// The settings sweep: blowup 16 vs 32, grinding 16/20/24, Keccak vs SHA-256, FRI arity 2 vs 8,
 /// plus Merkle cap height and final polynomial length on the best arity.

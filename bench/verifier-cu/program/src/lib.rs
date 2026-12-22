@@ -30,7 +30,7 @@ use p3_fri::{FriParameters, HidingFriPcs};
 use p3_merkle_tree::MerkleTreeHidingMmcs;
 use p3_symmetric::{CompressionFunctionFromHasher, CryptographicHasher, SerializingHasher};
 use p3_uni_stark::{Proof, StarkConfig, StarkGenericConfig};
-use pqcb_circuits::params::{ProofParams, DEFAULT_PARAMS};
+use pqcb_circuits::params::{params_for, ProofParams};
 use pqcb_circuits::{AnyAir, Kind};
 use rand::rngs::StdRng;
 use rand::SeedableRng;
@@ -233,7 +233,7 @@ pub const MODE_PROBE_ALLOC: u8 = 6;
 /// quotient-chunk count given in data[1] (precomputed off-chain), skipping symbolic AIR evaluation.
 pub const MODE_PRECOMPUTED_DEGREE: u8 = 7;
 /// Experiment (exp/pq-options): like MODE_PRECOMPUTED_DEGREE, but the proof parameters come from
-/// the instruction data instead of DEFAULT_PARAMS: data = [8, log_q, log_blowup, grinding_bits,
+/// the instruction data instead of `params_for(kind)`: data = [8, log_q, log_blowup, grinding_bits,
 /// max_log_arity, log_final_poly_len, target_bits]. Hash stays Keccak-256 (syscall), cap 0.
 pub const MODE_PARAMS: u8 = 8;
 /// Experiment: parse the account and postcard-deserialize the proof, then stop (no verify).
@@ -331,7 +331,7 @@ fn maybe_scratch(accounts: &[AccountInfo]) -> ProgramResult {
 }
 
 fn process_plain(accounts: &[AccountInfo], logq: Option<usize>) -> ProgramResult {
-    process_plain_with(accounts, logq, &DEFAULT_PARAMS)
+    process_plain_with(accounts, logq, None)
 }
 
 fn params_from(data: &[u8]) -> Result<ProofParams, ProgramError> {
@@ -344,18 +344,20 @@ fn params_from(data: &[u8]) -> Result<ProofParams, ProgramError> {
         cap_height: 0,
         hash: pqcb_circuits::params::MerkleHash::Keccak256,
         target_bits: g(6)?,
-        ..DEFAULT_PARAMS
+        ..params_for(pqcb_circuits::Kind::Transfer)
     })
 }
 
-fn process_plain_with(accounts: &[AccountInfo], logq: Option<usize>, params: &ProofParams) -> ProgramResult {
+/// `params`: None = the kind's own parameters (`params_for`, D-068); Some = MODE_PARAMS override.
+fn process_plain_with(accounts: &[AccountInfo], logq: Option<usize>, params: Option<&ProofParams>) -> ProgramResult {
     maybe_scratch(accounts)?;
     let acc = accounts.first().ok_or(ProgramError::NotEnoughAccountKeys)?;
     let d = acc.try_borrow_data()?;
     let (kind, pubs, proof_bytes) = parse(&d)?;
     let air = AnyAir::new(kind);
     let domain = pqcb_circuits::config::domain(kind);
-    let config = make(params, &domain, SolKeccak256 { stats: 0 });
+    let own = params_for(kind);
+    let config = make(params.unwrap_or(&own), &domain, SolKeccak256 { stats: 0 });
     let proof: Proof<Config> = postcard::from_bytes(proof_bytes).map_err(|_| ProgramError::Custom(2))?;
     let res = match logq {
         None => dispatch_air!(&air, |a| p3_uni_stark::verify(&config, a, &proof, &pubs)),
@@ -403,7 +405,7 @@ pub fn process(_program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> P
     if mode == MODE_PARAMS {
         let logq = *data.get(1).ok_or(ProgramError::InvalidInstructionData)? as usize;
         let params = params_from(data)?;
-        return process_plain_with(accounts, Some(logq), &params);
+        return process_plain_with(accounts, Some(logq), Some(&params));
     }
     if mode == MODE_PRECOMPUTED_DEGREE {
         let logq = *data.get(1).ok_or(ProgramError::InvalidInstructionData)? as usize;
@@ -439,7 +441,7 @@ pub fn process(_program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> P
     let stats: usize = if mode == MODE_PROBE_HASH { Box::into_raw(Box::new(HashStats::default())) as usize } else { 0 };
     let air = AnyAir::new(kind);
     let domain = pqcb_circuits::config::domain(kind);
-    let config = make(&DEFAULT_PARAMS, &domain, SolKeccak256 { stats });
+    let config = make(&params_for(kind), &domain, SolKeccak256 { stats });
     let t2 = cu();
     let h_setup = heap_now();
 
