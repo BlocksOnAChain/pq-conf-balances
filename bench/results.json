@@ -9107,6 +9107,905 @@
           }
         }
       }
+    },
+    "3b.4": {
+      "what": "Stage 3b.4: Machine::eval split into heap-backed section functions (SBF stack frame, D-070); InitTail: a tail chunk that lands in Init's transaction next to the existing short chunk (D-071)",
+      "branch": "stage3b",
+      "base_commit": "490e4ef",
+      "commits": {
+        "stack": "ba85c86",
+        "init_tail": "33772e5"
+      },
+      "label": "M",
+      "sources": {
+        "flows": "`SV_RANDOM=3 pqcb-stream-harness flow 5` (4 KB) and `SV_RANDOM=0 SV_TX_MAX=12288 pqcb-stream-harness flow 5` (12 KB) per kind, devnet verifier build (scripts/build-verifier.sh devnet, SBPF v3), LiteSVM, devnet feature set, real limits (1.4M CU, 256 KiB heap); same fixed seed and proofs as 3b.3. planned-max-grid = max grid + testkit::plan_order (as before); planned-init-tail = Env::init_tail_grid (same chunk size, tail chunk = the tail section, chunk 0 as large as [create, InitTail, WriteStep(tail)] allows) + testkit::plan_order. Tx counts exclude the pqcb instruction, as before. Files: bench/stage3b/3b.4/s3b4-flows-{4k,12k}-k{0,1,2}.json",
+        "flows_12k_caveat": "12 KB transactions need SIMD-0784 (closed unmerged, moved to Discussion #787); 12 KB numbers are projections on LiteSVM only",
+        "sdk_planner": "client.planUpload (sdk, offline mock RPC) on 5 real proofs per kind (harness dumpproofs), with a DUMMY pqcb instruction (12 accounts, 400 data bytes), not the real transfer/apply/withdraw instruction; baseline = opts.baseline (pre-3a planner), new = 3a search + qpf + InitTail (D-071), accepted only with fewer transactions; then every new plan run by `pqcb-stream-harness runplans` on LiteSVM. Script not committed (scratch).",
+        "stack_check": "final devnet .so, llvm-objdump (platform-tools v1.54) of the unstripped build whose .text is byte-identical to the stripped deployable .so; scan script in the 3b.4 handoff"
+      },
+      "stack_check": {
+        "so_sha256": "fc9e8ba15693620caf27c424722bc00212c0cc20ef1445d6567fdc1045728c7a",
+        "so_bytes": 780120,
+        "elf_e_flags": "0x3 (SBPF v3)",
+        "func_symbols_unstripped": 464,
+        "compiler_frames_over_4096_before": {
+          "pqcb_circuits::machine::Machine::eval": 5440,
+          "p3_poseidon1::utils::compute_optimized_constants": 17024,
+          "p3_poseidon1::Poseidon1Constants::to_optimized": 9088,
+          "p3_baby_bear::poseidon1::default_babybear_poseidon1_24": 8128
+        },
+        "compiler_frames_over_4096_after": {
+          "p3_poseidon1::utils::compute_optimized_constants": 17024,
+          "p3_poseidon1::Poseidon1Constants::to_optimized": 9088,
+          "p3_baby_bear::poseidon1::default_babybear_poseidon1_24": 8128
+        },
+        "flagged_symbols_in_linked_so": 0,
+        "poseidon1_symbols_in_linked_so": 0,
+        "functions_touching_r10": 289,
+        "direct_r10_accesses": 17365,
+        "loads_above_r10": 0,
+        "stores_above_r10": 263,
+        "stores_above_r10_not_followed_by_call": 0,
+        "max_store_offset_above_r10": 104,
+        "lowest_r10_offset": -4096,
+        "accesses_below_minus_4096": 0,
+        "r10_derived_pointers": 1922,
+        "highest_r10_derived_pointer": -2588,
+        "largest_frames_lower_bound_bytes": {
+          "core::slice::sort::stable::driftsort_main": 2056,
+          "pqcb_stream_verifier::processor::run_unit": 1832,
+          "p3_field::batch_inverse::batch_multiplicative_inverse": 1496,
+          "pqcb_stream_verifier::units::unit_t": 1392,
+          "MerkleTreeHidingMmcs::verify_multi_batch": 1336,
+          "pqcb_stream_verifier::units::unit_f": 1040
+        },
+        "machine_frames_lower_bound_bytes": {
+          "eval_boundaries": 632,
+          "eval_rounds": 544,
+          "eval_first_row": 464,
+          "eval_ranges": 336,
+          "eval_registers": 240,
+          "input_expr": 128,
+          "eval": 80
+        },
+        "frames_note": "lower bound = 4096 + highest own-frame r10 offset or r10-derived pointer; accesses through derived pointers with an offset are not tracked by the scan (the compiler frame estimate covers them: no linked function is flagged)",
+        "rlib_symbolic_eval_before": "pqcb_circuits rlib, SymbolicAirBuilder instance of Machine::eval: 207 loads above r10, up to r10+1312 (calibration)",
+        "rlib_machine_functions_after": "23 Machine functions (3 AirBuilder instances): 0 loads above r10, max store r10+48"
+      },
+      "pure_refactor_evidence": {
+        "symbolic_constraints_identical": true,
+        "constraints": {
+          "transfer": 158,
+          "apply": 166,
+          "withdraw": 126
+        },
+        "dump_sha256": {
+          "transfer": "2f2f075d8f4dcb7d4435cd6798914b1e5bc3a21302d047602794d19ee646d78b",
+          "apply": "5e66bf82fbf1b6e2188921baae4f25b2dd5c0a28242968b81564edcde3beadd2",
+          "withdraw": "cd4fcc74f9af8d678b82d1446c6efa660051851a53f2b32323c1e4b2d71d85de"
+        }
+      },
+      "gates": {
+        "circuits": "pqcb-circuits release: lib 2/2, circuits 24/24, security 2/2 (128 conjectured / 75 proven per kind), vk 4/4; prover 1/1",
+        "native_differential": {
+          "cases": 5187,
+          "accepted": 81,
+          "rejected": 5106,
+          "mismatches": 0
+        },
+        "sbf_differential": {
+          "cases": 180,
+          "accepted": 6,
+          "rejected": 174,
+          "mismatches": 0
+        },
+        "c2_parse": "decoder files unchanged; ran with the crate tests: 2/2 pass",
+        "grid_partition": "5,858 grids incl. tail chunks: 2/2",
+        "litesvm_security": "14/14",
+        "litesvm_init_tail": "7/7 at 4,096 B and at 12,288 B",
+        "init_tail_mutation_probes": "3/3 caught (short at the tail index, empty tail, unbounded tail write)",
+        "pqcb_full_flow_and_attack_lab": "pass (v0 verifier rebuilt)",
+        "sdk_tests": "67/67 (62 + 5 new: InitTail fixture parity per kind, tail grid partition, InitTail data)",
+        "planner_fixture_parity": "TS = Rust on plain, exhaustive, qpf and 18 InitTail cases"
+      },
+      "kinds": {
+        "transfer": {
+          "proof_bytes": [
+            50116,
+            50116,
+            51076,
+            50276,
+            51236
+          ],
+          "flow_4k_planned_max_grid": {
+            "txs": [
+              14,
+              14,
+              14,
+              14,
+              14
+            ],
+            "cranks": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_cu_per_tx": 1095879,
+            "max_tx_bytes": 4096
+          },
+          "flow_4k_planned_init_tail": {
+            "txs": [
+              14,
+              14,
+              14,
+              14,
+              14
+            ],
+            "cranks": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "proofs_without_grid": 0,
+            "grid": [
+              {
+                "first": 2675,
+                "cs": 3866,
+                "tail": 650
+              },
+              {
+                "first": 2675,
+                "cs": 3866,
+                "tail": 650
+              },
+              {
+                "first": 2675,
+                "cs": 3866,
+                "tail": 650
+              },
+              {
+                "first": 2675,
+                "cs": 3866,
+                "tail": 650
+              },
+              {
+                "first": 2675,
+                "cs": 3866,
+                "tail": 650
+              }
+            ],
+            "first_tx_cu": [
+              13868,
+              13868,
+              13868,
+              13868,
+              13868
+            ],
+            "first_tx_units": [
+              [],
+              [],
+              [],
+              [],
+              []
+            ],
+            "first_tx_bytes": [
+              4096,
+              4096,
+              4096,
+              4096,
+              4096
+            ],
+            "max_cu_per_tx": 953598,
+            "max_tx_bytes": 4096,
+            "max_heap_peak": 111632
+          },
+          "flows_4k_all_orders": {
+            "flows": 45,
+            "verified": 45,
+            "max_cu_per_tx": 1126571,
+            "max_tx_bytes": 4096
+          },
+          "flow_12k_planned_max_grid": {
+            "txs": [
+              6,
+              7,
+              6,
+              6,
+              6
+            ],
+            "cranks": [
+              1,
+              2,
+              1,
+              1,
+              1
+            ],
+            "max_cu_per_tx": 1095205,
+            "max_tx_bytes": 12288
+          },
+          "flow_12k_planned_init_tail": {
+            "txs": [
+              5,
+              5,
+              5,
+              5,
+              5
+            ],
+            "cranks": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "proofs_without_grid": 0,
+            "grid": [
+              {
+                "first": 10867,
+                "cs": 12058,
+                "tail": 650
+              },
+              {
+                "first": 10867,
+                "cs": 12058,
+                "tail": 650
+              },
+              {
+                "first": 10867,
+                "cs": 12058,
+                "tail": 650
+              },
+              {
+                "first": 10867,
+                "cs": 12058,
+                "tail": 650
+              },
+              {
+                "first": 10867,
+                "cs": 12058,
+                "tail": 650
+              }
+            ],
+            "first_tx_cu": [
+              1099913,
+              1100248,
+              1099082,
+              1099845,
+              1099140
+            ],
+            "first_tx_units": [
+              [
+                "T",
+                "R0",
+                "Z"
+              ],
+              [
+                "T",
+                "R0",
+                "Z"
+              ],
+              [
+                "T",
+                "R0",
+                "Z"
+              ],
+              [
+                "T",
+                "R0",
+                "Z"
+              ],
+              [
+                "T",
+                "R0",
+                "Z"
+              ]
+            ],
+            "first_tx_bytes": [
+              12288,
+              12288,
+              12288,
+              12288,
+              12288
+            ],
+            "max_cu_per_tx": 1100248,
+            "max_tx_bytes": 12288,
+            "max_heap_peak": 114032
+          },
+          "flows_12k_all_orders": {
+            "flows": 30,
+            "verified": 30,
+            "max_cu_per_tx": 1125357,
+            "max_tx_bytes": 12288
+          }
+        },
+        "apply": {
+          "proof_bytes": [
+            54148,
+            53188,
+            53668,
+            51268,
+            52388
+          ],
+          "flow_4k_planned_max_grid": {
+            "txs": [
+              15,
+              14,
+              15,
+              14,
+              14
+            ],
+            "cranks": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_cu_per_tx": 1167802,
+            "max_tx_bytes": 4096
+          },
+          "flow_4k_planned_init_tail": {
+            "txs": [
+              15,
+              14,
+              15,
+              14,
+              14
+            ],
+            "cranks": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "proofs_without_grid": 0,
+            "grid": [
+              {
+                "first": 2515,
+                "cs": 3866,
+                "tail": 650
+              },
+              {
+                "first": 2515,
+                "cs": 3866,
+                "tail": 650
+              },
+              {
+                "first": 2515,
+                "cs": 3866,
+                "tail": 650
+              },
+              {
+                "first": 2515,
+                "cs": 3866,
+                "tail": 650
+              },
+              {
+                "first": 2515,
+                "cs": 3866,
+                "tail": 650
+              }
+            ],
+            "first_tx_cu": [
+              15451,
+              15451,
+              15451,
+              15451,
+              15451
+            ],
+            "first_tx_units": [
+              [],
+              [],
+              [],
+              [],
+              []
+            ],
+            "first_tx_bytes": [
+              4096,
+              4096,
+              4096,
+              4096,
+              4096
+            ],
+            "max_cu_per_tx": 1167724,
+            "max_tx_bytes": 4096,
+            "max_heap_peak": 216080
+          },
+          "flows_4k_all_orders": {
+            "flows": 45,
+            "verified": 45,
+            "max_cu_per_tx": 1168105,
+            "max_tx_bytes": 4096
+          },
+          "flow_12k_planned_max_grid": {
+            "txs": [
+              7,
+              7,
+              7,
+              7,
+              7
+            ],
+            "cranks": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "max_cu_per_tx": 1168615,
+            "max_tx_bytes": 12288
+          },
+          "flow_12k_planned_init_tail": {
+            "txs": [
+              6,
+              6,
+              6,
+              6,
+              6
+            ],
+            "cranks": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "proofs_without_grid": 0,
+            "grid": [
+              {
+                "first": 10707,
+                "cs": 12058,
+                "tail": 650
+              },
+              {
+                "first": 10707,
+                "cs": 12058,
+                "tail": 650
+              },
+              {
+                "first": 10707,
+                "cs": 12058,
+                "tail": 650
+              },
+              {
+                "first": 10707,
+                "cs": 12058,
+                "tail": 650
+              },
+              {
+                "first": 10707,
+                "cs": 12058,
+                "tail": 650
+              }
+            ],
+            "first_tx_cu": [
+              819495,
+              821846,
+              820348,
+              819124,
+              818859
+            ],
+            "first_tx_units": [
+              [
+                "T",
+                "R0"
+              ],
+              [
+                "T",
+                "R0"
+              ],
+              [
+                "T",
+                "R0"
+              ],
+              [
+                "T",
+                "R0"
+              ],
+              [
+                "T",
+                "R0"
+              ]
+            ],
+            "first_tx_bytes": [
+              12288,
+              12288,
+              12288,
+              12288,
+              12288
+            ],
+            "max_cu_per_tx": 1094863,
+            "max_tx_bytes": 12288,
+            "max_heap_peak": 217200
+          },
+          "flows_12k_all_orders": {
+            "flows": 30,
+            "verified": 30,
+            "max_cu_per_tx": 1169067,
+            "max_tx_bytes": 12288
+          }
+        },
+        "withdraw": {
+          "proof_bytes": [
+            42770,
+            42130,
+            42386,
+            42514,
+            42258
+          ],
+          "flow_4k_planned_max_grid": {
+            "txs": [
+              12,
+              12,
+              12,
+              12,
+              12
+            ],
+            "cranks": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_cu_per_tx": 977883,
+            "max_tx_bytes": 4096
+          },
+          "flow_4k_planned_init_tail": {
+            "txs": [
+              12,
+              12,
+              12,
+              12,
+              12
+            ],
+            "cranks": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "proofs_without_grid": 0,
+            "grid": [
+              {
+                "first": 2139,
+                "cs": 3866,
+                "tail": 1290
+              },
+              {
+                "first": 2139,
+                "cs": 3866,
+                "tail": 1290
+              },
+              {
+                "first": 2139,
+                "cs": 3866,
+                "tail": 1290
+              },
+              {
+                "first": 2139,
+                "cs": 3866,
+                "tail": 1290
+              },
+              {
+                "first": 2139,
+                "cs": 3866,
+                "tail": 1290
+              }
+            ],
+            "first_tx_cu": [
+              12420,
+              12420,
+              12420,
+              12420,
+              12420
+            ],
+            "first_tx_units": [
+              [],
+              [],
+              [],
+              [],
+              []
+            ],
+            "first_tx_bytes": [
+              4096,
+              4096,
+              4096,
+              4096,
+              4096
+            ],
+            "max_cu_per_tx": 977824,
+            "max_tx_bytes": 4096,
+            "max_heap_peak": 76720
+          },
+          "flows_4k_all_orders": {
+            "flows": 45,
+            "verified": 45,
+            "max_cu_per_tx": 1054012,
+            "max_tx_bytes": 4096
+          },
+          "flow_12k_planned_max_grid": {
+            "txs": [
+              5,
+              5,
+              5,
+              5,
+              5
+            ],
+            "cranks": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "max_cu_per_tx": 985830,
+            "max_tx_bytes": 12288
+          },
+          "flow_12k_planned_init_tail": {
+            "txs": [
+              5,
+              5,
+              5,
+              5,
+              5
+            ],
+            "cranks": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "proofs_without_grid": 0,
+            "grid": [
+              {
+                "first": 10331,
+                "cs": 12058,
+                "tail": 1290
+              },
+              {
+                "first": 10331,
+                "cs": 12058,
+                "tail": 1290
+              },
+              {
+                "first": 10331,
+                "cs": 12058,
+                "tail": 1290
+              },
+              {
+                "first": 10331,
+                "cs": 12058,
+                "tail": 1290
+              },
+              {
+                "first": 10331,
+                "cs": 12058,
+                "tail": 1290
+              }
+            ],
+            "first_tx_cu": [
+              981656,
+              980553,
+              980368,
+              981664,
+              980928
+            ],
+            "first_tx_units": [
+              [
+                "T",
+                "R0",
+                "Z"
+              ],
+              [
+                "T",
+                "R0",
+                "Z"
+              ],
+              [
+                "T",
+                "R0",
+                "Z"
+              ],
+              [
+                "T",
+                "R0",
+                "Z"
+              ],
+              [
+                "T",
+                "R0",
+                "Z"
+              ]
+            ],
+            "first_tx_bytes": [
+              12288,
+              12288,
+              12288,
+              12288,
+              12288
+            ],
+            "max_cu_per_tx": 988511,
+            "max_tx_bytes": 12288,
+            "max_heap_peak": 76720
+          },
+          "flows_12k_all_orders": {
+            "flows": 30,
+            "verified": 30,
+            "max_cu_per_tx": 1004120,
+            "max_tx_bytes": 12288
+          }
+        }
+      },
+      "sdk_planner_dummy_ix": {
+        "4096": {
+          "transfer": {
+            "baseline_txs": [
+              14,
+              13,
+              14,
+              14,
+              14
+            ],
+            "new_txs": [
+              14,
+              13,
+              14,
+              14,
+              14
+            ],
+            "new_uses_init_tail": [
+              false,
+              false,
+              false,
+              false,
+              false
+            ],
+            "ran_as_planned": 5,
+            "max_cu_per_tx": 1095186,
+            "max_tx_bytes": 4096
+          },
+          "apply": {
+            "baseline_txs": [
+              14,
+              14,
+              15,
+              15,
+              15
+            ],
+            "new_txs": [
+              14,
+              14,
+              15,
+              15,
+              15
+            ],
+            "new_uses_init_tail": [
+              false,
+              false,
+              false,
+              false,
+              false
+            ],
+            "ran_as_planned": 5,
+            "max_cu_per_tx": 1168574,
+            "max_tx_bytes": 4096
+          },
+          "withdraw": {
+            "baseline_txs": [
+              11,
+              12,
+              11,
+              12,
+              12
+            ],
+            "new_txs": [
+              11,
+              12,
+              11,
+              12,
+              12
+            ],
+            "new_uses_init_tail": [
+              false,
+              false,
+              false,
+              false,
+              false
+            ],
+            "ran_as_planned": 5,
+            "max_cu_per_tx": 977717,
+            "max_tx_bytes": 4096
+          }
+        },
+        "12288": {
+          "transfer": {
+            "baseline_txs": [
+              7,
+              8,
+              7,
+              7,
+              7
+            ],
+            "new_txs": [
+              6,
+              6,
+              6,
+              6,
+              6
+            ],
+            "new_uses_init_tail": [
+              true,
+              true,
+              true,
+              true,
+              true
+            ],
+            "ran_as_planned": 5,
+            "max_cu_per_tx": 1100248,
+            "max_tx_bytes": 12288
+          },
+          "apply": {
+            "baseline_txs": [
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "new_txs": [
+              7,
+              7,
+              7,
+              7,
+              7
+            ],
+            "new_uses_init_tail": [
+              true,
+              true,
+              true,
+              true,
+              true
+            ],
+            "ran_as_planned": 5,
+            "max_cu_per_tx": 1094582,
+            "max_tx_bytes": 12288
+          },
+          "withdraw": {
+            "baseline_txs": [
+              6,
+              6,
+              6,
+              6,
+              6
+            ],
+            "new_txs": [
+              6,
+              6,
+              6,
+              6,
+              6
+            ],
+            "new_uses_init_tail": [
+              false,
+              false,
+              false,
+              false,
+              false
+            ],
+            "ran_as_planned": 5,
+            "max_cu_per_tx": 985768,
+            "max_tx_bytes": 12288
+          }
+        }
+      }
     }
   }
 }
