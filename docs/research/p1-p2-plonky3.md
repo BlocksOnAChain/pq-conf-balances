@@ -1,6 +1,6 @@
 # Smaller pqcb proofs: P1, P2 and the salt question
 
-*2026-12-22 · [M] measured, [E] estimate (method shown), [U] unverified (check named) · Plonky3 links point at `v0.8.0`, the version we use · 4 KB = today's v1 transaction cap, 12 KB = SIMD-0784 (open proposal, not active) · T / A / W = transfer / apply / withdraw*
+*2026-12-22 · [M] measured, [E] estimate (method shown), [U] unverified (check named) · Plonky3 links point at `v0.8.0`, the version we use · 4 KB = today's v1 transaction cap, 12 KB = SIMD-0784 (PR closed unmerged 2026-12-22, moved to Discussion #787; not active) · T / A / W = transfer / apply / withdraw*
 
 ## TL;DR
 
