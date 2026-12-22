@@ -26,3 +26,7 @@ p3-challenger = { path = "patches/p3-challenger" }
 # Stage 3c (D-075), devnet demo only: P1, one salt per hashed Merkle leaf (height group). Changes
 # the proof format; the root workspace (prover, WASM, SDK) patches the same crate.
 p3-merkle-tree = { path = "patches/p3-merkle-tree" }
+# Stage 3c.2 (D-076), devnet demo only: P2, R committed in the trace's Merkle tree (with the
+# p3-uni-stark changes above). Changes the proof format; the root workspace patches the same crates.
+p3-commit = { path = "patches/p3-commit" }
+p3-fri = { path = "patches/p3-fri" }

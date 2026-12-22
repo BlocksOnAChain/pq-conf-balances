@@ -46,16 +46,16 @@ pub fn withdraw_proof(rng: &mut Rng) -> (Vec<u8>, Vec<F>) {
     withdraw_proof_ctx(rng, ctx)
 }
 
-fn withdraw_proof_ctx(rng: &mut Rng, ctx: Digest) -> (Vec<u8>, Vec<F>) {
+fn withdraw_trace_ctx(rng: &mut Rng, ctx: Digest) -> (p3_matrix::dense::RowMajorMatrix<F>, Vec<F>) {
     let b = 1_000_000 + rng.below(1_000_000) as u64;
     let v = 1 + rng.below(b as usize) as u64;
     let w = WithdrawWitness { sk: rng.rand(), b, r: rng.rand(), v, r_new: rng.rand() };
-    let (trace, pubs) = withdraw::honest_trace(&withdraw::machine(), &w, ctx);
-    let mut seed = [0u8; 32];
-    for (i, s) in seed.iter_mut().enumerate() {
-        *s = (rng.next() >> (i % 8)) as u8;
-    }
-    let proof = prove_kind(Kind::Withdraw, &params_for(Kind::Withdraw), trace, &pubs, seed);
+    withdraw::honest_trace(&withdraw::machine(), &w, ctx)
+}
+
+fn withdraw_proof_ctx(rng: &mut Rng, ctx: Digest) -> (Vec<u8>, Vec<F>) {
+    let (trace, pubs) = withdraw_trace_ctx(rng, ctx);
+    let proof = prove_kind(Kind::Withdraw, &params_for(Kind::Withdraw), trace, &pubs, seed_of(rng));
     (proof, pubs)
 }
 
@@ -69,7 +69,8 @@ pub fn kind_of_pubs(n: usize) -> u8 {
     }
 }
 
-fn seed_of(rng: &mut Rng) -> [u8; 32] {
+/// 32 seed bytes for the prover's ZK randomness, drawn from `rng` (reproducible tests).
+pub fn seed_of(rng: &mut Rng) -> [u8; 32] {
     let mut seed = [0u8; 32];
     for (i, s) in seed.iter_mut().enumerate() {
         *s = (rng.next() >> (i % 8)) as u8;
@@ -77,18 +78,17 @@ fn seed_of(rng: &mut Rng) -> [u8; 32] {
     seed
 }
 
-/// A real proof of `kind` (D-011 default parameters) from the kit's prover, and its public
-/// values. Witnesses are random but honest; apply mixes openable notes, a skipped note and a
-/// deposit, like the circuit tests.
-pub fn proof_of(kind: u8, rng: &mut Rng) -> (Vec<u8>, Vec<F>) {
+/// An honest trace of `kind` and its public values, from random witnesses (apply mixes
+/// openable notes, a skipped note and a deposit, like the circuit tests). Stage 3c.2: split out
+/// of `proof_of` (same draws in the same order) so tests can prove with other prover variants.
+pub fn trace_of(kind: u8, rng: &mut Rng) -> (p3_matrix::dense::RowMajorMatrix<F>, Vec<F>) {
     let ctx: Digest = rng.rand();
     match kind {
         KIND_TRANSFER => {
             let b = 1_000_000 + rng.below(1_000_000) as u64;
             let v = 1 + rng.below(b as usize) as u64;
             let w = TransferWitness { sk: rng.rand(), b, r: rng.rand(), v, r_new: rng.rand(), r_o: rng.rand(), k_a: rng.rand() };
-            let (trace, pubs) = transfer::honest_trace(&transfer::machine(), &w, ctx);
-            (prove_kind(Kind::Transfer, &params_for(Kind::Transfer), trace, &pubs, seed_of(rng)), pubs)
+            transfer::honest_trace(&transfer::machine(), &w, ctx)
         }
         KIND_APPLY => {
             let n = 1 + rng.below(8);
@@ -104,11 +104,18 @@ pub fn proof_of(kind: u8, rng: &mut Rng) -> (Vec<u8>, Vec<F>) {
                 })
                 .collect();
             let w = ApplyWitness { sk: rng.rand(), b: rng.below(1_000_000) as u64, r: rng.rand(), r_new: rng.rand(), notes, deposit: rng.below(5_000) as u64 };
-            let (trace, pubs) = apply::honest_trace(&apply::machine(), &w, ctx);
-            (prove_kind(Kind::Apply, &params_for(Kind::Apply), trace, &pubs, seed_of(rng)), pubs)
+            apply::honest_trace(&apply::machine(), &w, ctx)
         }
-        _ => withdraw_proof_ctx(rng, ctx),
+        _ => withdraw_trace_ctx(rng, ctx),
     }
+}
+
+/// A real proof of `kind` (D-011 default parameters) from the kit's prover, and its public
+/// values. Witnesses are random but honest (`trace_of`).
+pub fn proof_of(kind: u8, rng: &mut Rng) -> (Vec<u8>, Vec<F>) {
+    let (trace, pubs) = trace_of(kind, rng);
+    let k = crate::processor::circuit_kind(kind.min(KIND_WITHDRAW)).expect("valid kind");
+    (prove_kind(k, &params_for(k), trace, &pubs, seed_of(rng)), pubs)
 }
 
 /// The reference: exactly what the kit runs (`pqcb_circuits::verify_kind`, i.e.

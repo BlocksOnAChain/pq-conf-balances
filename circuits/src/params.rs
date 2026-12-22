@@ -161,9 +161,11 @@ pub const AIR_REVISION: u32 = 2;
 
 /// Revision of the local Plonky3 proof-layout changes, part of the vk label (D-075). 0: upstream
 /// Plonky3 0.8.0 layout (Stage 3b, the mainnet design basis; the label then has no `-lay` field
-/// and equals the 3b label). 1: P1, one salt per hashed Merkle leaf (Stage 3c, devnet demo only).
+/// and equals the 3b label). 1: P1, one salt per hashed Merkle leaf (Stage 3c.1, devnet demo only).
+/// 2: P1 + P2, the randomisation polynomial committed in the trace's Merkle tree and bound in the
+/// first transcript step (Stage 3c.2, D-076, devnet demo only).
 /// Bump on any patch that changes what a proof contains.
-pub const PLONKY3_LAYOUT: u32 = 1;
+pub const PLONKY3_LAYOUT: u32 = 2;
 
 /// Version of the vk preimage format `pqcb/vk/v{N}/{kind}/{label}`. v1 (up to stage 3a): the
 /// label was the parameter label only. v2 (D-068): `vk_label_of`.

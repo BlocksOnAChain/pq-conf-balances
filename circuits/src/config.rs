@@ -32,6 +32,10 @@ pub const SALT_ELEMS: usize = 5;
 // Merkle leaf). The marker exists only in bench/verifier-cu/patches/p3-merkle-tree, so a build
 // against unpatched crates.io p3-merkle-tree fails here instead of producing incompatible proofs.
 const _: () = assert!(p3_merkle_tree::PQCB_SALT_PER_LEAF);
+// Stage 3c.2 (D-076): likewise P2 (the randomisation polynomial R in the trace's Merkle tree). The
+// three markers exist only in bench/verifier-cu/patches/{p3-commit,p3-fri,p3-uni-stark}; without
+// the p3-fri override the trait default would commit no R, so all three are asserted.
+const _: () = assert!(p3_commit::PQCB_R_WITH_TRACE && p3_fri::PQCB_R_WITH_TRACE && p3_uni_stark::PQCB_R_WITH_TRACE);
 /// Random codewords added by the hiding PCS. p3-fri 0.8.0 `HidingFriPcs` requires at least the
 /// extension degree (hiding_pcs.rs:158, 325).
 pub const NUM_RANDOM_CODEWORDS: usize = 5;

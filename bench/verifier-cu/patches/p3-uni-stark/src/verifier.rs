@@ -409,20 +409,13 @@ where
         .next_point(zeta)
         .ok_or(VerificationError::NextPointUnavailable)?;
 
-    // A randomization commitment is present exactly when the PCS is zero-knowledge.
-    // The caller has already checked that, so this branch only unpacks it.
-    let mut claims = if let Some(random_commit) = &commitments.random {
-        let random_values = opened_values
-            .random
-            .as_ref()
-            .ok_or(VerificationError::RandomizationError)?;
-        vec![(
-            random_commit.clone(),
-            vec![(trace_domain, vec![(zeta, random_values.clone())])],
-        )]
-    } else {
-        vec![]
-    };
+    // pqcb P2 (Stage 3c, D-076): the randomization polynomial is committed in the trace's tree,
+    // so there is no separate randomization commitment (a proof carrying one is rejected) and
+    // its opening at zeta is a second matrix of the trace round (below).
+    if commitments.random.is_some() {
+        return Err(VerificationError::RandomizationError);
+    }
+    let mut claims = Vec::new();
 
     let trace_round = {
         let mut trace_points = vec![(zeta, opened_values.trace_local.clone())];
@@ -435,10 +428,12 @@ where
                     .expect("checked in shape validation"),
             ));
         }
-        (
-            commitments.trace.clone(),
-            vec![(trace_domain, trace_points)],
-        )
+        let mut mats = vec![(trace_domain, trace_points)];
+        // pqcb P2 (D-076): R, same domain as the trace, opened at zeta.
+        if let Some(random_values) = &opened_values.random {
+            mats.push((trace_domain, vec![(zeta, random_values.clone())]));
+        }
+        (commitments.trace.clone(), mats)
     };
 
     claims.extend(vec![
@@ -629,12 +624,12 @@ where
         .iter()
         .map(|domain| pcs.natural_domain_for_degree(domain.size() << (config.is_zk())))
         .collect_vec();
-    // Check that the random commitments are/are not present depending on the ZK setting.
-    // - If ZK is enabled, the prover should have random commitments.
-    // - If ZK is not enabled, the prover should not have random commitments.
-    if (opened_values.random.is_some() != SC::Pcs::ZK)
-        || (commitments.random.is_some() != SC::Pcs::ZK)
-    {
+    // Check that the random opening is/is not present depending on the ZK setting.
+    // - If ZK is enabled, the prover should have opened R at zeta.
+    // - If ZK is not enabled, the prover should not have.
+    // pqcb P2 (Stage 3c, D-076): R is committed in the trace's tree, so a separate
+    // randomization commitment is never valid (it was required under ZK upstream).
+    if (opened_values.random.is_some() != SC::Pcs::ZK) || commitments.random.is_some() {
         return Err(VerificationError::RandomizationError);
     }
 

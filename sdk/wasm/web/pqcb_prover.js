@@ -872,7 +872,7 @@ export function vkHash(kind) {
 /**
  * vk label of a proof kind: its parameters, query count, salt size, random codewords, challenge
  * degree, AIR revision (D-068) and Plonky3 layout revision (D-075), e.g.
- * "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay1".
+ * "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay2".
  * @param {string} kind
  * @returns {string}
  */

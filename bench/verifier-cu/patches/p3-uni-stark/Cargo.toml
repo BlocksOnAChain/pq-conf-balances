@@ -35,6 +35,9 @@ repository = "https://github.com/Plonky3/Plonky3"
 resolver = "2"
 
 [features]
+# pqcb Stage 3c (D-076): test-only prover variants (other R layouts / transcript orders) for the
+# negative tests in bench/verifier-cu/streaming/tests/p2_transcript.rs. Never in a shipped build.
+pqcb-negative-tests = []
 parallel = ["p3-maybe-rayon/parallel"]
 
 [lib]

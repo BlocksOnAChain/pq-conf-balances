@@ -6,7 +6,9 @@ publish = false
 # exp/streaming-verifier: re-checks the differential corpus with the kit's verifier built
 # against crates.io Plonky3 0.8.0 without the five SBF patches (own workspace). Stage 3c (D-075):
 # the one exception is P1 (p3-merkle-tree, one salt per hashed leaf), which changes the proof
-# format, so the corpus cannot verify without it.
+# format, so the corpus cannot verify without it. Stage 3c.2 (D-076): likewise P2 (p3-commit,
+# p3-fri, p3-uni-stark: R in the trace tree). p3-uni-stark then also carries the five-patch
+# uni-stark changes, which are cfg-gated (not enabled here) or visibility-only.
 
 [workspace]
 
@@ -16,3 +18,6 @@ p3-field = "=0.8.0"
 
 [patch.crates-io]
 p3-merkle-tree = { path = "../patches/p3-merkle-tree" }
+p3-commit = { path = "../patches/p3-commit" }
+p3-fri = { path = "../patches/p3-fri" }
+p3-uni-stark = { path = "../patches/p3-uni-stark" }

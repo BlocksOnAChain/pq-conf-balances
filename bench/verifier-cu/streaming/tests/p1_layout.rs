@@ -1,9 +1,11 @@
 //! P1 (Stage 3c, D-075, devnet demo only): one salt per hashed Merkle leaf.
 //!
 //! On real proofs of all three kinds:
-//! - layout: every input batch (trace, quotient, randomisation, random codewords) opens, per
-//!   query, exactly one `SALT_ELEMS`-long salt per distinct matrix height in the batch (one per
-//!   hashed leaf), and every FRI commit-phase opening exactly one;
+//! - layout: every input batch opens, per query, exactly one `SALT_ELEMS`-long salt per distinct
+//!   matrix height in the batch (one per hashed leaf), and every FRI commit-phase opening exactly
+//!   one. At layout 2 (Stage 3c.2, P2, D-076) the batches are 0 = trace + randomisation polynomial
+//!   (two matrices of one height in one tree, so one salt) and 1 = quotient chunks (8 matrices of
+//!   one height, one salt); each matrix carries its random-codeword columns;
 //! - negative: changing one element of any salt (each batch and round, first and last query,
 //!   every group) or one opened value of any input batch makes both the reference verifier
 //!   (`pqcb_circuits::verify_kind`) and the streaming verifier reject.

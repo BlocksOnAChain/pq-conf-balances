@@ -199,7 +199,20 @@ pub struct StarkOpeningLayout {
 }
 
 impl StarkOpeningLayout {
-    pub const fn new(is_zk: bool) -> Self {
+    /// pqcb P2 (Stage 3c, D-076): the randomization polynomial is a matrix of the trace round,
+    /// not a round of its own, so the rounds are trace(+R), quotient, preprocessed for every
+    /// PCS. (`is_zk` is kept so callers are unchanged.)
+    pub const fn new(_is_zk: bool) -> Self {
+        Self {
+            trace: 0,
+            quotient: 1,
+            preprocessed: 2,
+        }
+    }
+
+    /// Upstream Plonky3 0.8.0 rounds (R first under ZK). pqcb negative tests only (D-076).
+    #[doc(hidden)]
+    pub const fn upstream(is_zk: bool) -> Self {
         let trace = is_zk as usize;
         Self {
             trace,

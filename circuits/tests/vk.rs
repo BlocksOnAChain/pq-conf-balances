@@ -76,9 +76,14 @@ fn different_configurations_give_different_vk_hashes() {
     for v in &variants {
         assert!(seen.insert(hash(k, v, SALT_ELEMS, NUM_RANDOM_CODEWORDS, CHALLENGE_DEGREE, AIR_REVISION)), "{v:?}");
     }
-    // Plonky3 layout (D-075): the P1 label differs from the upstream-layout (Stage 3b) label, and
-    // layout 0 reproduces the shipped Stage 3b label and hash exactly.
-    assert_eq!(PLONKY3_LAYOUT, 1);
+    // Plonky3 layout (D-075, D-076): the P1+P2 label differs from the upstream-layout (Stage 3b)
+    // label and from the P1-only (3c.1) label; layout 0 reproduces the shipped Stage 3b label and
+    // hash exactly, layout 1 the 3c.1 label and hash.
+    assert_eq!(PLONKY3_LAYOUT, 2);
+    let lay1 = vk_label_of(&base, SALT_ELEMS, NUM_RANDOM_CODEWORDS, CHALLENGE_DEGREE, AIR_REVISION, 1);
+    assert_eq!(lay1, "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay1");
+    assert_eq!(hex(&vk_hash_of(k, &lay1)), "03e022be1b28d6d5d6c839ad457dc0ced7a10644d4d23111d217453055777228");
+    assert_ne!(now, vk_hash_of(k, &lay1));
     let lay0 = vk_label_of(&base, SALT_ELEMS, NUM_RANDOM_CODEWORDS, CHALLENGE_DEGREE, AIR_REVISION, 0);
     assert_eq!(lay0, "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2");
     assert_eq!(hex(&vk_hash_of(k, &lay0)), "fb27379c070b373ad3ee0b4250d3691f2e0df61aa113407c5865ee6f3ab2fd6d");

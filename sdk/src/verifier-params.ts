@@ -13,9 +13,9 @@ export const PROOF_PARAMS: readonly { logBlowup: number; logFinalPolyLen: number
 ];
 /** vk label and hash per kind (circuits params::vk_label / vk_hash, D-068); a mint stores the hashes in MintConfig.vk_hash. */
 export const VK: readonly { kind: string; label: string; hash: string }[] = [
-  { kind: "transfer", label: "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay1", hash: "03e022be1b28d6d5d6c839ad457dc0ced7a10644d4d23111d217453055777228" },
-  { kind: "apply", label: "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay1", hash: "e003cecbd78787a230ba7e8556eef401c666e9369b8ef26e995d2d8c0faf513b" },
-  { kind: "withdraw", label: "keccak256-b256-g20-a8-c0-f6-p8.8.8-q14-t128-s5-z5-e5-air2-lay1", hash: "6949b3ed13df165b8e20d0f474da764035c82c7ff976ad8d39271eef1ef58f04" },
+  { kind: "transfer", label: "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay2", hash: "007b75ba937de4f3cb520bca8b3f91cc5c55482e075e98b006abfbf2cd785d61" },
+  { kind: "apply", label: "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay2", hash: "9ec8bfa3346d5a4fc272890af30ad412b27ea5fbfe138e7f72d20ab88862dc75" },
+  { kind: "withdraw", label: "keccak256-b256-g20-a8-c0-f6-p8.8.8-q14-t128-s5-z5-e5-air2-lay2", hash: "74d387118e4f14b575fc6bb7be81853a6149255e9fe19297b090b48106177f3a" },
 ];
 /** Queries per fold unit (testkit.rs QPF). */
 export const QPF = 6;
@@ -45,7 +45,7 @@ export const SESSION = {
 export interface Costs { t: number; z: number; c: number; r: number[]; m: number[]; fBase: number; fQ: number; p: number[]; h: number }
 /** Static per-unit CU bounds (processor.rs COSTS), indexed by kind (0 transfer, 1 apply, 2 withdraw). */
 export const COSTS: Costs[] = [
-  { t: 675000, z: 350000, c: 560000, r: [185000, 565000, 365000, 365000], m: [230000, 290000, 360000, 360000], fBase: 60000, fQ: 45000, p: [240000, 200000, 240000, 240000, 240000, 240000, 240000, 240000], h: 35000 },
-  { t: 690000, z: 600000, c: 780000, r: [190000, 570000, 365000, 365000], m: [245000, 300000, 375000, 375000], fBase: 65000, fQ: 55000, p: [250000, 220000, 250000, 250000, 250000, 250000, 250000, 250000], h: 35000 },
-  { t: 630000, z: 275000, c: 440000, r: [175000, 465000, 355000, 355000], m: [225000, 270000, 355000, 355000], fBase: 45000, fQ: 35000, p: [230000, 230000, 230000, 230000, 230000, 230000, 230000, 230000], h: 30000 },
+  { t: 675000, z: 350000, c: 560000, r: [590000, 365000, 365000, 365000], m: [295000, 360000, 360000, 360000], fBase: 60000, fQ: 45000, p: [240000, 200000, 240000, 240000, 240000, 240000, 240000, 240000], h: 35000 },
+  { t: 690000, z: 600000, c: 780000, r: [595000, 365000, 365000, 365000], m: [305000, 375000, 375000, 375000], fBase: 65000, fQ: 55000, p: [250000, 220000, 250000, 250000, 250000, 250000, 250000, 250000], h: 35000 },
+  { t: 630000, z: 275000, c: 440000, r: [490000, 355000, 355000, 355000], m: [275000, 355000, 355000, 355000], fBase: 45000, fQ: 35000, p: [230000, 230000, 230000, 230000, 230000, 230000, 230000, 230000], h: 30000 },
 ];
