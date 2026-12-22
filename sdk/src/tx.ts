@@ -1,6 +1,7 @@
 /** Transaction sending with simulation-first error decoding, CU readout and chunked uploads. */
 import {
   appendTransactionMessageInstructions,
+  compileTransaction,
   createTransactionMessage,
   generateKeyPairSigner,
   getBase64EncodedWireTransaction,
@@ -162,34 +163,43 @@ export class Sender {
     return this.blockhash.value;
   }
 
-  /** Simulate (to decode errors), then send and confirm. Returns signature + CU consumed. */
   /**
-   * `landFailures`: if simulation fails, still send the transaction (skipPreflight) so the
-   * rejection is recorded on-chain with a signature (used by the attack lab), then throw.
+   * The transaction message for `ixs` (v1: with `cuLimit` and the loaded-accounts limit; heavy:
+   * with `cuLimit` and the 256 KiB heap frame) on blockhash `bh`. Nothing is signed here.
    */
-  private async build(ixs: Instruction[], cuLimit: number, heavy: boolean) {
-    const bh = await this.latestBlockhash();
-    {
-      let base = pipe(
-        createTransactionMessage({ version: this.version } as { version: "legacy" }),
-        (m) => setTransactionMessageFeePayerSigner(this.payer, m),
-        (m) => setTransactionMessageLifetimeUsingBlockhash(bh as never, m),
-        (m) => appendTransactionMessageInstructions(ixs as never, m),
-      );
-      if (heavy) base = setTransactionMessageHeapSize(HEAVY_HEAP, setTransactionMessageComputeUnitLimit(cuLimit, base as never) as never) as never;
-      const msg =
-        this.version === 1
-          ? setTransactionMessageLoadedAccountsDataSizeLimit(V1_LOADED_ACCOUNTS_DATA_LIMIT, setTransactionMessageComputeUnitLimit(cuLimit, base as never) as never)
-          : base;
-      const signed = await signTransactionMessageWithSigners(msg as never);
-      const w = getBase64EncodedWireTransaction(signed as never);
-      return { tx: signed, wire: w, bytes: Math.floor((w.length * 3) / 4) - (w.endsWith("==") ? 2 : w.endsWith("=") ? 1 : 0) };
-    }
+  private message(ixs: Instruction[], cuLimit: number, heavy: boolean, bh: { blockhash: string; lastValidBlockHeight: bigint }) {
+    let base = pipe(
+      createTransactionMessage({ version: this.version } as { version: "legacy" }),
+      (m) => setTransactionMessageFeePayerSigner(this.payer, m),
+      (m) => setTransactionMessageLifetimeUsingBlockhash(bh as never, m),
+      (m) => appendTransactionMessageInstructions(ixs as never, m),
+    );
+    if (heavy) base = setTransactionMessageHeapSize(HEAVY_HEAP, setTransactionMessageComputeUnitLimit(cuLimit, base as never) as never) as never;
+    return this.version === 1
+      ? setTransactionMessageLoadedAccountsDataSizeLimit(V1_LOADED_ACCOUNTS_DATA_LIMIT, setTransactionMessageComputeUnitLimit(cuLimit, base as never) as never)
+      : base;
   }
 
-  /** Serialized size of a transaction with these instructions (signed, not sent). */
+  /**
+   * The wire form of a message without signatures (@solana/kit 8.6 `compileTransaction`: every
+   * required signature slot is encoded as 64 zero bytes), so its length equals the signed
+   * transaction's. Used to simulate (`sigVerify: false`) and to measure: no signer is asked (D-061).
+   */
+  private unsigned(msg: unknown) {
+    const w = getBase64EncodedWireTransaction(compileTransaction(msg as never) as never);
+    return { wire: w, bytes: wireLength(w) };
+  }
+
+  /** Sign a message with every signer it carries: one request per signer (D-061: once per transaction). */
+  private async signed(msg: unknown) {
+    const tx = await signTransactionMessageWithSigners(msg as never);
+    const w = getBase64EncodedWireTransaction(tx as never);
+    return { tx, wire: w, bytes: wireLength(w) };
+  }
+
+  /** Serialized size of a transaction with these instructions (compiled, not signed, not sent). */
   async measure(ixs: Instruction[], opts: { heavy?: boolean } = {}): Promise<number> {
-    return (await this.build(ixs, V1_MAX_CU, !!opts.heavy)).bytes;
+    return this.unsigned(this.message(ixs, V1_MAX_CU, !!opts.heavy, await this.latestBlockhash())).bytes;
   }
 
   private maxBytes?: number;
@@ -213,7 +223,7 @@ export class Sender {
   /**
    * Bytes of instruction data that can be appended to `ixs[grow]` (default: the last
    * instruction) so the transaction is as large as possible within `maxTxBytes`. Measured from
-   * real serializations (signed, not sent), so it holds for any transaction format and any
+   * real serializations (compiled, not signed or sent), so it holds for any transaction format and any
    * encoding of the data length (D-040).
    */
   async room(ixs: Instruction[], opts: { heavy?: boolean; grow?: number } = {}): Promise<number> {
@@ -232,17 +242,24 @@ export class Sender {
     throw new Error("pqcb: could not size the transaction");
   }
 
+  /**
+   * Simulate (to decode errors), then sign once and send and confirm. Returns signature + CU
+   * consumed. The simulation runs on the unsigned transaction (`sigVerify: false`), so each signer
+   * is asked once per transaction, after the simulation passed (D-061); a transaction whose
+   * simulation fails is never signed, except with `landFailures`.
+   *
+   * `landFailures`: if simulation fails, still sign and send the transaction (skipPreflight) so the
+   * rejection is recorded on-chain with a signature (used by the attack lab), then throw.
+   */
   async send(ixs: Instruction[], opts: SendOpts = {}): Promise<SentTx> {
     const heavy = !!opts.heavy;
-    const build = (cu: number) => this.build(ixs, cu, heavy);
-    type Built = Awaited<ReturnType<typeof build>>;
-    let tx: Built["tx"], wire: Built["wire"], bytes: number;
+    let bh = await this.latestBlockhash();
     let sim;
     // A load-balanced RPC can simulate on a node that has not seen the blockhash another node
-    // returned ("BlockhashNotFound"; seen on devnet, D-037). Simulation sends nothing, so drop
-    // the cached blockhash and retry a few times before treating it as a failure.
+    // returned ("BlockhashNotFound"; seen on devnet, D-037). Simulation sends nothing and signs
+    // nothing, so drop the cached blockhash and retry a few times before treating it as a failure.
     for (let attempt = 0; ; attempt++) {
-      ({ tx, wire, bytes } = await build(V1_MAX_CU));
+      const { wire } = this.unsigned(this.message(ixs, V1_MAX_CU, heavy, bh));
       sim = await this.rpc
         .simulateTransaction(wire, {
           encoding: "base64",
@@ -255,18 +272,14 @@ export class Sender {
       if (sim.value.err !== "BlockhashNotFound" || attempt >= BLOCKHASH_TRIES - 1) break;
       this.blockhash = undefined;
       await new Promise((r) => setTimeout(r, 1_000));
+      bh = await this.latestBlockhash();
     }
     const logs = (sim.value.logs ?? []) as string[];
-    // v1: re-sign with a CU limit sized from the simulation (same byte length). Not for verifier
-    // transactions: their work depends on the session state, and a simulation on an RPC node that
-    // lags behind can see less work than the transaction does when it lands (devnet: a step sized
-    // at 14,154 CU failed with "exceeded CUs meter", D-037). They keep the full limit; with no CU
-    // price set the limit does not change the fee.
-    if (this.version === 1 && !heavy && !sim.value.err) ({ tx, wire, bytes } = await build(Math.min(V1_MAX_CU, Math.ceil(Number(sim.value.unitsConsumed ?? 0) * 1.2) + 5_000)));
     if (sim.value.err) {
       const err = describe(sim.value.err, this.programId, logs, this.verifierId);
       if (!opts.landFailures) console.warn(`[pqcb] simulation failed at slot ${String(sim.context?.slot)}: ${err.message}`);
       if (opts.landFailures) {
+        const { tx } = await this.signed(this.message(ixs, V1_MAX_CU, heavy, bh));
         try {
           await this.sendAndConfirm(tx as never, { commitment: "confirmed", skipPreflight: true });
         } catch {
@@ -276,6 +289,13 @@ export class Sender {
       }
       throw err;
     }
+    // v1: sign with a CU limit sized from the simulation (same byte length). Not for verifier
+    // transactions: their work depends on the session state, and a simulation on an RPC node that
+    // lags behind can see less work than the transaction does when it lands (devnet: a step sized
+    // at 14,154 CU failed with "exceeded CUs meter", D-037). They keep the full limit; with no CU
+    // price set the limit does not change the fee.
+    const cu = this.version === 1 && !heavy ? Math.min(V1_MAX_CU, Math.ceil(Number(sim.value.unitsConsumed ?? 0) * 1.2) + 5_000) : V1_MAX_CU;
+    const { tx, bytes } = await this.signed(this.message(ixs, cu, heavy, bh));
     await this.sendAndConfirm(tx as never, { commitment: "confirmed", skipPreflight: true });
     const signature = getSignatureFromTransaction(tx as never);
     let computeUnits = Number(sim.value.unitsConsumed ?? 0);
@@ -299,10 +319,29 @@ export class Sender {
   }
 
   /**
-   * Upload bytes into a new buffer account: 1 tx (create + init) + ceil(len / chunk) write txs,
-   * sent `concurrency` at a time. Returns the buffer address and all signatures.
+   * Bytes of an upload that ride in its first transaction, next to create + InitProofBuffer
+   * (D-062): `Sender.room` of `[create, init, WriteProofChunk(0, empty)]`, capped at `len`. 0 when
+   * no chunk fits next to them (then the first transaction is create + init only, as before).
+   * `buffer`: the address the upload will use (a fresh one measures the same).
+   */
+  async uploadHead(kind: number, len: number, buffer?: TransactionSigner): Promise<number> {
+    const buf = buffer ?? (await generateKeyPairSigner());
+    const room = await this.room([createAccountIx(this.payer, buf, 0n, bufferSpace(len), this.programId), initProofBufferIx(this.programId, this.payer, buf.address, kind, len, this.refund), writeProofChunkIx(this.programId, this.payer, buf.address, 0, new Uint8Array(0))]);
+    return Math.max(0, Math.min(len, room));
+  }
+
+  /** Transactions `upload` sends for `len` bytes: the first (with `head` bytes), then one write per `chunk` bytes of the rest. */
+  static uploadTxCount(len: number, head: number, chunk: number): number {
+    return 1 + Math.ceil(Math.max(0, len - head) / chunk);
+  }
+
+  /**
+   * Upload bytes into a new buffer account. The first transaction carries create + init and, when
+   * it fits, the first chunk (`uploadHead`; all of the bytes for a small upload such as a 1,169-byte
+   * channel payload on v1, D-062). The rest goes in ceil(rest / chunk) write transactions, sent
+   * `concurrency` at a time. Returns the buffer address and all signatures.
    *
-   * Chunk simulations require the RPC node to have seen the create transaction's slot
+   * Chunk simulations require the RPC node to have seen the first transaction's slot
    * (`minContextSlot`) and are retried (CHUNK_TRIES) when the node's view is still stale. On any
    * other failure the remaining writes stop, the buffer is closed (best effort) to refund its rent,
    * and an UploadError carrying the buffer address is thrown.
@@ -312,19 +351,23 @@ export class Sender {
     const buf = buffer ?? (await generateKeyPairSigner());
     const space = bufferSpace(bytes.length);
     const lamports = await this.rpc.getMinimumBalanceForRentExemption(BigInt(space)).send();
+    const head = await this.uploadHead(kind, bytes.length, buf);
+    const firstIxs = [createAccountIx(this.payer, buf, lamports, space, this.programId), initProofBufferIx(this.programId, this.payer, buf.address, kind, bytes.length, this.refund)];
+    if (head > 0) firstIxs.push(writeProofChunkIx(this.programId, this.payer, buf.address, 0, bytes.subarray(0, head)));
     let first: SentTx;
     try {
-      first = await this.send([createAccountIx(this.payer, buf, lamports, space, this.programId), initProofBufferIx(this.programId, this.payer, buf.address, kind, bytes.length, this.refund)]);
+      first = await this.send(firstIxs);
     } catch (e) {
       // A simulation failure sent nothing; a confirmation failure may still have created it.
       if (e instanceof PqcbTxError) throw e;
       throw new UploadError(buf.address, await this.tryClose(buf.address), e);
     }
-    const minContextSlot = await this.slotOf(first.signature);
     const sigs: Signature[] = [first.signature];
     let txBytes = first.bytes;
     const offsets: number[] = [];
-    for (let o = 0; o < bytes.length; o += chunk) offsets.push(o);
+    for (let o = head; o < bytes.length; o += chunk) offsets.push(o);
+    if (offsets.length === 0) return { buffer: buf.address, signatures: sigs, txBytes, lastSlot: await this.slotOf(first.signature) };
+    const minContextSlot = await this.slotOf(first.signature);
     let done = 0;
     let next = 0;
     let failure: { e: unknown } | null = null;
@@ -418,6 +461,11 @@ export class Sender {
       }
     }
   }
+}
+
+/** Decoded length of a base64 string. */
+function wireLength(w: string): number {
+  return Math.floor((w.length * 3) / 4) - (w.endsWith("==") ? 2 : w.endsWith("=") ? 1 : 0);
 }
 
 function concatBytes(a: ArrayLike<number>, b: Uint8Array): Uint8Array {

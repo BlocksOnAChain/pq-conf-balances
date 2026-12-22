@@ -253,10 +253,11 @@ try {
     check("X-Wing deep dive collapsed by default", (await page.$eval("[data-testid=deep-xwing]", (d) => d.open).catch(() => null)) === false);
   }
   await act("configure");
-  // ConfigureAccount and OpenAuditorChannel: 2 owner transactions, each signed once per request
-  // (legacy) or twice (v1: simulate, then with a sized compute limit; sdk/src/tx.ts).
-  const conf = await approvals("approvals-configure", "configure (not one-click)", { minRequests: 2 });
+  // ConfigureAccount and OpenAuditorChannel in one owner transaction (D-063), signed once after
+  // the simulation (D-061): 1 request, 1 transaction, and the label's note says the same.
+  const conf = await approvals("approvals-configure", "configure (not one-click)", { requests: 1, transactions: 1 });
   check("configure: one transaction per signing request", conf.n === conf.tx);
+  check("configure: note says 1 owner transaction", /sends 1 transaction that the owner signs/.test((await textOf("[data-testid=approvals-configure]")) ?? ""));
   const words = await page.$$eval("[data-testid=words] li", (l) => l.length);
   check("24-word backup shown", words === 24, String(words));
   // Every seed in this browser's wallet store, to check the page never shows one in hex.
@@ -272,7 +273,7 @@ try {
   await act("backup", 60_000);
   check("set up: deposit enabled after the backup", (await disabled("[data-testid=deposit]")) === false && (await disabled("[data-testid=apply-alice]")) === true);
   await act("deposit");
-  await approvals("approvals-deposit", "deposit (not one-click)", { minRequests: 1 });
+  await approvals("approvals-deposit", "deposit (not one-click)", { requests: 1, transactions: 1 });
   check("set up: only apply enabled next", !(await exists("[data-testid=deposit]")) && (await disabled("[data-testid=apply-alice]")) === false);
   await act("apply-alice");
   await approvals("approvals-apply-alice", "apply (one-click)", { requests: 1, transactions: 1 });
