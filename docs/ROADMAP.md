@@ -126,7 +126,7 @@ Not decided; limited to our own code (D-059). Candidates are in the research doc
 
 Three things would lower the cost per operation or raise the proven security level. Proven 128
 needs nothing upstream; it is deferred because, without aggregation, it costs too many
-transactions. Aggregation depends on upstream Plonky3; 12 KB transactions depend on SIMD-0784.
+transactions. Aggregation depends on upstream Plonky3; 12 KB transactions depend on Solana (SIMD-0784, now a discussion).
 pqcb does not patch or fork third-party code to get there (D-058).
 
 ### Proven 128-bit security (D-056)
@@ -167,8 +167,9 @@ pqcb does not patch or fork third-party code to get there (D-058).
   `bench/stage1/flow12k_*.log` and `flow4k_*.log`, [`tx-size-12kb.md`](research/tx-size-12kb.md);
   not in `bench/results.json`). It does not raise transfers per block: at 12 KB, compute (1.4M CU
   per transaction) is the limit.
-- **What it needs, from Solana:** SIMD-0784 ("Increase TxV1/TxV2 Size Limit to 12288 Bytes",
-  PR #784), opened 2026-12-20, status Idea, not merged. The SDK reads the transaction size from
+- **What it needs, from Solana:** a larger transaction size. SIMD-0784 ("Increase TxV1/TxV2 Size
+  Limit to 12288 Bytes", PR #784, opened 2026-12-20) was closed unmerged on 2026-12-22 and continued
+  as [Discussion #787](https://github.com/solana-foundation/solana-improvement-documents/discussions/787), so no live proposal is behind it (D-065). The SDK reads the transaction size from
   the cluster (D-040), so no pqcb code change is needed when a cluster accepts it.
 - Research: [`proof-security-and-aggregation.md`](research/proof-security-and-aggregation.md) §3,
   [`tx-size-12kb.md`](research/tx-size-12kb.md).

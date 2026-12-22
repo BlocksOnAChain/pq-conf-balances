@@ -27,7 +27,7 @@ pqcb is a set of post-quantum confidential balances on Solana: amounts are hidde
 
 All of these are estimates; none is built yet.
 
-**12 KB transactions.** SIMD-0784 ("Increase TxV1/TxV2 Size Limit to 12288 Bytes") was opened on 2026-12-20 as [PR #784](https://github.com/solana-foundation/solana-improvement-documents/pull/784): status Idea, not merged, and the 1,400,000 CU per-transaction cap stays. We measured what they would give in a local Solana test VM.
+**12 KB transactions.** SIMD-0784 ("Increase TxV1/TxV2 Size Limit to 12288 Bytes") was opened on 2026-12-20 as [PR #784](https://github.com/solana-foundation/solana-improvement-documents/pull/784): status Idea, and the 1,400,000 CU per-transaction cap stays; it was closed unmerged on 2026-12-22 and continued as [Discussion #787](https://github.com/solana-foundation/solana-improvement-documents/discussions/787). We measured what they would give in a local Solana test VM.
 
 | Transfer / apply / withdraw | 4 KB (live) | 12 KB |
 |---|---|---|

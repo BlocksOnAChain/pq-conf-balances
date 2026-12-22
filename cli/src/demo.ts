@@ -1,7 +1,7 @@
 /** `pqcb demo …` — scripted end-to-end flows on localnet or devnet (forge: localnet only). */
 import path from "node:path";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { generateKeyPairSigner, type Address, type KeyPairSigner } from "@solana/kit";
+import { generateKeyPairSigner, type Address, type KeyPairSigner, type TransactionPartialSigner } from "@solana/kit";
 import {
   ATTACKS,
   createAuditor,
@@ -94,12 +94,31 @@ export async function setup(opts: { programId?: Address; rateLimitBps?: number; 
   return { core, client, payer, state, auditorSeed: audSeed, mint: mint.address, mintConfig: init.mintConfig, funded };
 }
 
+/**
+ * The owner key behind a signer that counts signing requests (one wallet approval each, D-061),
+ * so configure and deposit report the owner approvals they would ask a wallet for.
+ */
+function countingSigner(k: KeyPairSigner) {
+  const log = { requests: 0, transactions: 0 };
+  const signer: TransactionPartialSigner = {
+    address: k.address,
+    async signTransactions(txs, config) {
+      log.requests++;
+      log.transactions += txs.length;
+      return k.signTransactions(txs, config);
+    },
+  };
+  return { signer, log };
+}
+
 async function persona(s: Setup, name: string, tokens: bigint) {
   const owner = await generateKeyPairSigner();
   const token = await fundTokens(s.client.sender, s.mint, owner.address, tokens);
-  const cfg = await s.client.configureAccount({ owner, mint: s.mint });
-  log(`  ${name.padEnd(6)} account ${cfg.account.address}  (${cfg.txCount} txs, ${fmt(cfg.computeUnits)} CU)`);
-  return { owner, token, handle: cfg.account, configure: cfg };
+  const counted = countingSigner(owner);
+  const cfg = await s.client.configureAccount({ owner: counted.signer, mint: s.mint });
+  const configureApprovals = { ...counted.log };
+  log(`  ${name.padEnd(6)} account ${cfg.account.address}  (${cfg.txCount} txs, ${fmt(cfg.computeUnits)} CU, owner approvals ${configureApprovals.requests})`);
+  return { owner, token, handle: cfg.account, configure: cfg, configureApprovals };
 }
 
 /** devnet: return the burner's leftover SOL to the funder and report what the run cost. */
@@ -578,7 +597,9 @@ export async function oneclick(): Promise<boolean> {
     // The owners' wallets pay the budgets: fund them from the burner payer, return the rest at the end.
     const walletSol = BigInt(process.env.PQCB_ONECLICK_WALLET_LAMPORTS ?? "1500000000");
     for (const p of [alice, bob]) await s.client.sender.send([transferSolIx(s.payer, p.owner.address, walletSol)]);
-    await s.client.deposit({ account: alice.handle, owner: alice.owner, amount: 1_000_000n, source: alice.token });
+    const depOwner = countingSigner(alice.owner);
+    const dep = await s.client.deposit({ account: alice.handle, owner: depOwner.signer, amount: 1_000_000n, source: alice.token });
+    log(`  deposit: ${dep.txCount} tx, owner approvals ${depOwner.log.requests}`);
     const chain = cl === "devnet" ? "solana:devnet" : "solana:localnet";
     const aw = keypairWalletStandard(alice.owner, chain);
     const bw = keypairWalletStandard(bob.owner, chain);
@@ -771,6 +792,9 @@ export async function oneclick(): Promise<boolean> {
               wallet_net_cost_lamports: n(abandoned.walletNetCost),
             }
           : null,
+        // Stage 3a (D-061..D-063): configure and deposit, owner-signed (not one-click).
+        configure: [alice, bob].map((p) => ({ tx_count: p.configure.txCount, owner_transactions: p.configure.ownerTransactions, owner_requests: p.configureApprovals.requests, owner_transactions_signed: p.configureApprovals.transactions, signatures: p.configure.signatures })),
+        deposit: { tx_count: dep.txCount, owner_requests: depOwner.log.requests, owner_transactions_signed: depOwner.log.transactions, signature: dep.signature },
         reconcile_ok: rec.ok,
         sol_cost_lamports: cost.toString(),
         elapsed_s: Math.round((Date.now() - t0) / 1000),

@@ -60,7 +60,7 @@ Optional helpers:
 
 | Solana change | Status | What it gives us |
 |---|---|---|
-| 12 KB transactions (SIMD-0784) | Proposal opened 2026-12-20, status "Idea", not merged | Upload per batch drops from 74 to ~26 transactions (estimate) |
+| 12 KB transactions (SIMD-0784) | Proposal opened 2026-12-20; PR closed unmerged 2026-12-22, continued as Discussion #787 | Upload per batch drops from 74 to ~26 transactions (estimate) |
 | 8 KB transactions (SIMD-0742) | Draft, no feature gate, not scheduled | About half the upload transactions |
 | More accounts per transaction: 96 / 128 (SIMD-0596 / SIMD-0743) | Draft, not active | More users settled per transaction at 12 KB: ~45 / ~61 instead of ~29 (estimate) |
 | A Solana built-in for STARK or Poseidon2 checking | Not proposed | Would cut on-chain compute sharply |

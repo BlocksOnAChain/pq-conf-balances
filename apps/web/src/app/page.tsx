@@ -188,7 +188,7 @@ export default function Home() {
             <div className="mx-auto grid max-w-6xl grid-cols-2 px-5 md:grid-cols-4">
               {[
                 { l: "Transfer proof", v: kb(t.proof_bytes), s: "Plonky3 STARK, ZK" },
-                { l: "Transactions per transfer", v: fmt(t.tx_count), s: `${fmt(TX_SIZE.legacy)}-byte legacy txs; ${fmt(projectTxCount(t.proof_bytes ?? 0, TX_SIZE.simd0742))} at ${fmt(TX_SIZE.simd0742)} bytes (projection)` },
+                { l: "Transactions per transfer", v: fmt(t.tx_count), s: `${fmt(TX_SIZE.legacy)}-byte legacy txs; ${fmt(projectTxCount(t.proof_bytes ?? 0, TX_SIZE.simd0784))} at ${fmt(TX_SIZE.simd0784)} bytes (projection)` },
                 { l: "Compute units", v: fmt(t.verify_cu), s: "largest single transaction of the on-chain Plonky3 verifier" },
                 { l: "Prove in the browser", v: t.prove_ms_wasm ? `${fmt(t.prove_ms_wasm)} ms` : "-", s: "WASM, Web Worker, single thread" },
               ].map((x, i) => (

@@ -228,7 +228,7 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
                 </th>
                 <th className={th}>
                   <span className="flex flex-col items-start gap-1">
-                    Txs at 8 KB <Label kind="projection" />
+                    Txs at 12 KB <Label kind="projection" />
                   </span>
                 </th>
               </tr>
@@ -242,7 +242,7 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
                     <td className="px-3">{fmt(i.total_tx_bytes)}</td>
                     <td className="px-3">{fmt(i.prove_ms_native)} ms</td>
                     <td className="px-3 text-muted">{i.proof_bytes ? fmt(projectTxCount(i.proof_bytes, TX_SIZE.v1)) : "-"}</td>
-                    <td className="px-3 text-muted">{i.proof_bytes ? fmt(projectTxCount(i.proof_bytes, TX_SIZE.simd0742)) : "-"}</td>
+                    <td className="px-3 text-muted">{i.proof_bytes ? fmt(projectTxCount(i.proof_bytes, TX_SIZE.simd0784)) : "-"}</td>
                   </tr>
                 );
               })}
@@ -252,7 +252,7 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
         <p className="text-xs leading-5 text-subtle">
           The legacy columns are the localnet run ({fmt(TX_SIZE.legacy)}-byte transactions; e2e {E2E?.generated_at ?? "-"}); the devnet column is the v1 run on Solana devnet (
           {fmt(TX_SIZE.v1)}-byte transactions, bench/results.json instructions_devnet_v1). Projections divide the measured proof bytes by the payload of a {fmt(TX_SIZE.v1)}-byte (v1) or{" "}
-          {fmt(TX_SIZE.simd0742)}-byte (SIMD-0742 draft) transaction.
+          {fmt(TX_SIZE.simd0784)}-byte transaction (SIMD-0784, not active on Solana: its PR was closed unmerged on 2026-12-22 and continued as a discussion).
         </p>
         <p className="text-xs leading-5 text-subtle">{dash(BASELINE?.source)}</p>
         {BASELINE_DEVNET && (

@@ -9,7 +9,7 @@
 | Pair secret chain_0 (per recipient) | HKDF(seed, "pqcb/pair/v2" ‖ mint_config ‖ from_account ‖ to_account ‖ to_viewing_key_hash) | Not on-chain; delivered once to the recipient in a 1,169-byte channel payload wrapped to its X-Wing viewing key |
 | Auditor key k_a (per epoch) | HKDF(seed, "pqcb/auditor" ‖ mint ‖ epoch) | A = H(k_a) |
 
-The SDK's `configureAccount` performs four steps: upload the viewing public key into a buffer, `ConfigureAccount`, upload the auditor channel payload (k_a wrapped to the auditor's X-Wing key, 1,169 bytes), `OpenAuditorChannel`.
+The SDK's `configureAccount` uploads the viewing public key into a buffer and the auditor channel payload (k_a wrapped to the auditor's X-Wing key, 1,169 bytes) into another, then sends `ConfigureAccount` and `OpenAuditorChannel` together in one transaction that the owner signs once (D-063). Each upload's first transaction also carries its first chunk, so with 4,096-byte transactions each payload takes one transaction (D-062): configure is 3 transactions and 1 owner approval. With 1,232-byte legacy transactions each upload needs one or two more.
 
 ## Accounts
 

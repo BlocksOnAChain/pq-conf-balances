@@ -18,7 +18,7 @@ const R = results as unknown as {
 };
 
 const fmt = (n: number | null | undefined, d = 0) => (n === undefined || n === null ? "-" : n.toLocaleString("en-US", { maximumFractionDigits: d }));
-/** simd0784: 12,288-byte v1/v2 transactions, an open proposal (SIMD-0784), not active on Solana. */
+/** simd0784: 12,288-byte v1/v2 transactions (SIMD-0784: PR closed unmerged 2026-12-22, continued as Discussion #787), not active on Solana (D-065). */
 const TX = { legacy: 1232, v1: 4096, simd0784: 12288 };
 /** Projection only: create+init, chunk writes, final instruction. */
 const project = (bytes: number, size: number) => 2 + Math.ceil(bytes / (size - 232));
@@ -58,7 +58,7 @@ export function Cost({ step }: { step: string }) {
             {R.instructions_devnet_v1?.[k] && (
               <tr><th>On Solana devnet (measured)</th><td>{fmt(R.instructions_devnet?.[k]?.tx_count)} legacy transactions · {fmt(R.instructions_devnet_v1[k]?.tx_count)} v1 ({fmt(TX.v1)}-byte) transactions, {fmt(R.instructions_devnet_v1[k]?.total_tx_bytes)} bytes, {fmt(R.instructions_devnet_v1[k]?.verify_cu)} CU</td></tr>
             )}
-            <tr><th>Transactions at {fmt(TX.v1)} / {fmt(TX.simd0784)} bytes (SIMD-0784, open proposal)</th><td>{i.proof_bytes ? `${project(i.proof_bytes, TX.v1)} / ${project(i.proof_bytes, TX.simd0784)}` : "-"} <span className="label">Projection</span></td></tr>
+            <tr><th>Transactions at {fmt(TX.v1)} / {fmt(TX.simd0784)} bytes (SIMD-0784, not active)</th><td>{i.proof_bytes ? `${project(i.proof_bytes, TX.v1)} / ${project(i.proof_bytes, TX.simd0784)}` : "-"} <span className="label">Projection</span></td></tr>
           </tbody>
         </table>
         <Source />
@@ -104,7 +104,7 @@ export function Costs() {
             <th>Prove native</th>
             <th>Prove browser</th>
             <th>Txs devnet (v1, {fmt(TX.v1)} B)</th>
-            <th>Txs at {fmt(TX.simd0784)} B (SIMD-0784, open proposal) <span className="label">Projection</span></th>
+            <th>Txs at {fmt(TX.simd0784)} B (SIMD-0784, not active) <span className="label">Projection</span></th>
           </tr>
         </thead>
         <tbody>

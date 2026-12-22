@@ -26,13 +26,13 @@ Rules that hold at every stage: nothing elliptic-curve in the trust path, no tru
 
 ## What we are waiting for
 
-Three things would lower the cost per operation or raise the proven security level. Proven 128-bit security needs nothing upstream: it waits because, without aggregation, it costs too many transactions. Aggregation depends on upstream Plonky3, and 12 KB transactions depend on Solana's SIMD-0784. None of it is done by patching or forking third-party code.
+Three things would lower the cost per operation or raise the proven security level. Proven 128-bit security needs nothing upstream: it waits because, without aggregation, it costs too many transactions. Aggregation depends on upstream Plonky3, and 12 KB transactions depend on Solana (SIMD-0784, now a discussion). None of it is done by patching or forking third-party code.
 
 | What | What it would give | What it needs, and from whom |
 | --- | --- | --- |
 | Proven 128-bit security | 128 bits proven instead of 75. Proofs roughly double in size, so each operation takes roughly twice the transactions: the measured proven-128 option (`proven128_tier_offchain` in `bench/results.json`) has proofs of 125–148 KB, against 55–65 KB for the deployed parameters on devnet (`e2e_devnet_v1`) | Nothing upstream. Affordable only with aggregation, so it waits for aggregation |
 | Proof aggregation | Many users' proofs combined into one proof, so the on-chain cost per transfer falls as the batch grows. Users still prove on their own device | Upstream Plonky3 recursion: combining private (zero-knowledge) proofs on BabyBear degree 5, the extra grinding steps proven 128 needs, a wider internal hash output, a security calculator for combined proofs, final releases and an audit. Nothing new from Solana |
-| 12 KB transactions | Fewer transactions per operation. Transfers per block stay the same: compute is the limit | Solana: SIMD-0784, an open proposal (status Idea). The SDK reads the transaction size from the cluster, so no code change is needed |
+| 12 KB transactions | Fewer transactions per operation. Transfers per block stay the same: compute is the limit | Solana: a larger transaction size. SIMD-0784's PR was closed unmerged on 2026-12-22 and continued as [Discussion #787](https://github.com/solana-foundation/solana-improvement-documents/discussions/787). The SDK reads the transaction size from the cluster, so no code change is needed |
 
 ## Not on the roadmap, and why
 
