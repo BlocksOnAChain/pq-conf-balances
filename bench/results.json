@@ -10830,7 +10830,135 @@
           "extensions": [],
           "mint_authority": "959BXm7up9oWts3FjvumwCzH2w6UNxyb6xtr5wPLL6eR"
         }
-      ]
+      ],
+      "browser_clean": {
+        "what": "Clean browser prove-time medians for the final Stage 3b build. Method as stage3b.\"3b.2\".browser: /lab page, headless Chrome, fresh Chrome profile per build, 1 discarded warm-up + 5 runs, fresh page per run, one Web Worker; harness from exp/browser-bench 184119a (apps/web/scripts/stage3-browser-bench.mjs + /lab proof-size change), ported temporarily, not committed. No cargo, validator, test server or other browser running; macOS background daemons (Spotlight mds_stores, mediaanalysisd) were active, load average about 3.6 on 10 cores.",
+        "label": "M",
+        "machine": "Apple M4, 10 cores, 16 GiB, macOS 15.5 (same machine as stage3b.\"3b.2\".browser and browser_bench_stage3)",
+        "date": "2026-12-22",
+        "commit": "4744726",
+        "primary": "head_build",
+        "builds": {
+          "head_build": {
+            "commit": "4744726",
+            "wasm_note": "built from the 4744726 source (scripts/build-wasm.sh command, wasm-bindgen 0.2.130, web target), not checked in: the checked-in sdk/wasm/web predates D-070 (circuits/src/machine.rs eval split, ba85c86)",
+            "wasm_sha256": "320afdbd4cb24b0d9b4fdc9f0e2a384d006929391d9cf6829c66a4cfe4fafe4e",
+            "wasm_bytes": 2771906,
+            "browser": "Chrome/148.0.7778.168",
+            "measured_at": "2026-12-22T22:28:56.485Z",
+            "runs": 5,
+            "rss_peak_kib_median": 1494720,
+            "kinds": {
+              "transfer": {
+                "prove_ms_min": 1949,
+                "prove_ms_median": 2009,
+                "prove_ms_max": 2121,
+                "prove_ms_values": [
+                  2009,
+                  1949,
+                  2004,
+                  2121,
+                  2060
+                ],
+                "proof_bytes_median": 50596
+              },
+              "apply": {
+                "prove_ms_min": 3795,
+                "prove_ms_median": 3868,
+                "prove_ms_max": 4263,
+                "prove_ms_values": [
+                  4263,
+                  4142,
+                  3868,
+                  3795,
+                  3844
+                ],
+                "proof_bytes_median": 52548
+              },
+              "withdraw": {
+                "prove_ms_min": 836,
+                "prove_ms_median": 890,
+                "prove_ms_max": 1315,
+                "prove_ms_values": [
+                  1315,
+                  890,
+                  836,
+                  855,
+                  1065
+                ],
+                "proof_bytes_median": 41874
+              }
+            },
+            "env": {
+              "hardwareConcurrency": 10,
+              "crossOriginIsolated": false
+            }
+          },
+          "checked_in_wasm": {
+            "commit": "4744726",
+            "wasm_note": "sdk/wasm/web as checked in at 4744726 (same sha256 as the 3b.2 build)",
+            "wasm_sha256": "38464cc87758c771471920d2cd37d9f766b2ce582018dbb60888832db30c234d",
+            "wasm_bytes": 2757267,
+            "browser": "Chrome/148.0.7778.168",
+            "measured_at": "2026-12-22T22:29:53.428Z",
+            "runs": 5,
+            "rss_peak_kib_median": 1508512,
+            "kinds": {
+              "transfer": {
+                "prove_ms_min": 1898,
+                "prove_ms_median": 1945,
+                "prove_ms_max": 2310,
+                "prove_ms_values": [
+                  2025,
+                  1912,
+                  2310,
+                  1945,
+                  1898
+                ],
+                "proof_bytes_median": 50276
+              },
+              "apply": {
+                "prove_ms_min": 3712,
+                "prove_ms_median": 3814,
+                "prove_ms_max": 4326,
+                "prove_ms_values": [
+                  3712,
+                  4326,
+                  3783,
+                  3814,
+                  4070
+                ],
+                "proof_bytes_median": 53508
+              },
+              "withdraw": {
+                "prove_ms_min": 860,
+                "prove_ms_median": 946,
+                "prove_ms_max": 1054,
+                "prove_ms_values": [
+                  860,
+                  946,
+                  1054,
+                  1000,
+                  860
+                ],
+                "proof_bytes_median": 42386
+              }
+            },
+            "env": {
+              "hardwareConcurrency": 10,
+              "crossOriginIsolated": false
+            }
+          }
+        },
+        "rule": "at most 2,000 ms added per kind vs 3b.1 (median), as in stage3b.\"3b.2\".browser",
+        "delta_ms_median_vs_3b.1": {
+          "transfer": 1029,
+          "apply": 2029,
+          "withdraw": 362
+        },
+        "rule_met": false,
+        "acceptance": "Apply above the 2 s guideline accepted by the user (decision 2026-12-22, D-074)."
+      }
     }
   },
   "attacks_devnet_v1_stage3b": {
