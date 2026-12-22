@@ -4,6 +4,8 @@ Post-quantum confidential token balances on Solana, running on devnet. The SDK, 
 
 **Live on Solana devnet: <https://pqcb-demo.vercel.app>** — landing page, `/demo` (a ten-step walkthrough with real devnet transactions; Alice's wallet is generated in the browser and funded by a small devnet faucet) and `/docs`.
 
+**New to pqcb? Start with [pqcb at Stage 3b: system and costs](docs/pqcb-stage3b.md).**
+
 ![Walkthrough: landing page, the interactive walkthrough on localnet, the attack lab, the bill and the docs](docs/walkthrough.gif)
 
 Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every change is proved by a Plonky3 STARK built on the client and verified on-chain; amounts reach the recipient and the auditor through channels opened with X-Wing (ML-KEM-768 + X25519, IETF Internet-Draft). The flow is the same as Token-2022 Confidential Transfers: configure, deposit, apply, transfer, withdraw. With a wallet, each apply, transfer or withdraw takes one approval: a fresh session key, funded with the operation's exact budget, signs the multi-transaction proof upload and sends what is left back to the wallet.
