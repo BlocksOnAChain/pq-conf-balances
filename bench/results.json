@@ -11548,5 +11548,308 @@
       ],
       "err": null
     }
+  },
+  "stage3c": {
+    "3c.1": {
+      "what": "Stage 3c.1: Plonky3 change P1 alone (one salt per hashed Merkle leaf, p3-merkle-tree patch, D-075), devnet demo only; on top of Stage 3b (main 8ccd947)",
+      "label": "M",
+      "branch": "stage3c",
+      "base_commit": "8ccd9473a65a64070df03ad9795d43fbbd8c11c2",
+      "vk_labels": {
+        "transfer": "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay1",
+        "apply": "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay1",
+        "withdraw": "keccak256-b256-g20-a8-c0-f6-p8.8.8-q14-t128-s5-z5-e5-air2-lay1"
+      },
+      "layout": {
+        "source": "streaming/tests/p1_layout.rs on one real proof per kind",
+        "batches": "0 = R (1 matrix), 1 = trace (1 matrix), 2 = quotient (8 matrices, one height): 1 salt per query each (was 1 / 1 / 8)",
+        "commit_phase": "1 matrix per round, 1 salt per query (unchanged)",
+        "quotient_salt_bytes_per_proof": {
+          "before": 2367,
+          "after": 309,
+          "delta": -2058,
+          "method": "computed from the postcard layout (wire.rs rules): 14 queries x (1 + groups x (1 + 5 x 4)) + 1"
+        }
+      },
+      "sources": {
+        "flows": "bench/stage3c/3c.1/flows-summary.json",
+        "so_sha256": "446248c2576ecb4d66af801be1d2d6df69183ef5b86522963f869207d1f1c01e",
+        "so_bytes": 781880,
+        "units": "pqcb-stream-harness units 5 per kind at qpf 6 (CU cap 10M); every unit under its COSTS bound; COSTS unchanged"
+      },
+      "kinds": {
+        "transfer": {
+          "proof_bytes_20": {
+            "n": 20,
+            "min": 47578,
+            "max": 49338,
+            "mean": 48290,
+            "source": "4 KB run proofs"
+          },
+          "proof_bytes_all": {
+            "n": 39,
+            "min": 46778,
+            "max": 49498,
+            "mean": 48304,
+            "source": "4 KB run + 12 KB run (first proof shared)"
+          },
+          "proof_bytes_mean_delta_vs_3b5": -1711,
+          "flows_4k": {
+            "flows": 180,
+            "verified": 180,
+            "max_cu_per_tx": 1265427,
+            "max_tx_bytes": 4096,
+            "txs_planned_max_grid": [
+              13,
+              13
+            ],
+            "txs_planned_init_tail": [
+              13,
+              13
+            ]
+          },
+          "flows_12k": {
+            "flows": 120,
+            "verified": 120,
+            "max_cu_per_tx": 1269270,
+            "max_tx_bytes": 12288,
+            "txs_planned_max_grid": [
+              5,
+              6
+            ],
+            "txs_planned_init_tail": [
+              4,
+              5
+            ]
+          },
+          "baseline_3b5": {
+            "proof_bytes_20_mean": 50001,
+            "txs_4k_planned_max_grid": [
+              13,
+              14
+            ],
+            "txs_12k_planned_init_tail": [
+              5,
+              5
+            ],
+            "txs_12k_planned_max_grid": [
+              6,
+              6
+            ]
+          },
+          "unit_max_cu_5_proofs": {
+            "C": 524609,
+            "F0": 306222,
+            "F1": 306278,
+            "F2": 139446,
+            "H": 30096,
+            "M0": 218617,
+            "M1": 265851,
+            "M2": 296162,
+            "P0": 220929,
+            "P1": 187216,
+            "R0": 171500,
+            "R1": 529889,
+            "R2": 340288,
+            "T": 636133,
+            "Z": 325751
+          }
+        },
+        "apply": {
+          "proof_bytes_20": {
+            "n": 20,
+            "min": 49050,
+            "max": 52250,
+            "mean": 51146,
+            "source": "4 KB run proofs"
+          },
+          "proof_bytes_all": {
+            "n": 39,
+            "min": 49050,
+            "max": 52250,
+            "mean": 51155,
+            "source": "4 KB run + 12 KB run (first proof shared)"
+          },
+          "proof_bytes_mean_delta_vs_3b5": -2082,
+          "flows_4k": {
+            "flows": 180,
+            "verified": 180,
+            "max_cu_per_tx": 1268701,
+            "max_tx_bytes": 4096,
+            "txs_planned_max_grid": [
+              13,
+              14
+            ],
+            "txs_planned_init_tail": [
+              13,
+              14
+            ]
+          },
+          "flows_12k": {
+            "flows": 120,
+            "verified": 120,
+            "max_cu_per_tx": 1269291,
+            "max_tx_bytes": 12288,
+            "txs_planned_max_grid": [
+              6,
+              6
+            ],
+            "txs_planned_init_tail": [
+              5,
+              6
+            ]
+          },
+          "baseline_3b5": {
+            "proof_bytes_20_mean": 53228,
+            "txs_4k_planned_max_grid": [
+              14,
+              15
+            ],
+            "txs_12k_planned_init_tail": [
+              6,
+              6
+            ],
+            "txs_12k_planned_max_grid": [
+              6,
+              6
+            ]
+          },
+          "unit_max_cu_5_proofs": {
+            "C": 733905,
+            "F0": 355774,
+            "F1": 355641,
+            "F2": 161735,
+            "H": 31156,
+            "M0": 227245,
+            "M1": 274465,
+            "M2": 304695,
+            "P0": 229462,
+            "P1": 200513,
+            "R0": 174866,
+            "R1": 533769,
+            "R2": 343779,
+            "T": 647044,
+            "Z": 561355
+          }
+        },
+        "withdraw": {
+          "proof_bytes_20": {
+            "n": 20,
+            "min": 38407,
+            "max": 40840,
+            "mean": 39841,
+            "source": "4 KB run proofs"
+          },
+          "proof_bytes_all": {
+            "n": 39,
+            "min": 38407,
+            "max": 40840,
+            "mean": 39819,
+            "source": "4 KB run + 12 KB run (first proof shared)"
+          },
+          "proof_bytes_mean_delta_vs_3b5": -1975,
+          "flows_4k": {
+            "flows": 180,
+            "verified": 180,
+            "max_cu_per_tx": 1253059,
+            "max_tx_bytes": 4096,
+            "txs_planned_max_grid": [
+              11,
+              11
+            ],
+            "txs_planned_init_tail": [
+              11,
+              11
+            ]
+          },
+          "flows_12k": {
+            "flows": 120,
+            "verified": 120,
+            "max_cu_per_tx": 1227759,
+            "max_tx_bytes": 12288,
+            "txs_planned_max_grid": [
+              5,
+              5
+            ],
+            "txs_planned_init_tail": [
+              4,
+              4
+            ]
+          },
+          "baseline_3b5": {
+            "proof_bytes_20_mean": 41816,
+            "txs_4k_planned_max_grid": [
+              11,
+              12
+            ],
+            "txs_12k_planned_init_tail": [
+              4,
+              4
+            ],
+            "txs_12k_planned_max_grid": [
+              5,
+              5
+            ]
+          },
+          "unit_max_cu_5_proofs": {
+            "C": 414337,
+            "F0": 228671,
+            "F1": 229288,
+            "F2": 107675,
+            "H": 25318,
+            "M0": 207665,
+            "M1": 244469,
+            "M2": 285390,
+            "P0": 208980,
+            "R0": 161544,
+            "R1": 435389,
+            "R2": 330418,
+            "T": 591460,
+            "Z": 258506
+          }
+        }
+      },
+      "security_calculator": {
+        "transfer": [
+          128,
+          75
+        ],
+        "apply": [
+          128,
+          75
+        ],
+        "withdraw": [
+          128,
+          75
+        ],
+        "source": "circuits/tests/security.rs (conjectured, proven bits)"
+      },
+      "gates": {
+        "circuits_tests": "32/32 (lib 2, circuits 24, security 2, vk 4)",
+        "p3_merkle_tree_unit_tests": "119/119 incl. 3 new p1_* (scratch copy with upstream dev-dependencies)",
+        "native_differential": "5,187 cases, 81 accepted, 0 mismatches",
+        "c2_parse_differential": "794,561 cases, 0 mismatches (2 proofs per kind)",
+        "p1_layout_and_negatives": "46 tampered salts/openings rejected by reference and streaming",
+        "streaming_other": "grid 2/2, logq 1/1, pattern_render 1/1, sdk_params 1/1, vk_agree 1/1",
+        "sbf_differential": "180 cases, 6 accepted, 0 mismatches",
+        "litesvm_security": "14/14",
+        "init_tail": "7/7",
+        "sdk": "67/67 (fresh WASM)",
+        "prover": "1/1",
+        "wasm_cross_check": "3 WASM transfer proofs verified by reference, native and SBF (scratch test, not committed)",
+        "v3_stack_scan": {
+          "functions_touching_r10": 290,
+          "direct_r10_accesses": 17395,
+          "min_direct_offset": -4096,
+          "loads_above_r10": 0,
+          "stores_above_r10": 264,
+          "stores_not_reaching_call": 0,
+          "max_positive_store_offset": 104,
+          "highest_derived_pointer": -2588,
+          "text_identical_to_unstripped": true
+        }
+      },
+      "wasm_sha256": "670c59ac2dc1321571824cbd6d8ba60800d8e0725ca508e20d15b521d7850dc1"
+    }
   }
 }
