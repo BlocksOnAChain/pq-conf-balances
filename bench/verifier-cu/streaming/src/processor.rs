@@ -152,22 +152,35 @@ pub fn cfg() -> Cfg {
     cfg_for(KIND_WITHDRAW)
 }
 
-/// Run `$body` with `$air` bound to the session kind's AIR.
+/// The session kind's AIR. C1 (D-069): built at most once per WriteStep, on the first unit
+/// that needs it (T, Z or C), and shared by the later units of the same step, instead of once
+/// per unit. The AIR is a pure function of the kind (`Machine::new` over constants) and the
+/// units only borrow it, so sharing it changes no value.
+pub enum KindAir {
+    Transfer(pqcb_circuits::transfer::TransferAir),
+    Apply(pqcb_circuits::apply::ApplyAir),
+    Withdraw(pqcb_circuits::withdraw::WithdrawAir),
+}
+
+impl KindAir {
+    /// Like the per-unit construction before C1: kinds other than transfer and apply (which
+    /// never pass Init) map to withdraw.
+    pub fn of(kind: u8) -> Self {
+        match kind {
+            KIND_TRANSFER => KindAir::Transfer(Default::default()),
+            KIND_APPLY => KindAir::Apply(Default::default()),
+            _ => KindAir::Withdraw(Default::default()),
+        }
+    }
+}
+
+/// Run `$body` with `$air` bound to the session kind's AIR, built into `$cache` if not yet.
 macro_rules! with_air {
-    ($kind:expr, $air:ident, $body:expr) => {
-        match $kind {
-            KIND_TRANSFER => {
-                let $air = pqcb_circuits::transfer::TransferAir::default();
-                $body
-            }
-            KIND_APPLY => {
-                let $air = pqcb_circuits::apply::ApplyAir::default();
-                $body
-            }
-            _ => {
-                let $air = pqcb_circuits::withdraw::WithdrawAir::default();
-                $body
-            }
+    ($cache:expr, $kind:expr, $air:ident, $body:expr) => {
+        match $cache.get_or_insert_with(|| KindAir::of($kind)) {
+            KindAir::Transfer($air) => $body,
+            KindAir::Apply($air) => $body,
+            KindAir::Withdraw($air) => $body,
         }
     };
 }
@@ -278,15 +291,16 @@ fn load_tout(h: &[u8]) -> TOut {
     crate::wire::tout(&h[O_TOUT..O_TOUT + n]).expect("T wrote it")
 }
 
-/// Run unit `u` (inputs ready). Ok(Err(reject)) = the proof failed a check.
-pub fn run_unit(cfg: &Cfg, h: &mut [u8], data: &[u8], u: u32) -> Result<(), Reject> {
+/// Run unit `u` (inputs ready). Ok(Err(reject)) = the proof failed a check. `air_cache` holds
+/// the session kind's AIR across the units of one step (C1).
+pub fn run_unit(cfg: &Cfg, air_cache: &mut Option<KindAir>, h: &mut [u8], data: &[u8], u: u32) -> Result<(), Reject> {
     let l = layout(h);
     let nqv = nq(h);
     match u {
         U_T => {
             let head = sections::parse_head(section(h, data, l.head()), l.nb).ok_or(Reject(code::DECODE_HEAD))?;
             let tail = sections::parse_tail(section(h, data, l.tail())).ok_or(Reject(code::DECODE_TAIL))?;
-            let t = with_air!(h[O_KIND], air, units::unit_t(cfg, &air, &head, &tail, &pubs(h), l.nb, l.nr))?;
+            let t = with_air!(air_cache, h[O_KIND], air, units::unit_t(cfg, air, &head, &tail, &pubs(h), l.nb, l.nr))?;
             if t.indices.len() > MAX_NQ || t.heights_desc.len() > MAX_H {
                 return Err(Reject(code::FRI_PARAMS));
             }
@@ -300,7 +314,7 @@ pub fn run_unit(cfg: &Cfg, h: &mut [u8], data: &[u8], u: u32) -> Result<(), Reje
         }
         U_Z => {
             let mut t = load_tout(h);
-            with_air!(h[O_KIND], air, units::unit_z(cfg, &air, &mut t))?;
+            with_air!(air_cache, h[O_KIND], air, units::unit_z(cfg, air, &mut t))?;
             let blob = postcard::to_allocvec(&t).map_err(|_| Reject(code::FRI_PARAMS))?;
             if blob.len() > TOUT_CAP {
                 return Err(Reject(code::FRI_PARAMS));
@@ -312,7 +326,7 @@ pub fn run_unit(cfg: &Cfg, h: &mut [u8], data: &[u8], u: u32) -> Result<(), Reje
         U_C => {
             let head = sections::parse_head(section(h, data, l.head()), l.nb).ok_or(Reject(code::DECODE_HEAD))?;
             let t = load_tout(h);
-            with_air!(h[O_KIND], air, units::unit_c(cfg, &air, &head, &t, &pubs(h)))
+            with_air!(air_cache, h[O_KIND], air, units::unit_c(cfg, air, &head, &t, &pubs(h)))
         }
         U_H => {
             let len = rd_u32(h, O_LEN) as usize;
@@ -560,13 +574,14 @@ pub fn write_step_core(cfg: Option<&Cfg>, acc: &mut [u8], authority: &[u8; 32], 
         set_chunk(h, idx);
     }
     let mut owned_cfg = None;
+    let mut air_cache: Option<KindAir> = None;
     let kind = h[O_KIND];
     let (ran, reject) = schedule(h, budget, max_units, |h, u| {
         let cfg_ref: &Cfg = match cfg {
             Some(c) => c,
             None => owned_cfg.get_or_insert_with(|| cfg_for(kind)),
         };
-        run_unit(cfg_ref, h, d, u)
+        run_unit(cfg_ref, &mut air_cache, h, d, u)
     });
     Ok(StepReport { ran, status: h[O_STATUS], reject })
 }
