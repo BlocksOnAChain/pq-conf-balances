@@ -14,7 +14,7 @@ use pqcb_circuits::withdraw::{self, WithdrawWitness};
 use pqcb_circuits::{prove_kind, verify_kind, Kind, F};
 
 use crate::config::keccak_slices;
-use crate::processor::{init_core, schedule, write_step_core, StepReport};
+use crate::processor::{init_core, init_tail_core, schedule, write_step_core, StepReport, IX_INIT, IX_INIT_TAIL, SvError};
 use crate::sections::{self, Layout};
 use crate::state::*;
 
@@ -130,14 +130,34 @@ pub fn init_payload(proof: &[u8], pubs: &[F], layout: Layout, table: &[u32], gri
     init_payload_for(&TEST_REFUND, proof, pubs, layout, table, grid, qpf)
 }
 
+/// The Init instruction for `grid`: InitTail when it has a tail chunk (D-071).
+pub fn init_tag(grid: Grid) -> u8 {
+    if grid.tail > 0 { IX_INIT_TAIL } else { IX_INIT }
+}
+
+/// The grid fields of the Init / InitTail payload: chunk_size, first_len, short_idx and (InitTail
+/// only) tail_len.
+pub fn grid_fields(d: &mut Vec<u8>, grid: Grid) {
+    d.extend_from_slice(&(grid.cs as u32).to_le_bytes());
+    d.extend_from_slice(&(grid.first as u32).to_le_bytes());
+    d.extend_from_slice(&(grid.short as u16).to_le_bytes());
+    if grid.tail > 0 {
+        d.extend_from_slice(&(grid.tail as u32).to_le_bytes());
+    }
+}
+
+/// Run the Init instruction `init_tag(grid)` natively.
+pub fn init_for(acc: &mut [u8], authority: &[u8; 32], data: &[u8], grid: Grid) -> Result<(), SvError> {
+    if grid.tail > 0 { init_tail_core(acc, authority, data) } else { init_core(acc, authority, data) }
+}
+
 /// Init payload (after the tag byte): refund [32] first (D-050), then the statement and grid.
+/// Send it with `init_tag(grid)`.
 pub fn init_payload_for(refund: &[u8; 32], proof: &[u8], pubs: &[F], layout: Layout, table: &[u32], grid: Grid, qpf: u8) -> Vec<u8> {
     let mut d = Vec::new();
     d.extend_from_slice(refund);
     d.push(kind_of_pubs(pubs.len()));
-    d.extend_from_slice(&(grid.cs as u32).to_le_bytes());
-    d.extend_from_slice(&(grid.first as u32).to_le_bytes());
-    d.extend_from_slice(&(grid.short as u16).to_le_bytes());
+    grid_fields(&mut d, grid);
     d.extend_from_slice(&(proof.len() as u32).to_le_bytes());
     d.extend_from_slice(&keccak_slices(&[proof]));
     d.push(layout.nb as u8);
@@ -156,12 +176,16 @@ pub fn init_payload_for(refund: &[u8; 32], proof: &[u8], pubs: &[F], layout: Lay
 
 /// Uniform grid of `chunk`-byte chunks (no data in Init).
 pub fn uniform(len: usize, chunk: usize) -> Grid {
-    Grid { first: 0, cs: chunk, len, short: SHORT_LAST }
+    Grid { first: 0, cs: chunk, len, short: SHORT_LAST, tail: 0 }
 }
 
 /// Budget every WriteStep passes in the measured flows (1.4M limit minus a margin for the
 /// entrypoint, account access and the write itself).
 pub const BUDGET: u32 = 1_380_000;
+
+/// Budget of the WriteStep that lands the tail chunk in Init's transaction (D-071): `BUDGET`
+/// less a margin for the account creation and Init in the same transaction.
+pub const INIT_TAIL_BUDGET: u32 = 1_330_000;
 
 /// WriteStep payload (after the tag byte).
 pub fn step_payload(offset: usize, max_units: u8, budget: u32, bytes: &[u8]) -> Vec<u8> {
@@ -211,7 +235,7 @@ pub fn run_native_with(
         return (Outcome::InitRefused, Vec::new(), 0);
     };
     let mut acc = alloc::vec![0u8; DATA_OFF + proof.len()];
-    if init_core(&mut acc, &authority, &init_payload(proof, pubs, layout, &tbl, grid, QPF)).is_err() {
+    if init_for(&mut acc, &authority, &init_payload(proof, pubs, layout, &tbl, grid, QPF), grid).is_err() {
         return (Outcome::InitRefused, Vec::new(), 0);
     }
     let ranges = grid.ranges();
@@ -258,28 +282,43 @@ pub fn run_native_with(
 /// The program's schedule for a valid proof, without running any unit: Init with `table` and
 /// `grid` (public values are only counted), then land `order` with `budgets[i]` (the last value
 /// repeats) and crank until Verified. Returns the units each step ran and the cranks needed.
+/// With a tail chunk (D-071) the tail lands first, in Init's transaction, with
+/// `INIT_TAIL_BUDGET`; that step is the first entry of the result and `order` must not list it.
 pub fn simulate(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], grid: Grid, order: &[usize], budgets: &[u32]) -> (Vec<Vec<u32>>, usize) {
-    let mut acc = alloc::vec![0u8; DATA_OFF + grid.len];
+    simulate_q(kind, n_pubs, layout, table, grid, order, budgets, QPF)
+}
+
+/// Init payload the simulations use: test refund, zero hash, zero public values and chunk 0.
+pub fn sim_init_data(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], grid: Grid, qpf: u8) -> Vec<u8> {
     let mut d = Vec::new();
     d.extend_from_slice(&TEST_REFUND);
     d.push(kind);
-    d.extend_from_slice(&(grid.cs as u32).to_le_bytes());
-    d.extend_from_slice(&(grid.first as u32).to_le_bytes());
-    d.extend_from_slice(&(grid.short as u16).to_le_bytes());
+    grid_fields(&mut d, grid);
     d.extend_from_slice(&(grid.len as u32).to_le_bytes());
     d.extend_from_slice(&[0u8; 32]);
     d.push(layout.nb as u8);
     d.push(layout.nr as u8);
-    d.push(QPF);
+    d.push(qpf);
     for t in table {
         d.extend_from_slice(&t.to_le_bytes());
     }
     d.extend_from_slice(&(n_pubs as u16).to_le_bytes());
     d.extend(core::iter::repeat_n(0u8, 4 * n_pubs));
     d.extend(core::iter::repeat_n(0u8, grid.first));
-    init_core(&mut acc, &[7u8; 32], &d).expect("init");
+    d
+}
+
+/// `simulate` at a chosen queries-per-fold value.
+#[allow(clippy::too_many_arguments)]
+pub fn simulate_q(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], grid: Grid, order: &[usize], budgets: &[u32], qpf: u8) -> (Vec<Vec<u32>>, usize) {
+    let mut acc = alloc::vec![0u8; DATA_OFF + grid.len];
+    init_for(&mut acc, &[7u8; 32], &sim_init_data(kind, n_pubs, layout, table, grid, qpf), grid).expect("init");
     let h = &mut acc[..DATA_OFF];
     let mut steps = Vec::new();
+    if let Some(t) = grid.tail_index() {
+        set_chunk(h, t);
+        steps.push(schedule(h, INIT_TAIL_BUDGET as u64, 255, |_, _| Ok(())).0);
+    }
     for (k, &i) in order.iter().enumerate() {
         set_chunk(h, i);
         let b = *budgets.get(k).or(budgets.last()).unwrap();
@@ -287,7 +326,7 @@ pub fn simulate(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], grid: Gr
     }
     // Cranks are step-only transactions, so they get the largest budget of the plan. A schedule
     // that stalls before Verified (a unit that fits no budget) reports usize::MAX.
-    let crank_budget = *budgets.iter().max().unwrap();
+    let crank_budget = *budgets.iter().max().unwrap_or(&BUDGET);
     let mut cranks = 0;
     while h[O_STATUS] == ST_OPEN {
         let ran = schedule(h, crank_budget as u64, 255, |_, _| Ok(())).0;
@@ -325,7 +364,8 @@ pub fn plan(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], base: Grid, 
         None => grids.push(base),
         Some(_) => {
             let k0 = (base.first > 0) as usize;
-            for s in (k0..base.n_chunks()).rev() {
+            let kt = (base.tail > 0) as usize;
+            for s in (k0..base.n_chunks() - kt).rev() {
                 grids.push(Grid { short: s, ..base });
             }
         }
@@ -337,10 +377,11 @@ pub fn plan(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], base: Grid, 
             (grid.chunk_of(a)..=grid.chunk_of(b - 1)).collect()
         };
         let start = (grid.first > 0) as usize;
+        let tail = grid.tail_index();
         let mut order: Vec<usize> = Vec::new();
         let push = |v: Vec<usize>, order: &mut Vec<usize>| {
             for c in v {
-                if c >= start && !order.contains(&c) {
+                if c >= start && Some(c) != tail && !order.contains(&c) {
                     order.push(c);
                 }
             }
@@ -364,7 +405,7 @@ pub fn plan(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], base: Grid, 
                 }
                 vec![s]
             }
-            None => (start..n).rev().collect(),
+            None => (start..n).rev().filter(|&c| Some(c) != tail).collect(),
         };
         for last in lasts {
             let mut o: Vec<usize> = order.iter().copied().filter(|&c| c != last).collect();

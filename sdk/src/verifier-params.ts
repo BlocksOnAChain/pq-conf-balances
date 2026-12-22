@@ -21,6 +21,8 @@ export const VK: readonly { kind: string; label: string; hash: string }[] = [
 export const QPF = 6;
 /** WriteStep budget of chunk transactions (testkit.rs BUDGET; the transaction limit is 1.4M). */
 export const STEP_BUDGET = 1380000;
+/** WriteStep budget of the tail chunk in Init's transaction (testkit.rs INIT_TAIL_BUDGET, D-071). */
+export const INIT_TAIL_BUDGET = 1330000;
 /** Unit ids (state.rs). */
 export const UNIT = { T: 0, C: 1, M0: 2, F0: 6, P0: 14, H: 22, R0: 23, Z: 27 } as const;
 /** Layout limits (state.rs). */

@@ -5,6 +5,10 @@
 //!              data: refund [32] | kind u8 | chunk_size u32 | first_len u32 | short_idx u16 | proof_len u32 | proof_hash [32]
 //!                    | nb u8 | nr u8 | qpf u8 | table [u32; 2nb+2nr+3] | n_pubs u16 | pubs [u32; n_pubs]
 //!                    | chunk 0 bytes [first_len]   (first_len = 0: no data in Init, uniform grid)
+//! 4 InitTail   as Init, with `tail_len u32` after short_idx (D-071): the grid ends with a tail
+//!              chunk [proof_len - tail_len, proof_len) at the last index, besides the short chunk.
+//!              The client lands it with a WriteStep in Init's transaction, so the units that need
+//!              the tail section (T) can run there.
 //! 1 WriteStep  accounts: 0 authority (s) | 1 session (w)
 //!              data: offset u32 | max_units u8 | cu_budget u32 | chunk bytes (empty = step only)
 //! 2 Close      accounts: 0 authority or refund (s) | 1 session (w) | 2 refund (w)
@@ -39,6 +43,8 @@ pub const IX_INIT: u8 = 0;
 pub const IX_WRITE_STEP: u8 = 1;
 pub const IX_CLOSE: u8 = 2;
 pub const IX_CONSUME: u8 = 3;
+/// D-071: Init with a tail chunk.
+pub const IX_INIT_TAIL: u8 = 4;
 
 /// Instruction errors (not proof rejections; those set status Rejected).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -422,7 +428,17 @@ fn read_pubs(r: &mut Rd) -> Result<Vec<u32>, SvError> {
     Ok(v)
 }
 
+/// Init (no tail chunk).
 pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<(), SvError> {
+    init_impl(acc, authority, data, false)
+}
+
+/// InitTail (D-071): Init whose data carries `tail_len u32` after `short_idx`.
+pub fn init_tail_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<(), SvError> {
+    init_impl(acc, authority, data, true)
+}
+
+fn init_impl(acc: &mut [u8], authority: &[u8; 32], data: &[u8], with_tail: bool) -> Result<(), SvError> {
     if acc.len() < DATA_OFF || acc[..O_STATUS + 1] != [0u8; O_STATUS + 1] {
         return Err(if acc.len() < DATA_OFF { SvError::BadAccount } else { SvError::AlreadyInitialized });
     }
@@ -432,6 +448,10 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
     let chunk_size = r.u32()? as usize;
     let first_len = r.u32()? as usize;
     let short = r.u16()? as usize;
+    let tail = if with_tail { r.u32()? as usize } else { 0 };
+    if with_tail && tail == 0 {
+        return Err(SvError::BadInstruction);
+    }
     let proof_len = r.u32()? as usize;
     let hash: [u8; 32] = r.take(32)?.try_into().unwrap();
     let nb = r.u8()? as usize;
@@ -446,7 +466,7 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
     if first_len >= proof_len && first_len != 0 {
         return Err(SvError::BadInstruction);
     }
-    let grid = Grid { first: first_len, cs: chunk_size, len: proof_len, short };
+    let grid = Grid { first: first_len, cs: chunk_size, len: proof_len, short, tail };
     if !grid.valid() {
         return Err(SvError::BadInstruction);
     }
@@ -492,6 +512,7 @@ pub fn init_core(acc: &mut [u8], authority: &[u8; 32], data: &[u8]) -> Result<()
     wr_u32(h, O_CHUNK, chunk_size as u32);
     wr_u32(h, O_FIRST, first_len as u32);
     wr_u16(h, O_SHORT, short as u16);
+    wr_u32(h, O_TAIL, tail as u32);
     wr_u16(h, O_NCHUNKS, n_chunks as u16);
     for (i, t) in tbl.iter().enumerate() {
         wr_u32(h, O_TABLE + 4 * i, *t as u32);
@@ -686,12 +707,12 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     }
     let key: [u8; 32] = authority.key.to_bytes();
     match tag {
-        IX_INIT => {
+        IX_INIT | IX_INIT_TAIL => {
             // A session that refunds to itself could never be closed (D-050).
             if rest.len() >= 32 && rest[..32] == session.key.to_bytes() {
                 return Err(SvError::BadInstruction.into());
             }
-            init_core(&mut session.try_borrow_mut_data()?, &key, rest)?
+            init_impl(&mut session.try_borrow_mut_data()?, &key, rest, tag == IX_INIT_TAIL)?
         }
         IX_WRITE_STEP => {
             let rep = write_step_core(None, &mut session.try_borrow_mut_data()?, &key, rest)?;
