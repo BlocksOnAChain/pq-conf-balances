@@ -67,7 +67,7 @@ Three instructions need a proof. Configure and Open channel need no proof but ta
 | Apply pending balance | Plonky3 STARK | 64,412–64,892 | 17 | 1,169,800–1,171,030 |
 | Withdraw | Plonky3 STARK | 54,620 | 15 | 1,247,248 |
 
-Proof chunks are written to a verify session of the streaming verifier program over as many transactions as needed; each chunk transaction also runs the verification steps that are ready, within the 1.4M CU limit, and the state change rides in the last one when it fits. The SDK reads the transaction size from the cluster (D-040), so larger transactions lower these counts without a code change; 12,288-byte transactions are proposed in SIMD-0784, an open proposal that is not active on Solana \[3\], so they are not measured on a cluster.
+Proof chunks are written to a verify session of the streaming verifier program over as many transactions as needed; each chunk transaction also runs the verification steps that are ready, within the 1.4M CU limit, and the state change rides in the last one when it fits. The SDK reads the transaction size from the cluster (D-040), so larger transactions lower these counts without a code change; 12,288-byte transactions were proposed in SIMD-0784, whose PR was closed unmerged on 2026-12-22 and continued as a discussion; they are not active on Solana \[3\], so they are not measured on a cluster.
 
 Anyone can pay the fee for the upload, because authorisation is proved inside the STARK. The SDK uses this for one-click operations (D-048): for each apply, transfer or withdraw the wallet approves one request, which funds a freshly generated session key with the operation's exact budget; the session key signs every upload transaction and the final instruction, and sends its leftover back at the end. `OpenChannel`, which the first transfer to a new recipient sends, needs the owner's signature, so it is pre-signed in that same wallet request. The verify session and the channel buffer record the wallet as their refund address, so their rent goes back to the wallet, and if the page closes mid-operation the wallet closes them itself (`recoverAbandoned`, D-050). No key is derived from an Ed25519 signature. Configure, `OpenAuditorChannel` and Deposit are not one-click: each is an owner-signed transaction.
 
@@ -203,7 +203,7 @@ The Solana and Plonky3 changes that would lower the transaction count or raise t
 
 1. Solana Foundation. [Larger Transaction Sizes](https://solana.com/upgrades/larger-transaction-sizes)
 2. J. Yano. [Full L1 On-Chain ZK-STARK+PQC Verification on Solana](https://eprint.iacr.org/2025/1741). ePrint 2025/1741
-3. Solana Improvement Documents. [SIMD-0784: Increase TxV1/TxV2 Size Limit to 12288 Bytes, PR #784](https://github.com/solana-foundation/solana-improvement-documents/pull/784) (opened 2026-12-20, status Idea, not merged)
+3. Solana Improvement Documents. [SIMD-0784: Increase TxV1/TxV2 Size Limit to 12288 Bytes, PR #784](https://github.com/solana-foundation/solana-improvement-documents/pull/784) (opened 2026-12-20, closed unmerged 2026-12-22; continued as [Discussion #787](https://github.com/solana-foundation/solana-improvement-documents/discussions/787))
 4. Helius. [How Solana Is Going Post-Quantum](https://www.helius.dev/blog/solana-quantum-readiness)
 5. Solana Foundation. [Privacy on Solana](https://solana.com/docs/finance/privacy)
 6. Solana Compass. [Helius says Rings will move to post-quantum encryption](https://solanacompass.com/news/helius-says-rings-privacy-protocol-will-move-to-post-quantum-encryption-plans-zk-stark-v2-with-anza)

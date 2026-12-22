@@ -19,6 +19,6 @@
 | On-chain proof verification | Built: streaming Plonky3 verifier program, split across transactions (Verification: on-chain Plonky3 verifier (split across transactions)); deployed on Solana devnet and tested on a local validator. No off-chain attestor |
 | Threshold auditor | 2-of-3 Shamir key shares, all held by one service process |
 | Authorities (upgrade, update, freeze) | Classical keypairs, no timelock |
-| Larger transactions | 12,288-byte transactions (SIMD-0784) are an open proposal, not active on Solana; the docs show them only as a projection |
+| Larger transactions | 12,288-byte transactions (SIMD-0784) are not active on Solana: the proposal's PR was closed unmerged on 2026-12-22 and continued as Discussion #787; the docs show them only as a projection |
 
 See [Known limitations](/docs/security/known-limitations/) and [Status and roadmap](/docs/overview/roadmap/).

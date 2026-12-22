@@ -21,7 +21,7 @@ const client = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer,
 | Method | Returns |
 | --- | --- |
 | `initializeMint({ underlyingMint, authority, auditorPublicKey, rateLimitBps })` | `{ mintConfig, signature, computeUnits }` |
-| `configureAccount({ owner, mint })` | `{ account, signatures, signature, txCount, computeUnits }` |
+| `configureAccount({ owner, mint })` | `{ account, signatures, signature, txCount, computeUnits, ownerTransactions }`; `ownerTransactions` is 1 when `ConfigureAccount` and `OpenAuditorChannel` fit one transaction (D-063) |
 | `deposit({ account, owner, amount, source })` | `{ signature, computeUnits, … }` |
 | `applyPending({ account, max?, onProgress?, oneClick? })` | write result + `credited`, `skipped`, `applied` (notes applied, oldest first, at most `max`) |
 | `transfer({ from, owner, to, amount, onProgress?, oneClick? })` | write result + `cm`, `channelTxCount`, `channelTxBytes`, `channelPayloadBytes` (0 when no channel was opened) |
@@ -34,9 +34,10 @@ const client = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer,
 | `getBalance({ account })` | `{ balance, pendingDeposits, pendingNotes, inSync, frozen }` |
 | `pendingNotes(account)` | decrypted pending notes |
 | `freeze({ freezeAuthority, mintConfig, account, freeze })` | `{ signature, computeUnits }` |
+| `planUpload(kind, proof, pubs, mainIx)` | The upload plan of a proof without sending anything: `{ txCount, folded, qpf, cranks, order, grid }`. The planner tries every landing order when a proof has at most 8 body chunks, and qpf 4, 8 and 16 besides 6; it keeps a plan only if it needs fewer transactions (D-064) |
 | `findRecoverable(wallet)`, `recoverAbandoned({ wallet, exclude? })` | Rent left by an abandoned one-click operation, and its recovery in one wallet request (see [One-click operations](#one-click-operations)) |
 
-`applyPending`, `transfer` and `withdraw` also take `beforeSubmit` (runs once every other upload transaction has landed, right before the transaction that carries the instruction), and `withdraw` takes `afterUpload(done)` (runs after each upload transaction). `/demo` uses `beforeSubmit` to hold an Apply until a payment lands mid-upload, and `afterUpload` to stop a withdraw after 3 uploads before the page reloads (D-053, D-055). `encryptSeed(seed, passphrase)` and `decryptSeed(blob, passphrase)` keep a seed under a passphrase (PBKDF2-SHA256, 600,000 iterations, then AES-256-GCM).
+`applyPending`, `transfer` and `withdraw` also take `beforeSubmit` (runs once every other upload transaction has landed, right before the transaction that carries the instruction), and `withdraw` takes `afterUpload(done)` (runs after each upload transaction). `/demo` uses `beforeSubmit` to hold an Apply until a payment lands mid-upload, and `afterUpload` to stop a withdraw after 3 uploads before the page reloads (D-053, D-055). Every owner-signed transaction is simulated unsigned and signed once afterwards, so a wallet behind the `owner` signer shows one approval per transaction: 1 for `deposit`, 1 for `configureAccount` (D-061, D-063). `encryptSeed(seed, passphrase)` and `decryptSeed(blob, passphrase)` keep a seed under a passphrase (PBKDF2-SHA256, 600,000 iterations, then AES-256-GCM).
 
 A write result is `{ signature, signatures, proofBytes, txCount, txBytes, computeUnits, proveMs }`, plus `verify` (verifier transaction count, largest CU, whether the state change was folded into the last one) for proof-bearing writes: every write reports its measured values. Failed sends throw `PqcbTxError` with `errorName` (see [Errors](/docs/reference/errors/)).
 

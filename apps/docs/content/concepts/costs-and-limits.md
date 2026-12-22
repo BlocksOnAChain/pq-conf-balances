@@ -14,7 +14,7 @@ A proof is uploaded in chunks into a verify session of the on-chain verifier pro
 - **Devnet.** Solana devnet accepts v1 transactions of up to 4,096 bytes. The SDK reads the size limit from the cluster's feature gates and fills each chunk transaction up to it, so the devnet column above is measured, not projected.
 
 > [!NOTE]
-> The 12,288-byte column is a **Projection** (proof bytes ÷ per-transaction payload), not a measurement. 12,288-byte transactions are proposed in SIMD-0784, an open proposal that is not active on Solana; it keeps the 1,400,000 CU per-transaction limit, which this byte-only projection does not model.
+> The 12,288-byte column is a **Projection** (proof bytes ÷ per-transaction payload), not a measurement. 12,288-byte transactions were proposed in SIMD-0784, whose PR was closed unmerged on 2026-12-22 and continued as [Discussion #787](https://github.com/solana-foundation/solana-improvement-documents/discussions/787); they are not active on Solana. The proposal keeps the 1,400,000 CU per-transaction limit, which this byte-only projection does not model.
 
 The proof size itself is dominated by Merkle authentication paths in FRI queries.
 

@@ -43,7 +43,7 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 | Post-quantum authorities | Not built: authorities are classical keypairs |
 | Q-day replay (on the site) | **Simulation** |
 | 4 KB transactions | Measured on devnet (v1 transactions) and on an Agave 4.4.2 local validator; the default local validator (Agave 3.1.14) uses 1,232-byte legacy transactions |
-| 12 KB transactions (SIMD-0784, an open proposal, not active on Solana) | Not measured on a cluster; the docs' cost tables show a **Projection** |
+| 12 KB transactions (SIMD-0784: PR closed unmerged on 2026-12-22, continued as Discussion #787; not active on Solana) | Not measured on a cluster; the docs' cost tables show a **Projection** |
 | Devnet deployment | Done: pqcb program and streaming verifier on devnet (SBPF v3, v1 transactions), site + auditor service + faucet on Vercel (D-037). Earlier builds stay deployed for rollback. The forged-balance check (`pqcb demo forge`) is localnet-only (the test build is not deployed) |
 
 Every number shown by the site and the docs is read from [`bench/results.json`](bench/results.json), which the benchmarks and the localnet and devnet runs write.
