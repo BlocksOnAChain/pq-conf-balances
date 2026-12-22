@@ -368,7 +368,7 @@
       "error": "Error: Client(Error { request: Some(SendTransaction), kind: RpcError(RpcResponseError { code: -32002, message: \"Transaction simulation failed: Error processing Instruction 0: invalid instruction data\", data: SendTransactionPreflightFailure(RpcSimulateTransactionResult { err: Some(InstructionError(0, InvalidInstructionData)), logs: Some([\"Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]\", \"Program log: ConfidentialTransferInstruction::Deposit\", \"Program log: Error: InvalidInstructio"
     },
     "measured_at": "2026-12-14T20:28:40.143Z",
-    "source": "bench/token2022-baseline.mjs \u2014 spl-token-cli 5.1.0 confidential-transfer commands; counts every tx the fee payer signed per step",
+    "source": "bench/token2022-baseline.mjs — spl-token-cli 5.1.0 confidential-transfer commands; counts every tx the fee payer signed per step",
     "transfer": {
       "error": "Error: Command failed: .localenv/spl-5.1.0/bin/spl-token --url http://127.0.0.1:8899 --fee-payer /Users/gagizurzin/marta_remote/pqcb-kit/.pqcb/t22/payer.json --program-2022 transfer 46uiFc9ivrSMjL4i8RVhtpRaLCJPgw49GZxM2ZVkyMvf 0.25 9YjAyn2NWFP6ivmQKCQErEXzd1QnpPdq1o9yWwmmNUd5 --confidential --from EQXaPHa2PZ6Ge1PeF12jxqQcoukhD4nQJ6we6nM78zFP --owner /Users/gagizurzin/marta_remote/pqcb-kit/.pqcb/t22/payer.json\n\nthread 'main' (10618665) panicked at /Users/gagizurzin/marta_remote/pqcb-kit/.localenv"
     },
@@ -395,7 +395,7 @@
       ]
     },
     "measured_at": "2026-12-15T12:29:17.353Z",
-    "source": "bench/token2022-baseline.mjs \u2014 spl-token-cli 5.5.0 confidential-transfer commands; counts every tx the fee payer signed per step",
+    "source": "bench/token2022-baseline.mjs — spl-token-cli 5.5.0 confidential-transfer commands; counts every tx the fee payer signed per step",
     "transfer": {
       "error": "Error: Custom(48)"
     },
@@ -657,7 +657,7 @@
     "program_id": "FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd",
     "reconcile_ok": true,
     "sol_cost_lamports": "7645200",
-    "sol_cost_note": "lamports the burner payer spent (funded \u2212 returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
+    "sol_cost_note": "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
     "source": "pqcb demo e2e (cli/src/demo.ts) on Solana devnet, legacy 1,232-byte txs, WASM prover in Node",
     "steps": [
       {
@@ -722,7 +722,7 @@
     "program_id": "FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd",
     "reconcile_ok": true,
     "sol_cost_lamports": "7645200",
-    "sol_cost_note": "lamports the burner payer spent (funded \u2212 returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
+    "sol_cost_note": "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
     "source": "pqcb demo e2e (cli/src/demo.ts) on Solana devnet, legacy 1,232-byte txs, WASM prover in Node",
     "steps": [
       {
@@ -860,7 +860,7 @@
     "mint_config": "8bGVjwHp3nBedyXC1TfgvvaPcncyuvhj8NLdgjrtbM4e",
     "final_signature": "FoqTFCZWeQ5r38a8NTXN4DpdJC5etRkjeBAsgjtfSYhJjy7WTrkL7aQDN7ukzqwftSqYHujsFEktRnFmWqV8uRx",
     "sol_cost_lamports": "7671200",
-    "sol_cost_note": "lamports the burner payer spent (funded \u2212 returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
+    "sol_cost_note": "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
     "elapsed_s": 111
   },
   "e2e_devnet_v1_attestation": {
@@ -873,7 +873,7 @@
     "program_id": "FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd",
     "reconcile_ok": true,
     "sol_cost_lamports": "6630200",
-    "sol_cost_note": "lamports the burner payer spent (funded \u2212 returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
+    "sol_cost_note": "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
     "source": "pqcb demo e2e (cli/src/demo.ts) on Solana devnet, v1 4,096-byte txs, WASM prover in Node",
     "steps": [
       {
@@ -937,7 +937,7 @@
     "program_id": "Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu",
     "reconcile_ok": true,
     "sol_cost_lamports": "6565200",
-    "sol_cost_note": "lamports the burner payer spent (funded \u2212 returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
+    "sol_cost_note": "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
     "source": "pqcb demo e2e (cli/src/demo.ts) on Solana devnet, v1 4,096-byte txs, WASM prover in Node",
     "steps": [
       {
@@ -1021,7 +1021,7 @@
     "program_id": "Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu",
     "reconcile_ok": true,
     "sol_cost_lamports": "6530200",
-    "sol_cost_note": "lamports the burner payer spent (funded \u2212 returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
+    "sol_cost_note": "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
     "source": "pqcb demo e2e (cli/src/demo.ts) on Solana devnet, v1 4,096-byte txs, WASM prover in Node",
     "steps": [
       {
@@ -1106,7 +1106,7 @@
     "program_id": "ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv",
     "reconcile_ok": true,
     "sol_cost_lamports": "7766200",
-    "sol_cost_note": "lamports the burner payer spent (funded \u2212 returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
+    "sol_cost_note": "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
     "source": "pqcb demo e2e (cli/src/demo.ts) on Solana devnet, v1 4,096-byte txs, WASM prover in Node",
     "steps": [
       {
@@ -1847,7 +1847,7 @@
     }
   },
   "landing_lighthouse": {
-    "measured_at": "2026-12-22T18:17:56.196Z",
+    "measured_at": "2026-12-22T22:25:49.207Z",
     "browser": "Chrome/148.0.7778.168",
     "scores": {
       "mobile": {
@@ -2702,49 +2702,41 @@
   "security": {
     "circuits": {
       "apply": {
+        "config": "keccak256-b256-g20-a8-c0-f5-p8.8.8",
         "conjectured_bits": 128,
+        "degree_bits": 11,
+        "log_rows": 10,
         "proven_bits": 75,
         "proven_ldr_bits": 75,
-        "proven_udr_bits": 35
+        "proven_udr_bits": 33
       },
       "transfer": {
+        "config": "keccak256-b256-g20-a8-c0-f5-p8.8.8",
         "conjectured_bits": 128,
+        "degree_bits": 10,
+        "log_rows": 9,
         "proven_bits": 75,
         "proven_ldr_bits": 75,
-        "proven_udr_bits": 35
+        "proven_udr_bits": 33
       },
       "withdraw": {
+        "config": "keccak256-b256-g20-a8-c0-f6-p8.8.8",
         "conjectured_bits": 128,
+        "degree_bits": 9,
+        "log_rows": 8,
         "proven_bits": 75,
         "proven_ldr_bits": 75,
-        "proven_udr_bits": 35
+        "proven_udr_bits": 33
       }
     },
     "collision_bits": 128,
-    "config": "keccak256-b128-g20-a8-c0-f5-p8.8.8",
+    "config": "per circuit (circuits/src/params.rs params_for, D-068): blowup 256, 14 queries, grinding 20, arity 8, PoW 8/8/8 at batch/commit/out-of-domain; final FRI polynomial 32 (transfer, apply) and 64 (withdraw)",
     "extension_degree": 5,
     "modulus_bits": 154,
     "note": "Conjectured rests on the random-words conjecture for Reed-Solomon proximity gaps; proven uses only published results. Collision resistance input is 128 (Keccak-256), so 128 is a floor with no claimed margin.",
-    "num_queries": 16,
+    "num_queries": 14,
     "random_codewords": 5,
-    "source": "circuits/tests/security.rs (Plonky3 0.8.0 p3-uni-stark ConjecturedSecurity / ProvenSecurity), log bench/stage1/security.log; runs in CI",
-    "stage0_params": {
-      "circuits": {
-        "apply": {
-          "conjectured_bits": 98,
-          "proven_bits": 74
-        },
-        "transfer": {
-          "conjectured_bits": 99,
-          "proven_bits": 74
-        },
-        "withdraw": {
-          "conjectured_bits": 101,
-          "proven_bits": 74
-        }
-      },
-      "config": "ext4 b32 q22 g20 (commit 963a17d)"
-    }
+    "source": "circuits/tests/security.rs configured_params_reach_128_bits_conjectured (Plonky3 0.8.0 p3-uni-stark ConjecturedSecurity / ProvenSecurity), run 2026-12-22 on stage3b at fe5ec4c; runs in CI"
   },
   "stage0_note": "Keys ending in _stage0 are the Stage 0 build (commit 963a17d: degree-4 field, blowup 32, 22 queries, final polynomial 8; verifier H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd, pqcb Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu on devnet), kept for comparison when Stage 1 regenerated the unsuffixed keys (D-038..D-041). Plonky3 0.8.0 calculator: 98-101 bits conjectured, 74 proven.",
   "stage1_devnet_note": "Keys ending in _stage1 are the Stage 1 devnet runs (pqcb Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu, account layout v1 with the pending hash chain, verifier 3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp). The unsuffixed keys are Stage 2a (pqcb ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv, layout v2 with stored pending slots, D-042, same verifier).",
@@ -7241,7 +7233,7 @@
   "devnet_deploy_stage2c1": {
     "source": ".localenv/stage2c1/deploy-devnet.sh (solana program deploy, Agave 4.4.2 CLI); hashes from `solana program dump`",
     "build": "pnpm build:program:devnet (SBPF v3, platform tools v1.54)",
-    "decision": "D-050 (blue/green: new IDs; pqcb ASzh\u2026 and verifier 3EML\u2026 untouched)",
+    "decision": "D-050 (blue/green: new IDs; pqcb ASzh… and verifier 3EML… untouched)",
     "funding": {
       "faucet_to_deployer_signature": "3rc37CQuqScDiZykHqQhHebsCnBmb17qy5PtH8srL8JBaGPcAgiFibEzQghGgAX5sdGCQFJhJ5XveZQ6fwtRYKyJ",
       "deployer_lamports_before_funding": 1699343900,
@@ -10968,7 +10960,7 @@
     "mint_config": "8bGVjwHp3nBedyXC1TfgvvaPcncyuvhj8NLdgjrtbM4e",
     "final_signature": "FoqTFCZWeQ5r38a8NTXN4DpdJC5etRkjeBAsgjtfSYhJjy7WTrkL7aQDN7ukzqwftSqYHujsFEktRnFmWqV8uRx",
     "sol_cost_lamports": "7671200",
-    "sol_cost_note": "lamports the burner payer spent (funded \u2212 returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
+    "sol_cost_note": "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
     "elapsed_s": 111
   },
   "instructions_devnet_v1_stage3b": {
@@ -11224,7 +11216,7 @@
   "devnet_deploy_stage3b": {
     "source": ".localenv/stage3b5/deploy-devnet.sh (solana program deploy, Agave 4.4.2 CLI, --use-rpc); hashes from `solana program dump`",
     "build": "pnpm build:program:devnet (SBPF v3, platform tools v1.54)",
-    "decision": "D-073 (blue/green: new IDs; live pqcb 7tgf\u2026 and verifier 4qSy\u2026 untouched)",
+    "decision": "D-073 (blue/green: new IDs; live pqcb 7tgf… and verifier 4qSy… untouched)",
     "funding": {
       "note": "deployer funded by the user (not from the faucet)",
       "deployer_lamports_before_deploys": 10421996075,
