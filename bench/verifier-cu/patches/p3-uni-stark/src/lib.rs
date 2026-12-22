@@ -3,6 +3,10 @@
 
 extern crate alloc;
 
+/// pqcb Stage 3c (D-076, devnet demo only): P2, the randomization polynomial is committed in
+/// the trace's Merkle tree and bound in the first transcript step. Proofs differ from upstream.
+pub const PQCB_R_WITH_TRACE: bool = true;
+
 mod config;
 mod error;
 mod folder;

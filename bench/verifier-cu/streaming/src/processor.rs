@@ -81,7 +81,8 @@ pub struct Costs {
     /// Unit Z (periodic columns at zeta, D-038).
     pub z: u64,
     pub c: u64,
-    /// Per input batch (0 = random codewords, 1 = trace, 2 = quotient chunks).
+    /// Per input batch. Stage 3c.2 P2 (D-076): 0 = trace + randomisation polynomial (one tree),
+    /// 1 = quotient chunks (before: 0 = randomisation, 1 = trace, 2 = quotient).
     /// R = reduced-opening terms from the opened rows, M = Merkle multi-opening check.
     pub r: [u64; MAX_NB],
     pub m: [u64; MAX_NB],
@@ -106,13 +107,18 @@ pub struct Costs {
 /// query count n (2, 4, 6, 8, 14 measured); f_per_query = (bound(n max) - bound(n min)) / (n max -
 /// n min) rounded up to 5,000, f_base the smallest value covering every n. No bound went up; logs
 /// in bench/stage3b/3b.5/units-q{qpf}-{kind}.json, summary in bench/results.json stage3b."3b.5".
+/// Stage 3c.2 (P2, D-076): the input batches are now 0 = trace + R (one tree) and 1 = quotient.
+/// r[0]/m[0] refit to the trace+R units (max over 10 proofs per kind at qpf 6, plus 6 %, rounded up
+/// to 5,000; R and M units do not depend on qpf); r[1]/m[1] (and the unused trailing entries) keep
+/// the 3b.5 quotient bounds, which still cover the measured quotient units. Other bounds unchanged
+/// (every unit measured under them). Logs in bench/stage3c/3c.2/units-q6-{kind}.json.
 pub const COSTS: [Costs; 3] = [
     Costs {
         t: 675_000,
         z: 350_000,
         c: 560_000,
-        r: [185_000, 565_000, 365_000, 365_000],
-        m: [230_000, 290_000, 360_000, 360_000],
+        r: [590_000, 365_000, 365_000, 365_000],
+        m: [295_000, 360_000, 360_000, 360_000],
         f_base: 60_000,
         f_per_query: 45_000,
         p: [240_000, 200_000, 240_000, 240_000, 240_000, 240_000, 240_000, 240_000],
@@ -122,8 +128,8 @@ pub const COSTS: [Costs; 3] = [
         t: 690_000,
         z: 600_000,
         c: 780_000,
-        r: [190_000, 570_000, 365_000, 365_000],
-        m: [245_000, 300_000, 375_000, 375_000],
+        r: [595_000, 365_000, 365_000, 365_000],
+        m: [305_000, 375_000, 375_000, 375_000],
         f_base: 65_000,
         f_per_query: 55_000,
         p: [250_000, 220_000, 250_000, 250_000, 250_000, 250_000, 250_000, 250_000],
@@ -133,8 +139,8 @@ pub const COSTS: [Costs; 3] = [
         t: 630_000,
         z: 275_000,
         c: 440_000,
-        r: [175_000, 465_000, 355_000, 355_000],
-        m: [225_000, 270_000, 355_000, 355_000],
+        r: [490_000, 355_000, 355_000, 355_000],
+        m: [275_000, 355_000, 355_000, 355_000],
         f_base: 45_000,
         f_per_query: 35_000,
         p: [230_000, 230_000, 230_000, 230_000, 230_000, 230_000, 230_000, 230_000],

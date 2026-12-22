@@ -2179,3 +2179,121 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   after P3 (8 chunks) the saving is half.
 - **Not mainnet.** The changed format no longer matches upstream Plonky3, so these proofs would not
   plug into upstream aggregation or recursion (Plonky3-recursion reads per-matrix salts).
+
+## D-076 — P2: the randomisation polynomial R committed in the trace's Merkle tree (Stage 3c.2, 2026-12-22)
+
+- **Scope.** Devnet demo only, under the D-075 exception to D-049/D-058; on top of P1. The Stage 3b
+  format stays the mainnet design basis. No cryptographer has reviewed P2; the argument below is
+  ours, from the code.
+- **Change.** Upstream Plonky3 0.8.0 (ZK mode) commits R in its own Merkle tree after the quotient
+  (uni-stark prover.rs#L352-L371) and absorbs that commitment in its own transcript step after the
+  quotient commitment (transcript.rs#L256-L263). Plonky3 chose the separate tree "for simplicity"
+  (Plonky3 PR #643). It costs a second authentication path and salt per query. P2 puts R into the
+  trace's tree as a second matrix of the same height, so one path and one P1 salt per query open
+  both. Prior art for a mask committed with other polynomials: Miden VM commits its DEEP mask
+  "alongside the chunks" (PR #4296, crates/stark/vm/README.md#L230-L262, cited from
+  `docs/research/p1-p2-plonky3.md`, not re-fetched).
+  Patches (README row each, `bench/verifier-cu/patches/`):
+  - `p3-commit`: new default trait method `UnivariateStarkPcs::commit_with_randomization`
+    (default = `Pcs::commit`, so no R for non-hiding PCSs).
+  - `p3-fri`: `HidingFriPcs` overrides it (hiding_pcs.rs:747-796). It randomizes the trace exactly
+    like `commit` and draws R exactly like `get_opt_randomization_poly_commitment`
+    (`DenseMatrix::rand(domain.size(), num_random_codewords + D)`, :779). Same budget checks and
+    RNG, one inner tree. The verifier code is unchanged.
+  - `p3-uni-stark` (the existing patch, extended): prover, verifier, transcript,
+    `StarkOpeningLayout` (trace 0, quotient 1, preprocessed 2).
+  - Markers `PQCB_R_WITH_TRACE` in all three crates, asserted in `circuits/src/config.rs`.
+  - Wired into all three workspaces (root, `bench/verifier-cu`, refcheck).
+  - `PLONKY3_LAYOUT = 2`, so vk labels end in `-lay2`.
+  - The streaming verifier keeps its generic batch handling. Unit T rejects a separate R
+    commitment (units.rs, `RANDOMIZATION`). The input batches are now 0 = trace + R and
+    1 = quotient. COSTS r[0]/m[0] were refit, and `verifier-params.ts` and the planner fixture
+    regenerated.
+- **Transcript order and why the challenges stay bound to R and the trace** (patched files under
+  `bench/verifier-cu/patches/`, line numbers as of this commit):
+  1. *Prover.* R is committed together with the trace before the transcript starts:
+     `pcs.commit_with_randomization([(ext_trace_domain, trace)], [ext_trace_domain])`
+     (p3-uni-stark prover.rs:301). The shape is built by `StarkShape::new`, which sets
+     `randomization_in_trace = has_randomization` (transcript.rs:217). Its first step is labelled
+     `trace_random_commitment` (`trace_label`, transcript.rs:224-231, used at :259). The separate
+     randomisation step after the quotient is absent (`separate_random_step`, :235-237, :301).
+     `constraint_phase` absorbs the combined commitment and only then draws `alpha`
+     (prover.rs:355; transcript.rs:444-457). The quotient is committed (prover.rs:420), then
+     `ood_phase` absorbs it, grinds and draws `zeta` with no R step (prover.rs:482). The opening
+     round of the trace tree claims `[trace at zeta, zeta_next], [R at zeta]` (prover.rs:505-509).
+  2. *Verifier.* `verify_inner` rejects any proof that carries a separate R commitment, and any
+     ZK proof without R's opening (verifier.rs:632). It builds the same shape
+     (`StarkShape::new`, :702). It absorbs `commitments.trace` under the same label before drawing
+     `alpha` (:716; transcript.rs:628). It draws `zeta` after the quotient commitment, rejecting a
+     commitment at the old R step (`UnexpectedRandomCommitment`, verifier.rs:726;
+     transcript.rs:676-682). R's claim (zeta, R(zeta)) is matrix 1 of the trace round, on the
+     trace domain (verifier.rs:431-436). The PCS verifier
+     (:758 → p3-fri hiding_pcs.rs:369, per-matrix budget, then two_adic_pcs.rs:861-864) absorbs
+     every claimed opening, R(zeta) included, before it draws the FRI batching challenge. It then
+     checks R's opened rows by Merkle against the same root absorbed before `alpha`.
+  3. *Binding.* Every challenge (`alpha`, the out-of-domain grind and `zeta`, the FRI batching
+     challenge, the folding challenges, the query indices) is drawn after a commitment that
+     binds R's whole codeword, by collision resistance of the Merkle hash, with leaf widths
+     fixed by verifier-side dimensions. Upstream drew `alpha` before R was committed. P2 only
+     moves R's commitment earlier. R is sampled independently of every challenge (prover RNG,
+     drawn inside `commit_with_randomization` before `alpha` exists). Its only role is to mask
+     the FRI batch polynomial; it does not enter the constraint identity. So the P2 prover has
+     strictly less adaptivity than the upstream one: in the interactive protocol, every P2
+     prover strategy is an upstream strategy that sends R early. The pattern label differs from
+     upstream, so the Fiat-Shamir seed differs too. A transcript replayed in the upstream order
+     draws different challenges (unit test `p2_upstream_order_draws_other_challenges`) and is
+     rejected (`p2_transcript.rs`, old-order case).
+  4. **Unverified [U]:** that the round-by-round / Fiat-Shamir (BCS) soundness bound Plonky3's
+     calculator assumes carries over unchanged when a prover message moves before a challenge.
+     The interactive argument above is standard, but nobody has checked it formally for this
+     protocol. The settling check is a cryptographer review. `security.rs` still reports 128
+     conjectured / 75 proven per kind, but it models FRI parameters, not tree layout.
+- **Hiding opening budget, re-derived.** `HidingFriPcs` requires, per committed matrix,
+  `N >= 2 * (num_queries + D * points)` (hiding_pcs.rs:145-150; N = mask height = trace height,
+  checked by the verifier at :369 as `domain.size() / 2`). It is checked at commit (:759 for R)
+  and at open, per matrix. With num_queries = 14 and D = 5:
+  - trace, 2 points (zeta, zeta_next): 2 · (14 + 10) = 48;
+  - R, 1 point: 2 · (14 + 5) = 38;
+  - each quotient chunk, 1 point: 38.
+
+  The trace heights N are 512 (transfer), 1,024 (apply) and 256 (withdraw) (`security.rs`:
+  log_rows 9 / 10 / 8), so every requirement holds with margin ≥ 5×. **The budget is unchanged
+  from layout 1.** Sharing the tree changes neither which rows are disclosed nor how often:
+  FRI opens every input batch at the same reduced query index, so before P2 the R tree and the
+  trace tree were already opened at the same 14 rows. Now one leaf discloses both rows. R is
+  still opened once, at zeta (5 base-field values); R's random-codeword columns stay hidden as
+  before (`opened_values_rand`). The per-matrix checks run unchanged, now with two matrices in
+  round 0. **Unverified [U]:** whether disclosing both rows under one leaf (one salt instead of
+  two) changes the statistical hiding bound beyond P1's one-salt-per-leaf argument (D-075). The
+  settling check is a cryptographer review. P2 does not change the R distribution, which stays
+  "statistically ZK" as upstream notes (prover.rs comment above the R commitment).
+- **Tests (gate).**
+  - `streaming/tests/p2_transcript.rs`, real proofs of all three kinds: 87 cases rejected by
+    both the reference and the streaming verifier, plus 3 honest controls verified. The cases:
+    - a tampered R opening (R(zeta), R's opened row columns, R's random-codeword value);
+    - a genuine layout-1 proof, R in its own tree, built by the test-only prover variant (also
+      with its R commitment dropped);
+    - challenges derived in the old order (layout-2 tree, upstream pattern);
+    - trace/quotient commitments swapped;
+    - a separate R commitment re-added;
+    - the 3c.1 review's S2 item: missing, extra and short salts in both batches and FRI round 0,
+      re-encoded so they get past the decoders (asserted).
+
+    The variants come from `prove_with_r_layout_for_negative_tests`. It sits behind the crate
+    feature `pqcb-negative-tests`, enabled only as a dev-dependency of the streaming crate,
+    never in the SBF program or the WASM.
+  - 3 new transcript unit tests (`p2_*`).
+  - `p1_layout` still passes: one salt per height group in each batch, including the combined
+    trace+R batch (2 matrices, one height, one salt).
+  - Upstream p3-uni-stark and p3-fri test suites pass on the patched crates, including the ZK
+    tests.
+- **Measured** (`bench/results.json` `stage3c."3c.2"`, LiteSVM, SBPF v3, 20 proofs per kind):
+  - Proof bytes (mean) 41,695 / 44,517 / 34,069 (transfer / apply / withdraw). That is
+    −6.6 / −6.6 / −5.8 KB against P1 alone (48,290 / 51,146 / 39,841).
+  - Transactions at 4 KB (planned max grid) 11–12 / 12 / 9–10 (3c.1: 13 / 13–14 / 11).
+  - At 12 KB with InitTail 4 / 5 / 4 (3c.1: 4–5 / 5–6 / 4).
+  - All 900 flows verified, max 1,289,977 CU per transaction.
+  - Sum of the per-unit CU maxima 4.13M / 4.75M / 3.39M (3c.1: 4.50M / 5.14M / 3.73M).
+- **Not mainnet.** As for P1: the format no longer matches upstream Plonky3. Plonky3-recursion
+  expects R as its own commitment, so these proofs would not plug into upstream aggregation or
+  recursion.

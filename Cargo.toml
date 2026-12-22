@@ -49,8 +49,15 @@ postcard = { version = "1", features = ["alloc"] }
 # group) instead of one per matrix. The prover (circuits, WASM pqcb-prover, SDK) and the on-chain
 # verifier (bench/verifier-cu) build the same patched crate; see bench/verifier-cu/patches/README.md.
 # The proof format differs from upstream Plonky3 0.8.0; the Stage 3b format stays the mainnet basis.
+# Stage 3c.2 (D-076), devnet demo only: Plonky3 change P2, the randomisation polynomial R committed
+# in the trace's Merkle tree (p3-commit trait method, p3-fri HidingFriPcs, p3-uni-stark prover,
+# verifier and transcript order). p3-uni-stark also carries the five-patch changes of
+# bench/verifier-cu (cfg-gated or visibility-only, behaviour-identical, D-033/D-049).
 [patch.crates-io]
 p3-merkle-tree = { path = "bench/verifier-cu/patches/p3-merkle-tree" }
+p3-commit = { path = "bench/verifier-cu/patches/p3-commit" }
+p3-fri = { path = "bench/verifier-cu/patches/p3-fri" }
+p3-uni-stark = { path = "bench/verifier-cu/patches/p3-uni-stark" }
 
 [profile.release]
 opt-level = 3

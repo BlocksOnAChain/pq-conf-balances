@@ -15,12 +15,28 @@
 //!     public values              num_public_values base elements
 //!     alpha                      one extension element
 //!     quotient commitment        one opaque value
-//!     randomization commitment   only when the PCS is zero-knowledge
+//!     randomization commitment   only when the PCS is zero-knowledge and R has its own tree
 //!     out-of-domain grinding     only when the difficulty is positive
 //!     zeta                       one extension element
 //!     Begin  opening argument    bracket around the delegated run
 //!     End    opening argument
 //! ```
+//!
+//! # pqcb P2 (Stage 3c, D-076, devnet demo only; not upstream)
+//!
+//! Under a zero-knowledge PCS the randomization polynomial R is committed in the trace's tree
+//! (`UnivariateStarkPcs::commit_with_randomization`). The first step is then labelled
+//! `trace_random_commitment` and the separate randomization step after the quotient is absent:
+//!
+//! ```text
+//!     trace+R commitment  ->  public values  ->  alpha  ->  quotient  ->  grind  ->  zeta
+//! ```
+//!
+//! R is drawn independently of every challenge, so binding it before `alpha` (rather than
+//! after the quotient) only moves its commitment earlier. The changed label changes the
+//! pattern fingerprint, so a transcript replayed in the upstream order seeds differently.
+//! `StarkShape::randomization_in_trace` = `false` describes the upstream order; only the
+//! pqcb negative tests build such a shape.
 //!
 //! # What is bound
 //!
@@ -78,6 +94,10 @@ const NAME: &[u8] = b"p3-uni-stark";
 
 /// Step label of the main trace commitment.
 const TRACE_COMMITMENT: &str = "trace_commitment";
+
+/// pqcb P2 (D-076): step label of the commitment to the main trace and the randomization
+/// polynomial together (one tree).
+const TRACE_RANDOM_COMMITMENT: &str = "trace_random_commitment";
 
 /// Step label of the preprocessed trace commitment.
 const PREPROCESSED_COMMITMENT: &str = "preprocessed_commitment";
@@ -140,6 +160,10 @@ pub struct StarkShape {
     pub opens_preprocessed_next_row: bool,
     /// Whether the PCS commits to a randomization polynomial.
     pub has_randomization: bool,
+    /// pqcb P2 (D-076): whether that polynomial is committed in the trace's tree (bound in the
+    /// first step) instead of in its own tree after the quotient (the upstream order).
+    /// [`StarkShape::new`] sets it to `has_randomization`; prover and verifier always use `new`.
+    pub randomization_in_trace: bool,
     /// Grinding difficulty guarding the out-of-domain point.
     pub ood_pow_bits: usize,
 }
@@ -190,8 +214,26 @@ impl StarkShape {
             opens_main_next_row: !air.main_next_row_columns().is_empty(),
             opens_preprocessed_next_row: !air.preprocessed_next_row_columns().is_empty(),
             has_randomization,
+            randomization_in_trace: has_randomization,
             ood_pow_bits,
         }
+    }
+
+    /// pqcb P2 (D-076): label of the first commitment step.
+    #[must_use]
+    pub const fn trace_label(&self) -> &'static str {
+        if self.has_randomization && self.randomization_in_trace {
+            TRACE_RANDOM_COMMITMENT
+        } else {
+            TRACE_COMMITMENT
+        }
+    }
+
+    /// pqcb P2 (D-076): whether a separate randomization-commitment step follows the quotient
+    /// (only in the upstream order).
+    #[must_use]
+    pub const fn separate_random_step(&self) -> bool {
+        self.has_randomization && !self.randomization_in_trace
     }
 
     /// Describe the transcript this shape fixes.
@@ -210,10 +252,11 @@ impl StarkShape {
         let mut steps = Vec::with_capacity(9);
 
         // The commitment's encoding belongs to the commitment scheme.
+        // pqcb P2 (D-076): under ZK this commitment also binds R (its own label).
         steps.push(Interaction::opaque(
             Hierarchy::Atomic,
             Kind::Message,
-            TRACE_COMMITMENT,
+            self.trace_label(),
             Length::Scalar,
         ));
 
@@ -253,8 +296,9 @@ impl StarkShape {
             Length::Scalar,
         ));
 
-        // Only a zero-knowledge PCS commits to a randomization polynomial.
-        if self.has_randomization {
+        // Only a zero-knowledge PCS commits to a randomization polynomial; under pqcb P2 it is
+        // already bound in the first step, so this step exists only in the upstream order.
+        if self.separate_random_step() {
             steps.push(Interaction::opaque(
                 Hierarchy::Atomic,
                 Kind::Message,
@@ -397,8 +441,8 @@ where
         Com: Clone,
         C: CanObserve<Com>,
     {
-        self.state
-            .observe_opaque(TRACE_COMMITMENT, trace_commitment);
+        let label = self.shape.trace_label();
+        self.state.observe_opaque(label, trace_commitment);
 
         if let Some(commitment) = preprocessed_commitment {
             self.state
@@ -581,8 +625,8 @@ where
         Com: Clone,
         C: CanObserve<Com>,
     {
-        self.state
-            .observe_opaque(TRACE_COMMITMENT, trace_commitment);
+        let label = self.shape.trace_label();
+        self.state.observe_opaque(label, trace_commitment);
 
         self.optional_commitment(
             self.shape.preprocessed_width > 0,
@@ -630,7 +674,7 @@ where
             .observe_opaque(QUOTIENT_COMMITMENT, quotient_commitment);
 
         self.optional_commitment(
-            self.shape.has_randomization,
+            self.shape.separate_random_step(),
             RANDOM_COMMITMENT,
             random_commitment,
             StarkTranscriptFailure::MissingRandomCommitment,
@@ -786,6 +830,7 @@ mod tests {
             opens_main_next_row: true,
             opens_preprocessed_next_row: false,
             has_randomization: false,
+            randomization_in_trace: false,
             ood_pow_bits: 0,
         }
     }
@@ -842,6 +887,12 @@ mod tests {
         let mut shape = plain_shape();
         shape.has_randomization = true;
         mutations.push(("has_randomization", shape));
+
+        // pqcb P2 (D-076): R in the trace tree is a different sequence from the upstream order.
+        let mut shape = plain_shape();
+        shape.has_randomization = true;
+        shape.randomization_in_trace = true;
+        mutations.push(("randomization_in_trace", shape));
 
         let mut shape = plain_shape();
         shape.ood_pow_bits += 1;
@@ -931,6 +982,7 @@ mod tests {
                 opens_main_next_row: true,
                 opens_preprocessed_next_row: true,
                 has_randomization: true,
+                randomization_in_trace: true,
                 ood_pow_bits: 6,
             }
         );
@@ -1046,6 +1098,62 @@ mod tests {
             .expect_err("a described commitment step with no commitment must error");
 
         assert_eq!(err, StarkTranscriptFailure::MissingRandomCommitment);
+    }
+
+    /// pqcb P2 (D-076): the shape the prover and verifier build under a ZK PCS.
+    fn p2_shape() -> StarkShape {
+        let mut shape = plain_shape();
+        shape.has_randomization = true;
+        shape.randomization_in_trace = true;
+        shape
+    }
+
+    #[test]
+    fn p2_new_puts_randomization_in_the_trace_step() {
+        let air = ShapeAir { width: 4, preprocessed_width: 0, num_public_values: 2, num_periodic_columns: 0 };
+        let shape = StarkShape::new::<F, _>(&air, 0, 6, 5, 8, true, 0);
+        assert!(shape.randomization_in_trace);
+        assert_eq!(shape.trace_label(), TRACE_RANDOM_COMMITMENT);
+        assert!(!shape.separate_random_step());
+        let plain = StarkShape::new::<F, _>(&air, 0, 6, 5, 8, false, 0);
+        assert_eq!(plain.trace_label(), TRACE_COMMITMENT);
+        assert!(!plain.separate_random_step());
+    }
+
+    #[test]
+    fn p2_a_separate_randomization_commitment_is_rejected() {
+        // Under P2 no step follows the quotient for R, so a proof carrying one is rejected.
+        let mut challenger = fresh_challenger();
+        let mut transcript = StarkVerifierTranscript::<Ch, F, EF>::new(&mut challenger, p2_shape());
+        let _alpha = transcript.constraint_phase([F::ONE; 8], None, &[F::ONE]).unwrap();
+        let err = transcript
+            .ood_phase([F::TWO; 8], Some([F::from_u8(4); 8]), F::ZERO)
+            .expect_err("P2 describes no separate randomization step");
+        assert_eq!(err, StarkTranscriptFailure::UnexpectedRandomCommitment);
+    }
+
+    #[test]
+    fn p2_upstream_order_draws_other_challenges() {
+        // The same commitments replayed in the upstream order (R bound after the quotient)
+        // give a different alpha and zeta than the P2 order.
+        let pv = [F::from_u8(5)];
+        let mut c1 = fresh_challenger();
+        let mut p2 = StarkVerifierTranscript::<Ch, F, EF>::new(&mut c1, p2_shape());
+        let a2 = p2.constraint_phase([F::ONE; 8], None, &pv).unwrap();
+        let z2 = p2.ood_phase([F::TWO; 8], None, F::ZERO).unwrap();
+        p2.delegate(|_| ());
+        p2.finish();
+
+        let mut old = plain_shape();
+        old.has_randomization = true;
+        let mut c2 = fresh_challenger();
+        let mut up = StarkVerifierTranscript::<Ch, F, EF>::new(&mut c2, old);
+        let a1 = up.constraint_phase([F::ONE; 8], None, &pv).unwrap();
+        let z1 = up.ood_phase([F::TWO; 8], Some([F::ONE; 8]), F::ZERO).unwrap();
+        up.delegate(|_| ());
+        up.finish();
+        assert_ne!(a1, a2);
+        assert_ne!(z1, z2);
     }
 
     #[test]
@@ -1170,6 +1278,7 @@ mod tests {
                 opens_main_next_row: true,
                 opens_preprocessed_next_row: false,
                 has_randomization: false,
+                randomization_in_trace: false,
                 ood_pow_bits,
             };
 

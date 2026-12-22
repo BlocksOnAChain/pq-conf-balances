@@ -449,7 +449,10 @@ pub fn unit_t<A: VAir>(
         })
         .collect();
     let zk = <PcsT as UnivariateStarkPcs<Challenge, Challenger>>::ZK;
-    if (opened_values.random.is_some() != zk) || (commitments.random.is_some() != zk) {
+    // Stage 3c.2 P2 (D-076): R is committed in the trace's tree, so the proof carries R's opening
+    // at zeta under ZK but never a separate randomization commitment (patched verifier.rs, same
+    // check).
+    if (opened_values.random.is_some() != zk) || commitments.random.is_some() {
         return rej(code::RANDOMIZATION);
     }
     let air_width = <A as BaseAir<Val>>::width(air);

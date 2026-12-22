@@ -377,6 +377,8 @@ fn demanded(fri: &FriParameters<()>, ood_pow_bits: usize) -> Vec<RecordedGrind> 
         opens_main_next_row: false,
         opens_preprocessed_next_row: false,
         has_randomization: false,
+        // pqcb P2 (D-076): new field; irrelevant without randomization.
+        randomization_in_trace: false,
         ood_pow_bits,
     };
     let opening = PcsShape {

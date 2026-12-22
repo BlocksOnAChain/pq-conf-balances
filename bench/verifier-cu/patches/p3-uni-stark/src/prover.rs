@@ -103,6 +103,71 @@ where
     SC::Challenger: GrindingChallenger<Witness = Val<SC>>,
     A: QuotientAir<SC>,
 {
+    prove_inner::<SC, A>(config, air, trace, public_values, preprocessed, RLayout::P2)
+}
+
+/// pqcb P2 (Stage 3c, D-076): where the randomization polynomial `R` is committed and when its
+/// commitment enters the transcript. Real proofs always use [`RLayout::P2`]; the other two exist
+/// only so the pqcb negative tests can build proofs a P2 verifier must reject (feature
+/// `pqcb-negative-tests`, never enabled in a shipped build).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(feature = "pqcb-negative-tests"), allow(dead_code))]
+#[doc(hidden)]
+pub enum RLayout {
+    /// `R` in the trace's tree, bound in the first transcript step (D-076).
+    P2,
+    /// Upstream Plonky3 0.8.0 (pqcb layout 1): `R` in its own tree after the quotient, its
+    /// commitment bound after the quotient commitment.
+    SeparateTree,
+    /// `R` in the trace's tree (layout-2 proof format), but the transcript replayed in the
+    /// upstream order: the combined commitment bound again at the old randomization step.
+    P2TreeOldOrder,
+}
+
+/// pqcb negative tests only (feature `pqcb-negative-tests`, D-076): prove with another `R`
+/// layout or transcript order. Never use for real proofs.
+#[cfg(feature = "pqcb-negative-tests")]
+#[doc(hidden)]
+#[allow(clippy::multiple_bound_locations, clippy::type_repetition_in_bounds)]
+pub fn prove_with_r_layout_for_negative_tests<
+    SC,
+    #[cfg(debug_assertions)] A: for<'a> Air<p3_air::DebugConstraintBuilder<'a, Val<SC>>>,
+    #[cfg(not(debug_assertions))] A,
+>(
+    config: &SC,
+    air: &A,
+    trace: RowMajorMatrix<Val<SC>>,
+    public_values: &[Val<SC>],
+    r_layout: RLayout,
+) -> Result<Proof<SC>, ProvingError<PcsProverError<SC>>>
+where
+    SC: StarkGenericConfig,
+    SC::Challenger: GrindingChallenger<Witness = Val<SC>>,
+    A: QuotientAir<SC>,
+{
+    prove_inner::<SC, A>(config, air, trace, public_values, None, r_layout)
+}
+
+#[allow(clippy::multiple_bound_locations, clippy::type_repetition_in_bounds)]
+fn prove_inner<
+    SC,
+    #[cfg(debug_assertions)] A: for<'a> Air<p3_air::DebugConstraintBuilder<'a, Val<SC>>>,
+    #[cfg(not(debug_assertions))] A,
+>(
+    config: &SC,
+    air: &A,
+    trace: RowMajorMatrix<Val<SC>>,
+    public_values: &[Val<SC>],
+    preprocessed: Option<&PreprocessedProverData<SC>>,
+    r_layout: RLayout,
+) -> Result<Proof<SC>, ProvingError<PcsProverError<SC>>>
+where
+    SC: StarkGenericConfig,
+    SC::Challenger: GrindingChallenger<Witness = Val<SC>>,
+    A: QuotientAir<SC>,
+{
+    // pqcb P2 (D-076): whether R shares the trace's tree (true for every real proof).
+    let r_in_trace = SC::Pcs::ZK && r_layout != RLayout::SeparateTree;
     // Public inputs reach this proof only through AIR constraints.
     // A cell listed for backend binding would go completely unbound.
     assert!(
@@ -224,8 +289,23 @@ where
     //      trace_commit contains the root of the tree
     //      trace_data contains the entire tree.
     //          - trace_data.leaves is the matrix containing `ET`.
+    //
+    // pqcb P2 (D-076): under ZK the randomization polynomial `R` (see below) is committed in this
+    // same tree, as a second matrix of the same height: `R`'s rows join the trace's leaves, so one
+    // authentication path (and, with P1, one salt) per query opens both, and `trace_commit`
+    // binds `R` before `alpha` is drawn. `R` is drawn from the PCS's RNG exactly as upstream's
+    // `get_opt_randomization_poly_commitment` draws it, independent of every challenge.
     let (trace_commit, trace_data) = info_span!("commit to trace data")
-        .in_scope(|| pcs.commit([(ext_trace_domain, trace)]))
+        .in_scope(|| {
+            if r_in_trace {
+                pcs.commit_with_randomization(
+                    [(ext_trace_domain, trace)],
+                    core::iter::once(ext_trace_domain),
+                )
+            } else {
+                pcs.commit([(ext_trace_domain, trace)])
+            }
+        })
         .map_err(|source| ProvingError::Pcs {
             phase: "trace commitment",
             source,
@@ -240,18 +320,21 @@ where
     //
     // Every number comes from the configuration and from the AIR, never from a proof.
     // The verifier builds the identical description from its own copies of both.
-    let mut transcript = StarkProverTranscript::<SC::Challenger, Val<SC>, SC::Challenge>::new(
-        &mut challenger,
-        StarkShape::new::<Val<SC>, A>(
-            air,
-            preprocessed_width,
-            log_ext_degree,
-            log_degree,
-            num_quotient_chunks,
-            SC::Pcs::ZK,
-            config.ood_proof_of_work_bits(),
-        ),
+    let mut shape = StarkShape::new::<Val<SC>, A>(
+        air,
+        preprocessed_width,
+        log_ext_degree,
+        log_degree,
+        num_quotient_chunks,
+        SC::Pcs::ZK,
+        config.ood_proof_of_work_bits(),
     );
+    // pqcb negative tests only: describe the upstream order.
+    if r_layout != RLayout::P2 {
+        shape.randomization_in_trace = false;
+    }
+    let mut transcript =
+        StarkProverTranscript::<SC::Challenger, Val<SC>, SC::Challenge>::new(&mut challenger, shape);
 
     // Bind both committed traces and the public values, then draw the batching challenge.
     //
@@ -349,7 +432,10 @@ where
     // we actually need to commit to `SC::Challenge::D` base field random polynomials.
     // This is similar to what is done for the quotient polynomials.
     // TODO: This approach is only statistically zk. To make it perfectly zk, `R` would have to truly be an extension field polynomial.
-    let (opt_r_commit, opt_r_data) = if SC::Pcs::ZK {
+    //
+    // pqcb P2 (D-076): with `r_in_trace` (every real proof) `R` is already in `trace_data`, so
+    // no separate tree is built here.
+    let (opt_r_commit, opt_r_data) = if SC::Pcs::ZK && !r_in_trace {
         let (r_commit, r_data) = pcs
             .get_opt_randomization_poly_commitment(core::iter::once(ext_trace_domain))
             .inspect_err(|_| transcript.abort())
@@ -386,18 +472,28 @@ where
     // Grinding before the sample makes each attempt at a favourable `zeta` cost
     // `2^ood_proof_of_work_bits` work, adding that many bits to the round's error above. `dN/|EF|`
     // is fixed by the AIR and the trace height, so this grind is the only parameter that moves it.
+    // pqcb P2 (D-076): no separate randomization commitment (None); the negative-test order
+    // `P2TreeOldOrder` re-binds the combined commitment at the old step.
+    let old_step_commit = match r_layout {
+        RLayout::P2TreeOldOrder if SC::Pcs::ZK => Some(commitments.trace.clone()),
+        _ => opt_r_commit,
+    };
     let (zeta, ood_pow_witness) =
-        transcript.ood_phase::<Com<SC>>(commitments.quotient_chunks.clone(), opt_r_commit);
+        transcript.ood_phase::<Com<SC>>(commitments.quotient_chunks.clone(), old_step_commit);
     // A zero difficulty still occupies a slot in the proof, keeping its shape fixed.
     let ood_pow_witness = ood_pow_witness.unwrap_or(Val::<SC>::ZERO);
     let zeta_next = trace_domain
         .next_point(zeta)
         .expect("domain should support next_point operation");
 
-    let is_random = opt_r_data.is_some();
+    let is_random = SC::Pcs::ZK;
     let main_next = !air.main_next_row_columns().is_empty();
     let pre_next = !air.preprocessed_next_row_columns().is_empty();
-    let opening_layout = crate::StarkOpeningLayout::new(SC::Pcs::ZK);
+    let opening_layout = if r_in_trace {
+        crate::StarkOpeningLayout::new(SC::Pcs::ZK)
+    } else {
+        crate::StarkOpeningLayout::upstream(SC::Pcs::ZK)
+    };
     let opening_result = info_span!("open").in_scope(|| {
         let round0 = opt_r_data.as_ref().map(|r_data| (r_data, vec![vec![zeta]]));
         let round1_points = if main_next {
@@ -405,7 +501,12 @@ where
         } else {
             vec![zeta]
         };
-        let round1 = (&trace_data, vec![round1_points]);
+        // pqcb P2 (D-076): the trace round opens R (matrix 1) at zeta too.
+        let round1 = if r_in_trace {
+            (&trace_data, vec![round1_points, vec![zeta]])
+        } else {
+            (&trace_data, vec![round1_points])
+        };
         let round2 = (&quotient_data, vec![vec![zeta]; num_quotient_chunks]); // open every chunk at zeta
         let round3 = preprocessed_data_ref.map(|data| {
             let pre_points = if pre_next {
@@ -458,7 +559,12 @@ where
         .map(|v| v[0].clone())
         .collect_vec();
     let random = if is_random {
-        Some(opened_values[0][0][0].clone())
+        if r_in_trace {
+            // pqcb P2 (D-076): R is matrix 1 of the trace round.
+            Some(opened_values[trace_idx][1][0].clone())
+        } else {
+            Some(opened_values[0][0][0].clone())
+        }
     } else {
         None
     };
