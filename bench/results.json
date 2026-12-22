@@ -10006,6 +10006,769 @@
           }
         }
       }
+    },
+    "3b.5": {
+      "what": "Stage 3b.5 integration: COSTS final refit and flows with the refit bounds (LiteSVM)",
+      "branch": "stage3b",
+      "base_commit": "bc07e17",
+      "label": "M",
+      "sources": {
+        "units": "pqcb-stream-harness units 20 per kind at SV_QPF 6, 4, 8, 16 (CU cap 10M, measurement only), devnet verifier build (SBPF v3) sha256 fc9e8ba15693620caf27c424722bc00212c0cc20ef1445d6567fdc1045728c7a (= 3b.4 gated .so); logs bench/stage3b/3b.5/units-q{qpf}-{kind}.json",
+        "refit_rule": "bound = max over all 80 unit runs per kind (20 proofs x 4 qpf) + 6 %, rounded up to 5,000; F: bound per query count n, f_per_query = (bound(n max) - bound(n min)) / (n max - n min) rounded up to 5,000, f_base = smallest multiple of 5,000 covering every n",
+        "flows": "stage 3b.5 flows with the refit COSTS: pqcb-stream-harness flow 20 (SV_RANDOM=3 at 4 KB; SV_RANDOM=0 SV_TX_MAX=12288 at 12 KB), devnet verifier build (SBPF v3) sha256 1ea23da2b0b660e94d65fcbcf47000a75329d48787d37ec42c2e270e6d7d2761, LiteSVM, devnet feature set, real limits (1.4M CU, 256 KiB heap); same seed as 3b.3/3b.4 (first 5 proofs identical). Tx counts exclude the pqcb instruction. Full per-tx logs not committed (3.2 MB). Summary: bench/stage3b/3b.5/flows-summary.json",
+        "flows_12k_caveat": "12 KB transactions need SIMD-0784 (closed unmerged, moved to Discussion #787); 12 KB numbers are projections on LiteSVM only"
+      },
+      "costs_refit": {
+        "bounds_raised": 0,
+        "min_margin_over_measured_max": {
+          "transfer": 0.06,
+          "apply": 0.061,
+          "withdraw": 0.062
+        },
+        "min_fold_margin": {
+          "transfer": 0.074,
+          "apply": 0.081,
+          "withdraw": 0.065
+        }
+      },
+      "kinds": {
+        "transfer": {
+          "costs": {
+            "t": 675000,
+            "z": 350000,
+            "c": 560000,
+            "h": 35000,
+            "r": [
+              185000,
+              565000,
+              365000
+            ],
+            "m": [
+              230000,
+              290000,
+              360000
+            ],
+            "p": [
+              240000,
+              200000
+            ],
+            "f_base": 60000,
+            "f_per_query": 45000
+          },
+          "unit_max_cu": {
+            "T": 636304,
+            "Z": 325657,
+            "R0": 172274,
+            "R1": 530871,
+            "R2": 341150,
+            "M0": 216880,
+            "M1": 271674,
+            "M2": 338495,
+            "C": 525082,
+            "P0": 221747,
+            "P1": 186360,
+            "H": 31084
+          },
+          "fold_max_cu_by_queries": {
+            "2": 139576,
+            "4": 223406,
+            "6": 306817,
+            "8": 390003,
+            "14": 640077
+          },
+          "fold_bound_by_queries": {
+            "2": 150000,
+            "4": 240000,
+            "6": 330000,
+            "8": 415000,
+            "14": 680000
+          },
+          "flows_4k": {
+            "flows": 180,
+            "verified": 180,
+            "max_cu_per_tx": 1265859,
+            "max_tx_bytes": 4096,
+            "txs_planned_max_grid": [
+              13,
+              14
+            ],
+            "txs_planned_init_tail": [
+              13,
+              14
+            ]
+          },
+          "flows_12k": {
+            "flows": 120,
+            "verified": 120,
+            "max_cu_per_tx": 1266571,
+            "max_tx_bytes": 12288,
+            "txs_planned_max_grid": [
+              6,
+              6
+            ],
+            "txs_planned_init_tail": [
+              5,
+              5
+            ]
+          },
+          "proof_bytes_20": {
+            "min": 47395,
+            "max": 51236,
+            "mean": 50001
+          }
+        },
+        "apply": {
+          "costs": {
+            "t": 690000,
+            "z": 600000,
+            "c": 780000,
+            "h": 35000,
+            "r": [
+              190000,
+              570000,
+              365000
+            ],
+            "m": [
+              245000,
+              300000,
+              375000
+            ],
+            "p": [
+              250000,
+              220000
+            ],
+            "f_base": 65000,
+            "f_per_query": 55000
+          },
+          "unit_max_cu": {
+            "T": 646720,
+            "Z": 561354,
+            "R0": 174870,
+            "R1": 533654,
+            "R2": 343722,
+            "M0": 228046,
+            "M1": 282826,
+            "M2": 349647,
+            "C": 733809,
+            "P0": 232831,
+            "P1": 203898,
+            "H": 32478
+          },
+          "fold_max_cu_by_queries": {
+            "2": 161853,
+            "4": 259156,
+            "6": 356260,
+            "8": 453103,
+            "14": 744186
+          },
+          "fold_bound_by_queries": {
+            "2": 175000,
+            "4": 275000,
+            "6": 380000,
+            "8": 485000,
+            "14": 790000
+          },
+          "flows_4k": {
+            "flows": 180,
+            "verified": 180,
+            "max_cu_per_tx": 1269501,
+            "max_tx_bytes": 4096,
+            "txs_planned_max_grid": [
+              14,
+              15
+            ],
+            "txs_planned_init_tail": [
+              14,
+              15
+            ]
+          },
+          "flows_12k": {
+            "flows": 120,
+            "verified": 120,
+            "max_cu_per_tx": 1270137,
+            "max_tx_bytes": 12288,
+            "txs_planned_max_grid": [
+              6,
+              6
+            ],
+            "txs_planned_init_tail": [
+              6,
+              6
+            ]
+          },
+          "proof_bytes_20": {
+            "min": 51268,
+            "max": 54148,
+            "mean": 53228
+          }
+        },
+        "withdraw": {
+          "costs": {
+            "t": 630000,
+            "z": 275000,
+            "c": 440000,
+            "h": 30000,
+            "r": [
+              175000,
+              465000,
+              355000
+            ],
+            "m": [
+              225000,
+              270000,
+              355000
+            ],
+            "p": [
+              230000
+            ],
+            "f_base": 45000,
+            "f_per_query": 35000
+          },
+          "unit_max_cu": {
+            "T": 591719,
+            "Z": 258581,
+            "R0": 161979,
+            "R1": 436145,
+            "R2": 330804,
+            "M0": 209611,
+            "M1": 251959,
+            "M2": 331212,
+            "C": 414348,
+            "P0": 213452,
+            "H": 26720
+          },
+          "fold_max_cu_by_queries": {
+            "2": 108021,
+            "4": 168879,
+            "6": 229710,
+            "8": 290090,
+            "14": 472675
+          },
+          "fold_bound_by_queries": {
+            "2": 115000,
+            "4": 180000,
+            "6": 245000,
+            "8": 310000,
+            "14": 505000
+          },
+          "flows_4k": {
+            "flows": 180,
+            "verified": 180,
+            "max_cu_per_tx": 1257747,
+            "max_tx_bytes": 4096,
+            "txs_planned_max_grid": [
+              11,
+              12
+            ],
+            "txs_planned_init_tail": [
+              11,
+              12
+            ]
+          },
+          "flows_12k": {
+            "flows": 120,
+            "verified": 120,
+            "max_cu_per_tx": 1233832,
+            "max_tx_bytes": 12288,
+            "txs_planned_max_grid": [
+              5,
+              5
+            ],
+            "txs_planned_init_tail": [
+              4,
+              4
+            ]
+          },
+          "proof_bytes_20": {
+            "min": 40593,
+            "max": 42770,
+            "mean": 41816
+          }
+        }
+      },
+      "full_suite_local": {
+        "note": "values written by the 3b.5 full suite (flow.rs LiteSVM 'onchain', localnet CLI runs on Agave 3.1.14 test validator, legacy 1,232-byte txs); kept here so the top-level keys the site reads stay unchanged (additions only)",
+        "source_logs": ".localenv/stage3b5/f1, f1b (not committed)",
+        "onchain": {
+          "chunk_bytes": 900,
+          "cu": {
+            "ApplyPendingBalance": 12013,
+            "ConfigureAccount": 9119,
+            "Deposit": 5715,
+            "Freeze": 2477,
+            "InitializeMint": 9150,
+            "OpenAuditorChannel": 4575,
+            "Transfer": 12032,
+            "Transfer#2": 12030,
+            "VerifierMaxTx": 1266745,
+            "Withdraw": 14562,
+            "WriteProofChunk": 790
+          },
+          "source": "programs/pqcb/tests/flow.rs (LiteSVM 0.18.4, program built with cargo build-sbf)",
+          "tx_count_legacy_1232": {
+            "apply": 66,
+            "transfer": 61,
+            "withdraw": 52
+          },
+          "tx_count_note": "uniform grid, chunks in proof order, cranks until Verified, then the pqcb instruction alone (no planner; the SDK's planned counts are in e2e_localnet)",
+          "verification": "on-chain: streaming Plonky3 verifier program (target/deploy-verifier, SBPF v0), session consumed by the pqcb instruction (D-035)"
+        },
+        "landing_lighthouse": {
+          "measured_at": "2026-12-22T18:17:56.196Z",
+          "browser": "Chrome/148.0.7778.168",
+          "scores": {
+            "mobile": {
+              "performance": 100,
+              "accessibility": 100,
+              "best-practices": 100,
+              "seo": 100
+            },
+            "desktop": {
+              "performance": 100,
+              "accessibility": 100,
+              "best-practices": 100,
+              "seo": 100
+            }
+          },
+          "source": "apps/web/scripts/landing-test.mjs (static export, local server)"
+        },
+        "instructions": {
+          "apply": {
+            "cluster": "localnet",
+            "folded": true,
+            "proof_bytes": 64252,
+            "proof_bytes_min": 62812,
+            "prove_ms_native": 740.4,
+            "prove_ms_wasm": 2435,
+            "total_tx_bytes": 69413,
+            "trace_rows": 1024,
+            "trace_width": 79,
+            "tx_count": 57,
+            "tx_format": "legacy (1,232 B)",
+            "verify_cu": 1167732,
+            "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
+            "verify_ms_native": 2.22
+          },
+          "transfer": {
+            "cluster": "localnet",
+            "folded": true,
+            "proof_bytes": 60924,
+            "proof_bytes_min": 58844,
+            "prove_ms_native": 382.8,
+            "prove_ms_wasm": 1713,
+            "total_tx_bytes": 65013,
+            "trace_rows": 512,
+            "trace_width": 79,
+            "tx_count": 53,
+            "tx_format": "legacy (1,232 B)",
+            "verify_cu": 929082,
+            "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
+            "verify_ms_native": 1.33
+          },
+          "withdraw": {
+            "cluster": "localnet",
+            "folded": true,
+            "proof_bytes": 55740,
+            "proof_bytes_min": 53819,
+            "prove_ms_native": 179.3,
+            "prove_ms_wasm": 787,
+            "total_tx_bytes": 54631,
+            "trace_rows": 256,
+            "trace_width": 55,
+            "tx_count": 45,
+            "tx_format": "legacy (1,232 B)",
+            "verify_cu": 1203994,
+            "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
+            "verify_ms_native": 0.98
+          }
+        },
+        "e2e_localnet": {
+          "generated_at": "2026-12-22T18:23:53.221Z",
+          "source": "pqcb demo e2e (cli/src/demo.ts) on solana-test-validator (Agave 3.1.14), legacy 1,232-byte txs, WASM prover in Node",
+          "verification": "Verification: on-chain Plonky3 verifier (split across transactions)",
+          "steps": [
+            {
+              "step": "configure",
+              "tx_count": 5,
+              "total_tx_bytes": null,
+              "compute_units": 16743,
+              "proof_bytes": 0,
+              "prove_ms_wasm_node": 0
+            },
+            {
+              "step": "deposit",
+              "tx_count": 1,
+              "total_tx_bytes": 473,
+              "compute_units": 11784,
+              "proof_bytes": 0,
+              "prove_ms_wasm_node": 0
+            },
+            {
+              "step": "apply (deposit)",
+              "tx_count": 56,
+              "total_tx_bytes": 68991,
+              "compute_units": 242696,
+              "proof_bytes": 53508,
+              "prove_ms_wasm_node": 4269,
+              "verify_max_cu_per_tx": 1169391,
+              "pqcb_instruction_cu": 12073,
+              "state_change_folded_into_last_verify_tx": true,
+              "cranks": 0,
+              "chunk_bytes": 970
+            },
+            {
+              "step": "transfer",
+              "tx_count": 56,
+              "total_tx_bytes": 67163,
+              "compute_units": 221684,
+              "proof_bytes": 50276,
+              "prove_ms_wasm_node": 2245,
+              "verify_max_cu_per_tx": 929082,
+              "pqcb_instruction_cu": 12083,
+              "state_change_folded_into_last_verify_tx": true,
+              "cranks": 0,
+              "chunk_bytes": 965
+            },
+            {
+              "step": "apply (note)",
+              "tx_count": 57,
+              "total_tx_bytes": 69413,
+              "compute_units": 243320,
+              "proof_bytes": 53668,
+              "prove_ms_wasm_node": 4347,
+              "verify_max_cu_per_tx": 1167732,
+              "pqcb_instruction_cu": 12075,
+              "state_change_folded_into_last_verify_tx": true,
+              "cranks": 0,
+              "chunk_bytes": 956
+            },
+            {
+              "step": "withdraw",
+              "tx_count": 45,
+              "total_tx_bytes": 54631,
+              "compute_units": 256125,
+              "proof_bytes": 42130,
+              "prove_ms_wasm_node": 1036,
+              "verify_max_cu_per_tx": 1203994,
+              "pqcb_instruction_cu": 22246,
+              "state_change_folded_into_last_verify_tx": true,
+              "cranks": 0,
+              "chunk_bytes": 952
+            }
+          ],
+          "transfer_channel_open_tx_count": 3,
+          "transfer_channel_payload_bytes": 1169,
+          "reconcile_ok": true
+        },
+        "restore_localnet": {
+          "generated_at": "2026-12-22T18:36:17.971Z",
+          "cluster": "localnet",
+          "program_id": "8zUkAULUnr6tHAJQaUXbXabCPKdGDhkGq8EKc7MNiCHP",
+          "mint_config": "Hd5TzGXud3ZE7pRLZt8UjeVx9q5o413G4yt7X3wQAYzT",
+          "source": "pqcb demo restore (cli/src/demo.ts): wallet rebuilt from the seed in an empty store, second transfer opens no channel, single-transfer disclosure (D-045, D-046)",
+          "first_transfer": {
+            "signature": "4J1qE6TphzPtJqnKraUhNztKvkN3ZF3dW9n3qojYh9KoBArChh1uFkE9x2LUjsA3b16oHRR3E78hLAzovCPMu8y4",
+            "tx_count": 57,
+            "channel_open_tx_count": 3,
+            "channel_payload_bytes": 1169,
+            "channel_tx_bytes": 2150
+          },
+          "restored_channels": 1,
+          "second_transfer": {
+            "signature": "4iSd9je3emtKb3Moij5WY9fd8ktazjz7JgpPpcTU8kvhtkPP9oCE2yLAFsjN8e5ep7jcBpWmWa2htAUxL4C5Ahxn",
+            "tx_count": 53,
+            "channel_open_tx_count": 0
+          },
+          "bob_apply": {
+            "signature": "3GVWJwJ5tUw6nvRrnTx9rB7ZciJrE8yGTU4Y2qnDEzKbwchyLcA8HixdHZDJDfZygBiniVZFvJbemT38xdxqgf45",
+            "applied": 2,
+            "credited": "130000"
+          },
+          "disclosure": {
+            "signature": "4iSd9je3emtKb3Moij5WY9fd8ktazjz7JgpPpcTU8kvhtkPP9oCE2yLAFsjN8e5ep7jcBpWmWa2htAUxL4C5Ahxn",
+            "amount_verified": "30000",
+            "key_opens_other_note": false
+          },
+          "sol_cost_lamports": "0"
+        },
+        "oneclick_localnet": {
+          "generated_at": "2026-12-22T18:41:14.807Z",
+          "cluster": "localnet",
+          "program_id": "8zUkAULUnr6tHAJQaUXbXabCPKdGDhkGq8EKc7MNiCHP",
+          "mint_config": "33ZnjAQm3douDFse51eyDq3pWiLAV6Peomr6syMemAQo",
+          "source": "pqcb demo oneclick (cli/src/demo.ts): keypair-backed wallet-standard test wallet that counts signTransaction requests (D-048)",
+          "tx_format": {
+            "session_key": "legacy",
+            "wallet": "legacy"
+          },
+          "operations": [
+            {
+              "op": "apply (deposit)",
+              "wallet_requests": 1,
+              "wallet_transactions_signed": 1,
+              "tx_count": 57,
+              "channel_tx_count": 0,
+              "session_transactions": 58,
+              "budget_lamports": {
+                "total": "466308080",
+                "fees": "350000",
+                "peak_rent": "465067200",
+                "rent_floor": "890880",
+                "lamports_per_signature": "5000",
+                "planned_signatures": 58,
+                "cleanup_signatures": 1,
+                "margin_signatures": 10
+              },
+              "funded_lamports": "466308080",
+              "spent_lamports": "295000",
+              "refunded_lamports": "945880",
+              "rent_returned_lamports": "465067200",
+              "session_key_final_lamports": "0",
+              "wallet_fees_lamports": "5000",
+              "wallet_net_cost_lamports": "300000",
+              "funding_signature": "3uj9y39reYTJRap5wLnfuR6Y7bDpDhFCNqufdXt5cTcessLbouaBEsPoZ9n57oc9gqtaTWaT7hQtZLFnLVgRgrfM",
+              "open_channel_signature": null,
+              "sweep_signature": "36p8ZozHPCcyVT9MNFbzzed57uNGpzaPKEjkLGwpR8tRCcg6LXrh7cVcMtz6gjH1za5DkeN2AUNuYK7GZ1uF7rbc",
+              "signature": "3cG9GjZAjfYfNbmhCrdvy8a8Z1XfhZGqQyuD61zdcu9jXn8cKSHQVHdjaVCmc5cnZgQSfjJGTimBT9LL9Rw5eP6D"
+            },
+            {
+              "op": "transfer (new recipient)",
+              "wallet_requests": 1,
+              "wallet_transactions_signed": 2,
+              "tx_count": 57,
+              "channel_tx_count": 3,
+              "session_transactions": 57,
+              "budget_lamports": {
+                "total": "455636440",
+                "fees": "355000",
+                "peak_rent": "454390560",
+                "rent_floor": "890880",
+                "lamports_per_signature": "5000",
+                "planned_signatures": 58,
+                "cleanup_signatures": 2,
+                "margin_signatures": 10
+              },
+              "funded_lamports": "455636440",
+              "spent_lamports": "295000",
+              "refunded_lamports": "950880",
+              "rent_returned_lamports": "454390560",
+              "session_key_final_lamports": "0",
+              "wallet_fees_lamports": "10000",
+              "wallet_net_cost_lamports": "305000",
+              "funding_signature": "vPrCakHAh5BMkGU12436F9AkS6XeZtFmMt34eE3Y4FUhy2Br3dzCc8PiM2hcM5ut6eGHXwe9C4HyfoNN6JqBvp2",
+              "open_channel_signature": "57tjrv5vG3gutnMJdY6waWWAizzDb7M54R1o1FQgJfk1fzW1a2x13n83Lrp3fviB9CBiqy9rNYMpo2kRtpNcQCLC",
+              "sweep_signature": "42oQQ6CiXzHrRXgGwpLR7RoQCbNFLW55mLnjwkz7jEUGoai8v9biZkGx3nWNCE4Ud5RRctqMzXzSsJC32jpTEdc8",
+              "signature": "7MMqvz4AkBDaKyY2eJ1XnteYHLvT8aKPx8pVV87DavTH4PnTthLrCHoXnRfFR7zKerc6rnWxWDaHX5nnduUoiFr"
+            },
+            {
+              "op": "transfer (existing recipient)",
+              "wallet_requests": 1,
+              "wallet_transactions_signed": 1,
+              "tx_count": 54,
+              "channel_tx_count": 0,
+              "session_transactions": 55,
+              "budget_lamports": {
+                "total": "447139160",
+                "fees": "335000",
+                "peak_rent": "445913280",
+                "rent_floor": "890880",
+                "lamports_per_signature": "5000",
+                "planned_signatures": 55,
+                "cleanup_signatures": 1,
+                "margin_signatures": 10
+              },
+              "funded_lamports": "447139160",
+              "spent_lamports": "280000",
+              "refunded_lamports": "945880",
+              "rent_returned_lamports": "445913280",
+              "session_key_final_lamports": "0",
+              "wallet_fees_lamports": "5000",
+              "wallet_net_cost_lamports": "285000",
+              "funding_signature": "32kdTkVqmeTADRGBgzPvQgBo33dKKB7QqLet1Zqc3ZPEiAPHZJp3Gczpn9XXyipCbuUbjBXCZNVar2Jdx41Pj3xK",
+              "open_channel_signature": null,
+              "sweep_signature": "W5V3vTLkVMgv9hoSSPbNmSyr9c6mSi3NisXeyARCd285RJUrc1yG1qEkkadvcTfQ9sce8Zse6BepBxdghGGLVQR",
+              "signature": "5SZ6argXkbtcUpPHe4jwqQCcMkV4FZ728rQnJCM526jtSxA3saC96dzHeiDaSjb2YWZ1Qd1YfrgHJxQL9eFZ6Byi"
+            },
+            {
+              "op": "apply (notes)",
+              "wallet_requests": 1,
+              "wallet_transactions_signed": 1,
+              "tx_count": 57,
+              "channel_tx_count": 0,
+              "session_transactions": 58,
+              "budget_lamports": {
+                "total": "468535280",
+                "fees": "350000",
+                "peak_rent": "467294400",
+                "rent_floor": "890880",
+                "lamports_per_signature": "5000",
+                "planned_signatures": 58,
+                "cleanup_signatures": 1,
+                "margin_signatures": 10
+              },
+              "funded_lamports": "468535280",
+              "spent_lamports": "295000",
+              "refunded_lamports": "945880",
+              "rent_returned_lamports": "467294400",
+              "session_key_final_lamports": "0",
+              "wallet_fees_lamports": "5000",
+              "wallet_net_cost_lamports": "300000",
+              "funding_signature": "38uYCXssdDAm23s7iAtqQ9n3bcHuRR9V5a2ewZGoJUo7JvBRprrzozjX12e3XE2VfBmTQ7hR646zH2yocPgZumLA",
+              "open_channel_signature": null,
+              "sweep_signature": "5mbzTBZzhdCd1iJYLVBbRGczyf5NH9qw8EfZER3zdJKer2cbs6SqvTYYWUZh586jYdkn4dPX97z2YsJXNnDTapwk",
+              "signature": "64gTZwQAEF9xPzVMnzv6nJvnRwbbKsbrpR4YLJ1F8yYn99BWoAHePTPKWqyiDMoATeYtnHX6NwBd4izWzvAWGzC1"
+            },
+            {
+              "op": "withdraw",
+              "wallet_requests": 1,
+              "wallet_transactions_signed": 1,
+              "tx_count": 44,
+              "channel_tx_count": 0,
+              "session_transactions": 45,
+              "budget_lamports": {
+                "total": "380586360",
+                "fees": "285000",
+                "peak_rent": "379410480",
+                "rent_floor": "890880",
+                "lamports_per_signature": "5000",
+                "planned_signatures": 45,
+                "cleanup_signatures": 1,
+                "margin_signatures": 10
+              },
+              "funded_lamports": "380586360",
+              "spent_lamports": "230000",
+              "refunded_lamports": "945880",
+              "rent_returned_lamports": "379410480",
+              "session_key_final_lamports": "0",
+              "wallet_fees_lamports": "5000",
+              "wallet_net_cost_lamports": "235000",
+              "funding_signature": "5Ag5JMLUwdwrpW5U8gDzAsCEP5Ls8Nnw4hayzbHNW44LhLmtivLAdFUYKtkEyzAd8s5mKUoCa9jcPpPD9ayKKneW",
+              "open_channel_signature": null,
+              "sweep_signature": "5PNVLuMbPegRHPyobwqAYbSsg5TgWCSPE4QueArzPFJTnV3ExNbuHgprVeH5vp96q1f8gP8tWLhwycUDBznB81TH",
+              "signature": "2zKBT2kpaEY8FGrVPzT3JtFspSRFqF25pzLfAW47yg62LxUKm3sBf2HxEBs6kpy3rpXhw3RzPz3xbadPhFA9NJHc"
+            }
+          ],
+          "abort": {
+            "funded_lamports": "385943600",
+            "refunded_lamports": "1130880",
+            "rent_returned_lamports": "384762720",
+            "spent_lamports": "50000",
+            "session_key_final_lamports": "0",
+            "wallet_net_cost_lamports": "55000",
+            "sweep_signature": "5bwFLbQBYLWSHmQo2utQqiMSNKhCSjEDcoQAdwEGjHXHzrmSXbQzLQCTvo2Hi4RHY61zAa8ThMZtqTyc1TwVTwnu"
+          },
+          "abandoned": {
+            "note": "page closed after 3 upload transactions (session key lost); the wallet then ran recoverAbandoned (D-050)",
+            "budget_lamports": {
+              "total": "377017840",
+              "fees": "280000",
+              "rent": "375846960",
+              "rent_floor": "890880"
+            },
+            "wallet_lost_before_recovery_lamports": "377022840",
+            "recovered_accounts": 1,
+            "recovered_lamports": "375846960",
+            "recovery_wallet_requests": 1,
+            "recovery_fees_lamports": "5000",
+            "recovery_signatures": [
+              "4c8T48cmbbb952wwDEgtGuqaoG8xwGENreAZAEyGgQBTU2EaNT5g4YwnEwJyGxST2eu9MgZ4g3LoegDEsSRjy9nL"
+            ],
+            "session_key": "FPF4giWsMq6d7cur3VkS3sUXoXCeTMeBzpsqbJdy5ror",
+            "session_key_lamports_left": "1130880",
+            "funding_fee_lamports": "5000",
+            "wallet_net_cost_lamports": "1180880"
+          },
+          "configure": [
+            {
+              "tx_count": 5,
+              "owner_transactions": 1,
+              "owner_requests": 1,
+              "owner_transactions_signed": 1,
+              "signatures": [
+                "323ezn4oZuxjeLpcTnthRTtr3mksFFS1thP6JH3nt1DPkoEN6t8njGi24mogq7JQCivTkcmeU3j1pvD9thhpKyyu",
+                "3htBYso8YwCdvGerGdheJk1FexcpqFfudnUipCrUjWxKkeVVdk8iyMo8XPQuHd8rRZxJPy1Rz8UWjeyNZ9uc3ub4",
+                "4Ejw6ptdbTXome9DdruPCSjADLLjrM1jAuH16Q1445AGDztWKheJ36U6Z2D9pZ5D3BjUu721cuqzGg8bX13RD2hm",
+                "24gkEEKHDvzsxpCkcrYpGqTCcbQzRWFhsiHNNsUpSpg34gVMs8YQY4PRU8qQbZ8qvnhgsMUtJCqSvu1ukMwZ6fWK",
+                "3faAdUNYTyERXeLWyCQSrx5LT52XonX1uttfB1Ai5TcLnt9kQgWjVjjpGcTdoRjbYZqWJcrf31ojpdwPJN6WcNz4"
+              ]
+            },
+            {
+              "tx_count": 5,
+              "owner_transactions": 1,
+              "owner_requests": 1,
+              "owner_transactions_signed": 1,
+              "signatures": [
+                "2H4RcihGdhvGekydQZuoGASkpd1zwN3GgcFfhbNL1N2oL9akDQnkrikCKujX3mDz3EBegq4iF7WCTAXofNk7aSXF",
+                "385mFdGPxvypmWzTL96wEDs9cyKEhhXgxWgajo5Qpf9ue69M1kvV3ekwKe9KBe4aCYcanPjcQ4zRiqoftC57ngBV",
+                "5H2GmRwpzR5xNv8qjHb2GKV4V3pWYz4aVM7trBGEDc2MBoCtRPuzXctaLsiHoHfzBWFbkfY2WX8vVcUP4WDh825X",
+                "41sgTddrCDFxVzyLNbefghuyovzBGxPZ5WzKmpAVnKcBp5dmuez16P83hCif5yYiyKUq8WJgt2PCAL7yo9X8dZy9",
+                "4BSUzjvA1vtrxKWRAmYMxXTxiMNqM5s7Fz9QVHohj65GJnqeeobzt2LjF6GFRdmcSH67MzyLSsiAfMyBf5sXZetj"
+              ]
+            }
+          ],
+          "deposit": {
+            "tx_count": 1,
+            "owner_requests": 1,
+            "owner_transactions_signed": 1,
+            "signature": "38UZr5Q7Wb47qA9xJoJxaZHKWg264uT9tm69KJvbaP3fvPKo3648PtbpXPCqvGDApnpBXAytFxD9cksXH2C6R6rG"
+          },
+          "reconcile_ok": true,
+          "sol_cost_lamports": "0",
+          "elapsed_s": 296
+        }
+      },
+      "initTail_on_localnet": {
+        "verifier_txs_ok": 673,
+        "instruction_tags": {
+          "0_Init": 14,
+          "1_WriteStep": 654,
+          "2": 5,
+          "4_InitTail": 0
+        },
+        "note": "getSignaturesForAddress/getTransaction on the local validator after the CLI runs; the SDK picks InitTail only when it saves a transaction, which it did not at 1,232 B"
+      },
+      "stack_check_final_so": {
+        "sha256": "1ea23da2b0b660e94d65fcbcf47000a75329d48787d37ec42c2e270e6d7d2761",
+        "bytes": 780120,
+        "e_flags": "0x3",
+        "text_identical_to_unstripped": true,
+        "func_symbols": 464,
+        "poseidon1_symbols": 0,
+        "functions_touching_r10": 289,
+        "direct_r10_accesses": 17365,
+        "min_direct_offset": -4096,
+        "loads_above_r10": 0,
+        "stores_above_r10": 263,
+        "stores_not_reaching_call": 0,
+        "max_positive_store_offset": 104,
+        "highest_derived_pointer": -2588,
+        "tool": "bench/verifier-cu/v3stackscan.py on llvm-objdump (platform-tools v1.54)",
+        "deployed": false
+      },
+      "devnet_mint_check": [
+        {
+          "slot": 535948039,
+          "mint_config": "6QKmAC2cajhNpQqaG131rGydDgvkXTesQNmFyCeYcAZB",
+          "mint_config_owner": "7tgfVUjbm9BLAXLUwrm9V9hF74PeDLJMwzwu5G6Un17h",
+          "underlying_mint": "E3S8E3QkuBWvtbyP1Bu3r8WrXYnQ7t1Qrg7kk2TxH763",
+          "mint_owner_program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "mint_data_len": 82,
+          "decimals": 6,
+          "extensions": [],
+          "mint_authority": "8AvqDKWevBPb5WE5zKk6oU2zjL959J6KVh5FG2kQmAy1"
+        },
+        {
+          "slot": 535948040,
+          "mint_config": "H2w4w6jMjEfLgtmPAv91duDvqAuMaiggzYHDSvpCy89Q",
+          "mint_config_owner": "7tgfVUjbm9BLAXLUwrm9V9hF74PeDLJMwzwu5G6Un17h",
+          "underlying_mint": "2waV1bTBBK4jSHyw8NGaKDWw9tPVgoCU7fqgK2RBP7mT",
+          "mint_owner_program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "mint_data_len": 82,
+          "decimals": 6,
+          "extensions": [],
+          "mint_authority": "959BXm7up9oWts3FjvumwCzH2w6UNxyb6xtr5wPLL6eR"
+        }
+      ]
     }
   }
 }
