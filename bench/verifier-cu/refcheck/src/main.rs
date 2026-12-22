@@ -1,4 +1,4 @@
-//! Usage: pqcb-sv-refcheck <corpus>. For every case, `pqcb_circuits::verify_kind` (unpatched
+//! Usage: pqcb-sv-refcheck <corpus>. For every case, `pqcb_circuits::verify_kind` (unpatched except P1, D-075:
 //! crates.io p3; circuit picked by the number of public values: 60 transfer, 100 apply, 36
 //! withdraw) must give the verdict recorded by the bench workspace (reference and streaming).
 use pqcb_circuits::params::params_for;
@@ -31,6 +31,6 @@ fn main() {
         n += 1;
         acc += v as usize;
     }
-    println!("refcheck (unpatched crates.io p3): cases={n} accepted={acc} mismatches={bad}");
+    println!("refcheck (crates.io p3 without the SBF patches; P1 only): cases={n} accepted={acc} mismatches={bad}");
     assert_eq!(bad, 0);
 }

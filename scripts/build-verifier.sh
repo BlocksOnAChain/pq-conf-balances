@@ -4,8 +4,9 @@
 #                  Agave 3.1.14 test validator, legacy transactions)
 #   devnet         SBPF v3, platform tools v1.54 -> target/deploy-verifier-devnet/ (devnet's format)
 # The verifier builds in its own workspace (bench/verifier-cu), which carries the Plonky3 patches
-# listed in bench/verifier-cu/patches (none changes verification semantics, D-033/D-034). The
-# prover, the WASM core and the pqcb program use unpatched crates.io Plonky3.
+# listed in bench/verifier-cu/patches (D-033/D-034). Five change no verdict; P1 (p3-merkle-tree,
+# Stage 3c, D-075, devnet demo only) changes the proof format and is patched in the root workspace
+# too, so the prover and the WASM core build the same crate. The pqcb program links no Plonky3.
 # cargo build-sbf writes <out>/pqcb_stream_verifier-keypair.json on the first build (the program
 # id); later builds keep it. Nothing is deployed here.
 set -euo pipefail

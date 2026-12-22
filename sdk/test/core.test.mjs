@@ -90,9 +90,10 @@ test("vk hashes: WASM core matches the verifier's generated constants, one per k
     assert.equal(VK[i].kind, k);
     assert.equal(core.vkLabel(k), VK[i].label, k);
     assert.equal(hex(core.vkHash(k)), VK[i].hash, k);
-    // The label names the salt size, AIR revision and this kind's FRI parameters.
+    // The label names the salt size, AIR revision, Plonky3 layout revision (P1, D-075) and this
+    // kind's FRI parameters.
     assert.match(VK[i].label, /-s5-/);
-    assert.match(VK[i].label, /-air2$/);
+    assert.match(VK[i].label, /-air2-lay1$/);
     assert.ok(VK[i].label.includes(`-b${1 << PROOF_PARAMS[i].logBlowup}-`), VK[i].label);
     assert.ok(VK[i].label.includes(`-f${PROOF_PARAMS[i].logFinalPolyLen}-`), VK[i].label);
     assert.ok(VK[i].label.includes(`-q${PROOF_PARAMS[i].numQueries}-`), VK[i].label);

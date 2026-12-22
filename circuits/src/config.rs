@@ -28,6 +28,10 @@ pub type Dft = Radix2DitParallel<Val>;
 /// Field elements of Merkle-leaf salt (zero-knowledge hiding). D-068 (stage 3b): 5 elements
 /// (5 x 31 = 155 bits; was 4, about 124 bits). Part of the vk label (`params::vk_label`).
 pub const SALT_ELEMS: usize = 5;
+// Stage 3c (D-075): the prover and every verifier must use the P1 hiding MMCS (one salt per hashed
+// Merkle leaf). The marker exists only in bench/verifier-cu/patches/p3-merkle-tree, so a build
+// against unpatched crates.io p3-merkle-tree fails here instead of producing incompatible proofs.
+const _: () = assert!(p3_merkle_tree::PQCB_SALT_PER_LEAF);
 /// Random codewords added by the hiding PCS. p3-fri 0.8.0 `HidingFriPcs` requires at least the
 /// extension degree (hiding_pcs.rs:158, 325).
 pub const NUM_RANDOM_CODEWORDS: usize = 5;

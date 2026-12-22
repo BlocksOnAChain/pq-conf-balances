@@ -45,6 +45,13 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 postcard = { version = "1", features = ["alloc"] }
 
+# Stage 3c (D-075), devnet demo only: Plonky3 change P1, one salt per hashed Merkle leaf (height
+# group) instead of one per matrix. The prover (circuits, WASM pqcb-prover, SDK) and the on-chain
+# verifier (bench/verifier-cu) build the same patched crate; see bench/verifier-cu/patches/README.md.
+# The proof format differs from upstream Plonky3 0.8.0; the Stage 3b format stays the mainnet basis.
+[patch.crates-io]
+p3-merkle-tree = { path = "bench/verifier-cu/patches/p3-merkle-tree" }
+
 [profile.release]
 opt-level = 3
 lto = "thin"
