@@ -301,10 +301,10 @@ impl Machine {
             builder.assert_zero(y[i].clone() - sel * cube);
         }
         let mut full = boxed_state((0..WIDTH).map(|i| y[i].clone() * y[i].clone() * x[i].clone()).collect());
-        external_linear(&mut *full);
+        external_linear(&mut full);
         let mut part = boxed_state(s.to_vec());
         part[0] = y[0].clone() * y[0].clone() * x[0].clone();
-        internal_linear(&mut *part);
+        internal_linear(&mut part);
         for i in 0..WIDTH {
             let n: AB::Expr = ns[i].into();
             let c = per[P_FULL].clone() * (n.clone() - full[i].clone())
@@ -327,7 +327,7 @@ impl Machine {
         let ls = &local[..WIDTH];
         let lr = &local[WIDTH..WIDTH + nr];
         let mut inp = self.input_expr::<AB>(0, ls, lr, pubs);
-        external_linear(&mut *inp);
+        external_linear(&mut inp);
         for i in 0..WIDTH {
             builder.when_first_row().assert_zero(s[i].clone() - inp[i].clone());
         }
@@ -357,7 +357,7 @@ impl Machine {
             let sel = per[P_END0 + b].clone();
             if b + 1 < nb {
                 let mut inp = self.input_expr::<AB>(b + 1, ls, nreg, pubs);
-                external_linear(&mut *inp);
+                external_linear(&mut inp);
                 for i in 0..WIDTH {
                     let n: AB::Expr = ns[i].into();
                     boundary[i] = boundary[i].clone() + sel.clone() * (n - inp[i].clone());
