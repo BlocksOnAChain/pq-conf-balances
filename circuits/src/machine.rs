@@ -33,8 +33,17 @@ use crate::poseidon2::{
 };
 
 mod alloc_vec {
+    pub use std::boxed::Box;
     pub use std::vec;
     pub use std::vec::Vec;
+}
+
+/// A WIDTH-element state on the heap, built from a Vec without a stack copy (D-070).
+fn boxed_state<T>(v: Vec<T>) -> Box<[T; WIDTH]> {
+    match v.into_boxed_slice().try_into() {
+        Ok(b) => b,
+        Err(_) => unreachable!("state must have WIDTH elements"),
+    }
 }
 
 /// Source of one input element.
@@ -210,15 +219,16 @@ impl Machine {
         }
     }
 
-    /// Pre-linear-layer input state of block `b`, as expressions.
+    /// Pre-linear-layer input state of block `b`, as expressions. Boxed: the state lives on the
+    /// heap, not in the caller's SBF stack frame (D-070).
     fn input_expr<AB: AirBuilder<F = F>>(
         &self,
         b: usize,
         prev_state: &[AB::Var],
         regs: &[AB::Var],
         pubs: &[AB::PublicVar],
-    ) -> [AB::Expr; WIDTH] {
-        let mut s: [AB::Expr; WIDTH] = core::array::from_fn(|_| AB::Expr::ZERO);
+    ) -> Box<[AB::Expr; WIDTH]> {
+        let mut s = boxed_state((0..WIDTH).map(|_| AB::Expr::ZERO).collect());
         match &self.blocks[b].input {
             Input::Fresh { tag, rate } => {
                 for (i, src) in rate.iter().enumerate() {
@@ -244,21 +254,37 @@ impl Machine {
     }
 
     /// All constraints of the machine. Circuits add their own on top.
+    ///
+    /// D-070: the five sections are separate `#[inline(never)]` functions, called in the same
+    /// order and emitting the same constraints in the same order as the single function they
+    /// replace, and every WIDTH-sized state lives on the heap. This keeps each SBF stack frame
+    /// under the 4,096-byte limit for every `AirBuilder` (the symbolic builder's expressions are
+    /// the largest).
     pub fn eval<AB: AirBuilder<F = F>>(&self, builder: &mut AB) {
         let main = builder.main();
         let local = main.current_slice().to_vec();
         let next = main.next_slice().to_vec();
         let pubs = builder.public_values().to_vec();
         let per: Vec<AB::Expr> = builder.periodic_values().iter().map(|p| (*p).into()).collect();
-        let nr = self.n_regs();
-        let ls = &local[..WIDTH];
-        let ns = &next[..WIDTH];
-        let lr = &local[WIDTH..WIDTH + nr];
-        let nreg = &next[WIDTH..WIDTH + nr];
+        let s: Vec<AB::Expr> = local[..WIDTH].iter().map(|v| (*v).into()).collect();
+        self.eval_rounds::<AB>(builder, &local, &next, &per, &s);
+        self.eval_first_row::<AB>(builder, &local, &pubs, &s);
+        self.eval_boundaries::<AB>(builder, &local, &next, &pubs, &per, &s);
+        self.eval_registers::<AB>(builder, &local, &next, &per);
+        self.eval_ranges::<AB>(builder, &local, &next, &per);
+    }
 
-        // 1. Poseidon2 rounds.
-        let s: [AB::Expr; WIDTH] = core::array::from_fn(|i| ls[i].into());
-        let rc: [AB::Expr; WIDTH] = core::array::from_fn(|i| per[P_RC + i].clone());
+    /// 1. Poseidon2 rounds.
+    #[inline(never)]
+    fn eval_rounds<AB: AirBuilder<F = F>>(
+        &self,
+        builder: &mut AB,
+        local: &[AB::Var],
+        next: &[AB::Var],
+        per: &[AB::Expr],
+        s: &[AB::Expr],
+    ) {
+        let ns = &next[..WIDTH];
         // P3 (D-067): the S-box input of lane i is x_i = s_i + rc_i. The committed auxiliary
         // y_i is pinned on EVERY row by one constraint per lane:
         //   lane 0:  y_0 - (full + part) * x_0^3 = 0
@@ -267,19 +293,18 @@ impl Machine {
         // the rows whose transition uses it, and y_i = 0 everywhere else: no aux cell is free.
         // Degree: selector (1) x cube (3) = 4. The S-box output is then x^7 = y^2 * x (degree
         // 3), and the round constraints below are selector (1) x 3 = 4 (was 1 x 7 = 8).
-        // Vec, not arrays: keeps the SBF stack frame of `eval` small.
-        let x: Vec<AB::Expr> = (0..WIDTH).map(|i| s[i].clone() + rc[i].clone()).collect();
+        let x: Vec<AB::Expr> = (0..WIDTH).map(|i| s[i].clone() + per[P_RC + i].clone()).collect();
         let y: Vec<AB::Expr> = (0..WIDTH).map(|i| local[self.aux_col(i)].into()).collect();
         for i in 0..WIDTH {
             let sel = if i == 0 { per[P_FULL].clone() + per[P_PART].clone() } else { per[P_FULL].clone() };
             let cube = x[i].clone() * x[i].clone() * x[i].clone();
             builder.assert_zero(y[i].clone() - sel * cube);
         }
-        let mut full: [AB::Expr; WIDTH] = core::array::from_fn(|i| y[i].clone() * y[i].clone() * x[i].clone());
-        external_linear(&mut full);
-        let mut part: [AB::Expr; WIDTH] = s.clone();
+        let mut full = boxed_state((0..WIDTH).map(|i| y[i].clone() * y[i].clone() * x[i].clone()).collect());
+        external_linear(&mut *full);
+        let mut part = boxed_state(s.to_vec());
         part[0] = y[0].clone() * y[0].clone() * x[0].clone();
-        internal_linear(&mut part);
+        internal_linear(&mut *part);
         for i in 0..WIDTH {
             let n: AB::Expr = ns[i].into();
             let c = per[P_FULL].clone() * (n.clone() - full[i].clone())
@@ -287,17 +312,43 @@ impl Machine {
                 + per[P_COPY].clone() * (n - s[i].clone());
             builder.assert_zero(c);
         }
+    }
 
-        // 2. First block input on the first row.
-        {
-            let mut inp = self.input_expr::<AB>(0, ls, lr, &pubs);
-            external_linear(&mut inp);
-            for i in 0..WIDTH {
-                builder.when_first_row().assert_zero(s[i].clone() - inp[i].clone());
-            }
+    /// 2. First block input on the first row.
+    #[inline(never)]
+    fn eval_first_row<AB: AirBuilder<F = F>>(
+        &self,
+        builder: &mut AB,
+        local: &[AB::Var],
+        pubs: &[AB::PublicVar],
+        s: &[AB::Expr],
+    ) {
+        let nr = self.n_regs();
+        let ls = &local[..WIDTH];
+        let lr = &local[WIDTH..WIDTH + nr];
+        let mut inp = self.input_expr::<AB>(0, ls, lr, pubs);
+        external_linear(&mut *inp);
+        for i in 0..WIDTH {
+            builder.when_first_row().assert_zero(s[i].clone() - inp[i].clone());
         }
+    }
 
-        // 3. Block boundaries: next block input, end-of-block checks.
+    /// 3. Block boundaries: next block input, end-of-block checks.
+    #[inline(never)]
+    fn eval_boundaries<AB: AirBuilder<F = F>>(
+        &self,
+        builder: &mut AB,
+        local: &[AB::Var],
+        next: &[AB::Var],
+        pubs: &[AB::PublicVar],
+        per: &[AB::Expr],
+        s: &[AB::Expr],
+    ) {
+        let nr = self.n_regs();
+        let ls = &local[..WIDTH];
+        let ns = &next[..WIDTH];
+        let lr = &local[WIDTH..WIDTH + nr];
+        let nreg = &next[WIDTH..WIDTH + nr];
         let nb = self.blocks.len();
         let mut boundary: Vec<AB::Expr> = (0..WIDTH).map(|_| AB::Expr::ZERO).collect();
         let max_checks = self.blocks.iter().map(|b| b.checks.len()).max().unwrap_or(0);
@@ -305,16 +356,16 @@ impl Machine {
         for b in 0..nb {
             let sel = per[P_END0 + b].clone();
             if b + 1 < nb {
-                let mut inp = self.input_expr::<AB>(b + 1, ls, nreg, &pubs);
-                external_linear(&mut inp);
+                let mut inp = self.input_expr::<AB>(b + 1, ls, nreg, pubs);
+                external_linear(&mut *inp);
                 for i in 0..WIDTH {
                     let n: AB::Expr = ns[i].into();
                     boundary[i] = boundary[i].clone() + sel.clone() * (n - inp[i].clone());
                 }
             }
             for (k, c) in self.blocks[b].checks.iter().enumerate() {
-                let mut e: AB::Expr = s[c.state].clone() + Self::src_expr::<AB>(c.plus, lr, &pubs)
-                    - Self::src_expr::<AB>(c.minus, lr, &pubs);
+                let mut e: AB::Expr = s[c.state].clone() + Self::src_expr::<AB>(c.plus, lr, pubs)
+                    - Self::src_expr::<AB>(c.minus, lr, pubs);
                 if let Some(g) = c.gate_not_reg {
                     let gv: AB::Expr = lr[g].into();
                     e = (AB::Expr::ONE - gv) * e;
@@ -328,8 +379,20 @@ impl Machine {
         for e in checks {
             builder.assert_zero(e);
         }
+    }
 
-        // 4. Registers.
+    /// 4. Registers.
+    #[inline(never)]
+    fn eval_registers<AB: AirBuilder<F = F>>(
+        &self,
+        builder: &mut AB,
+        local: &[AB::Var],
+        next: &[AB::Var],
+        per: &[AB::Expr],
+    ) {
+        let nr = self.n_regs();
+        let lr = &local[WIDTH..WIDTH + nr];
+        let nreg = &next[WIDTH..WIDTH + nr];
         for (i, k) in self.reg_kinds.iter().enumerate() {
             let d: AB::Expr = nreg[i].into() - lr[i].into();
             match k {
@@ -340,8 +403,19 @@ impl Machine {
                 RegKind::Custom => {}
             }
         }
+    }
 
-        // 5. Range checks via per-window bit accumulation.
+    /// 5. Range checks via per-window bit accumulation.
+    #[inline(never)]
+    fn eval_ranges<AB: AirBuilder<F = F>>(
+        &self,
+        builder: &mut AB,
+        local: &[AB::Var],
+        next: &[AB::Var],
+        per: &[AB::Expr],
+    ) {
+        let nr = self.n_regs();
+        let lr = &local[WIDTH..WIDTH + nr];
         for (a, r) in self.ranges.iter().enumerate() {
             let acc: AB::Expr = local[self.acc_col(a)].into();
             let acc_n: AB::Expr = next[self.acc_col(a)].into();
