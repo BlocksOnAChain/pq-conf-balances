@@ -2125,33 +2125,37 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Written argument: every hashed leaf of every tree still carries a fresh CSPRNG salt.**
   Line numbers: patched crate `bench/verifier-cu/patches/p3-merkle-tree/src/`, upstream crates at
   0.8.0.
-  1. *One salt per leaf inside the MMCS.* `commit` (hiding_mmcs.rs:265-295) computes
-     `salt_carriers` of the input heights (:271, defined :119-123): matrix i carries a salt iff no
+  1. *One salt per leaf inside the MMCS.* `commit` (hiding_mmcs.rs:267-298) computes
+     `salt_carriers` of the input heights (:273, defined :121-125): matrix i carries a salt iff no
      later matrix has its height, so each distinct height has exactly one carrier. The carrier gets
-     `RowMajorMatrix::rand(&mut *rng, height, SALT_ELEMS)` (:280), one fresh salt row per matrix
+     `RowMajorMatrix::rand(&mut *rng, height, SALT_ELEMS)` (:282), one fresh salt row per matrix
      row. The inner tree sorts matrices by descending height, stably (merkle_tree.rs:126), and
      hashes the concatenated rows of the matrices of one height into one leaf (:132 first layer,
-     :158 injected layers, equal padded height). Every leaf is therefore built from one height group
-     and contains its carrier's salt row: exactly one salt when heights equal padded heights (all
-     our heights are powers of two), at least one otherwise. Openings split it back out for carriers
-     only (:304, :353); verification rebuilds carriers from the dimensions, requires exactly one salt
-     per carrier and re-attaches it before the unchanged inner check (:328-339, :374-400,
-     `attach_salts` :189-215).
-  2. *Every tree goes through this MMCS.* `circuits/src/config.rs:46` makes `ValMmcs` the hiding
-     MMCS; `ChallengeMmcs` (FRI) wraps a clone of it (:61), and the clone forks the RNG with a fresh
+     :158 injected layers, equal padded height). The geometry gate
+     `validate_commit_reachable_heights` (mmcs/geometry.rs:116-135; `height != expected_height` at
+     :128), run by every commit and verification, admits exactly one height per power-of-two size,
+     so "equal padded height" and "equal height" select the same matrices. Every leaf is therefore
+     built from one height group and contains **exactly one** salt (its carrier's salt row).
+     Openings split it back out for carriers only (:307, :360); verification rebuilds carriers from
+     the dimensions, requires exactly one salt per carrier and re-attaches it before the unchanged
+     inner check (:330-344, :376-402, `attach_salts` :191-216). *(Corrected in Stage 3c.2 after the
+     independent 3c.1 review: the text said "at least one" for non-power-of-two heights, which the
+     gate rules out; line numbers re-pinned after the doc-comment fix in the same file.)*
+  2. *Every tree goes through this MMCS.* `circuits/src/config.rs:50` makes `ValMmcs` the hiding
+     MMCS; `ChallengeMmcs` (FRI) wraps a clone of it (:65), and the clone forks the RNG with a fresh
      seed drawn from the original (hiding_mmcs.rs:98-103). Trace: p3-uni-stark prover.rs:228
      `pcs.commit` → `HidingFriPcs::commit` (p3-fri hiding_pcs.rs:229-259) → `TwoAdicFriPcs`
      (two_adic_pcs.rs:458 `self.mmcs.commit`). Quotient: prover.rs:337 `commit_quotient` (p3-commit
-     pcs/univariate.rs:157-177) → `HidingFriPcs::commit_ldes` (hiding_pcs.rs:575-583) →
+     pcs/univariate.rs:158-178) → `HidingFriPcs::commit_ldes` (hiding_pcs.rs:575-583) →
      two_adic_pcs.rs:957 `self.mmcs.commit`. R: prover.rs:354 →
-     `get_opt_randomization_poly_commitment` (hiding_pcs.rs:706-730) → two_adic_pcs.rs:458. FRI
+     `get_opt_randomization_poly_commitment` (hiding_pcs.rs:707-730) → two_adic_pcs.rs:458. FRI
      commit phase: p3-fri prover.rs:293 `params.mmcs.commit_matrix` → `commit(vec![m])` (p3-commit
      mmcs.rs:53-54) → `ExtensionMmcs::commit` (adapters/extension_mmcs.rs:45-48) → `ValMmcs` with one
      matrix. Measured on real proofs (`streaming/tests/p1_layout.rs`): batch 0 = R (1 matrix), 1 =
      trace (1 matrix), 2 = quotient (8 matrices of one height), every commit-phase round 1 matrix; each
      opens exactly one 5-element salt per query.
   3. *Fresh.* Real proofs seed the RNGs with 32 bytes of OS entropy (`config::os_seed`,
-     `getrandom`, config.rs:85; `prover/src/lib.rs:305, :328`); the MMCS RNG is `StdRng`
+     `getrandom`, config.rs:89-93; `prover/src/lib.rs:305, :328, :337`); the MMCS RNG is `StdRng`
      (`CryptoRng`). This is unchanged from 3b; P1 only stops drawing the 7 extra salts per quotient
      row.
   **Why tests cannot catch a missing salt.** The verifier checks `hash(row ‖ salt)` along the path

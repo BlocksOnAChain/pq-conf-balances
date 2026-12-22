@@ -230,8 +230,8 @@ impl<'a> Rd<'a> {
         self.seq(1, |r| r.seq(1, Self::vals))
     }
 
-    /// Hiding-MMCS multi-proof `(salts[q][m], PrunedMerklePaths)` (p3-merkle-tree 0.8.0
-    /// hiding_mmcs.rs:127-130, pruning.rs:80-89).
+    /// Hiding-MMCS multi-proof `(salts[q][g], PrunedMerklePaths)`: one salt per query `q` and
+    /// height group `g` under P1 (D-075, patches/p3-merkle-tree hiding_mmcs.rs; pruning.rs:80-89).
     fn mproof(&mut self) -> Option<InputProof> {
         let salts = self.vals3()?;
         let sibling_hashes = self.seq(32, Self::digest)?;

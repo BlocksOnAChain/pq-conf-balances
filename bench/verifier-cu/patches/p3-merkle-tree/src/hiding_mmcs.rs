@@ -112,10 +112,12 @@ pub const PQCB_SALT_PER_LEAF: bool = true;
 ///
 /// The inner tree hashes the rows of the matrices of one height into one leaf
 /// (`MerkleTree::new`: a stable sort by descending height, then `peeking_take_while` on equal
-/// height for the first layer and equal padded height for injected layers), so every leaf
-/// contains exactly one carrier when heights and padded heights coincide (powers of two, as in
-/// every FRI/STARK commitment), and at least one otherwise. The prover (`commit`, `open_*`) and
-/// the verifier (`verify_*`) both derive the carriers from the heights alone.
+/// height for the first layer and equal padded height for injected layers). The geometry gate
+/// `validate_commit_reachable_heights` (mmcs/geometry.rs:116-135), run by every commit and
+/// verification, admits exactly one height per power-of-two size, so "equal padded height" and
+/// "equal height" select the same matrices and every leaf contains **exactly one** carrier. The
+/// prover (`commit`, `open_*`) and the verifier (`verify_*`) both derive the carriers from the
+/// heights alone.
 pub fn salt_carriers(heights: &[usize]) -> Vec<bool> {
     (0..heights.len())
         .map(|i| !heights[i + 1..].contains(&heights[i]))
@@ -184,8 +186,8 @@ fn split_salted_rows<T: Clone>(
     (opened, salts)
 }
 
-/// P1: re-attach the per-group salts to the carriers' rows. `None` when the salt count is not
-/// the carrier count.
+/// P1: re-attach the per-group salts to the carriers' rows. `Err(WrongBatchSize)` when the salt
+/// count is not the carrier count.
 fn attach_salts<T: Copy, Row: AsRef<[T]>>(
     rows: &[Row],
     salts: &[Vec<T>],
