@@ -12,6 +12,7 @@ lto = "thin"
 
 # Local patches needed to compile Plonky3 0.8.0 with the SBF toolchain (rustc 1.89).
 # Each is behaviour-identical; see docs/DECISIONS.md D-033 and patches/README.md.
+# Any Plonky3 version change must first rerun the C2 parse and native/SBF verifier differentials (docs/DECISIONS.md D-072).
 [patch.crates-io]
 p3-util = { path = "patches/p3-util" }
 p3-uni-stark = { path = "patches/p3-uni-stark" }

@@ -8,7 +8,7 @@
 
 | Import | Contents |
 | --- | --- |
-| `@pqcb/sdk` | `createPqcbClient`, `createAuditor`, instruction builders, account decoders, `parseEvents`, `txEvents`, `verifyDisclosure`, verify-session helpers (`stream.ts`), attack-lab helpers, constants |
+| `@pqcb/sdk` | `createPqcbClient`, `createAuditor`, instruction builders, account decoders, `parseEvents`, `txEvents`, `verifyDisclosure`, verify-session helpers (`stream.ts`, including `VERIFIER_IX` = `{ Init: 0, WriteStep: 1, Close: 2, Consume: 3, InitTail: 4 }`), attack-lab helpers, constants (generated `verifier-params.ts`: per-kind `NUM_QUERIES`, `PROOF_PARAMS` and `VK`) |
 | `@pqcb/sdk/node` | `loadNodeCore()` (WASM core for Node), `fileStore(path)` |
 | `@pqcb/sdk/wasm/web` | The browser WASM build used by the Web Worker prover |
 
@@ -34,7 +34,7 @@ const client = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer,
 | `getBalance({ account })` | `{ balance, pendingDeposits, pendingNotes, inSync, frozen }` |
 | `pendingNotes(account)` | decrypted pending notes |
 | `freeze({ freezeAuthority, mintConfig, account, freeze })` | `{ signature, computeUnits }` |
-| `planUpload(kind, proof, pubs, mainIx)` | The upload plan of a proof without sending anything: `{ txCount, folded, qpf, cranks, order, grid }`. The planner tries every landing order when a proof has at most 8 body chunks, and qpf 4, 8 and 16 besides 6; it keeps a plan only if it needs fewer transactions (D-064) |
+| `planUpload(kind, proof, pubs, mainIx)` | The upload plan of a proof without sending anything: `{ txCount, folded, qpf, cranks, order, grid }`. The planner tries every landing order when a proof has at most 8 body chunks, and qpf 4, 8 and 16 besides 6; it keeps a plan only if it needs fewer transactions (D-064). It also tries an `InitTail` grid at every qpf, whose tail chunk lands in Init's transaction, and takes it only when it needs strictly fewer transactions (Stage 3b, D-071). `grid.tail` is the tail chunk's length (0 without one) |
 | `findRecoverable(wallet)`, `recoverAbandoned({ wallet, exclude? })` | Rent left by an abandoned one-click operation, and its recovery in one wallet request (see [One-click operations](#one-click-operations)) |
 
 `applyPending`, `transfer` and `withdraw` also take `beforeSubmit` (runs once every other upload transaction has landed, right before the transaction that carries the instruction), and `withdraw` takes `afterUpload(done)` (runs after each upload transaction). `/demo` uses `beforeSubmit` to hold an Apply until a payment lands mid-upload, and `afterUpload` to stop a withdraw after 3 uploads before the page reloads (D-053, D-055). Every owner-signed transaction is simulated unsigned and signed once afterwards, so a wallet behind the `owner` signer shows one approval per transaction: 1 for `deposit`, 1 for `configureAccount` (D-061, D-063). `encryptSeed(seed, passphrase)` and `decryptSeed(blob, passphrase)` keep a seed under a passphrase (PBKDF2-SHA256, 600,000 iterations, then AES-256-GCM).

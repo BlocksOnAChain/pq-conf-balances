@@ -45,6 +45,9 @@ ApplyPendingBalance, Transfer and Withdraw consume a **verify session** of the s
 | 1 | WriteStep | offset u32 · max_units u8 · cu_budget u32 · chunk bytes | authority (s) · session (w) |
 | 2 | Close | - | authority or refund (s) · session (w) · refund (w) |
 | 3 | Consume | kind u8 · n_pubs u16 · pubs | authority (s) · session (w) · refund (w) |
+| 4 | InitTail | as Init, with tail_len u32 after short_idx (D-071) | authority (s) · session (w) |
+
+`InitTail` (Stage 3b) declares a tail chunk `[proof_len − tail_len, proof_len)` at the last chunk index, besides the one short chunk. The client lands it with a `WriteStep` in Init's transaction, so the verification units that need the proof's last section can start there. It requires `tail_len > 0`, at least one body chunk, and a short chunk that is not the tail; plain `Init` is unchanged. The SDK sends `InitTail` only when the plan needs fewer transactions with it.
 
 The pqcb instruction builds the public values from its own state, requires the verifier program to equal `MintConfig.verifier` and the session to be owned by it, Verified, of the instruction's kind, with exactly those public values and the signing authority, and the passed refund account to equal the session's refund address, then CPIs `Consume`, which closes the session and sends its rent to the refund address.
 

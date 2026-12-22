@@ -1,6 +1,6 @@
 # pqcb roadmap
 
-*Written 2026-12-18, status updated 2026-12-21 (decisions D-056 to D-060)*
+*Written 2026-12-18, status updated 2026-12-22 (decisions D-056 to D-072)*
 
 This page keeps every stage pointed at the same goal. Read it before starting a stage, and check
 against it before merging one. The research behind each item is in [`docs/research/`](research/README.md).
@@ -19,8 +19,13 @@ against it before merging one. The research behind each item is in [`docs/resear
   disclosed with its note key; one wallet approval covers each apply, transfer or withdraw, and the
   rent of an abandoned operation goes back to the wallet (D-042, D-044 to D-050); `/demo` shows all
   of it on devnet (D-051 to D-055).
-- **Stage 3 is not decided** (D-059). Proven 128-bit security, proof aggregation and 12 KB
-  transactions wait on upstream work: see [What we are waiting for](#what-we-are-waiting-for).
+- **Stage 3a is done** (client only, D-061 to D-066): 9 wallet approvals for the whole `/demo`
+  instead of 13.
+- **Stage 3b is built and tested on LiteSVM, not shipped** (own code only, D-067 to D-072):
+  smaller proofs, per-kind parameters at the same 128 / 75 bits, cheaper verification and
+  `InitTail`. It waits for its devnet record (TODO(3b.5-devnet)) and the user's review before it
+  ships. Proven 128-bit security, proof aggregation and 12 KB transactions still wait on upstream
+  work: see [What we are waiting for](#what-we-are-waiting-for).
 - Everything runs on devnet or localnet.
 
 ## The goal
@@ -117,9 +122,9 @@ Research: [`pq128-prep.md`](research/pq128-prep.md), [`tx-reduction.md`](researc
 Research: [`pq-design-comparison.md`](research/pq-design-comparison.md) §5,
 [`single-tx-pq-transfer.md`](research/single-tx-pq-transfer.md) §6.
 
-### Stage 3: not decided
+### Stage 3: fewer transactions and approvals, in our own code (3a done, 3b built)
 
-Not decided; limited to our own code (D-059). Candidates are in the research docs
+Limited to our own code (D-059). Candidates are in the research docs
 ([`docs/research/`](research/README.md)).
 
 **Stage 3a done (client only, D-061 to D-066).** The SDK signs each transaction once, folds the first
@@ -128,6 +133,26 @@ and a queries-per-fold choice. On devnet with the production programs: 9 wallet 
 whole `/demo` instead of 13 (`demo_browser_devnet_stage3a`), configure 1 approval, and a first payment
 of 18 transactions instead of 19 (`oneclick_devnet_v1_stage3a`). The Init+tail plan needs a program
 change and moves to Stage 3b.
+
+**Stage 3b built and tested on LiteSVM, not shipped (D-067 to D-072).** One proof-format change,
+grouped into one stage (rule 7). It ships with new pqcb and verifier IDs after the devnet record
+and the user's review.
+
+| Item | Type | Status |
+|---|---|---|
+| P3: degree-4 Poseidon2 constraints with 16 S-box auxiliary columns; 8 quotient chunks instead of 16; widths 95 / 95 / 71 | ⚠ | **Built** (D-067). Same statement; an independent review of the constraints found it sound |
+| Proof parameters per kind: blowup 256, 14 queries; withdraw final FRI polynomial 64; salt 5 field elements; vk label v2 with the AIR revision | 🛡 ⚙ | **Built** (D-068). 128 conjectured / 75 proven per kind (`circuits/tests/security.rs`). Browser apply proving +1,965 ms against Stage 3b.1, 35 ms inside the 2 s rule (Apple M4; a slower device is not measured) |
+| C2 hand-written proof decoders; C1 one AIR build per verify step | ⚠ | **Built** (D-069). Parse differential 839,489 cases, 0 mismatches. The one `unsafe` is kept; Plonky3 upgrades rerun the differentials first (D-072) |
+| `Machine::eval` split into heap-backed sections (SBF stack frame) | 🛡 | **Built** (D-070). No linked function over the 4,096-byte frame |
+| `InitTail`: the proof's tail chunk lands in Init's transaction | ⚙ | **Built** (D-071). Saves one transaction at 12 KB on LiteSVM, none at 4 KB |
+
+**Result on LiteSVM** (`bench/results.json` `stage3b."3b.5"`, 20 proofs per kind with the final
+verifier cost bounds, pqcb instruction not counted): proofs of 50,001 / 53,228 / 41,816 B mean;
+13–14 / 14–15 / 11–12 transactions at 4 KB (Stage 1: 16–17 / 17 / 14–15, D-039); 5 / 6 / 4 at
+12 KB with `InitTail`. Verifier
+compute per proof in the planned 4 KB flows of the 3b.3 build: 4.52–4.54M / 5.13–5.20M /
+3.77–3.79M CU (`stage3b."3b.3"`; 3b.4 did not re-measure the totals).
+**Devnet record:** TODO(3b.5-devnet).
 
 ## What we are waiting for
 
@@ -141,9 +166,10 @@ pqcb does not patch or fork third-party code to get there (D-058).
 - **Today:** 128 bits conjectured / 75 proven (`bench/results.json` `security`).
 - **What it costs, measured:** proven 128 roughly doubles proof size, and so roughly doubles the
   transactions per operation. The measured proven-128 option (degree-8 field, 32 queries) has
-  proofs of 125,109–147,870 B (`proven128_tier_offchain`), against 54,620–64,892 B for the deployed
-  parameters on devnet (`e2e_devnet_v1`).
-- **What it needs:** the same field with 34 queries instead of 16 and a little more grinding.
+  proofs of 125,109–147,870 B (`proven128_tier_offchain`), against 54,620–64,892 B for the Stage 1
+  to 3a parameters on devnet (`e2e_devnet_v1`).
+- **What it needs:** the same field with 34 queries instead of 16 and a little more grinding
+  (worked out against the Stage 1 to 3a parameters; not redone for Stage 3b's blowup 256).
   Proofs of 114 / 121 / 104 KB (transfer / apply / withdraw), about 29–31 / 31–33 / 27–28
   transactions at 4 KB, and about 3–4 confidential transfers per block instead of about 7:
   all estimate (research doc, `proof-security-and-aggregation.md` §4).
@@ -173,13 +199,25 @@ pqcb does not patch or fork third-party code to get there (D-058).
   16–17 / 17 / 14–15 at 4 KB in the same Stage 1 LiteSVM test: estimate (LiteSVM logs
   `bench/stage1/flow12k_*.log` and `flow4k_*.log`, [`tx-size-12kb.md`](research/tx-size-12kb.md);
   not in `bench/results.json`). It does not raise transfers per block: at 12 KB, compute (1.4M CU
-  per transaction) is the limit.
+  per transaction) is the limit. With the Stage 3b build, LiteSVM measured 5 / 6 / 4 at 12 KB
+  (with `InitTail`) against 13–14 / 14–15 / 11–12 at 4 KB (`stage3b."3b.5"`).
 - **What it needs, from Solana:** a larger transaction size. SIMD-0784 ("Increase TxV1/TxV2 Size
   Limit to 12288 Bytes", PR #784, opened 2026-12-20) was closed unmerged on 2026-12-22 and continued
   as [Discussion #787](https://github.com/solana-foundation/solana-improvement-documents/discussions/787), so no live proposal is behind it (D-065). The SDK reads the transaction size from
   the cluster (D-040), so no pqcb code change is needed when a cluster accepts it.
 - Research: [`proof-security-and-aggregation.md`](research/proof-security-and-aggregation.md) §3,
   [`tx-size-12kb.md`](research/tx-size-12kb.md).
+
+## Before mainnet (not scheduled)
+
+Found by [`stark-in-snark-and-migration.md`](research/stark-in-snark-and-migration.md). Not needed
+for the devnet demo; each must be settled before a mainnet deployment.
+
+| Item | Type | Severity | What to do |
+|---|---|---|---|
+| **Transfer-hook mints.** pqcb's `transfer_checked` CPI passes four fixed accounts (source, mint, destination, authority; `programs/pqcb/src/util.rs:160`) and no extra accounts, so deposit and withdraw would likely fail on an underlying mint with a transfer hook that needs accounts (estimate; a LiteSVM hook-mint test settles it). Devnet demo mint: not affected. Each demo run creates a classic SPL Token mint (`createTestMint`, `sdk/src/spl.ts:45`), which cannot carry Token-2022 extensions; read-only check at devnet slot 535948011: the underlying mints of the Stage 3a records (`E3S8E3QkuBWvtbyP1Bu3r8WrXYnQ7t1Qrg7kk2TxH763`, `2waV1bTBBK4jSHyw8NGaKDWw9tPVgoCU7fqgK2RBP7mT`) are owned by `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`, 82-byte accounts, no extensions, so no transfer hook. Research: [`stark-in-snark-and-migration.md`](research/stark-in-snark-and-migration.md) | ⚙ | Medium (functional) | Pass the hook's extra accounts, or refuse hook mints at pqcb mint creation |
+| **Permanent-delegate mints.** A Token-2022 permanent delegate can transfer and burn from any account of the mint, the pqcb vault included, and the vault backs every holder. Devnet demo mint: not affected (same check: classic SPL Token mints, no extensions, so no permanent delegate). Research: [`stark-in-snark-and-migration.md`](research/stark-in-snark-and-migration.md) | 🛡 | High for mainnet | Refuse such mints at pqcb mint creation, or document that holders fully trust the issuer |
+| **Migration from Token-2022 confidential transfers.** A new program is required: Token-2022 accepts proofs only from the native ZK ElGamal program. Every path available today reveals the migrated amount once. Data already published under ElGamal cannot be fixed. Research: [`stark-in-snark-and-migration.md`](research/stark-in-snark-and-migration.md) | 🛡 | Design | Public bridge first (the amount is revealed once); issuer-mediated batch second, for regulated issuers |
 
 ## Not doing (and why)
 
@@ -196,8 +234,9 @@ pqcb does not patch or fork third-party code to get there (D-058).
 - Phone proving time (not measured).
 - Single-transaction calls from other programs, by consuming an already-verified session.
 - Combined "receive and pay" proof (about 36 → about 18 transactions for an active user, estimated).
-- Init transaction also runs verification units, and re-plan the tail units (F→P chain): about
-  1 transaction less per operation each, estimated ([`tx-size-12kb.md`](research/tx-size-12kb.md)).
+- Re-plan the tail units (F→P chain): about 1 transaction less per operation, estimated
+  ([`tx-size-12kb.md`](research/tx-size-12kb.md)). The other half of this item, an Init
+  transaction that also runs verification units, is built in Stage 3b as `InitTail` (D-071).
 
 ## Deviations recorded
 
@@ -205,7 +244,9 @@ Each deviation from the spec gets a short `DECISIONS.md` entry when it happens:
 128-bit parameters and the security wording (D-038) · quick win and compute cleanup (D-039) ·
 size-agnostic SDK (D-040) · Apply pending slots (D-042) · X-Wing (D-044) · stateless pair secret
 (D-045) · selective disclosure (D-046) · one-click (D-048, D-050) · no third-party patches (D-049,
-D-058) · 12 KB projections (D-060). Not yet written up: the corrected reason for the Ed25519 rule.
+D-058) · 12 KB projections (D-060) · Stage 3b: P3 degree-4 constraints (D-067), per-kind
+parameters, salt 5 and vk label v2 (D-068), C2 decoders and C1 (D-069), `Machine::eval` stack fix
+(D-070), `InitTail` (D-071), Plonky3 upgrade rule and the kept `unsafe` (D-072). Not yet written up: the corrected reason for the Ed25519 rule.
 
 ## Sources
 
@@ -218,6 +259,8 @@ In [`docs/research/`](research/README.md):
 - [`tx-size-12kb.md`](research/tx-size-12kb.md) (what-if: 12 KB transactions)
 - [`proof-security-and-aggregation.md`](research/proof-security-and-aggregation.md)
 - [`aggregation-proven128-path.md`](research/aggregation-proven128-path.md)
+- [`stark-in-snark-and-migration.md`](research/stark-in-snark-and-migration.md) (SNARK wrap and
+  migration from Token-2022; source of the before-mainnet list)
 
 Stage 0 build record: `docs/DECISIONS.md` D-033 to D-037 and the "On-chain verification" sections
 of [`PROGRESS.md`](../PROGRESS.md).
