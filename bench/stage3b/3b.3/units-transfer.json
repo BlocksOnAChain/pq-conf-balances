@@ -1,0 +1,705 @@
+{
+  "what": "streaming verifier, one unit per transaction, CU cap raised to 10M (measurement only), devnet feature set, SBPF v3",
+  "qpf": 6,
+  "rows": [
+    {
+      "proof": 0,
+      "unit": "T",
+      "cu": 635789,
+      "heap_peak": 102992,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "Z",
+      "cu": 325299,
+      "heap_peak": 64960,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "R0",
+      "cu": 171265,
+      "heap_peak": 20208,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "R1",
+      "cu": 529489,
+      "heap_peak": 25728,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "R2",
+      "cu": 340057,
+      "heap_peak": 28880,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "M0",
+      "cu": 211733,
+      "heap_peak": 32688,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "M1",
+      "cu": 266527,
+      "heap_peak": 42768,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "M2",
+      "cu": 333334,
+      "heap_peak": 57696,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "C",
+      "cu": 523201,
+      "heap_peak": 69584,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "F0",
+      "cu": 304783,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "F1",
+      "cu": 305530,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "F2",
+      "cu": 139206,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "P0",
+      "cu": 216557,
+      "heap_peak": 40096,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "P1",
+      "cu": 181188,
+      "heap_peak": 33808,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "unit": "H",
+      "cu": 30386,
+      "heap_peak": 4816,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 0,
+      "proof_bytes": 50116,
+      "section_table": [
+        0,
+        6022,
+        6611,
+        12874,
+        18503,
+        24766,
+        29373,
+        37694,
+        39670,
+        44589,
+        45444,
+        49466,
+        50116
+      ],
+      "write_only_cu": [
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3275
+      ]
+    },
+    {
+      "proof": 1,
+      "unit": "T",
+      "cu": 636061,
+      "heap_peak": 102992,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "Z",
+      "cu": 325319,
+      "heap_peak": 64960,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "R0",
+      "cu": 171308,
+      "heap_peak": 20208,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "R1",
+      "cu": 529551,
+      "heap_peak": 25728,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "R2",
+      "cu": 340241,
+      "heap_peak": 28880,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "M0",
+      "cu": 202706,
+      "heap_peak": 32240,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "M1",
+      "cu": 257500,
+      "heap_peak": 42320,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "M2",
+      "cu": 324307,
+      "heap_peak": 57248,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "C",
+      "cu": 523335,
+      "heap_peak": 69584,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "F0",
+      "cu": 304905,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "F1",
+      "cu": 306047,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "F2",
+      "cu": 139198,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "P0",
+      "cu": 207535,
+      "heap_peak": 39648,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "P1",
+      "cu": 172173,
+      "heap_peak": 33360,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "unit": "H",
+      "cu": 29252,
+      "heap_peak": 4816,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 1,
+      "proof_bytes": 47876,
+      "section_table": [
+        0,
+        6022,
+        6611,
+        12426,
+        18055,
+        23870,
+        28477,
+        36350,
+        38326,
+        42797,
+        43652,
+        47226,
+        47876
+      ],
+      "write_only_cu": [
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3275
+      ]
+    },
+    {
+      "proof": 2,
+      "unit": "T",
+      "cu": 635641,
+      "heap_peak": 102992,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "Z",
+      "cu": 325150,
+      "heap_peak": 64960,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "R0",
+      "cu": 170735,
+      "heap_peak": 20208,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "R1",
+      "cu": 528661,
+      "heap_peak": 25728,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "R2",
+      "cu": 339537,
+      "heap_peak": 28880,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "M0",
+      "cu": 208957,
+      "heap_peak": 32560,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "M1",
+      "cu": 263751,
+      "heap_peak": 42640,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "M2",
+      "cu": 330558,
+      "heap_peak": 57568,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "C",
+      "cu": 523328,
+      "heap_peak": 69584,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "F0",
+      "cu": 305215,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "F1",
+      "cu": 304731,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "F2",
+      "cu": 139083,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "P0",
+      "cu": 213787,
+      "heap_peak": 39968,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "P1",
+      "cu": 178392,
+      "heap_peak": 33680,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "unit": "H",
+      "cu": 30066,
+      "heap_peak": 4816,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 2,
+      "proof_bytes": 49476,
+      "section_table": [
+        0,
+        6022,
+        6611,
+        12746,
+        18375,
+        24510,
+        29117,
+        37310,
+        39286,
+        44077,
+        44932,
+        48826,
+        49476
+      ],
+      "write_only_cu": [
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3275
+      ]
+    },
+    {
+      "proof": 3,
+      "unit": "T",
+      "cu": 635864,
+      "heap_peak": 102992,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "Z",
+      "cu": 325353,
+      "heap_peak": 64960,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "R0",
+      "cu": 171068,
+      "heap_peak": 20208,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "R1",
+      "cu": 529256,
+      "heap_peak": 25728,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "R2",
+      "cu": 339948,
+      "heap_peak": 28880,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "M0",
+      "cu": 212401,
+      "heap_peak": 32720,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "M1",
+      "cu": 267195,
+      "heap_peak": 42800,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "M2",
+      "cu": 334002,
+      "heap_peak": 57728,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "C",
+      "cu": 523417,
+      "heap_peak": 69584,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "F0",
+      "cu": 305754,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "F1",
+      "cu": 305099,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "F2",
+      "cu": 139356,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "P0",
+      "cu": 217218,
+      "heap_peak": 40128,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "P1",
+      "cu": 181849,
+      "heap_peak": 33840,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "unit": "H",
+      "cu": 30466,
+      "heap_peak": 4816,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 3,
+      "proof_bytes": 50276,
+      "section_table": [
+        0,
+        6022,
+        6611,
+        12906,
+        18535,
+        24830,
+        29437,
+        37790,
+        39766,
+        44717,
+        45572,
+        49626,
+        50276
+      ],
+      "write_only_cu": [
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3275
+      ]
+    },
+    {
+      "proof": 4,
+      "unit": "T",
+      "cu": 635415,
+      "heap_peak": 102992,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "Z",
+      "cu": 325510,
+      "heap_peak": 64960,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "R0",
+      "cu": 170655,
+      "heap_peak": 20208,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "R1",
+      "cu": 528995,
+      "heap_peak": 25728,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "R2",
+      "cu": 339560,
+      "heap_peak": 28880,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "M0",
+      "cu": 212460,
+      "heap_peak": 32720,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "M1",
+      "cu": 267254,
+      "heap_peak": 42800,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "M2",
+      "cu": 334061,
+      "heap_peak": 57728,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "C",
+      "cu": 523284,
+      "heap_peak": 69584,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "F0",
+      "cu": 305099,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "F1",
+      "cu": 305831,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "F2",
+      "cu": 139063,
+      "heap_peak": 14976,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "P0",
+      "cu": 217288,
+      "heap_peak": 40128,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "P1",
+      "cu": 181924,
+      "heap_peak": 33840,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "unit": "H",
+      "cu": 30466,
+      "heap_peak": 4816,
+      "tx_bytes": 230
+    },
+    {
+      "proof": 4,
+      "proof_bytes": 50276,
+      "section_table": [
+        0,
+        6022,
+        6611,
+        12906,
+        18535,
+        24830,
+        29437,
+        37790,
+        39766,
+        44717,
+        45572,
+        49626,
+        50276
+      ],
+      "write_only_cu": [
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3270,
+        3275
+      ]
+    }
+  ]
+}
