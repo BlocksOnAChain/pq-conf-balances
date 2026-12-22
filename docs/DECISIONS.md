@@ -2070,3 +2070,20 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   flows (e2e, attacks, forge, restore, one-click, disclosure, reconcile) on a local validator. The
   localnet `test:demo` stayed excluded.
 - **Pre-3b comparison data removed (user decision, 2026-12-22).** The site shows only the current version: the `*_pre3b` keys, `pre3b_note`, the SDK's old devnet ID constants and the before/after comparisons on the docs site were removed; git history keeps them.
+
+## D-074 — Browser apply prove time above the 2 s guideline accepted (Stage 3b.5, 2026-12-22)
+
+- **Guideline.** Stage 3b may add at most about 2 s of browser prove time per kind against 3b.1
+  (`stage3b."3b.2".browser.rule`; 3b.1 medians 980 / 1,839 / 528 ms, transfer / apply / withdraw).
+  3b.2 met it on medians with 35 ms of margin on apply (+1,965 ms). The single `test:browser` run
+  of 3b.5 proved apply in 4,233 ms (`instructions.apply.prove_ms_wasm`), +2,394 ms against 3b.1,
+  about 0.4 s over the guideline.
+- **Clean medians (this entry).** Same machine (Apple M4) and method as 3b.2: headless Chrome 148,
+  `/lab`, 1 warm-up + 5 runs, WASM built from the 4744726 source, nothing else of ours running
+  (`stage3b."3b.5".browser_clean`). Min / median / max: transfer 1,949 / 2,009 / 2,121 ms; apply
+  3,795 / 3,868 / 4,263 ms; withdraw 836 / 890 / 1,315 ms. Against 3b.1: +1,029 / +2,029 / +362
+  ms, so apply is 29 ms over the guideline on medians; transfer and withdraw are under it. The
+  medians are within 5 % of the figures the docs cite (2,041 / 3,804 / 923 ms), so the docs keep
+  citing `stage3b."3b.2".browser`.
+- **User decision (2026-12-22).** The user accepts the overrun. P4 (blowup 256, 14 queries, D-068)
+  stays. No slower-device check is run; the docs already say a slower device is not measured.
