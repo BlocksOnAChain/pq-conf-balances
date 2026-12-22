@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use pqcb_stream_verifier::processor::{cfg_for, Costs, COSTS};
 use pqcb_stream_verifier::state::*;
-use pqcb_stream_verifier::testkit::{BUDGET, QPF};
+use pqcb_stream_verifier::testkit::{BUDGET, INIT_TAIL_BUDGET, QPF};
 
 fn list(v: &[u64]) -> String {
     v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
@@ -67,6 +67,8 @@ fn render() -> String {
     let _ = writeln!(s, "export const QPF = {QPF};");
     let _ = writeln!(s, "/** WriteStep budget of chunk transactions (testkit.rs BUDGET; the transaction limit is 1.4M). */");
     let _ = writeln!(s, "export const STEP_BUDGET = {BUDGET};");
+    let _ = writeln!(s, "/** WriteStep budget of the tail chunk in Init's transaction (testkit.rs INIT_TAIL_BUDGET, D-071). */");
+    let _ = writeln!(s, "export const INIT_TAIL_BUDGET = {INIT_TAIL_BUDGET};");
     let _ = writeln!(s, "/** Unit ids (state.rs). */");
     let _ = writeln!(
         s,

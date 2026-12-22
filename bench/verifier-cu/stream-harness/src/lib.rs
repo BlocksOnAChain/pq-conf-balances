@@ -6,10 +6,10 @@ use std::collections::HashMap;
 use agave_feature_set::FeatureSet;
 use litesvm::LiteSVM;
 use pqcb_circuits::F;
-use pqcb_stream_verifier::processor::{IX_CLOSE, IX_CONSUME, IX_INIT, IX_WRITE_STEP};
+use pqcb_stream_verifier::processor::{IX_CLOSE, IX_CONSUME, IX_WRITE_STEP};
 use pqcb_stream_verifier::sections::{self, Layout};
 use pqcb_stream_verifier::state::*;
-use pqcb_stream_verifier::testkit::{init_payload_for, step_payload};
+use pqcb_stream_verifier::testkit::{init_payload_for, init_tag, step_payload, INIT_TAIL_BUDGET};
 use solana_account::Account;
 use solana_address::Address;
 use solana_instruction::{AccountMeta, Instruction};
@@ -156,7 +156,7 @@ impl Env {
             cs += 1;
         }
         let isize = |first: usize| {
-            let g = Grid { first, cs, len: proof.len(), short: SHORT_LAST };
+            let g = Grid { first, cs, len: proof.len(), short: SHORT_LAST, tail: 0 };
             let (ixs, _) = self.init_ixs(&auth, &session, proof, pubs, g, qpf);
             self.tx_size(&ixs, &[&auth, &session])
         };
@@ -164,7 +164,7 @@ impl Env {
         while first + 1 < proof.len() && isize(first + 1) <= v1_max() {
             first += 1;
         }
-        Grid { first, cs, len: proof.len(), short: SHORT_LAST }
+        Grid { first, cs, len: proof.len(), short: SHORT_LAST, tail: 0 }
     }
 
     /// Send a v1 transaction (SIMD-0385 format: compute limit and heap in the message config).
@@ -242,12 +242,57 @@ impl Env {
     /// As `init_ixs_with`, with an explicit refund address (default: the authority, D-050).
     #[allow(clippy::too_many_arguments)]
     fn init_ixs_refund(&self, auth: &Keypair, refund: &Address, session: &Keypair, proof: &[u8], pubs: &[F], table: (Layout, Vec<u32>), grid: Grid, qpf: u8) -> (Vec<Instruction>, ()) {
+        let mut ixs = self.create_init_ixs(auth, refund, session, proof, pubs, table, grid, qpf);
+        if grid.tail > 0 {
+            ixs.push(self.tail_step_ix(auth, &session.pubkey(), proof, grid, INIT_TAIL_BUDGET));
+        }
+        (ixs, ())
+    }
+
+    /// [create, Init] (or InitTail when the grid has a tail chunk, D-071), without the tail step.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_init_ixs(&self, auth: &Keypair, refund: &Address, session: &Keypair, proof: &[u8], pubs: &[F], table: (Layout, Vec<u32>), grid: Grid, qpf: u8) -> Vec<Instruction> {
         let (layout, tbl) = table;
         let space = Self::session_space(proof.len());
         let lamports = self.svm.minimum_balance_for_rent_exemption(space);
         let create = solana_system_interface::instruction::create_account(&auth.pubkey(), &session.pubkey(), lamports, space as u64, &self.program);
-        let init = self.ix(IX_INIT, &auth.pubkey(), &session.pubkey(), false, &init_payload_for(&refund.to_bytes(), proof, pubs, layout, &tbl, grid, qpf));
-        (vec![create, init], ())
+        let init = self.ix(init_tag(grid), &auth.pubkey(), &session.pubkey(), false, &init_payload_for(&refund.to_bytes(), proof, pubs, layout, &tbl, grid, qpf));
+        vec![create, init]
+    }
+
+    /// The WriteStep that lands the tail chunk (D-071), sent in Init's transaction.
+    pub fn tail_step_ix(&self, auth: &Keypair, session: &Address, proof: &[u8], grid: Grid, budget: u32) -> Instruction {
+        let (a, b) = grid.bounds(grid.tail_index().expect("a tail chunk"));
+        self.ix(IX_WRITE_STEP, &auth.pubkey(), session, false, &step_payload(a, 255, budget, &proof[a..b]))
+    }
+
+    /// Grid for Init + tail (D-071): the chunk size of `max_grid`, a tail chunk holding exactly
+    /// the proof's tail section, and chunk 0 as large as the first transaction
+    /// [create, InitTail(chunk 0), WriteStep(tail)] allows. None if not even an empty chunk 0 fits.
+    pub fn init_tail_grid(&self, proof: &[u8], pubs: &[F], qpf: u8) -> Option<Grid> {
+        let g = self.max_grid(proof, pubs, qpf);
+        let (layout, tbl) = sections::compute_offsets(proof).unwrap();
+        let tail = proof.len() - tbl[layout.tail()] as usize;
+        let auth = Keypair::new();
+        let session = Keypair::new();
+        let fits = |first: usize| {
+            let cand = Grid { first, cs: g.cs, len: proof.len(), short: SHORT_LAST, tail };
+            if !cand.valid() {
+                return None;
+            }
+            let (ixs, _) = self.init_ixs_refund(&auth, &auth.pubkey(), &session, proof, pubs, (layout, tbl.clone()), cand, qpf);
+            (self.tx_size(&ixs, &[&auth, &session]) <= v1_max()).then_some(cand)
+        };
+        let mut first = g.first.min(proof.len().saturating_sub(tail + 1));
+        loop {
+            if let Some(c) = fits(first) {
+                return Some(c);
+            }
+            if first == 0 {
+                return None;
+            }
+            first -= 1;
+        }
     }
 
     pub fn init_tx(&mut self, auth: &Keypair, session: &Keypair, proof: &[u8], pubs: &[F], table: Option<(Layout, Vec<u32>)>, grid: Grid, qpf: u8) -> TxOut {

@@ -1950,3 +1950,45 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   no workaround is needed.
 - The checked-in prover WASM is not rebuilt: the constraints and therefore the proofs are
   unchanged.
+
+## D-071 — InitTail: a tail chunk that lands in Init's transaction, next to the short chunk (Stage 3b.4, 2026-12-22)
+
+- **Context.** Init+tail (D-064 moved it to 3b) lands the proof's tail section in the first
+  transaction, `[create, Init(chunk 0), WriteStep(tail)]`, so unit T can start there. On the old
+  grid the tail had to be the grid's one short chunk, so a proof had a grid only when the uniform
+  remainder happened to cover the tail section and fit (the spike found none for some proofs:
+  `proofs_without_grid`), and the final transaction lost its short chunk for the pqcb instruction.
+- **Decision.** New verifier instruction `InitTail` (tag 4): Init's data with `tail_len u32` after
+  `short_idx`. The grid (`streaming/src/state.rs` `Grid`, header field `tail_len` at offset 204,
+  formerly reserved) is chunk 0, the body (chunks of `chunk_size` with one short chunk, the
+  remainder, at `short_idx`; SHORT_LAST = the last body chunk), then the tail chunk
+  `[proof_len - tail_len, proof_len)` at the last index. Checks: `tail_len > 0`, at least one body
+  chunk (`first_len < proof_len - tail_len`), `short_idx` names a body chunk (never the tail).
+  The tail chunk follows every existing chunk rule (exact bounds, write-once, authority, Open
+  session). Plain `Init` is unchanged (tail 0), so existing clients and sessions behave as before.
+  The proof format, the units, COSTS and the account size are unchanged; the session layout uses
+  the reserved bytes (the magic stays `PQCBVS02`, and 3b deploys a new verifier ID anyway).
+- **Clients.** testkit (`init_tag`, `grid_fields`, `simulate_q`; the tail step runs first with
+  `INIT_TAIL_BUDGET` = 1,330,000, i.e. `BUDGET` less 50,000 for create + Init in the same
+  transaction), the stream harness (`init_tail_grid`, `planned-init-tail` flows, `runplans`), and
+  the SDK (`Grid.tail`, `verifierInitData` → InitTail, planners skip the tail index, `triggers`
+  skips the tail step, `planVerify` adds InitTail candidates at every qpf and takes one only with
+  strictly fewer transactions; Init's transaction is then sent "heavy" because it runs units).
+  `INIT_TAIL_BUDGET` reaches the SDK through `verifier-params.ts` (generated, D-040).
+- **Measured** (`bench/results.json` `stage3b."3b.4"`, LiteSVM, devnet build, same 5 proofs per
+  kind as 3b.3, pqcb instruction not counted, as before):
+  4,096 B: planned-max-grid 14 / 14-15 / 12, Init+tail 14 / 14-15 / 12 (no change);
+  12,288 B: planned-max-grid 6-7 / 7 / 5, Init+tail **5 / 6 / 5**. Every proof had an InitTail
+  grid (0 fallbacks). All 135 flows at 4 KB and 90 at 12 KB (every order) verified; max
+  1,169,067 CU per transaction, largest transaction exactly the limit. SDK planner (dummy pqcb instruction, so indicative only):
+  12 KB transfer 7-8 → 6 and apply 8 → 7 against its baseline, withdraw 6 → 6; all 30 SDK plans
+  ran on LiteSVM exactly as planned. 12 KB needs SIMD-0784 (closed unmerged; Discussion #787).
+- **Tests.** `stream-harness/tests/init_tail.rs` (7, LiteSVM, pass at 4,096 and 12,288 B):
+  flows per kind with the program running exactly the simulated units in every transaction;
+  tail before Init (whole transaction rolled back); wrong signer, a system-owned account, and
+  another authority's session; replayed tail, different tail bytes, a body chunk extended into
+  the tail, a window across the boundary, a truncated and an extended tail; no Verified without
+  the tail; tampered tail ends Rejected; InitTail parameter checks and the two Init forms not
+  interchangeable. Mutation probes (short at the tail index, empty tail, unbounded tail write)
+  each make a test fail. `streaming/tests/grid.rs` covers tail grids (5,858 grids). The SDK
+  fixture (`plan_fixture.rs`) adds 18 InitTail cases; TS = Rust.

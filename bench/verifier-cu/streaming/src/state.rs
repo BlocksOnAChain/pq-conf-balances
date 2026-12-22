@@ -21,7 +21,7 @@
 //!   100  first_len u32      length of chunk 0 when it rides in Init (0 = uniform grid)
 //!   104  chunk bitmap [32]  bit per chunk (max 256); a chunk is written at most once
 //!   136  section table [u32; 17] (max 16 sections + end)
-//!   204  reserved
+//!   204  tail_len u32       length of the tail chunk, the last chunk, set by InitTail (0 = none; D-071)
 //!   208  pubs [u32; 128]    public values (canonical BabyBear), as the pqcb program builds them
 //!   720  tout_len u32, 724 tout [6144]   T's outputs (postcard)
 //!   6868 reserved, 6880 ro [24 queries][4 heights] Challenge (5 x u32)
@@ -59,6 +59,8 @@ pub const O_DONE: usize = 92;
 pub const O_REJECT_CODE: usize = 96;
 pub const O_FIRST: usize = 100;
 pub const O_SHORT: usize = 90;
+/// D-071: length of the tail chunk (InitTail); 0 for a session made by Init.
+pub const O_TAIL: usize = 204;
 /// Grid.short value meaning "the short chunk is the last one" (uniform grid).
 pub const SHORT_LAST: usize = 0xFFFF;
 pub const O_BITMAP: usize = 104;
@@ -101,7 +103,8 @@ pub const CH_BYTES: usize = 4 * <Challenge as BasedVectorSpace<Val>>::DIMENSION;
 const _: () = assert!(O_RO + MAX_NQ * MAX_H * CH_BYTES <= O_REFUND);
 const _: () = assert!(O_REFUND + 32 <= O_FOLDED);
 const _: () = assert!(O_FOLDED + MAX_NR * MAX_NQ * CH_BYTES <= DATA_OFF);
-const _: () = assert!(O_TABLE + 4 * (MAX_SECTIONS + 1) <= O_PUBS);
+const _: () = assert!(O_TABLE + 4 * (MAX_SECTIONS + 1) <= O_TAIL);
+const _: () = assert!(O_TAIL + 4 <= O_PUBS);
 const _: () = assert!(O_PUBS + 4 * MAX_PUBS <= O_TOUT_LEN);
 
 pub fn rd_u16(d: &[u8], o: usize) -> u16 {
@@ -136,16 +139,19 @@ pub fn write_chs(d: &mut [u8], o: usize, v: &[Challenge]) {
     }
 }
 
-/// Chunk grid: chunk 0 = [0, first) when first > 0 (it rides in Init); the rest of the proof
-/// is cut into chunks of `cs` bytes except one shorter chunk (the remainder), at index `short`
-/// (SHORT_LAST = the last chunk). A client puts the short chunk where it wants the final
-/// transaction's chunk, so that chunk leaves room for another instruction.
+/// Chunk grid: chunk 0 = [0, first) when first > 0 (it rides in Init); then the body, cut into
+/// chunks of `cs` bytes except one shorter chunk (the remainder), at index `short` (SHORT_LAST =
+/// the last body chunk); then, when tail > 0 (InitTail, D-071), the tail chunk [len - tail, len),
+/// always the last index. A client puts the short chunk where it wants the final transaction's
+/// chunk, so that chunk leaves room for another instruction; the tail chunk lets the first
+/// transaction land the proof's tail section next to Init, independently of the short chunk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Grid {
     pub first: usize,
     pub cs: usize,
     pub len: usize,
     pub short: usize,
+    pub tail: usize,
 }
 
 impl Grid {
@@ -155,34 +161,48 @@ impl Grid {
             cs: rd_u32(h, O_CHUNK) as usize,
             len: rd_u32(h, O_LEN) as usize,
             short: rd_u16(h, O_SHORT) as usize,
+            tail: rd_u32(h, O_TAIL) as usize,
         }
     }
     fn k0(&self) -> usize {
         (self.first > 0) as usize
     }
-    /// Chunks after chunk 0's Init part.
+    /// End of the body (start of the tail chunk, or len).
+    fn body_end(&self) -> usize {
+        self.len - self.tail
+    }
+    /// Chunks between chunk 0's Init part and the tail chunk.
     fn body_chunks(&self) -> usize {
-        (self.len - self.first).div_ceil(self.cs)
+        (self.body_end() - self.first).div_ceil(self.cs)
     }
     fn rem(&self) -> usize {
-        (self.len - self.first) - (self.body_chunks() - 1) * self.cs
+        (self.body_end() - self.first) - (self.body_chunks() - 1) * self.cs
     }
     pub fn n_chunks(&self) -> usize {
-        self.k0() + self.body_chunks()
+        self.k0() + self.body_chunks() + (self.tail > 0) as usize
     }
-    /// Index of the short chunk (resolves SHORT_LAST).
+    /// Index of the tail chunk, if any.
+    pub fn tail_index(&self) -> Option<usize> {
+        (self.tail > 0).then(|| self.n_chunks() - 1)
+    }
+    /// Index of the short chunk (resolves SHORT_LAST to the last body chunk).
     pub fn short_index(&self) -> usize {
-        let n = self.n_chunks();
-        if self.short == SHORT_LAST { n - 1 } else { self.short }
+        if self.short == SHORT_LAST { self.k0() + self.body_chunks() - 1 } else { self.short }
     }
-    /// Whether `short` names a body chunk.
+    /// Whether the grid has at least one body chunk and `short` names a body chunk.
     pub fn valid(&self) -> bool {
-        self.cs > 0 && self.first < self.len && (self.short == SHORT_LAST || (self.short >= self.k0() && self.short < self.n_chunks()))
+        self.cs > 0
+            && self.tail < self.len
+            && self.first < self.len - self.tail
+            && (self.short == SHORT_LAST || (self.short >= self.k0() && self.short < self.k0() + self.body_chunks()))
     }
     /// Index of the chunk holding byte `off` (< len).
     pub fn chunk_of(&self, off: usize) -> usize {
         if off < self.first {
             return 0;
+        }
+        if off >= self.body_end() {
+            return self.n_chunks() - 1;
         }
         let o = off - self.first;
         let sj = self.short_index() - self.k0();
@@ -200,11 +220,14 @@ impl Grid {
         if i < self.k0() {
             return (0, self.first);
         }
+        if Some(i) == self.tail_index() {
+            return (self.body_end(), self.len);
+        }
         let j = i - self.k0();
         let sj = self.short_index() - self.k0();
         let a = self.first + if j <= sj { j * self.cs } else { (j - 1) * self.cs + self.rem() };
         let l = if j == sj { self.rem() } else { self.cs };
-        (a, (a + l).min(self.len))
+        (a, (a + l).min(self.body_end()))
     }
     pub fn ranges(&self) -> Vec<(usize, usize)> {
         (0..self.n_chunks()).map(|i| self.bounds(i)).collect()

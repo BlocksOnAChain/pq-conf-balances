@@ -155,7 +155,7 @@ fn main() {
         while size(&legacy(&[ix(IX_WRITE_STEP, &session.pubkey(), &step_payload(0, 255, BUDGET, &proof[..cs + 1]))], &[&auth], bh)) <= max_tx() {
             cs += 1;
         }
-        let grid = Grid { first: 0, cs, len: proof.len(), short: SHORT_LAST };
+        let grid = Grid { first: 0, cs, len: proof.len(), short: SHORT_LAST, tail: 0 };
         let (order, planned_cranks) = plan_order(&proof, &pubs, grid, BUDGET);
         let (layout, tbl) = sections::compute_offsets(&proof).unwrap();
         let space = DATA_OFF + proof.len();

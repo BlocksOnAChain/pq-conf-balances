@@ -38,7 +38,7 @@ import {
   type SessionArgs,
 } from "./instructions.js";
 import { balanceAt, BlockhashExpiredError, feeForMessage, slotOf, hasSignatureOf, OneClickError, oneClickBudget, sendWireAndConfirm, sweep, transferSolIx, walletSignerOf, walletTransaction, type OneClickOptions, type OneClickReport, type OneClickWallet } from "./oneclick.js";
-import { closeSessionIx, Grid, parseSections, plan, planExhaustive, QPF, QPF_CHOICES, SESSION, sessionSpace, SHORT_LAST, STEP_BUDGET, triggers, verifierInitData, verifierInitIx, writeStepIx, type Plan, type Sections } from "./stream.js";
+import { closeSessionIx, Grid, INIT_TAIL_BUDGET, parseSections, plan, planExhaustive, QPF, QPF_CHOICES, SESSION, sessionSpace, SHORT_LAST, STEP_BUDGET, tailSectionLen, triggers, verifierInitData, verifierInitIx, writeStepIx, type Plan, type Sections } from "./stream.js";
 import { bufferSpace } from "./instructions.js";
 import { describeTxError, PqcbTxError, Sender, UploadError, type SolanaRpc, type SolanaRpcSubscriptions, type TxVersion } from "./tx.js";
 import { detectMaxTxBytes, LEGACY_TX_BYTES } from "./txsize.js";
@@ -351,31 +351,47 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     const space = sessionSpace(len);
     const lamports = await rpc.getMinimumBalanceForRentExemption(BigInt(space)).send();
     const hash = core.keccak(proof);
-    const initIxs = (grid: Grid, chunk0: Uint8Array, qpf: number) => [createAccountIx(auth, session, lamports, space, verifier), verifierInitIx(verifier, auth, session.address, verifierInitData({ refund, kind: k, grid, proofHash: hash, sections, qpf, pubs, chunk0 }))];
+    // Init's transaction: [create, Init(chunk 0)], or with a tail chunk (D-071)
+    // [create, InitTail(chunk 0), WriteStep(tail)], which runs units and so is "heavy".
+    const initIxs = (grid: Grid, chunk0: Uint8Array, qpf: number) => {
+      const ixs = [createAccountIx(auth, session, lamports, space, verifier), verifierInitIx(verifier, auth, session.address, verifierInitData({ refund, kind: k, grid, proofHash: hash, sections, qpf, pubs, chunk0 }))];
+      if (grid.tail > 0) {
+        const [a, b] = grid.bounds(grid.tailIndex());
+        ixs.push(writeStepIx(verifier, auth, session.address, a, proof.subarray(a, b), INIT_TAIL_BUDGET));
+      }
+      return ixs;
+    };
     // Sizes from real serializations with no chunk bytes: body chunk, Init chunk 0, and the last
     // chunk next to mainIx (Sender.room; any transaction size, D-040). The qpf byte does not change them.
     const room = (ixs: Instruction[], heavy: boolean, grow?: number) => s.room(ixs, { heavy, grow });
     const cs = await room([writeStepIx(verifier, auth, session.address, 0, none, STEP_BUDGET)], true);
     const first = Math.max(0, Math.min(len - 1, await room(initIxs(new Grid(0, cs, len, SHORT_LAST), none, QPF), false)));
+    // D-071: the tail chunk holds exactly the proof's tail section; chunk 0 shrinks to make room
+    // for it (and its WriteStep) in Init's transaction. Not offered when not even an empty chunk 0
+    // fits, or when no body chunk would be left.
+    const tailLen = tailSectionLen(sections, len);
+    const firstTail = tailLen > 0 && tailLen < len ? Math.min(len - tailLen - 1, await room(initIxs(new Grid(0, cs, len, SHORT_LAST, tailLen), none, QPF), true, 1)) : -1;
     const capLast = await room([writeStepIx(verifier, auth, session.address, 0, none, FINAL_STEP_BUDGET), mainIx(v)], true, 0);
     // Plans, fewest transactions first (D-040). Unfolded: chunks + cranks, then mainIx alone.
     // Folded: the short chunk (shrunk to fit next to mainIx) goes last and verification must
     // finish in it, with no crank. A folded plan is tried with the fewest body chunks that leave
     // room for mainIx and with one more (shorter chunks give the planner more freedom over what
     // lands last). Ties go to the folded plan: verification and the state change land together.
+    // `tail` > 0: the InitTail grid (D-071), whose tail chunk rides in Init's transaction.
     type Planner = (kind: number, s: Sections, base: Grid, budget: number, budgetLast: number, capLast: number | null, qpf: number) => Plan | null;
-    const planWith = (planner: Planner, qpf: number) => {
-      const unfolded = planner(k, sections, new Grid(first, cs, len, SHORT_LAST), STEP_BUDGET, STEP_BUDGET, null, qpf);
+    const planWith = (planner: Planner, qpf: number, first: number, tail = 0) => {
+      const unfolded = planner(k, sections, new Grid(first, cs, len, SHORT_LAST, tail), STEP_BUDGET, STEP_BUDGET, null, qpf);
       let p: Plan | null = unfolded;
       let folded = false;
-      let best = unfolded ? unfolded.grid.nChunks() - unfolded.grid.k0() + unfolded.cranks + 1 : Infinity;
+      const bodyOf = (pl: Plan) => pl.grid.nChunks() - pl.grid.k0() - (pl.grid.tail > 0 ? 1 : 0);
+      let best = unfolded ? bodyOf(unfolded) + unfolded.cranks + 1 : Infinity;
       if (capLast > 0) {
-        const body = len - first;
+        const body = len - first - tail;
         const n0 = Math.max(1, Math.ceil((body - capLast) / cs) + 1);
         for (const n of [n0, n0 + 1]) {
           if (n > best) break;
           const csF = n > 1 ? Math.ceil((body - capLast) / (n - 1)) : cs;
-          const g = new Grid(first, csF, len, SHORT_LAST);
+          const g = new Grid(first, csF, len, SHORT_LAST, tail);
           if (csF > cs || !g.valid() || g.bodyChunks() !== n) continue;
           const pf = planner(k, sections, g, STEP_BUDGET, FINAL_STEP_BUDGET, capLast, qpf);
           if (pf && pf.cranks === 0 && n <= best) {
@@ -387,16 +403,23 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         }
       }
       if (!p) return null;
-      // Transactions: Init, one per planned chunk (the last carries mainIx when folded), then the
-      // planned cranks and mainIx alone when not folded.
+      // Transactions: Init (with the tail chunk, if any), one per planned chunk (the last carries
+      // mainIx when folded), then the planned cranks and mainIx alone when not folded.
       return { p, folded, qpf, txCount: 1 + p.order.length + (folded ? 0 : p.cranks + 1) };
     };
-    // Today's plan (heuristic order, QPF) is the baseline. The exhaustive order search and the
-    // other queries-per-fold values (D-064) replace it only with strictly fewer transactions.
-    let chosen = planWith(plan, QPF);
+    // Today's plan (heuristic order, QPF) is the baseline. The exhaustive order search, the
+    // other queries-per-fold values (D-064) and the InitTail grid (D-071) replace it only with
+    // strictly fewer transactions.
+    let chosen = planWith(plan, QPF, first);
     for (const q of opts.baseline ? [] : QPF_CHOICES) {
-      const c = planWith(planExhaustive, q);
+      const c = planWith(planExhaustive, q, first);
       if (c && (!chosen || c.txCount < chosen.txCount)) chosen = c;
+    }
+    if (!opts.baseline && firstTail >= 0) {
+      for (const q of QPF_CHOICES) {
+        const c = planWith(planExhaustive, q, firstTail, tailLen);
+        if (c && (!chosen || c.txCount < chosen.txCount)) chosen = c;
+      }
     }
     if (!chosen) throw new Error("pqcb: no upload plan for this proof");
     const { p, folded, qpf, txCount } = chosen;
@@ -437,7 +460,8 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const slot = await s.lastSlotOf(signatures);
       if (slot !== undefined && (floor === undefined || slot > floor)) floor = slot;
     };
-    const init = await s.send(initIxs(grid, grid.first > 0 ? proof.subarray(a0, b0) : none));
+    // With a tail chunk, Init's transaction also runs units (D-071), so it gets the heap frame.
+    const init = await s.send(initIxs(grid, grid.first > 0 ? proof.subarray(a0, b0) : none), { heavy: grid.tail > 0 });
     record(init);
     await opts.afterUpload?.(sigs.length);
     await advance([init.signature]);
@@ -1286,7 +1310,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     async planUpload(kind: ProofKind, proof: Uint8Array, pubs: Uint8Array, mainIx: (v: SessionArgs) => Instruction, opts: { baseline?: boolean } = {}) {
       const pl = await planVerify(kind, proof, pubs, mainIx, { baseline: opts.baseline });
       const g = pl.grid;
-      return { txCount: pl.txCount, folded: pl.folded, qpf: pl.qpf, cranks: pl.p.cranks, order: pl.p.order, grid: { first: g.first, cs: g.cs, len: g.len, short: g.short }, budget: STEP_BUDGET, budgetLast: pl.folded ? FINAL_STEP_BUDGET : STEP_BUDGET };
+      return { txCount: pl.txCount, folded: pl.folded, qpf: pl.qpf, cranks: pl.p.cranks, order: pl.p.order, grid: { first: g.first, cs: g.cs, len: g.len, short: g.short, tail: g.tail }, budget: STEP_BUDGET, budgetLast: pl.folded ? FINAL_STEP_BUDGET : STEP_BUDGET };
     },
     verifierProgram: verifier,
     /** The cluster's transaction size limit (detected once, D-040). */

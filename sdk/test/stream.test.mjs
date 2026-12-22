@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadNodeCore } from "../dist/node.js";
-import { COSTS, Grid, LIMITS, NUM_QUERIES, parseSections, plan, planExhaustive, PERM_MAX, QPF, QPF_CHOICES, simulate, SHORT_LAST } from "../dist/index.js";
+import { COSTS, Grid, INIT_TAIL_BUDGET, LIMITS, NUM_QUERIES, parseSections, plan, planExhaustive, PERM_MAX, QPF, QPF_CHOICES, simulate, SHORT_LAST, tailSectionLen, triggers, VERIFIER_IX, verifierInitData } from "../dist/index.js";
 
 const core = loadNodeCore();
 const fx = JSON.parse(readFileSync(new URL("./fixtures/stream-plan.json", import.meta.url), "utf8"));
@@ -68,6 +68,83 @@ for (const c of fx.cases) {
     }
   });
 }
+
+// D-071: plans on InitTail grids (the tail chunk rides in Init's transaction with
+// INIT_TAIL_BUDGET; its step is steps[0]) against the Rust planner and search.
+for (const c of fx.cases) {
+  const s = { nb: c.nb, nr: c.nr, table: c.table };
+  const len = c.proofHex.length / 2;
+  test(`kind ${c.kind}: InitTail plans equal the Rust ones`, () => {
+    assert.equal(fx.initTailBudget, INIT_TAIL_BUDGET, "same INIT_TAIL_BUDGET as testkit.rs");
+    assert.ok(c.tail?.length, "fixture has InitTail cases (regenerate with plan_fixture.rs)");
+    for (const p of c.tail) {
+      assert.ok(p.tail >= tailSectionLen(s, len), "the tail chunk holds the tail section");
+      const base = new Grid(p.first, p.cs, len, SHORT_LAST, p.tail);
+      assert.ok(base.valid());
+      const got = (p.exhaustive ? planExhaustive : plan)(c.kind, s, base, p.budget, p.budgetLast, p.capLast ?? null);
+      if (p.none) {
+        assert.equal(got, null, JSON.stringify(p));
+        continue;
+      }
+      assert.ok(got, JSON.stringify(p));
+      assert.equal(got.grid.tail, p.tail);
+      assert.equal(got.grid.short, p.short, "short chunk position");
+      assert.deepEqual(got.order, p.order, "order");
+      assert.equal(got.cranks, p.cranks, "cranks");
+      assert.ok(!got.order.includes(got.grid.tailIndex()), "the tail chunk is not in the order");
+      const budgets = got.order.map((_, i) => (i === got.order.length - 1 ? p.budgetLast : p.budget));
+      const sim = simulate(c.kind, s, got.grid, got.order, budgets);
+      assert.deepEqual(sim.steps, p.steps, "units per step (steps[0] = the tail step)");
+      // triggers() skips the tail step: one flag per planned chunk.
+      const trig = triggers(c.kind, s, got, p.budget, p.budgetLast);
+      assert.equal(trig.length, got.order.length);
+      trig.forEach((t, i) => assert.equal(t, p.steps[i + 1].length > 0));
+    }
+  });
+}
+
+test("grid: with a tail chunk, chunks partition the proof and the tail is last", () => {
+  for (const tail of [1, 333, 3_000]) {
+    for (const short of [SHORT_LAST, 1, 4, 9]) {
+      const g = new Grid(700, 1000, 9_350, short, tail);
+      if (!g.valid()) continue;
+      let at = 0;
+      for (let i = 0; i < g.nChunks(); i++) {
+        const [a, b] = g.bounds(i);
+        assert.equal(a, at);
+        assert.ok(b > a);
+        assert.equal(g.chunkOf(a), i);
+        assert.equal(g.chunkOf(b - 1), i);
+        at = b;
+      }
+      assert.equal(at, 9_350);
+      assert.deepEqual(g.bounds(g.tailIndex()), [9_350 - tail, 9_350]);
+      assert.ok(g.shortIndex() < g.tailIndex());
+    }
+    // The short chunk can never be the tail chunk.
+    const n = new Grid(700, 1000, 9_350, SHORT_LAST, tail).nChunks();
+    assert.equal(new Grid(700, 1000, 9_350, n - 1, tail).valid(), false);
+  }
+  assert.equal(new Grid(700, 1000, 9_350, SHORT_LAST, 0).tailIndex(), -1);
+  assert.equal(new Grid(50, 10, 100, SHORT_LAST, 50).valid(), false, "no body chunk");
+  assert.equal(new Grid(0, 10, 100, SHORT_LAST, 100).valid(), false, "tail of the whole proof");
+});
+
+test("Init data: InitTail carries tail_len after short_idx; Init is unchanged", () => {
+  const refund = "11111111111111111111111111111111";
+  const sections = { nb: 1, nr: 1, table: [0, 10, 20, 30, 40, 50] };
+  const common = { refund, kind: 2, proofHash: new Uint8Array(32).fill(7), sections, qpf: 6, pubs: new Uint8Array(8), chunk0: new Uint8Array(5).fill(1) };
+  const plain = verifierInitData({ ...common, grid: new Grid(5, 20, 60, SHORT_LAST) });
+  const withTail = verifierInitData({ ...common, grid: new Grid(5, 20, 60, SHORT_LAST, 10) });
+  assert.equal(plain[0], VERIFIER_IX.Init);
+  assert.equal(withTail[0], VERIFIER_IX.InitTail);
+  assert.equal(VERIFIER_IX.InitTail, 4);
+  // tag | refund [32] | kind | cs u32 | first u32 | short u16 = 44 bytes, then tail_len u32 (InitTail only).
+  assert.deepEqual([...withTail.subarray(44, 48)], [10, 0, 0, 0]);
+  assert.equal(withTail.length, plain.length + 4);
+  assert.deepEqual([...withTail.subarray(1, 44)], [...plain.subarray(1, 44)]);
+  assert.deepEqual([...withTail.subarray(48)], [...plain.subarray(44)]);
+});
 
 test("QPF_CHOICES starts with today's QPF and only holds values the verifier accepts", () => {
   assert.equal(QPF_CHOICES[0], QPF);

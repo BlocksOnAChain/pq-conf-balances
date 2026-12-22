@@ -123,7 +123,7 @@ fn main() {
                 let proof: Vec<u8> = (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap()).collect();
                 let pubs: Vec<pqcb_circuits::F> = p["pubs"].as_array().unwrap().iter().map(|x| pqcb_circuits::F::from_u32(x.as_u64().unwrap() as u32)).collect();
                 let g = &p["grid"];
-                let grid = Grid { first: g["first"].as_u64().unwrap() as usize, cs: g["cs"].as_u64().unwrap() as usize, len: g["len"].as_u64().unwrap() as usize, short: g["short"].as_u64().unwrap() as usize };
+                let grid = Grid { first: g["first"].as_u64().unwrap() as usize, cs: g["cs"].as_u64().unwrap() as usize, len: g["len"].as_u64().unwrap() as usize, short: g["short"].as_u64().unwrap() as usize, tail: g["tail"].as_u64().unwrap_or(0) as usize };
                 assert_eq!(grid.len, proof.len());
                 let order: Vec<usize> = p["order"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap() as usize).collect();
                 let qpf = p["qpf"].as_u64().unwrap() as u8;
@@ -159,7 +159,9 @@ fn main() {
                 let max_cu = txs.iter().map(|t| t.cu).max().unwrap();
                 // The SDK sends Init without the 4-byte heap-frame config value this harness puts in
                 // every transaction (sdk/src/tx.ts: Init is not "heavy"), so Init counts 4 bytes less.
-                let max_size = txs.iter().enumerate().map(|(i, t)| if i == 0 { t.size - 4 } else { t.size }).max().unwrap();
+                // With a tail chunk (D-071) the first transaction runs units, so the SDK sends it
+                // "heavy" (with the heap-frame value) and it counts in full.
+                let max_size = txs.iter().enumerate().map(|(i, t)| if i == 0 && grid.tail == 0 { t.size - 4 } else { t.size }).max().unwrap();
                 // SDK count: verifier txs + the pqcb instruction alone when not folded.
                 let sdk_txs = txs.len() + usize::from(!folded);
                 let planned = p["txCount"].as_u64().unwrap() as usize;
@@ -195,6 +197,15 @@ fn main() {
                 ht.extend(1..nchunks - 1);
                 orders.push(("head-tail-first".into(), g0, ht));
                 orders.push(("reverse".into(), g0, (0..nchunks).rev().collect()));
+                // D-071: Init + tail chunk (InitTail), planned the same way on its own max grid.
+                match Env::new().init_tail_grid(&proof, &pubs, qpf) {
+                    Some(gt) => {
+                        let (pt, ct) = plan_order(&proof, &pubs, gt, budget);
+                        eprintln!("proof {pi} init-tail grid {gt:?}; planned cranks {ct}");
+                        orders.push(("planned-init-tail".into(), gt, pt));
+                    }
+                    None => eprintln!("proof {pi}: no init-tail grid"),
+                }
                 for k in 0..n_random {
                     let mut o: Vec<usize> = (0..nchunks).collect();
                     rng.shuffle(&mut o);
@@ -214,7 +225,7 @@ fn main() {
                     let key = if name.starts_with("random") { "random".to_string() } else { name.clone() };
                     summary.entry(key).or_default().push(ntx);
                     flows.push(json!({
-                        "proof": pi, "proof_bytes": proof.len(), "order_name": name, "grid": {"first_in_init": grid.first, "chunk": grid.cs}, "order": order,
+                        "proof": pi, "proof_bytes": proof.len(), "order_name": name, "grid": {"first_in_init": grid.first, "chunk": grid.cs, "short": grid.short, "tail": grid.tail}, "order": order,
                         "txs": ntx, "cranks": f.cranks, "verified": verified, "all_ok": all_ok,
                         "max_cu": max_cu, "max_heap_peak": max_heap, "max_tx_bytes": max_size, "total_cu": total_cu,
                         "litesvm_wall_ms": f.wall_ms,

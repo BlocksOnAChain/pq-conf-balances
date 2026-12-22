@@ -7,10 +7,11 @@
 //! every landing order (Heap's algorithm, as exp/stage3-measure `plan_exhaustive`) for grids with
 //! at most 8 body chunks, starting from the heuristic plan (ties keep it); and `qpf`, the
 //! scheduler's steps for the heuristic order at other queries-per-fold values.
-use pqcb_stream_verifier::processor::{init_core, schedule};
+//!
+//! Stage 3b.4 (D-071) adds `tail`: plans (heuristic and exhaustive) on grids with a tail chunk,
+//! which lands in Init's transaction with INIT_TAIL_BUDGET (its step is the first in `steps`).
 use pqcb_stream_verifier::sections;
 use pqcb_stream_verifier::sections::Layout;
-use pqcb_stream_verifier::state::{set_chunk, DATA_OFF, O_STATUS, ST_OPEN};
 use pqcb_stream_verifier::state::{Grid, SHORT_LAST};
 use pqcb_stream_verifier::testkit::*;
 
@@ -18,48 +19,6 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-
-/// `testkit::simulate` with a chosen qpf (testkit's fixes QPF): Init, land `order` with
-/// `budgets`, crank at the largest budget until Verified (usize::MAX if it stalls).
-fn simulate_q(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], grid: Grid, order: &[usize], budgets: &[u32], qpf: u8) -> (Vec<Vec<u32>>, usize) {
-    let mut acc = vec![0u8; DATA_OFF + grid.len];
-    let mut d = Vec::new();
-    d.extend_from_slice(&TEST_REFUND);
-    d.push(kind);
-    d.extend_from_slice(&(grid.cs as u32).to_le_bytes());
-    d.extend_from_slice(&(grid.first as u32).to_le_bytes());
-    d.extend_from_slice(&(grid.short as u16).to_le_bytes());
-    d.extend_from_slice(&(grid.len as u32).to_le_bytes());
-    d.extend_from_slice(&[0u8; 32]);
-    d.push(layout.nb as u8);
-    d.push(layout.nr as u8);
-    d.push(qpf);
-    for t in table {
-        d.extend_from_slice(&t.to_le_bytes());
-    }
-    d.extend_from_slice(&(n_pubs as u16).to_le_bytes());
-    d.extend(std::iter::repeat_n(0u8, 4 * n_pubs));
-    d.extend(std::iter::repeat_n(0u8, grid.first));
-    init_core(&mut acc, &[7u8; 32], &d).expect("init");
-    let h = &mut acc[..DATA_OFF];
-    let mut steps = Vec::new();
-    for (k, &i) in order.iter().enumerate() {
-        set_chunk(h, i);
-        let b = *budgets.get(k).or(budgets.last()).unwrap();
-        steps.push(schedule(h, b as u64, 255, |_, _| Ok(())).0);
-    }
-    let crank = *budgets.iter().max().unwrap();
-    let mut cranks = 0;
-    while h[O_STATUS] == ST_OPEN {
-        let ran = schedule(h, crank as u64, 255, |_, _| Ok(())).0;
-        if ran.is_empty() {
-            return (steps, usize::MAX);
-        }
-        steps.push(ran);
-        cranks += 1;
-    }
-    (steps, cranks)
-}
 
 /// Every landing order (Heap's algorithm over the body chunks in ascending order) starting from
 /// the heuristic plan; a strictly better crank count replaces it; stops at 0 cranks. With a cap,
@@ -72,9 +31,10 @@ fn exhaustive(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], base: Grid
         return best;
     }
     let k0 = (base.first > 0) as usize;
+    let kt = (base.tail > 0) as usize;
     let grids: Vec<Grid> = match cap {
         None => vec![base],
-        Some(_) => (k0..base.n_chunks()).rev().map(|s| Grid { short: s, ..base }).collect(),
+        Some(_) => (k0..base.n_chunks() - kt).rev().map(|s| Grid { short: s, ..base }).collect(),
     };
     for grid in grids {
         let last = match cap {
@@ -87,7 +47,7 @@ fn exhaustive(kind: u8, n_pubs: usize, layout: Layout, table: &[u32], base: Grid
             }
             None => None,
         };
-        let mut v: Vec<usize> = (k0..grid.n_chunks()).filter(|&c| Some(c) != last).collect();
+        let mut v: Vec<usize> = (k0..grid.n_chunks() - kt).filter(|&c| Some(c) != last).collect();
         let eval = |v: &[usize], best: &mut Option<(Grid, Vec<usize>, usize)>| -> bool {
             let mut o = v.to_vec();
             if let Some(l) = last {
@@ -139,7 +99,7 @@ fn main() {
             (300, 960, BUDGET, BUDGET, None),
             (300, 950, BUDGET, 1_250_000, Some(600)),
         ] {
-            let base = Grid { first, cs, len: proof.len(), short: SHORT_LAST };
+            let base = Grid { first, cs, len: proof.len(), short: SHORT_LAST, tail: 0 };
             let p = plan(kind, pubs.len(), l, &table, base, b, bl, cap);
             let j = match p {
                 Some(p) => {
@@ -161,7 +121,7 @@ fn main() {
             (11_000, 11_000, BUDGET, 1_250_000, Some(6_000usize)),
             (11_000, 9_500, BUDGET, 1_250_000, Some(3_000usize)),
         ] {
-            let base = Grid { first, cs, len: proof.len(), short: SHORT_LAST };
+            let base = Grid { first, cs, len: proof.len(), short: SHORT_LAST, tail: 0 };
             let heur = plan(kind, pubs.len(), l, &table, base, b, bl, cap).map(|p| p.cranks);
             let j = match exhaustive(kind, pubs.len(), l, &table, base, b, bl, cap, QPF) {
                 Some((g, o, c)) => serde_json::json!({ "first": first, "cs": cs, "budget": b, "budgetLast": bl, "capLast": cap, "heuristicCranks": heur, "short": g.short, "order": o, "cranks": c }),
@@ -171,14 +131,45 @@ fn main() {
         }
         // The heuristic order on a 4 KB-like grid, scheduled at other qpf values.
         let mut qs = Vec::new();
-        let base = Grid { first: 3_000, cs: 3_800, len: proof.len(), short: SHORT_LAST };
+        let base = Grid { first: 3_000, cs: 3_800, len: proof.len(), short: SHORT_LAST, tail: 0 };
         let p0 = plan(kind, pubs.len(), l, &table, base, BUDGET, BUDGET, None).expect("a plan");
         for q in [2u8, 4, 8, 16] {
             let budgets = vec![BUDGET; p0.order.len()];
             let (steps, cranks) = simulate_q(kind, pubs.len(), l, &table, p0.grid, &p0.order, &budgets, q);
             qs.push(serde_json::json!({ "qpf": q, "first": 3_000, "cs": 3_800, "budget": BUDGET, "order": p0.order, "steps": steps, "cranks": if cranks == usize::MAX { serde_json::Value::Null } else { cranks.into() } }));
         }
-        cases.push(serde_json::json!({ "kind": kind, "proofHex": hex(&proof), "nb": l.nb, "nr": l.nr, "table": table, "plans": plans, "exhaustive": ex, "qpf": qs }));
+        // D-071: grids with a tail chunk = the tail section (plus `extra` bytes before it):
+        // (first, chunk size, extra, budget_last, cap_last, exhaustive).
+        let tail_sec = proof.len() - table[l.tail()] as usize;
+        let mut tl = Vec::new();
+        for (first, cs, extra, bl, cap, exh) in [
+            (2_800usize, 3_800usize, 0usize, BUDGET, None, false),
+            (2_800, 3_700, 0, 1_250_000, Some(3_100usize), false),
+            (2_500, 3_800, 400, BUDGET, None, false),
+            (10_500, 11_800, 0, BUDGET, None, true),
+            (10_500, 11_000, 0, 1_250_000, Some(6_000usize), true),
+            (10_000, 9_500, 300, 1_250_000, Some(3_000usize), true),
+        ] {
+            let base = Grid { first, cs, len: proof.len(), short: SHORT_LAST, tail: tail_sec + extra };
+            assert!(base.valid());
+            let r = if exh {
+                exhaustive(kind, pubs.len(), l, &table, base, BUDGET, bl, cap, QPF)
+            } else {
+                plan(kind, pubs.len(), l, &table, base, BUDGET, bl, cap).map(|p| (p.grid, p.order, p.cranks))
+            };
+            let j = match r {
+                Some((g, o, c)) => {
+                    let mut budgets = vec![BUDGET; o.len()];
+                    *budgets.last_mut().unwrap() = bl;
+                    let (steps, cranks) = simulate(kind, pubs.len(), l, &table, g, &o, &budgets);
+                    assert_eq!(cranks, c);
+                    serde_json::json!({ "first": first, "cs": cs, "tail": base.tail, "budget": BUDGET, "budgetLast": bl, "capLast": cap, "exhaustive": exh, "short": g.short, "order": o, "cranks": c, "steps": steps })
+                }
+                None => serde_json::json!({ "first": first, "cs": cs, "tail": base.tail, "budget": BUDGET, "budgetLast": bl, "capLast": cap, "exhaustive": exh, "none": true }),
+            };
+            tl.push(j);
+        }
+        cases.push(serde_json::json!({ "kind": kind, "proofHex": hex(&proof), "nb": l.nb, "nr": l.nr, "table": table, "plans": plans, "exhaustive": ex, "qpf": qs, "tail": tl }));
     }
-    std::fs::write(out, serde_json::to_string(&serde_json::json!({ "source": "bench/verifier-cu/streaming/examples/plan_fixture.rs", "cases": cases })).unwrap()).unwrap();
+    std::fs::write(out, serde_json::to_string(&serde_json::json!({ "source": "bench/verifier-cu/streaming/examples/plan_fixture.rs", "initTailBudget": INIT_TAIL_BUDGET, "cases": cases })).unwrap()).unwrap();
 }

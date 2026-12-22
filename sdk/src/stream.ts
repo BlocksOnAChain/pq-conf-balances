@@ -18,13 +18,14 @@
  */
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 import { addrBytes, u32 } from "./bytes.js";
-import { COSTS, LIMITS, NUM_QUERIES, PROOF_PARAMS, QPF, SESSION, STEP_BUDGET, UNIT, VK } from "./verifier-params.js";
+import { COSTS, INIT_TAIL_BUDGET, LIMITS, NUM_QUERIES, PROOF_PARAMS, QPF, SESSION, STEP_BUDGET, UNIT, VK } from "./verifier-params.js";
 
-export const VERIFIER_IX = { Init: 0, WriteStep: 1, Close: 2, Consume: 3 } as const;
+/** InitTail (D-071): Init with a tail chunk that lands in Init's transaction. */
+export const VERIFIER_IX = { Init: 0, WriteStep: 1, Close: 2, Consume: 3, InitTail: 4 } as const;
 // Session layout, unit ids, static CU bounds, the per-kind proof parameters and query counts, and
 // the vk hashes come from the verifier's Rust source through a generated file (one source of
 // truth, D-040; per kind since D-068).
-export { COSTS, LIMITS, NUM_QUERIES, PROOF_PARAMS, QPF, SESSION, STEP_BUDGET, UNIT, VK };
+export { COSTS, INIT_TAIL_BUDGET, LIMITS, NUM_QUERIES, PROOF_PARAMS, QPF, SESSION, STEP_BUDGET, UNIT, VK };
 export type { Costs } from "./verifier-params.js";
 /** Verifier instruction errors (custom program error N), streaming/src/processor.rs SvError. */
 export const VERIFIER_ERRORS = ["", "BadInstruction", "BadAccount", "Unauthorized", "NotOpen", "ChunkAlreadyWritten", "BadChunk", "NotVerified", "StatementMismatch", "AlreadyInitialized"] as const;
@@ -34,17 +35,27 @@ export const MAX_UNITS = 255;
 
 const { T: U_T, C: U_C, M0: U_M0, F0: U_F0, P0: U_P0, H: U_H, R0: U_R0, Z: U_Z } = UNIT;
 
-/** Chunk grid: optional chunk 0 carried by Init (`first` bytes), then chunks of `cs` bytes with one short chunk at index `short`. */
+/**
+ * Chunk grid (streaming/src/state.rs `Grid`): optional chunk 0 carried by Init (`first` bytes),
+ * then body chunks of `cs` bytes with one short chunk at index `short` (SHORT_LAST = the last body
+ * chunk), then, when `tail` > 0 (InitTail, D-071), the tail chunk [len - tail, len) at the last index.
+ */
 export class Grid {
-  constructor(public first: number, public cs: number, public len: number, public short: number) {}
+  constructor(public first: number, public cs: number, public len: number, public short: number, public tail = 0) {}
   k0() { return this.first > 0 ? 1 : 0; }
-  bodyChunks() { return Math.ceil((this.len - this.first) / this.cs); }
-  rem() { return this.len - this.first - (this.bodyChunks() - 1) * this.cs; }
-  nChunks() { return this.k0() + this.bodyChunks(); }
-  shortIndex() { return this.short === SHORT_LAST ? this.nChunks() - 1 : this.short; }
-  valid() { return this.cs > 0 && this.first < this.len && (this.short === SHORT_LAST || (this.short >= this.k0() && this.short < this.nChunks())); }
+  bodyEnd() { return this.len - this.tail; }
+  bodyChunks() { return Math.ceil((this.bodyEnd() - this.first) / this.cs); }
+  rem() { return this.bodyEnd() - this.first - (this.bodyChunks() - 1) * this.cs; }
+  nChunks() { return this.k0() + this.bodyChunks() + (this.tail > 0 ? 1 : 0); }
+  /** Index of the tail chunk, or -1. */
+  tailIndex() { return this.tail > 0 ? this.nChunks() - 1 : -1; }
+  shortIndex() { return this.short === SHORT_LAST ? this.k0() + this.bodyChunks() - 1 : this.short; }
+  valid() {
+    return this.cs > 0 && this.tail < this.len && this.first < this.len - this.tail && (this.short === SHORT_LAST || (this.short >= this.k0() && this.short < this.k0() + this.bodyChunks()));
+  }
   chunkOf(off: number) {
     if (off < this.first) return 0;
+    if (off >= this.bodyEnd()) return this.nChunks() - 1;
     const o = off - this.first;
     const sj = this.shortIndex() - this.k0();
     const ss = sj * this.cs;
@@ -53,13 +64,19 @@ export class Grid {
   }
   bounds(i: number): [number, number] {
     if (i < this.k0()) return [0, this.first];
+    if (i === this.tailIndex()) return [this.bodyEnd(), this.len];
     const j = i - this.k0();
     const sj = this.shortIndex() - this.k0();
     const a = this.first + (j <= sj ? j * this.cs : (j - 1) * this.cs + this.rem());
     const l = j === sj ? this.rem() : this.cs;
-    return [a, Math.min(a + l, this.len)];
+    return [a, Math.min(a + l, this.bodyEnd())];
   }
+  /** The same grid with another short-chunk position. */
+  withShort(short: number) { return new Grid(this.first, this.cs, this.len, short, this.tail); }
 }
+
+/** Bytes of the proof's tail section (the last section): the tail chunk of an InitTail grid (D-071). */
+export const tailSectionLen = (s: Sections, len: number) => len - s.table[tailS(s)]!;
 
 export interface Sections { nb: number; nr: number; table: number[] }
 
@@ -159,18 +176,26 @@ class SimState {
   }
 }
 
-/** testkit.rs `simulate`: the units each step runs for `order` (chunk 0 rides in Init when grid.first > 0), and the cranks needed after. */
+/**
+ * testkit.rs `simulate`: the units each step runs for `order` (chunk 0 rides in Init when
+ * grid.first > 0), and the cranks needed after. With a tail chunk (D-071) the tail lands in Init's
+ * transaction with INIT_TAIL_BUDGET; that step is `steps[0]` and `order` must not list the tail.
+ */
 export function simulate(kind: number, s: Sections, grid: Grid, order: number[], budgets: number[], qpf = QPF): { steps: number[][]; cranks: number } {
   const st = new SimState(kind, s, grid, qpf);
   if (grid.first > 0) st.chunks.add(0);
   const steps: number[][] = [];
+  if (grid.tail > 0) {
+    st.chunks.add(grid.tailIndex());
+    steps.push(st.schedule(INIT_TAIL_BUDGET));
+  }
   order.forEach((i, k) => {
     st.chunks.add(i);
     steps.push(st.schedule(budgets[k] ?? budgets[budgets.length - 1]!));
   });
   // Cranks are step-only transactions, so they get the largest budget of the plan. A schedule
   // that stalls before Verified (a unit that fits no budget) reports Infinity.
-  const crankBudget = Math.max(...budgets);
+  const crankBudget = budgets.length ? Math.max(...budgets) : STEP_BUDGET;
   let cranks = 0;
   while (!st.verified) {
     const ran = st.schedule(crankBudget);
@@ -191,21 +216,23 @@ export interface Plan { grid: Grid; order: number[]; cranks: number }
  */
 export function plan(kind: number, s: Sections, base: Grid, budget: number, budgetLast: number, capLast: number | null, qpf = QPF): Plan | null {
   const grids: Grid[] = [];
+  const kt = base.tail > 0 ? 1 : 0;
   if (capLast === null) grids.push(base);
-  else for (let sh = base.nChunks() - 1; sh >= base.k0(); sh--) grids.push(new Grid(base.first, base.cs, base.len, sh));
+  else for (let sh = base.nChunks() - 1 - kt; sh >= base.k0(); sh--) grids.push(base.withShort(sh));
   let best: Plan | null = null;
   for (const grid of grids) {
     const start = grid.k0();
+    const tail = grid.tailIndex();
     const order: number[] = [];
     const push = (sec: number) => {
       const a = s.table[sec]!, b = s.table[sec + 1]!;
-      for (let c = grid.chunkOf(a); c <= grid.chunkOf(b - 1); c++) if (c >= start && !order.includes(c)) order.push(c);
+      for (let c = grid.chunkOf(a); c <= grid.chunkOf(b - 1); c++) if (c >= start && c !== tail && !order.includes(c)) order.push(c);
     };
     push(head(s));
     push(tailS(s));
     for (let b = 0; b < s.nb; b++) push(rowsS(s, b));
     for (let r = 0; r < s.nr; r++) push(sibS(s, r));
-    for (let c = start; c < grid.nChunks(); c++) if (!order.includes(c)) order.push(c);
+    for (let c = start; c < grid.nChunks(); c++) if (c !== tail && !order.includes(c)) order.push(c);
     let lasts: number[];
     if (capLast !== null) {
       const [a, b] = grid.bounds(grid.shortIndex());
@@ -213,7 +240,7 @@ export function plan(kind: number, s: Sections, base: Grid, budget: number, budg
       lasts = [grid.shortIndex()];
     } else {
       lasts = [];
-      for (let c = grid.nChunks() - 1; c >= start; c--) lasts.push(c);
+      for (let c = grid.nChunks() - 1; c >= start; c--) if (c !== tail) lasts.push(c);
     }
     for (const last of lasts) {
       const o = order.filter((c) => c !== last);
@@ -270,11 +297,12 @@ export function planExhaustive(kind: number, s: Sections, base: Grid, budget: nu
   const h = plan(kind, s, base, budget, budgetLast, capLast, qpf);
   if (h && h.cranks === 0) return h;
   const start = base.k0();
-  if (base.nChunks() - start > permMax) return h;
+  const kt = base.tail > 0 ? 1 : 0;
+  if (base.nChunks() - kt - start > permMax) return h;
   let best = h;
   const grids: Grid[] = [];
   if (capLast === null) grids.push(base);
-  else for (let sh = base.nChunks() - 1; sh >= start; sh--) grids.push(new Grid(base.first, base.cs, base.len, sh));
+  else for (let sh = base.nChunks() - 1 - kt; sh >= start; sh--) grids.push(base.withShort(sh));
   for (const grid of grids) {
     if (!grid.valid()) continue;
     let last: number | null = null;
@@ -284,7 +312,7 @@ export function planExhaustive(kind: number, s: Sections, base: Grid, budget: nu
       last = grid.shortIndex();
     }
     const body: number[] = [];
-    for (let c = start; c < grid.nChunks(); c++) if (c !== last) body.push(c);
+    for (let c = start; c < grid.nChunks() - kt; c++) if (c !== last) body.push(c);
     let done = false;
     permutations(body, (o) => {
       const order = last === null ? o.slice() : [...o, last];
@@ -303,15 +331,20 @@ export function planExhaustive(kind: number, s: Sections, base: Grid, budget: nu
 export function triggers(kind: number, s: Sections, p: Plan, budget: number, budgetLast: number, qpf = QPF): boolean[] {
   const budgets = p.order.map((_, i) => (i === p.order.length - 1 ? budgetLast : budget));
   const { steps } = simulate(kind, s, p.grid, p.order, budgets, qpf);
-  return p.order.map((_, i) => steps[i]!.length > 0);
+  const off = p.grid.tail > 0 ? 1 : 0; // steps[0] is the tail step in Init's transaction (D-071)
+  return p.order.map((_, i) => steps[i + off]!.length > 0);
 }
 
 // ------------------------------------------------------------------ instructions
 
-/** Init data. `refund` (D-050): receives the session's rent on Close and Consume, and may Close it. */
+/**
+ * Init data (InitTail when the grid has a tail chunk: `tail_len u32` after short_idx, D-071).
+ * `refund` (D-050): receives the session's rent on Close and Consume, and may Close it.
+ */
 export function verifierInitData(a: { refund: Address; kind: number; grid: Grid; proofHash: Uint8Array; sections: Sections; qpf: number; pubs: Uint8Array; chunk0: Uint8Array }): Uint8Array {
   const { grid, sections } = a;
-  const out: number[] = [VERIFIER_IX.Init, ...addrBytes(a.refund), a.kind, ...u32(grid.cs), ...u32(grid.first), grid.short & 0xff, grid.short >> 8, ...u32(grid.len), ...a.proofHash, sections.nb, sections.nr, a.qpf];
+  const tag = grid.tail > 0 ? VERIFIER_IX.InitTail : VERIFIER_IX.Init;
+  const out: number[] = [tag, ...addrBytes(a.refund), a.kind, ...u32(grid.cs), ...u32(grid.first), grid.short & 0xff, grid.short >> 8, ...(grid.tail > 0 ? u32(grid.tail) : []), ...u32(grid.len), ...a.proofHash, sections.nb, sections.nr, a.qpf];
   for (const t of sections.table) out.push(...u32(t));
   const n = a.pubs.length / 4;
   out.push(n & 0xff, n >> 8);
