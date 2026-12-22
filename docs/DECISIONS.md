@@ -1737,7 +1737,7 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   more than its bound. LiteSVM, devnet verifier build (SBPF v3), 3 proofs per kind, each unit alone
   with the CU cap raised (measurement only): at qpf 4, 8 and 16 every fold unit used at most 92.9 % of
   its bound (transfer), 90.3 % (apply), 87.7 % (withdraw), the same ratios as at today's 6; heap peak
-  at most 18,336 B (`.localenv/stage3a/qpf/`, `bench/results.json` `stage3a.qpf_units`). Other values
+  at most 18,336 B (`bench/results.json` `stage3a.qpf_units`). Other values
   were not measured and are not offered.
 - **Evidence.** Fixture parity (`sdk/test/stream.test.mjs`, from `plan_fixture.rs`): the TS search
   returns the same crank count, order and short position as an independent Rust search on 15 grids
@@ -1772,3 +1772,27 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   table).
 - **Consequences.** D-060's follow-up is closed. SPEC.md:195 and :253 still say 8 KB; SPEC is not
   edited (D-060 records the deviation). 8 KB stays only in historical measurements (D-039, D-040).
+
+## D-066 — Stage 3a devnet record; localnet `test:demo` cut short (Stage 3a, 2026-12-22)
+
+- **Context.** Stage 3a (D-061 to D-064) changes the client only; production programs pqcb `7tgf…Un17h`
+  and verifier `4qSy…FJgak` are unchanged and were not redeployed.
+- **Measured on devnet (production IDs, v1 transactions).** `pnpm pqcb demo oneclick`
+  (`oneclick_devnet_v1_stage3a`, against `oneclick_devnet_v1_stage2c`): first payment to a new
+  recipient 18 transactions (was 19; channel open 2, was 3), repeat payment 16 (16), apply 17 (17),
+  apply of notes 17 (17), withdraw 15 (15); one wallet request per operation (2 transactions signed on
+  a first payment: funding and `OpenChannel`). Configure 3 transactions and 1 owner approval for each
+  of Alice and Bob; deposit 1 transaction, 1 approval. Abandoned withdraw: 174,924,900 lamports
+  recovered with 1 wallet request, net loss 479,600. Reconcile OK. `pnpm pqcb demo attacks`
+  (`attacks_devnet_v1_stage3a`): 5 / 5 rejected with the expected errors. `test:demo` against a local
+  build of the devnet site and a local service with the production IDs (`demo_browser_devnet_stage3a`):
+  180 / 0 on the first run, no rerun; Alice's approvals 9 (configure 1, deposit 1, every one-click
+  operation 1, recover 1), was 13 (`demo_browser_devnet_showcase`); full run 6.50 min, timed run 5.60
+  min, 11,702,525 lamports per full run.
+- **Records.** The CLI writes `oneclick_devnet_v1` and `attacks_devnet_v1`; the round moved the new
+  values to `*_stage3a` and restored the earlier ones, so `bench/results.json` only gains keys
+  (`stage3a`, `oneclick_devnet_v1_stage3a`, `attacks_devnet_v1_stage3a`,
+  `demo_browser_devnet_stage3a`). The what-is page cites `demo_browser_devnet_stage3a`.
+- **Deviation (coordinator, 2026-12-22).** The localnet `test:demo` of the full suite was stopped
+  after 129 / 0 checks (through the attack lab, after the configure and deposit checks that Stage 3a
+  changes) because the devnet `test:demo` covers the same steps; every other suite part ran in full.

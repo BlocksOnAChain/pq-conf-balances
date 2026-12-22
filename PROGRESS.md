@@ -630,3 +630,26 @@ Merged main (D-030..D-032) into exp/onchain-verify, then deployed blue/green on 
   patches, confirming D-049 (D-058); Stage 3 not decided, own code only (D-059); 12,288-byte
   projections instead of SPEC's 8,192 (D-060). `docs/ROADMAP.md` and the docs roadmap page show
   Stage 2 done and a "What we are waiting for" section. Docs only; no code change.
+
+## Stage 3a: fewer approvals and transactions, client only (2026-12-22, D-061 to D-066)
+
+- **Change (SDK, demo labels, CLI counters, docs; no program change, nothing redeployed).** The SDK
+  simulates unsigned and signs each transaction once (D-061); uploads carry their first chunk in the
+  create transaction (D-062); configure sends ConfigureAccount and OpenAuditorChannel in one
+  transaction (D-063); the verify planner searches landing orders and the queries-per-fold value and
+  keeps today's plan unless the new one is shorter (D-064). SIMD-0784 is described as closed unmerged
+  and continued as Discussion #787; apps/web projects at 12 KB (D-065). Moved to 3b (needs a program
+  change): the Init+tail plan. Not in scope: folding `OpenChannel`.
+- **Tests (local).** Full suite once: cargo 43 / 0 (incl. the new LiteSVM `folded_uploads_and_configure`
+  with its negative cases), security test, stream-verifier tests, clippy, SDK 61 / 0, typecheck, lint,
+  docs examples (rust, localnet), site build, landing and docs site tests, localnet e2e, attacks
+  (5 / 5), forge, restore, disclosure (valid and tampered), one-click, reconcile: all pass. Localnet
+  `test:demo` stopped at 129 / 0 by decision (D-066). Planner: fixture parity with a Rust search; 30
+  plans on real proofs ran on LiteSVM exactly as planned (`stage3a.planner`).
+- **Devnet (production IDs).** `test:demo` 180 / 0 on the first run, no rerun; approvals 9 (was 13).
+  One-click: first payment 18 transactions (was 19), repeat 16, apply 17, withdraw 15; configure 3
+  transactions and 1 approval; deposit 1; abandoned withdraw recovered, net loss 479,600 lamports;
+  attacks 5 / 5. Records: `demo_browser_devnet_stage3a`, `oneclick_devnet_v1_stage3a`,
+  `attacks_devnet_v1_stage3a`. At 4 KB the planner changes nothing; at 12 KB it saves one transaction
+  on some transfers and on every measured withdraw (LiteSVM only).
+- **Ship.** No env change: push `stage3a` (fast-forward of main after rebase).

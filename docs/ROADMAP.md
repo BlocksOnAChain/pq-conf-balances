@@ -122,6 +122,13 @@ Research: [`pq-design-comparison.md`](research/pq-design-comparison.md) §5,
 Not decided; limited to our own code (D-059). Candidates are in the research docs
 ([`docs/research/`](research/README.md)).
 
+**Stage 3a done (client only, D-061 to D-066).** The SDK signs each transaction once, folds the first
+upload chunk and configure's two instructions, and plans verify uploads with a landing-order search
+and a queries-per-fold choice. On devnet with the production programs: 9 wallet approvals for the
+whole `/demo` instead of 13 (`demo_browser_devnet_stage3a`), configure 1 approval, and a first payment
+of 18 transactions instead of 19 (`oneclick_devnet_v1_stage3a`). The Init+tail plan needs a program
+change and moves to Stage 3b.
+
 ## What we are waiting for
 
 Three things would lower the cost per operation or raise the proven security level. Proven 128
