@@ -7251,5 +7251,350 @@
       },
       "withdraw": 1
     }
+  },
+  "stage3a": {
+    "measured_at": "2026-12-22",
+    "decisions": "D-061 to D-064",
+    "program_change": false,
+    "fold_litesvm": {
+      "source": "programs/pqcb/tests/flow.rs folded_uploads_and_configure (LiteSVM, v1 transactions)",
+      "upload_one_tx_bytes": {
+        "keys": 1621,
+        "auditor": 1525,
+        "channel": 1574
+      },
+      "keys_upload_cu": 1656,
+      "configure_plus_open_auditor_channel": {
+        "tx_bytes": 509,
+        "cu": 13694
+      }
+    },
+    "qpf_units": {
+      "source": "bench/verifier-cu/stream-harness units (LiteSVM, devnet verifier build, SBPF v3, CU cap raised to 10M for measurement only), 3 proofs per kind; bound = static COSTS in sdk/src/verifier-params.ts",
+      "by_qpf_kind": {
+        "q4.transfer": {
+          "units": 48,
+          "max_cu_over_bound": 0.943,
+          "max_fold_cu_over_bound": 0.929,
+          "max_heap_peak": 116160
+        },
+        "q4.apply": {
+          "units": 48,
+          "max_cu_over_bound": 0.943,
+          "max_fold_cu_over_bound": 0.903,
+          "max_heap_peak": 230032
+        },
+        "q4.withdraw": {
+          "units": 48,
+          "max_cu_over_bound": 0.943,
+          "max_fold_cu_over_bound": 0.877,
+          "max_heap_peak": 93424
+        },
+        "q6.transfer": {
+          "units": 45,
+          "max_cu_over_bound": 0.943,
+          "max_fold_cu_over_bound": 0.929,
+          "max_heap_peak": 116160
+        },
+        "q6.apply": {
+          "units": 45,
+          "max_cu_over_bound": 0.942,
+          "max_fold_cu_over_bound": 0.903,
+          "max_heap_peak": 230032
+        },
+        "q6.withdraw": {
+          "units": 45,
+          "max_cu_over_bound": 0.943,
+          "max_fold_cu_over_bound": 0.875,
+          "max_heap_peak": 93424
+        },
+        "q8.transfer": {
+          "units": 42,
+          "max_cu_over_bound": 0.943,
+          "max_fold_cu_over_bound": 0.926,
+          "max_heap_peak": 116160
+        },
+        "q8.apply": {
+          "units": 42,
+          "max_cu_over_bound": 0.942,
+          "max_fold_cu_over_bound": 0.893,
+          "max_heap_peak": 230032
+        },
+        "q8.withdraw": {
+          "units": 42,
+          "max_cu_over_bound": 0.943,
+          "max_fold_cu_over_bound": 0.866,
+          "max_heap_peak": 93424
+        },
+        "q16.transfer": {
+          "units": 39,
+          "max_cu_over_bound": 0.943,
+          "max_fold_cu_over_bound": 0.924,
+          "max_heap_peak": 116160
+        },
+        "q16.apply": {
+          "units": 39,
+          "max_cu_over_bound": 0.942,
+          "max_fold_cu_over_bound": 0.887,
+          "max_heap_peak": 230032
+        },
+        "q16.withdraw": {
+          "units": 39,
+          "max_cu_over_bound": 0.943,
+          "max_fold_cu_over_bound": 0.856,
+          "max_heap_peak": 93424
+        }
+      },
+      "max_fold_heap_peak_bytes": 18336
+    },
+    "planner": {
+      "source": "client.planUpload (sdk) on 5 real proofs per kind from the stream harness; baseline = the Stage 2 planner (qpf 6), new = exhaustive order search + qpf choice, accepted only with fewer transactions",
+      "txs_by_size": {
+        "4096": {
+          "transfer": {
+            "proof_bytes": [
+              59804,
+              60284,
+              61404,
+              61244,
+              59484
+            ],
+            "baseline_txs": [
+              16,
+              16,
+              17,
+              17,
+              16
+            ],
+            "new_txs": [
+              16,
+              16,
+              17,
+              17,
+              16
+            ],
+            "qpf": [
+              6,
+              6,
+              6,
+              6,
+              6
+            ],
+            "folded": [
+              true,
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          "apply": {
+            "proof_bytes": [
+              63932,
+              63612,
+              63612,
+              64732,
+              63612
+            ],
+            "baseline_txs": [
+              17,
+              17,
+              17,
+              17,
+              17
+            ],
+            "new_txs": [
+              17,
+              17,
+              17,
+              17,
+              17
+            ],
+            "qpf": [
+              6,
+              6,
+              6,
+              6,
+              6
+            ],
+            "folded": [
+              true,
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          "withdraw": {
+            "proof_bytes": [
+              53499,
+              55900,
+              54460,
+              53659,
+              55420
+            ],
+            "baseline_txs": [
+              15,
+              15,
+              15,
+              15,
+              15
+            ],
+            "new_txs": [
+              15,
+              15,
+              15,
+              15,
+              15
+            ],
+            "qpf": [
+              6,
+              6,
+              6,
+              6,
+              6
+            ],
+            "folded": [
+              true,
+              true,
+              true,
+              true,
+              true
+            ]
+          }
+        },
+        "12288": {
+          "transfer": {
+            "proof_bytes": [
+              59804,
+              60284,
+              61404,
+              61244,
+              59484
+            ],
+            "baseline_txs": [
+              9,
+              9,
+              9,
+              9,
+              8
+            ],
+            "new_txs": [
+              9,
+              9,
+              8,
+              8,
+              8
+            ],
+            "qpf": [
+              6,
+              6,
+              6,
+              6,
+              6
+            ],
+            "folded": [
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "apply": {
+            "proof_bytes": [
+              63932,
+              63612,
+              63612,
+              64732,
+              63612
+            ],
+            "baseline_txs": [
+              9,
+              9,
+              9,
+              9,
+              9
+            ],
+            "new_txs": [
+              9,
+              9,
+              9,
+              9,
+              9
+            ],
+            "qpf": [
+              6,
+              6,
+              6,
+              6,
+              6
+            ],
+            "folded": [
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "withdraw": {
+            "proof_bytes": [
+              53499,
+              55900,
+              54460,
+              53659,
+              55420
+            ],
+            "baseline_txs": [
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "new_txs": [
+              7,
+              7,
+              7,
+              7,
+              7
+            ],
+            "qpf": [
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "folded": [
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          }
+        }
+      },
+      "max_plan_ms": 13,
+      "harness_runs": {
+        "source": "bench/verifier-cu/stream-harness runplans: every new plan run on LiteSVM against the devnet verifier build",
+        "by_size": {
+          "4096": {
+            "plans": 15,
+            "all_verified_as_planned": true,
+            "max_cu": 1248997,
+            "max_tx_bytes": 4096
+          },
+          "12288": {
+            "plans": 15,
+            "all_verified_as_planned": true,
+            "max_cu": 1266633,
+            "max_tx_bytes": 12288
+          }
+        }
+      }
+    }
   }
 }
