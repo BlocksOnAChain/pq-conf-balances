@@ -1992,3 +1992,54 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   interchangeable. Mutation probes (short at the tail index, empty tail, unbounded tail write)
   each make a test fail. `streaming/tests/grid.rs` covers tail grids (5,858 grids). The SDK
   fixture (`plan_fixture.rs`) adds 18 InitTail cases; TS = Rust.
+
+## D-072 — Plonky3 upgrade rule and the kept unsafe conversion (Stage 3b.5, 2026-12-22)
+
+- **Kept by user decision (2026-12-22).** The one `unsafe` in the C2 decoders stays:
+  `wire::from_monty` (`bench/verifier-cu/streaming/src/wire.rs`) turns a u32 Montgomery value
+  into a `Val` by `transmute`, after the caller has checked `m < P` (D-069). It relies on
+  p3-monty-31 0.8.0's `MontyField31` being `#[repr(transparent)]` over its u32 Montgomery value
+  (monty_31.rs:34-44); `new_monty` is `pub(crate)`, and the safe public route (`Val::new(m)` times
+  2^-32) costs a 64-bit modulo per element on SBF. Compile-time size assertions in `wire.rs` and
+  the test `monty_values_match_serde` (`streaming/tests/c2_parse.rs`) pin it. No safe-route rebuild
+  is planned.
+- **Rule.** Any change of the Plonky3 version (the `=0.8.0` pins: root `Cargo.toml`
+  `[workspace.dependencies]`, D-002, and the `p3-*` pins of the `bench/verifier-cu` member crates
+  with their `[patch.crates-io]` patches, D-033) must rerun, before it can ship:
+  1. the C2 parse differential: in `bench/verifier-cu`,
+     `cargo +1.97.1 test --release -p pqcb-stream-verifier --test c2_parse` (includes
+     `monty_values_match_serde`);
+  2. the native differential: `cargo +1.97.1 test --release -p pqcb-stream-verifier --test differential`;
+  3. the SBF differential on the rebuilt `.so`: `sbf_matches_reference_and_native` in
+     `bench/verifier-cu/stream-harness/tests/sbf_differential.rs`
+     (`cargo +1.97.1 test --release -p pqcb-stream-harness --test sbf_differential`, after
+     building the `.so` as `run-stream.sh` does).
+  Each must report 0 mismatches. A layout change in `MontyField31` that the size assertions miss
+  would show up there as a value mismatch.
+- **Where the rule is written.** This entry, and a comment above the Plonky3 pins in the root
+  `Cargo.toml` and above `[patch.crates-io]` in `bench/verifier-cu/Cargo.toml` (comment lines
+  only; no dependency changed).
+- Docs: the proof-system page and known limitations name the `unsafe` and this rule.
+
+## D-073 — Final verifier cost bounds for Stage 3b; devnet round not run in 3b.5 (Stage 3b.5, 2026-12-22)
+
+- **COSTS refit.** `processor.rs` `COSTS` refit with the D-038/D-067 rule (max + 6 %, rounded up to
+  5,000) over a larger sample: 20 proofs per kind, each unit alone in one transaction (CU cap 10M,
+  measurement only), at every queries-per-fold value the SDK may choose (6, 4, 8, 16), devnet
+  verifier build (SBPF v3). Deviation from the D-067 wording: with 14 queries the fold units carry
+  2, 4, 6, 8 or 14 queries (not 4 and 6), so `f_per_query` is fitted between the smallest and
+  largest query count, and `f_base` is the smallest multiple of 5,000 covering every measured
+  count. No bound went up; the thinnest margin is now 6.0 % (withdraw Z had 1.7 % after 3b.2).
+  `sdk/src/verifier-params.ts` and the planner fixture are regenerated. 900 flows (4 KB and 12 KB,
+  20 proofs per kind) verify under real limits, max 1,270,137 CU per transaction. Effect: 4 KB
+  counts unchanged on the 3b.4 proofs (13–14 / 14–15 / 11–12 over 20 proofs); 12 KB with
+  `InitTail` 5 / 6 / 4 (withdraw was 5). Numbers: `bench/results.json` `stage3b."3b.5"`.
+- **Devnet round not run in 3b.5.** The deployer wallet held 421,996,075 lamports; the verifier's
+  programdata alone needs 2,009,254,475 lamports of rent at its 780,120-byte size (devnet
+  `getMinimumBalanceForRentExemption`). Funding the deployer from the faucet would take the faucet
+  (8,709,128,725 lamports, also the live site's faucet) below the 8 SOL floor kept since Stage
+  2c.1. Per the step instruction the round stopped there; it needs a funding decision. Until then
+  the docs keep `TODO(3b.5-devnet)` markers where devnet numbers belong, and 3b must not ship.
+- **Full suite extra.** Because no devnet round followed, the full suite also ran the localnet CLI
+  flows (e2e, attacks, forge, restore, one-click, disclosure, reconcile) on a local validator. The
+  localnet `test:demo` stayed excluded.

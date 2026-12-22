@@ -1,6 +1,6 @@
 ALL PHASES DONE
 
-## Current status (2026-12-21)
+## Current status (2026-12-22)
 
 - **SPEC phases 0–8: done** (2026-12-14 localnet, 2026-12-15 devnet). The morning summary below is
   the record of that first build; its "Fallbacks" list is out of date where noted here.
@@ -33,6 +33,11 @@ ALL PHASES DONE
   mints (clean break). Devnet e2e (v1): apply 17, transfer 19 incl. 3 channel txs (payload 1,169 B),
   apply 17, withdraw 15; 5 / 5 attacks rejected; restore + second transfer with 0 channel txs;
   disclosure verified in a fresh process. Not yet shown in the demo UI (separate stage).
+- **Stage 3a of the roadmap: done** (D-061 to D-066, client only): 9 demo approvals instead of 13;
+  see the Stage 3a section below.
+- **Stage 3b of the roadmap: built and tested on LiteSVM, not shipped** (D-067 to D-072): proof and
+  verifier changes in our own code; waits for its devnet record and the user's review. See the
+  Stage 3b section below.
 - **Still fallbacks:** demo auditor key shares (2-of-3 in one process), classical authority
   keypairs, Q-day/CRQC is a simulation, 8 KB transactions are a projection, ephemeral session
   keypairs in the demo.
@@ -653,3 +658,57 @@ Merged main (D-030..D-032) into exp/onchain-verify, then deployed blue/green on 
   `attacks_devnet_v1_stage3a`. At 4 KB the planner changes nothing; at 12 KB it saves one transaction
   on some transfers and on every measured withdraw (LiteSVM only).
 - **Ship.** No env change: push `stage3a` (fast-forward of main after rebase).
+
+## Stage 3b: own-code proof and verifier changes (2026-12-22, D-067 to D-072)
+
+Branch `stage3b`, one step per agent, each gated before the next. Numbers below are LiteSVM
+measurements from `bench/results.json` `stage3b."3b.1"`..`"3b.4"` (5 proofs per kind unless
+stated; proof bytes from 10 proofs; transaction counts exclude the pqcb instruction, as before).
+Nothing is deployed yet.
+
+- **3b.1, P3 (fc86c1c, D-067).** Degree-4 Poseidon2 constraints: one S-box auxiliary column per lane
+  (16), each pinned on every row; the maximum constraint degree falls from 8 to 4, so 8 quotient
+  chunks instead of 16 (`LOG_QUOTIENT_CHUNKS` 3 → 2). Widths 95 / 95 / 71 (were 79 / 79 / 55).
+  COSTS refit, SDK params and fixture regenerated, WASM rebuilt. Gates: circuits 24 / 24 incl. 5 new
+  aux tests (with mutation checks), security 128 / 75 per kind, native differential 5,358 cases and
+  SBF 186 cases with 0 mismatches, an independent review of the constraints (sound, no blocking
+  finding). Test counts for 3b.1 and 3b.2 are from the step handoff notes; `bench/results.json`
+  holds their security results and measurements. Proof bytes mean 53,076 / 56,180 / 46,570; 14 / 15 / 13 transactions at 4 KB.
+- **3b.2, parameters (0a54b9e, D-068).** `params_for(kind)` replaces `DEFAULT_PARAMS`: blowup 256 and
+  14 queries for all kinds, final polynomial 32 (transfer, apply) or 64 (withdraw); salt 5 BabyBear
+  elements; vk preimage `pqcb/vk/v2/{kind}/{label}` with queries, target, salt, random codewords,
+  challenge degree and AIR revision 2. WASM exports `vkLabel(kind)` / `vkHash(kind)` instead of
+  `proofConfig()`. Gates: security 128 conjectured / 75 proven per kind (the test also fails below
+  75 proven), new vk tests (circuits 4, verifier 1, SDK 1), native differential 5,187 and SBF 180
+  cases with 0 mismatches, SDK 62 / 62. Proof bytes mean 50,084 / 53,316 / 42,348; 14 / 14–15 / 12
+  transactions at 4 KB. Browser prove medians (headless Chrome, Apple M4): 2,041 / 3,804 / 923 ms,
+  +1,061 / +1,965 / +395 ms against 3b.1, inside the 2 s rule with 35 ms to spare on apply. A slower
+  device is not measured.
+- **3b.3, verifier compute (f9f97ee C2, 929906e C1, 490e4ef bench).** Hand-written decoders for the
+  proof sections, Head and TOut (`streaming/src/wire.rs`), with one `unsafe` conversion; the AIR is
+  built once per WriteStep (D-069). Gates: C2 parse differential 839,489 cases, 0 mismatches, with
+  mutation probes; native 5,187 and SBF 180 cases, 0 mismatches; SDK 62 / 62. Units-alone CU per
+  proof −12.8 % to −15.2 % on the same proofs; planned 4 KB flows 4.52–4.54M / 5.13–5.20M /
+  3.77–3.79M CU per proof; transactions at 4 KB unchanged (14 / 14–15 / 12); at 12 KB 6–7 / 7 / 5.
+- **3b.4, stack fix and Init+tail (ba85c86 D-070, 33772e5 D-071, bc4a3d1 bench, bc07e17 scan
+  script; 6df9b0c clippy style fix).** `Machine::eval` split into five heap-backed sections:
+  symbolic constraints byte-identical before and after, no linked function over the 4,096-byte
+  frame, 0 loads above `r10` in the final devnet `.so` (sha256 `fc9e8ba1…`). New verifier
+  instruction `InitTail` (tag 4, header offset 204): the tail chunk lands in Init's transaction next
+  to the short chunk; the SDK uses it only when it saves a transaction. Gates: circuits, security,
+  vk, native 5,187 and SBF 180 cases with 0 mismatches; Init+tail LiteSVM tests 7 / 7 at 4,096 and
+  12,288 B with 3 / 3 mutation probes caught; LiteSVM security 14 / 14; SDK 67 / 67; planner
+  fixture TS = Rust. Transactions: 4 KB 14 / 14–15 / 12 (Init+tail changes nothing); 12 KB with
+  Init+tail 5 / 6 / 5 (6–7 / 7 / 5 without).
+- **3b.5, integration and docs.** D-072 records the kept `unsafe` and the rule that any Plonky3
+  version change reruns the C2 parse, native and SBF differentials first; the same rule is a comment
+  above the Plonky3 pins in `Cargo.toml` and `bench/verifier-cu/Cargo.toml`. README, ROADMAP
+  (Stage 3b, a "Before mainnet" list from the new research note), the design doc and the docs site
+  describe the 3b proof system; `docs/research/stark-in-snark-and-migration.md` added. COSTS refit
+  over 20 proofs per kind at qpf 6 / 4 / 8 / 16 (D-073): no bound went up, thinnest margin 6.0 %
+  (withdraw Z was 1.7 %); 900 flows verify under real limits; 4 KB 13–14 / 14–15 / 11–12, 12 KB
+  with InitTail 5 / 6 / 4 (`stage3b."3b.5"`). Full suite once: cargo 52 / 0, verifier workspace
+  31 / 0 (differentials on the devnet `.so`), clippy `-D warnings`, SDK 67 / 67, site and docs
+  tests, and on a local validator e2e, attacks 5 / 5, forge, restore, one-click, disclosure and
+  reconcile all pass. v3 stack check clean on the final verifier `.so` (`1ea23da2…`).
+- **Devnet record:** TODO(3b.5-devnet). Not run in 3b.5: the deployer was underfunded (D-073).

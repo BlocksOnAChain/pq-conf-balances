@@ -18,6 +18,7 @@ publish = false
 
 [workspace.dependencies]
 # Plonky3 — pinned to the latest stable release at build time (0.8.0, 2026-09-23). See docs/DECISIONS.md D-002.
+# Any Plonky3 version change must first rerun the C2 parse and native/SBF verifier differentials (docs/DECISIONS.md D-072).
 p3-air = { version = "=0.8.0", default-features = false }
 p3-baby-bear = { version = "=0.8.0", default-features = false }
 p3-challenger = { version = "=0.8.0", default-features = false }

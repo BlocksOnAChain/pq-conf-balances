@@ -23,6 +23,9 @@ Rules that hold at every stage: nothing elliptic-curve in the trust path, no tru
   - **Disclose one transfer.** The sender or the recipient can reveal one transfer's amount without revealing any other (see [Auditor keys](/docs/overview/auditor-keys/#disclose-one-transfer)).
   - **One-click.** One wallet approval per apply, transfer or withdraw, including the `OpenChannel` of a first transfer to a new recipient. A per-operation session key with the exact budget signs the upload, and the rent of an abandoned operation goes back to the wallet with `recoverAbandoned` (see [SDK](/docs/reference/sdk/#one-click-operations)).
   - **The live site shows all of it.** `/demo` shows all of it on Solana devnet in ten steps, signed by a wallet generated in the browser.
+- **Stage 3: fewer approvals and transactions, in our own code.**
+  - **Client (3a, done).** The SDK asks each signer once per transaction, folds the first proof chunk and configure's two instructions, and plans each upload. `/demo` needs 9 wallet approvals instead of 13 (`demo_browser_devnet_stage3a` in `bench/results.json`).
+  - **Proofs and verifier (3b).** Degree-4 Poseidon2 constraints with 16 auxiliary columns, so the quotient has 8 chunks instead of 16; parameters per circuit (blowup 256, 14 queries, withdraw with a final polynomial of 64); 5-element Merkle salts; a vk hash that names the AIR revision and the salt; hand-written proof decoders in the verifier; and `InitTail`, which lands the proof's last section in the first transaction. Security stays at 128 bits conjectured and 75 proven. Browser proving is slower (see [Proof system](/docs/concepts/proof-system/)). Measured on LiteSVM (`stage3b` in `bench/results.json`): 13–14 / 14–15 / 11–12 transactions for the transfer / apply / withdraw upload at 4,096 bytes (20 proofs each). On devnet: TODO(3b.5-devnet).
 
 ## What we are waiting for
 
@@ -30,7 +33,7 @@ Three things would lower the cost per operation or raise the proven security lev
 
 | What | What it would give | What it needs, and from whom |
 | --- | --- | --- |
-| Proven 128-bit security | 128 bits proven instead of 75. Proofs roughly double in size, so each operation takes roughly twice the transactions: the measured proven-128 option (`proven128_tier_offchain` in `bench/results.json`) has proofs of 125–148 KB, against 55–65 KB for the deployed parameters on devnet (`e2e_devnet_v1`) | Nothing upstream. Affordable only with aggregation, so it waits for aggregation |
+| Proven 128-bit security | 128 bits proven instead of 75. Proofs roughly double in size, so each operation takes roughly twice the transactions: the measured proven-128 option (`proven128_tier_offchain` in `bench/results.json`) has proofs of 125–148 KB, against 55–65 KB for the Stage 1 to 3a parameters on devnet (`e2e_devnet_v1`) | Nothing upstream. Affordable only with aggregation, so it waits for aggregation |
 | Proof aggregation | Many users' proofs combined into one proof, so the on-chain cost per transfer falls as the batch grows. Users still prove on their own device | Upstream Plonky3 recursion: combining private (zero-knowledge) proofs on BabyBear degree 5, the extra grinding steps proven 128 needs, a wider internal hash output, a security calculator for combined proofs, final releases and an audit. Nothing new from Solana |
 | 12 KB transactions | Fewer transactions per operation. Transfers per block stay the same: compute is the limit | Solana: a larger transaction size. SIMD-0784's PR was closed unmerged on 2026-12-22 and continued as [Discussion #787](https://github.com/solana-foundation/solana-improvement-documents/discussions/787). The SDK reads the transaction size from the cluster, so no code change is needed |
 
@@ -47,6 +50,6 @@ Three things would lower the cost per operation or raise the proven security lev
 - Per-account hash commitments with a client-built STARK and ML-KEM channels remain the best replacement for ElGamal found; lattice schemes are not smaller in an account model and are less mature.
 - At today's transaction size the number of transactions is set by proof bytes, not by compute.
 
-The full roadmap, the decisions (`docs/DECISIONS.md` D-056 to D-060) and the research reports with their evidence and sources (`docs/research/proof-security-and-aggregation.md`, `docs/research/aggregation-proven128-path.md`, `docs/research/tx-size-12kb.md`) are in the repository. Estimates of the transactions and transfers per block for each item are in those research reports; they are not shown here because they are not in `bench/results.json`.
+The full roadmap, the decisions (`docs/DECISIONS.md` D-056 to D-072) and the research reports with their evidence and sources (`docs/research/proof-security-and-aggregation.md`, `docs/research/aggregation-proven128-path.md`, `docs/research/tx-size-12kb.md`) are in the repository. Estimates of the transactions and transfers per block for each item are in those research reports; they are not shown here because they are not in `bench/results.json`.
 
 See also [Status](/docs/security/status/) and [Known limitations](/docs/security/known-limitations/).

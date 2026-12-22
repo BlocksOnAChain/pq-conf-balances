@@ -1,13 +1,13 @@
 # Status
 
-- Post-Quantum Confidential Balances runs on Solana devnet (program `7tgfVUjbm9BLAXLUwrm9V9hF74PeDLJMwzwu5G6Un17h`, verifier `4qSy3tj2S9hNxYEUCva1RUbYyzGnFRVCdP68sG1FJgak`) and on a local validator. There is no mainnet deployment, and the SDK, the CLI and the auditor service refuse mainnet RPCs.
+- Post-Quantum Confidential Balances runs on Solana devnet (program `7tgfVUjbm9BLAXLUwrm9V9hF74PeDLJMwzwu5G6Un17h`, verifier `4qSy3tj2S9hNxYEUCva1RUbYyzGnFRVCdP68sG1FJgak`; Stage 3b program and verifier IDs: TODO(3b.5-devnet)) and on a local validator. There is no mainnet deployment, and the SDK, the CLI and the auditor service refuse mainnet RPCs.
 - **External review.** No third-party audit or cryptographic review has been done of the circuits, the program, the on-chain verifier port, the in-circuit auditor cipher or the client cryptography. The security level of the proofs is 128 bits conjectured and 75 bits proven (see [Proof system](/docs/concepts/proof-system/)).
 
 ## What each component is
 
 | Component | Status |
 | --- | --- |
-| Circuits and proofs (Plonky3, zero knowledge) | Built; positive and negative tests pass |
+| Circuits and proofs (Plonky3, zero knowledge) | Built; positive and negative tests pass. Stage 3b: degree-4 Poseidon2 constraints with auxiliary columns, parameters per circuit, 5-element salts, vk label v2 (D-067, D-068) |
 | Program (accounts, instructions, cap, rate limit, attack checks) | Built; tested in LiteSVM, on a local validator and on Solana devnet |
 | Apply with fixed pending slots | Built into the program: an Apply consumes exactly the oldest pending entries its proof was made for |
 | Encryption: X-Wing channels (1,169-byte payloads with a version byte), cm-bound note keys, ratchet, auditor channel | Built; the RustCrypto `x-wing` 0.1.1 crate is used as released, with no third-party audit |

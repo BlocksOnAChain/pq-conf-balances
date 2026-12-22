@@ -52,6 +52,7 @@ public plan, docs and code at the cited commits. Helius has not published a PQ d
 | [`helius-pq-comparison.md`](helius-pq-comparison.md) | First comparison with Helius Solana Privacy Rings, today and after their announced PQ roadmap | **Partly superseded** by `pq-design-comparison.md` and `single-tx-pq-transfer.md`. Its key-derivation argument is wrong; see the note at its top |
 | [`ml-dsa-44.md`](ml-dsa-44.md) | Where does a post-quantum signature (ML-DSA-44) fit in pqcb, which parts are still Ed25519, and what can Solana verify today? | Current (2026-12-22) |
 | [`pq-alternatives-2026-12.md`](pq-alternatives-2026-12.md) | Are there better post-quantum, zero-knowledge proof systems than Plonky3 FRI for pqcb (WHIR, STIR, Binius, Stwo, lattices, batch proofs)? | Current (2026-12-22). Zero-knowledge WHIR measured and ruled out |
+| [`stark-in-snark-and-migration.md`](stark-in-snark-and-migration.md) | Can a pqcb STARK be wrapped in a SNARK so a transfer verifies in one transaction, and how would users migrate from Token-2022 confidential transfers? | Current (2026-12-22). A SNARK wrap is not post-quantum; migration needs a new program and reveals the amount once. Its two pqcb findings are on the [roadmap](../ROADMAP.md#before-mainnet-not-scheduled) |
 
 ## Conclusions so far
 
@@ -69,7 +70,8 @@ public plan, docs and code at the cited commits. Helius has not published a PQ d
    aggregation can bring the per-user cost near today's (`single-tx-pq-transfer.md`).
 4. **The transaction count is set by proof bytes, not compute,** at 4 KB. Measured levers reach about
    16 / 17 / 14–15 transactions; proof-format changes are estimated to reach about 13 / 13 / 11; 8 KB
-   transactions and aggregation go further (`tx-reduction.md`).
+   transactions and aggregation go further (`tx-reduction.md`). Stage 3b's own-code changes
+   measured 13–14 / 14–15 / 11–12 on LiteSVM (`bench/results.json` `stage3b."3b.5"`).
 5. **Against a note-pool design** (Helius's direction, our reading), ours is better on client cost,
    shared-state sequencing, witness privacy, auditor design and the Token-2022 upgrade path; the note
    pool is better on parallel spends, receiving without Apply and optional anonymity. PQ ciphertext

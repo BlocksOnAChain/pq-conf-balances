@@ -12,6 +12,7 @@ A proof is uploaded in chunks into a verify session of the on-chain verifier pro
 
 - **Localnet.** The local validator (Agave 3.1.14) accepts only 1,232-byte legacy transactions, so each chunk transaction carries about one kilobyte of proof.
 - **Devnet.** Solana devnet accepts v1 transactions of up to 4,096 bytes. The SDK reads the size limit from the cluster's feature gates and fills each chunk transaction up to it, so the devnet column above is measured, not projected.
+- **Stage 3b on LiteSVM.** With the Stage 3b proofs (D-067 to D-071), the verifier's upload takes 13–14 / 14–15 / 11–12 transactions for transfer / apply / withdraw at 4,096 bytes, the pqcb instruction not counted (20 proofs each, final verifier cost bounds, `stage3b."3b.5".kinds` in `bench/results.json`). LiteSVM can also run 12,288-byte transactions: there, with `InitTail` landing the proof's tail in the first transaction, it takes 5 / 6 / 4. These are local measurements; on devnet: TODO(3b.5-devnet).
 
 > [!NOTE]
 > The 12,288-byte column is a **Projection** (proof bytes ÷ per-transaction payload), not a measurement. 12,288-byte transactions were proposed in SIMD-0784, whose PR was closed unmerged on 2026-12-22 and continued as [Discussion #787](https://github.com/solana-foundation/solana-improvement-documents/discussions/787); they are not active on Solana. The proposal keeps the 1,400,000 CU per-transaction limit, which this byte-only projection does not model.
