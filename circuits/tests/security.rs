@@ -1,7 +1,8 @@
 //! Security regression test (D-038): Plonky3 0.8.0's own soundness calculator
 //! (`p3_uni_stark::StarkSecurityParams::from_air`, `ConjecturedSecurity`, `ProvenSecurity`,
 //! backed by p3-security 0.8.0) on each pqcb circuit at the configured parameters
-//! (`params::DEFAULT_PARAMS`, `config::Challenge`, `config::NUM_RANDOM_CODEWORDS`).
+//! (each kind at its own `params::params_for(kind)` (D-068), `config::Challenge`,
+//! `config::NUM_RANDOM_CODEWORDS`).
 //!
 //! Fails if any circuit's conjectured security is below 128 bits. Prints proven bits (they are
 //! below 128 at the default parameters; the proven-128 tier needs a degree-8 field, see
@@ -27,12 +28,14 @@ use p3_uni_stark::{ConjecturedSecurity, OpeningShape, Proof, ProvenSecurity, Sta
 use pqcb_circuits::apply::{self, ApplyWitness, Note};
 use pqcb_circuits::common::*;
 use pqcb_circuits::config::{self, Challenge};
-use pqcb_circuits::params::{ProofParams, DEFAULT_PARAMS};
+use pqcb_circuits::params::{params_for, ProofParams};
 use pqcb_circuits::transfer::{self, TransferWitness};
 use pqcb_circuits::withdraw::{self, WithdrawWitness};
 use pqcb_circuits::{prove_kind, AnyAir, Kind, F};
 
 const TARGET_BITS: usize = 128;
+/// Proven-security floor of the stage 3b gate (stage3b-agent-rules.md: 128 conjectured, 75 proven).
+const PROVEN_FLOOR_BITS: usize = 75;
 const COLLISION_BITS: usize = 128;
 
 fn rand_elems(seed: u32) -> Rand {
@@ -120,30 +123,31 @@ where
     Bits { conjectured, proven: pr.security_bits(), proven_udr: pr.unique_decoding_bits, proven_ldr: pr.list_decoding_bits }
 }
 
-/// (log_rows, degree_bits of a real proof at DEFAULT_PARAMS) for `kind`.
+/// (log_rows, degree_bits of a real proof at the kind's own parameters) for `kind`.
 fn shape(kind: Kind) -> (usize, usize) {
     let (trace, pubs) = trace_for(kind);
     let log_rows = trace.height().trailing_zeros() as usize;
-    let proof = prove_kind(kind, &DEFAULT_PARAMS, trace, &pubs, [7u8; 32]);
+    let proof = prove_kind(kind, &params_for(kind), trace, &pubs, [7u8; 32]);
     let p: Proof<config::KeccakConfig> = postcard::from_bytes(&proof).unwrap();
     (log_rows, p.degree_bits)
 }
 
 #[test]
 fn configured_params_reach_128_bits_conjectured() {
-    let p = DEFAULT_PARAMS;
-    println!(
-        "config {} | ext degree {} | modulus bits {} | queries {} | random codewords {}",
-        p.label(),
-        <Challenge as BasedVectorSpace<BabyBear>>::DIMENSION,
-        modulus_bits::<Challenge>(),
-        p.num_queries(),
-        config::NUM_RANDOM_CODEWORDS
-    );
     let mut failures = Vec::new();
     for kind in Kind::all() {
+        let p = params_for(kind);
         let (log_rows, degree_bits) = shape(kind);
         let b = bits::<Challenge>(kind, &p, config::NUM_RANDOM_CODEWORDS, log_rows, degree_bits);
+        println!(
+            "{:8} config {} | ext degree {} | modulus bits {} | queries {} | random codewords {}",
+            kind.name(),
+            p.label(),
+            <Challenge as BasedVectorSpace<BabyBear>>::DIMENSION,
+            modulus_bits::<Challenge>(),
+            p.num_queries(),
+            config::NUM_RANDOM_CODEWORDS
+        );
         println!(
             "{:8} log_rows {:2} degree_bits {:2} | conjectured {:3} | proven {:3} (UDR {}, LDR {})",
             kind.name(),
@@ -157,6 +161,9 @@ fn configured_params_reach_128_bits_conjectured() {
         if b.conjectured < TARGET_BITS {
             failures.push(format!("{}: conjectured {} < {}", kind.name(), b.conjectured, TARGET_BITS));
         }
+        if b.proven < PROVEN_FLOOR_BITS {
+            failures.push(format!("{}: proven {} < {}", kind.name(), b.proven, PROVEN_FLOOR_BITS));
+        }
     }
     assert!(failures.is_empty(), "Plonky3-calculated security below target: {failures:?}");
 }
@@ -166,8 +173,8 @@ fn configured_params_reach_128_bits_conjectured() {
 /// shapes as the configured parameters (degree_bits = log_rows + 1 under ZK, as at the default).
 #[test]
 fn old_and_proven_tiers_for_reference() {
-    let old = ProofParams { log_blowup: 5, target_bits: 128, batch_pow_bits: 0, commit_pow_bits: 0, ood_pow_bits: 0, ..DEFAULT_PARAMS };
-    let p128 = ProofParams { log_blowup: 7, target_bits: 7 * 32 + 20, batch_pow_bits: 0, commit_pow_bits: 0, ood_pow_bits: 0, ..DEFAULT_PARAMS };
+    let old = ProofParams { log_blowup: 5, target_bits: 128, batch_pow_bits: 0, commit_pow_bits: 0, ood_pow_bits: 0, ..params_for(Kind::Transfer) };
+    let p128 = ProofParams { log_blowup: 7, target_bits: 7 * 32 + 20, batch_pow_bits: 0, commit_pow_bits: 0, ood_pow_bits: 0, ..params_for(Kind::Transfer) };
     assert_eq!(old.num_queries(), 22);
     assert_eq!(p128.num_queries(), 32);
     for kind in Kind::all() {

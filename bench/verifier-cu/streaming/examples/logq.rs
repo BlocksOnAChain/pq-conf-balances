@@ -3,7 +3,7 @@ use p3_commit::{Pcs, UnivariateStarkPcs};
 use p3_uni_stark::StarkGenericConfig;
 use pqcb_stream_verifier::config::{Challenge, Challenger, Pcs as PcsT};
 fn run<A: BaseAir<pqcb_circuits::F> + p3_air::Air<p3_air::symbolic::SymbolicAirBuilder<pqcb_circuits::F>>>(name: &str, air: &A, kind: pqcb_circuits::Kind) {
-    let c = pqcb_stream_verifier::config::make(&pqcb_circuits::params::DEFAULT_PARAMS, &pqcb_circuits::config::domain(kind));
+    let c = pqcb_stream_verifier::config::make(&pqcb_circuits::params::params_for(kind), &pqcb_circuits::config::domain(kind));
     let pcs = c.config.pcs();
     let lo = <PcsT as UnivariateStarkPcs<Challenge, Challenger>>::log_min_trace_height(pcs);
     let hi = <PcsT as UnivariateStarkPcs<Challenge, Challenger>>::log_max_trace_height(pcs);

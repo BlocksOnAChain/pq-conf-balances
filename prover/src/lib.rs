@@ -8,7 +8,7 @@
 use p3_field::{PrimeCharacteristicRing, PrimeField64};
 use pqcb_circuits::apply::{ApplyWitness, Note};
 use pqcb_circuits::common::{self as cc, Digest, Rand};
-use pqcb_circuits::params::DEFAULT_PARAMS;
+use pqcb_circuits::params::{self as pp, params_for};
 use pqcb_circuits::transfer::TransferWitness;
 use pqcb_circuits::withdraw::WithdrawWitness;
 use pqcb_circuits::{apply, config, prove_kind, transfer, verify_kind, withdraw, Kind, F};
@@ -302,7 +302,7 @@ pub fn prove_transfer(sk: &[u32], b: u64, r: &[u32], v: u64, r_new: &[u32], r_o:
     check_witness(v <= b, "amount above balance")?;
     let w = TransferWitness { sk: rand_of(sk)?, b, r: rand_of(r)?, v, r_new: rand_of(r_new)?, r_o: rand_of(r_o)?, k_a: rand_of(ka)? };
     let (t, p) = transfer::honest_trace(&transfer::machine(), &w, digest_of(ctx)?);
-    let proof = prove_kind(Kind::Transfer, &DEFAULT_PARAMS, t, &p, config::os_seed());
+    let proof = prove_kind(Kind::Transfer, &params_for(Kind::Transfer), t, &p, config::os_seed());
     Ok(ProofOut { proof, pubs: pubs_bytes(&p) })
 }
 
@@ -325,7 +325,7 @@ pub fn prove_apply(sk: &[u32], b: u64, r: &[u32], r_new: &[u32], cms: &[u8], vs:
     let w = ApplyWitness { sk: rand_of(sk)?, b, r: rand_of(r)?, r_new: rand_of(r_new)?, notes, deposit };
     check_witness(w.b.checked_add(w.credited()).is_some(), "apply: balance overflow")?;
     let (t, p) = apply::honest_trace(&apply::machine(), &w, digest_of(ctx)?);
-    let proof = prove_kind(Kind::Apply, &DEFAULT_PARAMS, t, &p, config::os_seed());
+    let proof = prove_kind(Kind::Apply, &params_for(Kind::Apply), t, &p, config::os_seed());
     Ok(ProofOut { proof, pubs: pubs_bytes(&p) })
 }
 
@@ -334,20 +334,28 @@ pub fn prove_withdraw(sk: &[u32], b: u64, r: &[u32], v: u64, r_new: &[u32], ctx:
     check_witness(v <= b, "amount above balance")?;
     let w = WithdrawWitness { sk: rand_of(sk)?, b, r: rand_of(r)?, v, r_new: rand_of(r_new)? };
     let (t, p) = withdraw::honest_trace(&withdraw::machine(), &w, digest_of(ctx)?);
-    let proof = prove_kind(Kind::Withdraw, &DEFAULT_PARAMS, t, &p, config::os_seed());
+    let proof = prove_kind(Kind::Withdraw, &params_for(Kind::Withdraw), t, &p, config::os_seed());
     Ok(ProofOut { proof, pubs: pubs_bytes(&p) })
 }
 
 /// Full Plonky3 verification (used by the attestor service).
 #[wasm_bindgen]
 pub fn verify(kind: &str, proof: &[u8], pubs: &[u8]) -> Result<bool, JsError> {
-    Ok(verify_kind(kind_of(kind)?, &DEFAULT_PARAMS, proof, &pubs_of(pubs)?).is_ok())
+    Ok(verify_kind(kind_of(kind)?, &params_for(kind_of(kind)?), proof, &pubs_of(pubs)?).is_ok())
 }
 
-/// Proof configuration label (e.g. "keccak256-b32-g20-a8-c0-f3").
-#[wasm_bindgen(js_name = proofConfig)]
-pub fn proof_config() -> String {
-    DEFAULT_PARAMS.label()
+/// vk label of a proof kind: its parameters, query count, salt size, random codewords, challenge
+/// degree and AIR revision (D-068), e.g. "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2".
+#[wasm_bindgen(js_name = vkLabel)]
+pub fn vk_label(kind: &str) -> Result<String, JsError> {
+    Ok(pp::vk_label(kind_of(kind)?))
+}
+
+/// vk hash of a proof kind: keccak256("pqcb/vk/v2/{kind}/{vkLabel}"), the value a mint stores in
+/// `MintConfig.vk_hash` (D-068).
+#[wasm_bindgen(js_name = vkHash)]
+pub fn vk_hash(kind: &str) -> Result<Vec<u8>, JsError> {
+    Ok(pp::vk_hash(kind_of(kind)?).to_vec())
 }
 
 #[cfg(test)]

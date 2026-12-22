@@ -1,6 +1,6 @@
 //! Measures the CU cost of the Plonky3 verifier inside an SBF program (docs/DECISIONS.md D-033).
 //!
-//! 1. Proves withdraw, transfer and apply with `pqcb_circuits` and `DEFAULT_PARAMS` (the same
+//! 1. Proves withdraw, transfer and apply with `pqcb_circuits` and `params_for(kind)` (the same
 //!    prover the SDK/CLI use), and checks each proof with the native verifier.
 //! 2. Loads the bench program (`bench/verifier-cu/program`, built by run.sh) into LiteSVM.
 //! 3. Runs it with the real limits (SetComputeUnitLimit 1,400,000 + RequestHeapFrame 256 KiB).
@@ -18,7 +18,7 @@ use litesvm::LiteSVM;
 use p3_field::{PrimeCharacteristicRing, PrimeField32};
 use pqcb_circuits::apply::{ApplyWitness, Note};
 use pqcb_circuits::common::*;
-use pqcb_circuits::params::DEFAULT_PARAMS;
+use pqcb_circuits::params::params_for;
 use pqcb_circuits::transfer::TransferWitness;
 use pqcb_circuits::withdraw::WithdrawWitness;
 use pqcb_circuits::{apply, config, prove_kind, transfer, verify_kind, withdraw, Kind, F};
@@ -108,8 +108,8 @@ fn make_proof(kind: Kind, rng: &mut Rng) -> (Vec<u8>, Vec<F>) {
             apply::honest_trace(&apply::machine(), &w, ctx)
         }
     };
-    let proof = prove_kind(kind, &DEFAULT_PARAMS, trace, &pubs, config::os_seed());
-    verify_kind(kind, &DEFAULT_PARAMS, &proof, &pubs).expect("native verify of fresh proof");
+    let proof = prove_kind(kind, &params_for(kind), trace, &pubs, config::os_seed());
+    verify_kind(kind, &params_for(kind), &proof, &pubs).expect("native verify of fresh proof");
     (proof, pubs)
 }
 
@@ -119,7 +119,7 @@ fn native_log_quotient_chunks(kind: Kind, proof: &[u8]) -> usize {
     use p3_air::BaseAir;
     use p3_uni_stark::StarkGenericConfig;
     type C = config::keccak::Config;
-    let cfg = config::keccak::make(&DEFAULT_PARAMS, &config::domain(kind), [0u8; 32]);
+    let cfg = config::keccak::make(&params_for(kind), &config::domain(kind), [0u8; 32]);
     let p: p3_uni_stark::Proof<C> = postcard::from_bytes(proof).unwrap();
     let deg = (1usize << p.degree_bits) >> cfg.is_zk();
     let dom = <config::keccak::Pcs as p3_commit::Pcs<config::Challenge, config::keccak::Challenger>>::natural_domain_for_degree(cfg.pcs(), deg);
@@ -447,9 +447,9 @@ fn main() {
     let out = json!({
         "generated_at": env("VCU_DATE"),
         "commit": env("VCU_COMMIT"),
-        "method": "LiteSVM 0.18.4 (mainnet feature list) ; bench/verifier-cu program runs unmodified p3_uni_stark::verify (Plonky3 0.8.0) for the pqcb AIRs with DEFAULT_PARAMS; Keccak-256 via sol_keccak256; proofs from pqcb_circuits::prove_kind; tx CU from meta.compute_units_consumed. Stage CU from sol_remaining_compute_units probes. Full cost measured with a raised LiteSVM compute limit when 1.4M is exceeded (measurement only). See docs/DECISIONS.md D-033.",
-        "config": DEFAULT_PARAMS.label(),
-        "num_queries": DEFAULT_PARAMS.num_queries(),
+        "method": "LiteSVM 0.18.4 (mainnet feature list) ; bench/verifier-cu program runs unmodified p3_uni_stark::verify (Plonky3 0.8.0) for the pqcb AIRs with params_for(kind); Keccak-256 via sol_keccak256; proofs from pqcb_circuits::prove_kind; tx CU from meta.compute_units_consumed. Stage CU from sol_remaining_compute_units probes. Full cost measured with a raised LiteSVM compute limit when 1.4M is exceeded (measurement only). See docs/DECISIONS.md D-033.",
+        "config": pqcb_circuits::Kind::all().map(pqcb_circuits::params::vk_label),
+        "num_queries": pqcb_circuits::Kind::all().map(|k| params_for(k).num_queries()),
         "tx_cu_limit": TX_CU_LIMIT,
         "raised_cu_limit_for_measurement": RAISED_CU_LIMIT,
         "heap_frame_bytes": HEAP,

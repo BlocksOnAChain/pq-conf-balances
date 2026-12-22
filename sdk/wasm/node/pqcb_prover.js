@@ -472,24 +472,6 @@ function pairSecret(seed, mint, from, to, to_vk_hash) {
 exports.pairSecret = pairSecret;
 
 /**
- * Proof configuration label (e.g. "keccak256-b32-g20-a8-c0-f3").
- * @returns {string}
- */
-function proofConfig() {
-    let deferred1_0;
-    let deferred1_1;
-    try {
-        const ret = wasm.proofConfig();
-        deferred1_0 = ret[0];
-        deferred1_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
-    }
-}
-exports.proofConfig = proofConfig;
-
-/**
  * Section table of a proof for the on-chain streaming verifier (D-035): `[nb, nr, offsets...]`
  * (see `pqcb_circuits::sections`). Client-side only; proving and the proof format are unchanged.
  * @param {Uint8Array | number[]} proof
@@ -900,6 +882,53 @@ function viewPublicKey(seed) {
     return v2;
 }
 exports.viewPublicKey = viewPublicKey;
+
+/**
+ * vk hash of a proof kind: keccak256("pqcb/vk/v2/{kind}/{vkLabel}"), the value a mint stores in
+ * `MintConfig.vk_hash` (D-068).
+ * @param {string} kind
+ * @returns {Uint8Array}
+ */
+function vkHash(kind) {
+    const ptr0 = passStringToWasm0(kind, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.vkHash(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v2;
+}
+exports.vkHash = vkHash;
+
+/**
+ * vk label of a proof kind: its parameters, query count, salt size, random codewords, challenge
+ * degree and AIR revision (D-068), e.g. "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2".
+ * @param {string} kind
+ * @returns {string}
+ */
+function vkLabel(kind) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(kind, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.vkLabel(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+exports.vkLabel = vkLabel;
 
 /**
  * @param {string} words

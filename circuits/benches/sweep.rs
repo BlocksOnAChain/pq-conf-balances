@@ -6,13 +6,13 @@
 //! then merges the results into `bench/results.json` (keys `config`, `sweep`, and the
 //! `proof_bytes` / `prove_ms_native` fields of `instructions.*` for the default config).
 //!
-//! Env: PQCB_SWEEP=default -> only measure DEFAULT_PARAMS. PQCB_REPS=n (default 3).
+//! Env: PQCB_SWEEP=default -> only measure each kind at its own params_for(kind) (D-068). PQCB_REPS=n (default 3).
 
 use std::time::Instant;
 
 use pqcb_circuits::apply::{self, ApplyWitness, Note};
 use pqcb_circuits::common::*;
-use pqcb_circuits::params::{self, ProofParams, DEFAULT_PARAMS};
+use pqcb_circuits::params::{self, params_for, ProofParams};
 use pqcb_circuits::transfer::{self, TransferWitness};
 use pqcb_circuits::withdraw::{self, WithdrawWitness};
 use pqcb_circuits::{config::os_seed, prove_kind, verify_kind, AnyAir, Kind, F};
@@ -123,11 +123,18 @@ fn main() {
     let arg_reps = args.iter().find_map(|a| a.strip_prefix("reps=").and_then(|n| n.parse().ok()));
     let reps: usize = arg_reps.or_else(|| std::env::var("PQCB_REPS").ok().and_then(|s| s.parse().ok())).unwrap_or(3);
     let only_default = args.iter().any(|a| a == "default") || std::env::var("PQCB_SWEEP").map(|s| s == "default").unwrap_or(false);
-    let configs = if only_default { vec![DEFAULT_PARAMS] } else { params::sweep() };
+    let configs = if only_default { vec![] } else { params::sweep() };
     let mut rows = Vec::new();
     for p in &configs {
         for kind in Kind::all() {
             let r = measure(kind, p, reps);
+            eprintln!("{}", r);
+            rows.push(r);
+        }
+    }
+    if only_default {
+        for kind in Kind::all() {
+            let r = measure(kind, &params_for(kind), reps);
             eprintln!("{}", r);
             rows.push(r);
         }
@@ -138,7 +145,7 @@ fn main() {
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_else(|| json!({}));
-    let d = DEFAULT_PARAMS;
+    let d = params_for(Kind::Transfer);
     doc["generated_at"] = json!(now_utc());
     doc["commit"] = json!(commit());
     if doc.get("cluster").is_none() {
@@ -156,6 +163,8 @@ fn main() {
         "final_poly_len": 1usize << d.log_final_poly_len,
         "num_queries": d.num_queries(),
         "label": d.label(),
+        "vk_labels": Kind::all().map(params::vk_label),
+        "final_poly_len_withdraw": 1usize << params_for(Kind::Withdraw).log_final_poly_len,
         "merkle_hash": d.hash.name(),
         "poseidon2_out": params::OUT,
         "security_bits": d.target_bits,
@@ -168,7 +177,7 @@ fn main() {
         doc["instructions"] = json!({});
     }
     for kind in Kind::all() {
-        if let Some(r) = rows.iter().find(|r| r["circuit"] == kind.name() && r["config"] == d.label()) {
+        if let Some(r) = rows.iter().find(|r| r["circuit"] == kind.name() && r["config"] == params_for(kind).label()) {
             let e = &mut doc["instructions"][kind.name()];
             if !e.is_object() {
                 *e = json!({});

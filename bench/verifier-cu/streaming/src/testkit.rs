@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 
 use p3_field::{PrimeCharacteristicRing, PrimeField32};
 use pqcb_circuits::common::{Digest, Rand};
-use pqcb_circuits::params::DEFAULT_PARAMS;
+use pqcb_circuits::params::params_for;
 use pqcb_circuits::apply::{self, ApplyWitness, Note};
 use pqcb_circuits::transfer::{self, TransferWitness};
 use pqcb_circuits::withdraw::{self, WithdrawWitness};
@@ -55,7 +55,7 @@ fn withdraw_proof_ctx(rng: &mut Rng, ctx: Digest) -> (Vec<u8>, Vec<F>) {
     for (i, s) in seed.iter_mut().enumerate() {
         *s = (rng.next() >> (i % 8)) as u8;
     }
-    let proof = prove_kind(Kind::Withdraw, &DEFAULT_PARAMS, trace, &pubs, seed);
+    let proof = prove_kind(Kind::Withdraw, &params_for(Kind::Withdraw), trace, &pubs, seed);
     (proof, pubs)
 }
 
@@ -88,7 +88,7 @@ pub fn proof_of(kind: u8, rng: &mut Rng) -> (Vec<u8>, Vec<F>) {
             let v = 1 + rng.below(b as usize) as u64;
             let w = TransferWitness { sk: rng.rand(), b, r: rng.rand(), v, r_new: rng.rand(), r_o: rng.rand(), k_a: rng.rand() };
             let (trace, pubs) = transfer::honest_trace(&transfer::machine(), &w, ctx);
-            (prove_kind(Kind::Transfer, &DEFAULT_PARAMS, trace, &pubs, seed_of(rng)), pubs)
+            (prove_kind(Kind::Transfer, &params_for(Kind::Transfer), trace, &pubs, seed_of(rng)), pubs)
         }
         KIND_APPLY => {
             let n = 1 + rng.below(8);
@@ -105,7 +105,7 @@ pub fn proof_of(kind: u8, rng: &mut Rng) -> (Vec<u8>, Vec<F>) {
                 .collect();
             let w = ApplyWitness { sk: rng.rand(), b: rng.below(1_000_000) as u64, r: rng.rand(), r_new: rng.rand(), notes, deposit: rng.below(5_000) as u64 };
             let (trace, pubs) = apply::honest_trace(&apply::machine(), &w, ctx);
-            (prove_kind(Kind::Apply, &DEFAULT_PARAMS, trace, &pubs, seed_of(rng)), pubs)
+            (prove_kind(Kind::Apply, &params_for(Kind::Apply), trace, &pubs, seed_of(rng)), pubs)
         }
         _ => withdraw_proof_ctx(rng, ctx),
     }
@@ -115,7 +115,7 @@ pub fn proof_of(kind: u8, rng: &mut Rng) -> (Vec<u8>, Vec<F>) {
 /// `postcard::from_bytes` + `p3_uni_stark::verify`), for the kind implied by `pubs.len()`.
 pub fn reference(proof: &[u8], pubs: &[F]) -> bool {
     let k = crate::processor::circuit_kind(kind_of_pubs(pubs.len())).unwrap();
-    verify_kind(k, &DEFAULT_PARAMS, proof, pubs).is_ok()
+    verify_kind(k, &params_for(k), proof, pubs).is_ok()
 }
 
 pub const CHUNK: usize = 3_800;

@@ -1,7 +1,7 @@
 //! Usage: pqcb-sv-refcheck <corpus>. For every case, `pqcb_circuits::verify_kind` (unpatched
 //! crates.io p3; circuit picked by the number of public values: 60 transfer, 100 apply, 36
 //! withdraw) must give the verdict recorded by the bench workspace (reference and streaming).
-use pqcb_circuits::params::DEFAULT_PARAMS;
+use pqcb_circuits::params::params_for;
 use pqcb_circuits::{verify_kind, Kind, F};
 use p3_field::PrimeCharacteristicRing;
 
@@ -24,7 +24,7 @@ fn main() {
         let (r, s) = (d[i] == 1, d[i + 1] == 1);
         i += 2;
         let kind = match np { 60 => Kind::Transfer, 100 => Kind::Apply, _ => Kind::Withdraw };
-        let v = verify_kind(kind, &DEFAULT_PARAMS, &proof, &pubs).is_ok();
+        let v = verify_kind(kind, &params_for(kind), &proof, &pubs).is_ok();
         if v != r || v != s {
             bad += 1;
         }

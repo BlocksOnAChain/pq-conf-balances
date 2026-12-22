@@ -58,7 +58,10 @@ export interface PqcbCore {
   ): ProofOut;
   proveWithdraw(sk: Uint32Array, b: bigint, r: Uint32Array, v: bigint, rNew: Uint32Array, ctx: Uint8Array): ProofOut;
   verify(kind: string, proof: Uint8Array, pubs: Uint8Array): boolean;
-  proofConfig(): string;
+  /** vk label of a proof kind (D-068): parameters, queries, salt, random codewords, challenge degree, AIR revision. */
+  vkLabel(kind: "transfer" | "apply" | "withdraw"): string;
+  /** keccak256("pqcb/vk/v2/{kind}/{vkLabel(kind)}"): the value a mint stores in MintConfig.vk_hash. */
+  vkHash(kind: "transfer" | "apply" | "withdraw"): Uint8Array;
 }
 
 /** Decode [v_lo, v_hi, r × 8] returned by openNote / openNoteWithKey / auditorDecrypt. */
