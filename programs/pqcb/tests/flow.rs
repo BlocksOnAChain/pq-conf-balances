@@ -1326,6 +1326,8 @@ fn one_click_refund_recovery() {
     env.payer = main;
 }
 
+type SendResult = Result<u64, (Option<u32>, Vec<String>)>;
+
 /// Serialized length of a transaction (bincode, as sent on the wire) signed by the payer + `extra`.
 fn tx_len(env: &Env, ixs: &[Instruction], extra: &[&Keypair]) -> usize {
     let mut signers: Vec<&Keypair> = vec![&env.payer];
@@ -1344,7 +1346,7 @@ fn bincode_len(tx: &Transaction) -> usize {
 impl Env {
     /// [create, InitProofBuffer, WriteProofChunk(0, all of `bytes`)] in ONE transaction (D-062).
     /// `writer` signs the write (normally the payer). Returns the buffer and the wire length.
-    fn upload_folded(&mut self, kind: u8, bytes: &[u8], writer: Option<&Keypair>) -> (Address, Result<u64, (Option<u32>, Vec<String>)>, usize) {
+    fn upload_folded(&mut self, kind: u8, bytes: &[u8], writer: Option<&Keypair>) -> (Address, SendResult, usize) {
         let buf = Keypair::new();
         let space = BUF_HDR + bytes.len();
         let lamports = self.svm.minimum_balance_for_rent_exemption(space);
@@ -1401,10 +1403,10 @@ impl Env {
     }
 }
 
-/// Stage 3a (D-062, D-063), no program change: the client folds
-///   - create + InitProofBuffer + WriteProofChunk (the whole small payload) into one transaction;
-///   - ConfigureAccount + OpenAuditorChannel into one owner-signed transaction;
-/// and the program accepts both. Negative cases fail atomically (nothing is created).
+/// Stage 3a (D-062, D-063), no program change: the client folds create + InitProofBuffer +
+/// WriteProofChunk (the whole small payload) into one transaction, and ConfigureAccount +
+/// OpenAuditorChannel into one owner-signed transaction; the program accepts both. Negative cases
+/// fail atomically (nothing is created).
 #[test]
 fn folded_uploads_and_configure() {
     let mut env = Env::new();

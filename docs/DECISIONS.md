@@ -1647,3 +1647,128 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Open follow-up.** apps/web still shows the 8,192-byte projection (`apps/web/src/app/page.tsx`
   landing page, `apps/web/src/components/demo/scenes/cost.tsx`, `apps/web/src/lib/results.ts`). That
   is a separate code change, not part of this docs entry.
+
+## D-061 — The SDK asks each signer once per transaction: simulate unsigned, sign after (Stage 3a, 2026-12-22)
+
+- **Context.** For v1 transactions `Sender.send` signed twice: once at the maximum compute limit to
+  simulate, and again with a limit sized from the simulation (`sdk/src/tx.ts` before this change,
+  lines 245 and 265). The simulation ran with `sigVerify: false`, so the first signature was never
+  needed. A wallet behind the owner signer therefore showed 2 approvals per owner transaction on
+  devnet (D-052): configure 4, deposit 2 (`demo_browser_devnet_showcase.wallet_approvals`).
+- **Decision (user, Stage 3a scope).** `Sender.send` simulates the unsigned transaction
+  (`@solana/kit` 8.6.0 `compileTransaction` + `getBase64EncodedWireTransaction`; every required
+  signature slot is encoded as 64 zero bytes, so the wire length is the signed length) and signs once,
+  after the simulation passed: v1 non-heavy with the sized limit, heavy and legacy with the fixed one.
+  A transaction whose simulation fails is not signed, except with `landFailures`, which signs it once
+  and sends it so the rejection lands with a signature (attack lab). BlockhashNotFound retries no
+  longer re-sign. `measure` and `room` compile without signing.
+- **Evidence.** `sdk/test/sign-once.test.mjs` (8 tests): one request per signer for v1, legacy and
+  heavy transactions; the simulated transaction carries no signature and has the signed length; the
+  signed v1 transaction carries the sized limit; BlockhashNotFound retries do not sign; a failed
+  simulation is never signed; `landFailures` signs once and returns the signature. The attack lab
+  (`pnpm pqcb demo attacks`, 5 / 5) is the regression check for `landFailures`.
+- **Consequences.** Deposit is 1 approval; configure is 1 with D-063. `WriteResult.ownerTransactions`
+  (deposit) and the configure result's `ownerTransactions` report the owner-signed transactions; the
+  demo's approval note is built from them (`apps/web/src/components/demo/wallet-ui.tsx`
+  `notOneClickNote`), and the "signs each one twice" text is removed. Sessions saved before Stage 3a
+  have no `ownerTransactions`; their labels show the counted approvals without the note. No program
+  change.
+
+## D-062 — Uploads carry their first chunk in the create transaction (Stage 3a, 2026-12-22)
+
+- **Context.** `Sender.upload` sent create + InitProofBuffer, then one WriteProofChunk per chunk.
+  The 1,169-byte channel payload therefore took 2 upload transactions plus OpenChannel: 3 channel
+  transactions for a first payment (`oneclick_devnet_v1_stage2c.operations[1].channel_tx_count`).
+  Configure's two uploads (X-Wing key, 1,216 B; auditor channel payload) took 2 each.
+- **Decision (user, Stage 3a scope).** The first transaction also carries a WriteProofChunk of as
+  many bytes as fit (`Sender.uploadHead`, measured with `Sender.room`): all of a small payload on v1,
+  part of it on legacy, none if nothing fits (then the old shape). The rest goes in chunk writes as
+  before. `Sender.uploadTxCount(len, head, chunk)` gives the count; the one-click budget uses it
+  (`client.ts`, the channel's `signatures`). OpenChannel itself stays a separate, wallet-signed
+  transaction pre-signed in the funding request, so the D-048 one-click flow is unchanged.
+- **Why the program accepts it.** `proof_buffer.rs` `init` stores the header with `written_len = 0`;
+  `write` loads that header in the same transaction (instructions see earlier instructions' account
+  writes), checks the payer and the bounds, and copies the bytes. No program change.
+- **Evidence.** LiteSVM `folded_uploads_and_configure` (`programs/pqcb/tests/flow.rs`): the X-Wing
+  key upload is one transaction of 1,621 B (1,656 CU), the auditor payload 1,525 B, the channel
+  payload 1,574 B, all within 4,096 B and over the 1,232 B legacy limit; a write signed by a key other
+  than the buffer's payer fails with Unauthorized and creates nothing; OpenChannel then reads the
+  buffer and closes it. `sdk/test/upload.test.mjs` (6 tests): the 1,169-byte payload is one v1
+  transaction; on legacy the first transaction stays within 1,232 B and the count follows
+  `uploadTxCount`; every byte is written exactly once; the stale-view retry and close-on-failure
+  paths still hold.
+- **Consequences.** v1: channel open 3 → 2 transactions; each configure upload 2 → 1. Legacy
+  uploads also lose one write when the first chunk is large enough. Devnet counts: D-066.
+
+## D-063 — ConfigureAccount and OpenAuditorChannel in one transaction (Stage 3a, 2026-12-22)
+
+- **Context.** `configureAccount` sent keys upload, ConfigureAccount, auditor upload,
+  OpenAuditorChannel: two owner-signed transactions. Decision O4 of the Stage 3 brief made the fold
+  conditional on a LiteSVM test.
+- **Decision.** Both buffers are uploaded first, then `[ConfigureAccount, OpenAuditorChannel]` go in
+  one transaction when it fits `maxTxBytes` (the SDK measures it; otherwise two, as before). The
+  auditor payload depends only on the account address and the epoch, not on the configure
+  transaction.
+- **Evidence.** LiteSVM `folded_uploads_and_configure`: the folded transaction is 509 B and
+  13,694 CU, so it also fits a legacy transaction; OpenAuditorChannel reads the account that
+  ConfigureAccount created earlier in the same transaction (`open_auditor_channel.rs:27-30`), and the
+  account ends with the owner, A = H(k_a), the epoch and the viewing-key hash; both buffers are
+  closed. Negative cases fail atomically and leave no account: the wrong epoch (EpochMismatch) and
+  OpenAuditorChannel signed by a key other than the owner (Unauthorized). No program change.
+- **Consequences.** Configure is 1 owner approval and, on v1, 3 transactions (keys upload, auditor
+  upload, configure + auditor channel) instead of 6. The result's `signatures` order changes (both
+  uploads, then the folded transaction).
+
+## D-064 — Planner: exhaustive landing-order search and queries-per-fold choice in the SDK (Stage 3a, 2026-12-22)
+
+- **Context.** The exhaustive order search and the qpf choice existed only in the
+  `exp/stage3-measure` Rust harness (`stream-harness/src/lib.rs` `plan_exhaustive`; qpf as an
+  [E-sim]). The Init+tail planner is not in 3a: it moves to 3b with the program change that allows a
+  second short chunk (Stage 3 brief, decision 4).
+- **Decision (user, Stage 3a scope).** `planExhaustive` (`sdk/src/stream.ts`) runs the heuristic
+  `plan`, and when that plan needs cranks or there is none and the grid has at most 8 body chunks
+  (`PERM_MAX`), tries every landing order (Heap's algorithm); with a capped last chunk the short chunk
+  stays last at every body position. `planVerify` computes today's plan (heuristic, QPF 6) as the
+  baseline and replaces it only with a plan of strictly fewer transactions from `planExhaustive` at
+  qpf 6, 4, 8 or 16 (`QPF_CHOICES`). `client.planUpload` returns a plan without sending anything
+  (`baseline: true` gives the pre-3a plan). `WriteResult.verify.qpf` records the value used.
+- **Why these qpf values.** The verifier accepts any qpf with ceil(16 / qpf) ≤ 8
+  (`streaming/src/processor.rs` Init) and schedules by static bounds, so a fold unit must not cost
+  more than its bound. LiteSVM, devnet verifier build (SBPF v3), 3 proofs per kind, each unit alone
+  with the CU cap raised (measurement only): at qpf 4, 8 and 16 every fold unit used at most 92.9 % of
+  its bound (transfer), 90.3 % (apply), 87.7 % (withdraw), the same ratios as at today's 6; heap peak
+  at most 18,336 B (`.localenv/stage3a/qpf/`, `bench/results.json` `stage3a.qpf_units`). Other values
+  were not measured and are not offered.
+- **Evidence.** Fixture parity (`sdk/test/stream.test.mjs`, from `plan_fixture.rs`): the TS search
+  returns the same crank count, order and short position as an independent Rust search on 15 grids
+  with at most 8 body chunks (the heuristic needed 1-2 cranks on 11 of them and found no plan on 4;
+  the search removed one crank on 6), and the TS scheduler equals the Rust one at qpf 2, 4, 8 and 16. SDK planner on 15
+  real proofs (5 per kind, stream harness `dumpproofs`), including the pqcb instruction's size
+  (`bench/results.json` `stage3a.planner`): at 4,096 B nothing changes (16-17 / 17 / 15; every 4 KB
+  grid has more than 8 body chunks, and no other qpf saves a transaction); at 12,288 B the baseline is
+  8-9 / 9 / 8 and the new plan 8-9 / 9 / 7 (transfer −1 on 2 of 5 proofs from the order search,
+  withdraw −1 on 5 of 5 from qpf 8). All 30 plans then ran on LiteSVM under real limits exactly as
+  planned (stream harness `runplans`; the pqcb instruction itself is not sent there, its room is the
+  1,330,000 final-step budget): every session Verified, max 1,266,633 CU, no transaction over the
+  limit.
+- **Consequences.** No devnet change today (4 KB). The SDK's 12 KB counts include the pqcb
+  instruction, so they are one higher than the harness counts without it in `stage3_measure`
+  (7-8 / 8 / 7). Planning time stays under 15 ms per proof in Node.
+
+## D-065 — SIMD-0784 status: closed unmerged, continued as a discussion; apps/web projections at 12 KB (Stage 3a, 2026-12-22)
+
+- **Context.** D-060 labelled SIMD-0784 "an open proposal". PR #784 in
+  solana-improvement-documents was closed without merging on 2026-12-22 (GitHub API, read
+  2026-12-22: `state: closed`, `merged: false`, `closed_at: 2026-12-22T00:55:07Z`); its author
+  continued it as Discussion #787 ("SIMD-0784: Increase TxV1/TxV2 Transaction Size Limit to 12,288
+  Bytes for Multi-Signer ML-DSA-44", page title read 2026-12-22). apps/web still projected at
+  8,192 bytes (D-060 open follow-up).
+- **Decision (user, 2026-12-22).** Keep the 12 KB comparisons everywhere. Every "open proposal"
+  wording now says the PR was closed unmerged and continued as Discussion #787, and that 12 KB
+  transactions are not active on Solana (README, ROADMAP, implementation design, docs site status,
+  costs-and-limits, roadmap and known-limitations pages, `measured.tsx`, three research notes).
+  apps/web projects at 12,288 bytes with the same formula as the docs site, on the proof bytes in
+  `bench/results.json` (`TX_SIZE.simd0784` in `apps/web/src/lib/results.ts`; landing page; demo cost
+  table).
+- **Consequences.** D-060's follow-up is closed. SPEC.md:195 and :253 still say 8 KB; SPEC is not
+  edited (D-060 records the deviation). 8 KB stays only in historical measurements (D-039, D-040).
