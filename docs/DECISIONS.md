@@ -1916,3 +1916,37 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **SBF stack.** The decoders add no function over the 4,096-byte frame; the four warnings are
   the ones 3b.1 and 3b.2 reported (`Machine::eval` 5,440 B and three `p3_poseidon1` / `p3_baby_bear`
   functions), left for 3b.4.
+
+## D-070 — `Machine::eval` split into five heap-backed section functions (SBF stack frame; Stage 3b.4, 2026-12-22)
+
+- **Problem.** The SBF builds (v0 and v3, platform tools v1.54) warned that
+  `pqcb_circuits::machine::Machine::eval` uses a 5,440-byte frame against the 4,096-byte limit.
+  On SBPF v3 locals sit upward from `r10 - 4096`, so an oversized frame reads and writes the
+  next frame with no fault (`.localenv/reports/verifier-stack-check.md`). The flagged instance was
+  the `SymbolicAirBuilder` one (called from `get_log_num_quotient_chunks_for_domain` and
+  `get_constraint_layout` via `prove_kind` / `verify_kind`); it was not linked into the verifier
+  `.so`, whose only `Machine::eval` (the verifier-folder instance, called from
+  `processor::run_unit`) had no load above `r10` before the change either. In the rlib the
+  flagged instance had 207 loads above `r10`, up to `r10 + 1312` (1,312 + 32 = 5,440 - 4,096).
+- **Decision.** Pure refactor in our own code (`circuits/src/machine.rs`): `eval` reads the
+  window once and calls `eval_rounds`, `eval_first_row`, `eval_boundaries`, `eval_registers`
+  and `eval_ranges` (each `#[inline(never)]`) in the old section order. Every 16-element state
+  (`full`, `part`, `input_expr`'s result) is a `Box<[Expr; 16]>` built from a `Vec` without a
+  stack copy (`boxed_state`). No constraint, degree or order changed; no third-party code
+  touched.
+- **Evidence.** (1) The symbolic constraints of all three AIRs, printed with `{:?}` before and
+  after, are byte-identical (158 / 166 / 126 constraints; sha256 of the dumps transfer
+  `2f2f075d…`, apply `5e66bf82…`, withdraw `cd4fcc74…`). (2) The SBF builds no longer warn about
+  any `pqcb_circuits` function. (3) In the rlib, all 23 `Machine` functions (`new`, `generate`, 3 instances each of
+  `eval`, the 5 sections and `input_expr`) have 0 loads above `r10`; the only accesses above it are
+  outgoing-argument stores (at most `r10 + 48`). (4) Circuit tests, native differential (5,187
+  cases, 0 mismatches), SBF v3 differential (180 cases, 0 mismatches), LiteSVM security 14/14,
+  `full_flow_and_attack_lab` pass.
+- **Third-party frames.** `p3_poseidon1::utils::compute_optimized_constants` (17,024 B),
+  `Poseidon1Constants::to_optimized` (9,088 B) and `p3_baby_bear::default_babybear_poseidon1_24`
+  (8,128 B) still warn when their crates compile, but none of them, and no `poseidon1` symbol at
+  all, is in the linked verifier `.so` (checked on the unstripped build, whose `.text` is
+  byte-identical to the deployable stripped `.so`). Nothing calls them on the verifier path, so
+  no workaround is needed.
+- The checked-in prover WASM is not rebuilt: the constraints and therefore the proofs are
+  unchanged.
