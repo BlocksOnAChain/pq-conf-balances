@@ -1,0 +1,237 @@
+{
+ "what": "Stage 3c.2 (P1 + P2) flows: pqcb-stream-harness flow 20 per kind (SV_RANDOM=3 at 4 KB; SV_RANDOM=0 SV_TX_MAX=12288 at 12 KB), SBPF v3 build (run-stream.sh flags, platform tools v1.54) sha256 2deb7ed84d995924d8ade05381b1440246f741f4cc95801cdeb49bbbc721b8d6 (779,712 B, refit COSTS), LiteSVM, devnet feature set, real limits (1.4M CU, 256 KiB heap), same harness seed as 3b.5/3c.1 (ZK randomness differs, so proofs are new samples). Tx counts exclude the pqcb instruction. total_cu = sum of CU over all transactions of one flow (Init, writes, units). Full per-tx logs not committed.",
+ "kinds": {
+  "transfer": {
+   "proof_bytes_20": {
+    "n": 20,
+    "min": 39313,
+    "max": 42642,
+    "mean": 41695,
+    "source": "4 KB run proofs"
+   },
+   "proof_bytes_all": {
+    "n": 39,
+    "min": 39313,
+    "max": 42642,
+    "mean": 41746,
+    "source": "4 KB run + 12 KB run (first proof shared)"
+   },
+   "flows_4k": {
+    "flows": 180,
+    "verified": 180,
+    "max_cu_per_tx": 1262582,
+    "max_tx_bytes": 4096,
+    "txs_planned_max_grid": [
+     11,
+     12
+    ],
+    "txs_planned_init_tail": [
+     11,
+     12
+    ]
+   },
+   "flows_12k": {
+    "flows": 120,
+    "verified": 120,
+    "max_cu_per_tx": 1162737,
+    "max_tx_bytes": 12288,
+    "txs_planned_max_grid": [
+     5,
+     5
+    ],
+    "txs_planned_init_tail": [
+     4,
+     4
+    ]
+   },
+   "total_cu_flow_4k_planned_max_grid": {
+    "n": 20,
+    "min": 4045824,
+    "max": 4119257,
+    "mean": 4095621
+   },
+   "total_cu_flow_12k_planned_init_tail": {
+    "n": 20,
+    "min": 4014423,
+    "max": 4061281,
+    "mean": 4041016
+   },
+   "sum_of_units_cu_10_proofs": {
+    "n": 10,
+    "min": 4076964,
+    "max": 4116976,
+    "mean": 4099621
+   }
+  },
+  "apply": {
+   "proof_bytes_20": {
+    "n": 20,
+    "min": 43570,
+    "max": 45490,
+    "mean": 44517,
+    "source": "4 KB run proofs"
+   },
+   "proof_bytes_all": {
+    "n": 39,
+    "min": 43442,
+    "max": 45490,
+    "mean": 44397,
+    "source": "4 KB run + 12 KB run (first proof shared)"
+   },
+   "flows_4k": {
+    "flows": 180,
+    "verified": 180,
+    "max_cu_per_tx": 1289977,
+    "max_tx_bytes": 4096,
+    "txs_planned_max_grid": [
+     12,
+     12
+    ],
+    "txs_planned_init_tail": [
+     12,
+     12
+    ]
+   },
+   "flows_12k": {
+    "flows": 120,
+    "verified": 120,
+    "max_cu_per_tx": 1242543,
+    "max_tx_bytes": 12288,
+    "txs_planned_max_grid": [
+     5,
+     6
+    ],
+    "txs_planned_init_tail": [
+     5,
+     5
+    ]
+   },
+   "total_cu_flow_4k_planned_max_grid": {
+    "n": 20,
+    "min": 4718443,
+    "max": 4758014,
+    "mean": 4739062
+   },
+   "total_cu_flow_12k_planned_init_tail": {
+    "n": 20,
+    "min": 4662191,
+    "max": 4689296,
+    "mean": 4679374
+   },
+   "sum_of_units_cu_10_proofs": {
+    "n": 10,
+    "min": 4720497,
+    "max": 4747363,
+    "mean": 4737404
+   }
+  },
+  "withdraw": {
+   "proof_bytes_20": {
+    "n": 20,
+    "min": 33247,
+    "max": 34688,
+    "mean": 34069,
+    "source": "4 KB run proofs"
+   },
+   "proof_bytes_all": {
+    "n": 39,
+    "min": 33247,
+    "max": 34688,
+    "mean": 34075,
+    "source": "4 KB run + 12 KB run (first proof shared)"
+   },
+   "flows_4k": {
+    "flows": 180,
+    "verified": 180,
+    "max_cu_per_tx": 1263272,
+    "max_tx_bytes": 4096,
+    "txs_planned_max_grid": [
+     9,
+     10
+    ],
+    "txs_planned_init_tail": [
+     9,
+     10
+    ]
+   },
+   "flows_12k": {
+    "flows": 120,
+    "verified": 120,
+    "max_cu_per_tx": 1262711,
+    "max_tx_bytes": 12288,
+    "txs_planned_max_grid": [
+     4,
+     4
+    ],
+    "txs_planned_init_tail": [
+     4,
+     4
+    ]
+   },
+   "total_cu_flow_4k_planned_max_grid": {
+    "n": 20,
+    "min": 3316345,
+    "max": 3349374,
+    "mean": 3332554
+   },
+   "total_cu_flow_12k_planned_init_tail": {
+    "n": 20,
+    "min": 3316418,
+    "max": 3334747,
+    "mean": 3325007
+   },
+   "sum_of_units_cu_10_proofs": {
+    "n": 10,
+    "min": 3369666,
+    "max": 3387973,
+    "mean": 3379109
+   }
+  }
+ },
+ "units_10_proofs_qpf6_max_cu": {
+  "transfer": {
+   "C": 524411,
+   "F0": 305646,
+   "F1": 305847,
+   "F2": 139242,
+   "H": 26475,
+   "M0": 274409,
+   "M1": 293648,
+   "P0": 218420,
+   "P1": 184728,
+   "R0": 554806,
+   "R1": 341030,
+   "T": 631888,
+   "Z": 324593
+  },
+  "apply": {
+   "C": 732926,
+   "F0": 355259,
+   "F1": 355347,
+   "F2": 161501,
+   "H": 27583,
+   "M0": 284985,
+   "M1": 304116,
+   "P0": 228894,
+   "P1": 199963,
+   "R0": 556850,
+   "R1": 342666,
+   "T": 641159,
+   "Z": 560382
+  },
+  "withdraw": {
+   "C": 413644,
+   "F0": 229092,
+   "F1": 228738,
+   "F2": 107475,
+   "H": 22415,
+   "M0": 257647,
+   "M1": 287405,
+   "P0": 211032,
+   "R0": 459744,
+   "R1": 330280,
+   "T": 586731,
+   "Z": 257569
+  }
+ }
+}
