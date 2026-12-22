@@ -171,9 +171,8 @@ pqcb does not patch or fork third-party code to get there (D-058).
 - **Today:** 128 bits conjectured / 75 proven (`bench/results.json` `security`).
 - **What it costs, measured:** proven 128 roughly doubles proof size, and so roughly doubles the
   transactions per operation. The measured proven-128 option (degree-8 field, 32 queries) has
-  proofs of 125,109–147,870 B (`proven128_tier_offchain`), against 54,620–64,892 B for the Stage 1
-  to 3a parameters on devnet (`e2e_devnet_v1_pre3b`) and 42,002–53,668 B for Stage 3b
-  (`e2e_devnet_v1`).
+  proofs of 125,109–147,870 B (`proven128_tier_offchain`), against 42,002–53,668 B for Stage 3b
+  on devnet (`e2e_devnet_v1`).
 - **What it needs:** the same field with 34 queries instead of 16 and a little more grinding
   (worked out against the Stage 1 to 3a parameters; not redone for Stage 3b's blowup 256).
   Proofs of 114 / 121 / 104 KB (transfer / apply / withdraw), about 29–31 / 31–33 / 27–28
