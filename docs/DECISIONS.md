@@ -2069,3 +2069,4 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Full suite extra.** Because the devnet round could not follow at first, the full suite also ran the localnet CLI
   flows (e2e, attacks, forge, restore, one-click, disclosure, reconcile) on a local validator. The
   localnet `test:demo` stayed excluded.
+- **Pre-3b comparison data removed (user decision, 2026-12-22).** The site shows only the current version: the `*_pre3b` keys, `pre3b_note`, the SDK's old devnet ID constants and the before/after comparisons on the docs site were removed; git history keeps them.
