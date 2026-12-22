@@ -1872,3 +1872,47 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   main (medians), inside the 2 s rule with 35 ms to spare on apply.
 - **Breaks.** Every proof and vk hash changes; old proofs fail the new verifier (new parameters
   and salt shapes). Shipped only with the new verifier and pqcb IDs (3b.5).
+
+## D-069 — C2 hand-written proof decoders (sections, Head, TOut) and C1 AIR built once per step (Stage 3b.3, 2026-12-22)
+
+- **C2 (verifier binary only; proof format unchanged).** The streaming verifier decodes the head
+  section, the rows, the input-batch proofs, the commit-phase siblings and proofs, and the `TOut`
+  carry-over in the session account with hand-written decoders (`bench/verifier-cu/streaming/src/wire.rs`)
+  instead of postcard + serde. They read the postcard 1.2.0 layout directly: varints as
+  `try_take_varint_u64` (at most 10 bytes, 10th byte <= 1; non-minimal encodings are accepted
+  because postcard accepts them), `Option` tags 0/1 only, field elements as 4 raw Montgomery
+  bytes rejected unless `< P`, Merkle caps rejected unless their length is a power of two, and
+  the `OpenedValues` preprocessed-shape checks. Trailing bytes: sections must end exactly at the
+  table boundary (as before); `TOut` ignores bytes after the value (as `postcard::from_bytes` did).
+  Every read is bounds-checked, nothing indexes attacker bytes directly, no input can reach a
+  panic, and a `Vec` length the remaining bytes cannot hold is rejected before allocating. The
+  tail section and the client-side `compute_offsets` keep the generic decoders, which also stay
+  as `sections::reference`. Built from the `c2` spike (`exp/stage3-measure` 7ab5e77), extended to
+  Head and TOut (the former 3c item), with no feature flag.
+- **One `unsafe`.** `wire::from_monty` turns a checked `m < P` into a `Val` by `transmute`:
+  `MontyField31` is `#[repr(transparent)]` over its u32 Montgomery value (p3-monty-31 0.8.0
+  monty_31.rs:34-44) and its own `Deserialize` stores the same value after the same check, but
+  its `new_monty` is `pub(crate)`. The safe route (`Val::new(m)` times 2^-32) costs a 64-bit
+  modulo per element on SBF. Compile-time size assertions and the test `monty_values_match_serde`
+  pin it. No third-party code is patched.
+- **Parse differential** (`streaming/tests/c2_parse.rs`, 2 real proofs per kind with the D-068
+  parameters, plus the TOut blobs T and Z write for them): hand vs generic decoder give the same
+  rejection or the same value on the honest bytes, every truncation, a mutation at every byte,
+  extensions, overlong / 11-byte / 10th-byte / 0 / ±1 / 2^32 / u64::MAX varints at every varint,
+  every Option tag value, P - 1 / P / P + 1 / u32::MAX at every field element, and 10 preprocessed
+  opening shapes: 839,489 cases (head 105,921; rows 204,560; iprf 287,612; sib 55,071; cprf
+  99,405; tout 86,920), 0 mismatches. Mutation probes (varint 10th-byte rule, `< P`, Option tag,
+  `nb` check, power-of-two cap, each preprocessed check) each make the test fail.
+- **C1 leftover.** The session kind's AIR (`Machine::new`, built in T, Z and C) is now built at
+  most once per WriteStep (`processor::KindAir`, cached like the config) and shared by the units of
+  that step. It cannot be shared across transactions without storing it, so it saves one build per
+  transaction that runs two of T, Z, C. In every planned flow T and Z share a transaction, so it
+  saves one build per proof: −27.9k / −31.8k / −38.2k CU per proof (withdraw / transfer / apply,
+  planned 4 KB flows). The AIR is a pure function of the kind and units only borrow it.
+- **Measured** (`bench/results.json` `stage3b."3b.3"`, LiteSVM, the same proofs as 3b.2): units-alone
+  CU per proof −13.5 % to −14.9 %; planned 4 KB flows transfer 5.27-5.29M → 4.52-4.54M, apply
+  5.95-6.04M → 5.13-5.20M, withdraw 4.45-4.47M → 3.77-3.79M; transactions at 4 KB unchanged
+  (14 / 14-15 / 12). COSTS bounds are unchanged (static; the 3b.5 refit can lower them).
+- **SBF stack.** The decoders add no function over the 4,096-byte frame; the four warnings are
+  the ones 3b.1 and 3b.2 reported (`Machine::eval` 5,440 B and three `p3_poseidon1` / `p3_baby_bear`
+  functions), left for 3b.4.
