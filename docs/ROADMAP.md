@@ -23,7 +23,12 @@ against it before merging one. The research behind each item is in [`docs/resear
   instead of 13.
 - **Stage 3b is done** (own code only, D-067 to D-073): smaller proofs, per-kind parameters at
   the same 128 / 75 bits, cheaper verification and `InitTail`. On devnet a first payment takes 16
-  transactions instead of 18 and a withdraw 12 instead of 15 (`oneclick_devnet_v1`). Proven 128-bit security, proof aggregation and 12 KB transactions still wait on upstream
+  transactions instead of 18 and a withdraw 12 instead of 15 (`oneclick_devnet_v1_stage3b`).
+- **Stage 3c is done** (devnet-demo exception to the no-patching rule, D-075 to D-077): two
+  changes to Plonky3's proof format, one salt per Merkle leaf and the randomisation polynomial R
+  committed in the trace tree. No cryptographer has reviewed them, and the mainnet design basis
+  stays the unmodified format. On devnet a first payment takes 14 transactions and a withdraw 10
+  (`oneclick_devnet_v1`). Proven 128-bit security, proof aggregation and 12 KB transactions still wait on upstream
   work: see [What we are waiting for](#what-we-are-waiting-for).
 - Everything runs on devnet or localnet.
 
@@ -121,9 +126,10 @@ Research: [`pq128-prep.md`](research/pq128-prep.md), [`tx-reduction.md`](researc
 Research: [`pq-design-comparison.md`](research/pq-design-comparison.md) §5,
 [`single-tx-pq-transfer.md`](research/single-tx-pq-transfer.md) §6.
 
-### Stage 3: fewer transactions and approvals, in our own code (3a done, 3b built)
+### Stage 3: fewer transactions and approvals (3a, 3b, 3c done)
 
-Limited to our own code (D-059). Candidates are in the research docs
+Limited to our own code (D-059), with one exception: Stage 3c changes Plonky3's proof format for
+the devnet demo only (D-075). Candidates are in the research docs
 ([`docs/research/`](research/README.md)).
 
 **Stage 3a done (client only, D-061 to D-066).** The SDK signs each transaction once, folds the first
@@ -151,7 +157,7 @@ verifier cost bounds, pqcb instruction not counted): proofs of 50,001 / 53,228 /
 12 KB with `InitTail`. Verifier
 compute per proof in the planned 4 KB flows of the 3b.3 build: 4.52–4.54M / 5.13–5.20M /
 3.77–3.79M CU (`stage3b."3b.3"`; 3b.4 did not re-measure the totals).
-**Devnet record** (pqcb `AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb`, verifier `6n9qrRy7XyEbqaMVMBDBquNssaabNuPfEyf2dTGNDL7H`; `oneclick_devnet_v1`, `e2e_devnet_v1`,
+**Devnet record** (pqcb `AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb`, verifier `6n9qrRy7XyEbqaMVMBDBquNssaabNuPfEyf2dTGNDL7H`; `oneclick_devnet_v1_stage3b`, `e2e_devnet_v1_stage3b`,
 `demo_browser_devnet_stage3b`): one-click apply 14, first payment 16 (2 channel), known recipient
 14, apply notes 16, withdraw 12 transactions (Stage 3a 17 / 18 / 16 / 17 / 15); proofs of 50,756 /
 52,868–53,668 / 42,002 B; max verifier CU in one transaction 1,168,872; `/demo` 9 approvals,
@@ -159,20 +165,46 @@ compute per proof in the planned 4 KB flows of the 3b.3 build: 4.52–4.54M / 5.
 script (11 transactions for a withdraw); in the LiteSVM 4 KB flows it saved no transaction, so the
 planner, which takes it only when it saves one, did not use it there.
 
+**Stage 3c done (D-075 to D-077).** A devnet-demo exception to D-049/D-058, granted by the user for
+these two changes only: the format is no longer upstream Plonky3's, so these proofs would not plug
+into upstream aggregation or recursion, and the mainnet design basis stays the unmodified format.
+A new verifier runs under the live pqcb program (`2UwaFCm4…6Fc14fnw9`); the pqcb build is
+byte-identical to the live one, so it was not redeployed, and verifier `6n9qrRy7…NDL7H` stays
+deployed for rollback.
+
+| Item | Type | Status |
+|---|---|---|
+| P1: one salt per hashed Merkle leaf instead of one per matrix (`p3-merkle-tree` `hiding_mmcs.rs`) | ⚠ | **Done** (D-075). Not reviewed by a cryptographer; open [U] items in D-075 |
+| P2: the randomisation polynomial R committed in the trace's Merkle tree (`p3-commit`, `p3-fri` `hiding_pcs.rs`, `p3-uni-stark`); layout 2, vk labels `-lay2` | ⚠ | **Done** (D-076). Not reviewed by a cryptographer; open [U] items in D-076. A test checks that a verifier rejects a proof whose R opening is skewed (`p2_r_batch.rs`) |
+| Final verifier cost bounds; WASM prover rebuilt; browser prove time | ⚙ | **Done** (D-077). Thinnest margin 6.0 %; browser medians 1,675 / 3,290 / 911 ms (`stage3c."3c.3".browser_clean`, Apple M4) |
+
+**Result on LiteSVM** (`bench/results.json` `stage3c."3c.3"`, 20 proofs per kind with the final
+verifier cost bounds, pqcb instruction not counted): proofs of 41,695 / 44,517 / 34,069 B mean;
+11–12 / 12 / 9–10 transactions at 4 KB; 4 / 5 / 4 at 12 KB with `InitTail`; verifier compute per
+proof in the planned 4 KB flows 4.10M / 4.74M / 3.33M CU mean; at most 1,289,977 CU in one
+transaction over 900 flows.
+**Devnet record** (pqcb `AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb`, verifier
+`2UwaFCm4uoBGmrQNUGj2tPDKpZvkmCqEDGk6Fc14fnw9`; `oneclick_devnet_v1`, `e2e_devnet_v1`,
+`demo_browser_devnet_stage3c`): one-click apply 12, first payment 14 (2 channel), known recipient
+12, apply notes 12, withdraw 10 transactions; proofs of 41,362 / 44,210–44,978 / 33,535 B; max
+verifier CU in one transaction 1,195,302; `/demo` 9 approvals, 11,277,525 lamports per full run;
+5 / 5 attacks rejected.
+
 ## What we are waiting for
 
 Three things would lower the cost per operation or raise the proven security level. Proven 128
 needs nothing upstream; it is deferred because, without aggregation, it costs too many
 transactions. Aggregation depends on upstream Plonky3; 12 KB transactions depend on Solana (SIMD-0784, now a discussion).
-pqcb does not patch or fork third-party code to get there (D-058).
+pqcb does not patch or fork third-party code to get there (D-058); the Stage 3c demo-only format
+changes would be dropped for any of these paths (D-075).
 
 ### Proven 128-bit security (D-056)
 
 - **Today:** 128 bits conjectured / 75 proven (`bench/results.json` `security`).
 - **What it costs, measured:** proven 128 roughly doubles proof size, and so roughly doubles the
   transactions per operation. The measured proven-128 option (degree-8 field, 32 queries) has
-  proofs of 125,109–147,870 B (`proven128_tier_offchain`), against 42,002–53,668 B for Stage 3b
-  on devnet (`e2e_devnet_v1`).
+  proofs of 125,109–147,870 B (`proven128_tier_offchain`), against 33,535–44,978 B for the
+  current proofs on devnet (`e2e_devnet_v1`).
 - **What it needs:** the same field with 34 queries instead of 16 and a little more grinding
   (worked out against the Stage 1 to 3a parameters; not redone for Stage 3b's blowup 256).
   Proofs of 114 / 121 / 104 KB (transfer / apply / withdraw), about 29–31 / 31–33 / 27–28
@@ -204,8 +236,8 @@ pqcb does not patch or fork third-party code to get there (D-058).
   16–17 / 17 / 14–15 at 4 KB in the same Stage 1 LiteSVM test: estimate (LiteSVM logs
   `bench/stage1/flow12k_*.log` and `flow4k_*.log`, [`tx-size-12kb.md`](research/tx-size-12kb.md);
   not in `bench/results.json`). It does not raise transfers per block: at 12 KB, compute (1.4M CU
-  per transaction) is the limit. With the Stage 3b build, LiteSVM measured 5 / 6 / 4 at 12 KB
-  (with `InitTail`) against 13–14 / 14–15 / 11–12 at 4 KB (`stage3b."3b.5"`).
+  per transaction) is the limit. With the Stage 3c build, LiteSVM measured 4 / 5 / 4 at 12 KB
+  (with `InitTail`) against 11–12 / 12 / 9–10 at 4 KB (`stage3c."3c.3"`).
 - **What it needs, from Solana:** a larger transaction size. SIMD-0784 ("Increase TxV1/TxV2 Size
   Limit to 12288 Bytes", PR #784, opened 2026-12-20) was closed unmerged on 2026-12-22 and continued
   as [Discussion #787](https://github.com/solana-foundation/solana-improvement-documents/discussions/787), so no live proposal is behind it (D-065). The SDK reads the transaction size from
@@ -251,7 +283,9 @@ size-agnostic SDK (D-040) · Apply pending slots (D-042) · X-Wing (D-044) · st
 (D-045) · selective disclosure (D-046) · one-click (D-048, D-050) · no third-party patches (D-049,
 D-058) · 12 KB projections (D-060) · Stage 3b: P3 degree-4 constraints (D-067), per-kind
 parameters, salt 5 and vk label v2 (D-068), C2 decoders and C1 (D-069), `Machine::eval` stack fix
-(D-070), `InitTail` (D-071), Plonky3 upgrade rule and the kept `unsafe` (D-072). Not yet written up: the corrected reason for the Ed25519 rule.
+(D-070), `InitTail` (D-071), Plonky3 upgrade rule and the kept `unsafe` (D-072) · Stage 3c: devnet-demo exception, one
+salt per Merkle leaf (D-075), R in the trace tree (D-076), final cost bounds and devnet round
+(D-077). Not yet written up: the corrected reason for the Ed25519 rule.
 
 ## Sources
 

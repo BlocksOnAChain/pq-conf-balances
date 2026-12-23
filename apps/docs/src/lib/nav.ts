@@ -36,6 +36,7 @@ export const NAV: { section: string; pages: { slug: string; title: string }[] }[
       { slug: "concepts/threat-model", title: "Threat model" },
       { slug: "concepts/cryptography", title: "Cryptography" },
       { slug: "concepts/proof-system", title: "Proof system" },
+      { slug: "concepts/plonky3-changes", title: "Plonky3 changes" },
       { slug: "concepts/costs-and-limits", title: "Costs and limits" },
       { slug: "concepts/defence-in-depth", title: "Defence in depth" },
     ],

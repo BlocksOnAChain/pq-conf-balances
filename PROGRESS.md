@@ -1,6 +1,6 @@
 ALL PHASES DONE
 
-## Current status (2026-12-22)
+## Current status (2026-12-23)
 
 - **SPEC phases 0–8: done** (2026-12-14 localnet, 2026-12-15 devnet). The morning summary below is
   the record of that first build; its "Fallbacks" list is out of date where noted here.
@@ -35,9 +35,13 @@ ALL PHASES DONE
   disclosure verified in a fresh process. Not yet shown in the demo UI (separate stage).
 - **Stage 3a of the roadmap: done** (D-061 to D-066, client only): 9 demo approvals instead of 13;
   see the Stage 3a section below.
-- **Stage 3b of the roadmap: built and tested on LiteSVM, not shipped** (D-067 to D-072): proof and
-  verifier changes in our own code; waits for its devnet record and the user's review. See the
-  Stage 3b section below.
+- **Stage 3b of the roadmap: done** (D-067 to D-074): proof and verifier changes in our own code;
+  live on devnet with pqcb `Anrhe…` and verifier `6n9q…`. See the Stage 3b section below.
+- **Stage 3c of the roadmap: built, devnet round done, not shipped** (D-075 to D-077): two
+  demo-only changes to Plonky3's proof format (devnet-demo exception to D-049/D-058; no
+  cryptographer has reviewed them); new verifier `2UwaFCm4uoBGmrQNUGj2tPDKpZvkmCqEDGk6Fc14fnw9`
+  under the live pqcb program. Waits for the user's review and the environment switch. See the
+  Stage 3c section below.
 - **Still fallbacks:** demo auditor key shares (2-of-3 in one process), classical authority
   keypairs, Q-day/CRQC is a simulation, 8 KB transactions are a projection, ephemeral session
   keypairs in the demo.
@@ -722,3 +726,48 @@ Nothing is deployed yet.
   rejected (`attacks_devnet_v1`). Forced `InitTail` over a real RPC (test script only, no SDK
   change): a withdraw proof verified in 11 transactions, max 977,744 CU (`inittail_devnet_stage3b`).
   The deployer funded the round; 2 SOL went back to the faucet afterwards (D-073).
+
+## Stage 3c: demo-only Plonky3 proof-format changes (2026-12-23, D-075 to D-077)
+
+Devnet demo only: the user granted an exception to the no-patching rule (D-049/D-058) for these two
+changes. No cryptographer has reviewed them, the format is no longer upstream Plonky3's, and the
+mainnet design basis stays the unmodified format. What each change does, why, its measured effect
+and its risks: `apps/docs/content/concepts/plonky3-changes.md`. Measurements:
+`bench/results.json` `stage3c`.
+
+- **3c.1, P1 (282ad9e, 8a4340b bench, 00dbe5f review fixes; D-075).** One salt per hashed Merkle
+  leaf instead of one per matrix (`p3-merkle-tree` `hiding_mmcs.rs`). Gates: circuits 32 / 32,
+  patched crate 119 / 119 incl. 3 new tests, native differential 5,187 and SBF 180 cases with 0
+  mismatches, C2 parse differential 794,561 cases with 0 mismatches, 46 tampered salts or openings
+  rejected by both verifiers, LiteSVM security 14 / 14, SDK 67 / 67, v3 stack scan clean.
+  Independent review: sound. Proof bytes mean 48,290 / 51,146 / 39,841; 13 / 13–14 / 11
+  transactions at 4 KB (`stage3c."3c.1"`).
+- **3c.2, P2 (d878d74, dd66428 bench; D-076).** The randomisation polynomial R committed in the
+  trace's Merkle tree instead of its own (`p3-commit`, `p3-fri` `hiding_pcs.rs`, `p3-uni-stark`);
+  layout 2, vk labels `-lay2`. Gates: circuits 32 / 32, patched crates (p3-uni-stark 125, p3-fri
+  147), native differential 4,674 and SBF 162 cases with 0 mismatches, C2 parse differential
+  706,378 cases with 0 mismatches, 87 transcript and tamper negatives rejected by both verifiers,
+  LiteSVM security 14 / 14, SDK 67 / 67, v3 stack scan clean. Independent review: sound, with open
+  [U] items listed in D-076.
+- **3c.3, integration (58f1ce0 review fixes, d0b9344 bench, 0c6725c devnet; D-077).** D-076
+  corrected on what is disclosed about R; a new test checks that a proof whose R opening is skewed
+  inside the FRI batch is rejected by both verifiers (`p2_r_batch.rs`, through a test-only hook in
+  the p3-fri patch that normal builds do not compile). COSTS refit over 20 proofs per kind at qpf
+  6 / 4 / 8 / 16: no bound went up, several came down, thinnest margin 6.0 %; 900 flows verify
+  under real limits, at most 1,289,977 CU per transaction; proof bytes mean 41,695 / 44,517 /
+  34,069; 11–12 / 12 / 9–10 transactions at 4 KB, 4 / 5 / 4 at 12 KB with `InitTail`
+  (`stage3c."3c.3"`). Browser prove medians 1,675 / 3,290 / 911 ms (Apple M4, headless Chrome,
+  `stage3c."3c.3".browser_clean`). Full suite once: cargo 52 / 0, verifier workspace 34 / 0 with
+  the devnet `.so`, clippy `-D warnings`, SDK 67 / 67, site and docs tests, and on a local
+  validator e2e, attacks 5 / 5, forge, restore, one-click, disclosure and reconcile all pass.
+- **Devnet record** (pqcb `AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb`, not redeployed: the
+  local build is byte-identical to the live dump; new verifier
+  `2UwaFCm4uoBGmrQNUGj2tPDKpZvkmCqEDGk6Fc14fnw9`, dumped bytes equal the local build, sha256
+  `7b704e02…ef13`, v3 stack scan clean; `6n9q…` stays for rollback; `devnet_deploy_stage3c`).
+  `test:demo` against a local devnet build: 180 / 0 checks, no rerun, 9 approvals, full run 5.90
+  min, 11,277,525 lamports, abandoned withdraw recovered with a net loss of 449,600
+  (`demo_browser_devnet_stage3c`). CLI one-click: apply 12, first payment 14 (2 channel), known
+  recipient 12, apply notes 12, withdraw 10 transactions, wallet net cost 65,000–90,000 lamports per
+  operation, 1 wallet request each (`oneclick_devnet_v1`). e2e and reconcile OK; 5 / 5 attacks
+  rejected (`attacks_devnet_v1`). The deployer funded the deploy and played the faucet's role; the
+  faucet was not touched.
