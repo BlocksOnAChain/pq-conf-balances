@@ -7,7 +7,7 @@ import { Action, Addr, Hex, KV, REF, Stages, Step, WriteMetrics, toOutcome } fro
 import { ApprovalsLabel, OneClickCard } from "@/components/demo/wallet-ui";
 import { toOneClickOutcome } from "@/lib/demo/session";
 import { BUILD_CLUSTER, BUILD_TX_VERSION } from "@/lib/cluster";
-import { INS, INS_DEVNET_V1, TX_SIZE, fmt } from "@/lib/results";
+import { DEVNET, LOCALNET, TX_SIZE, fmt } from "@/lib/results";
 import { oneClickApprovals, type OneClickWriteOutcome } from "./account";
 import { DEMO_AMOUNT, TRANSFER_CAP, amountProblem, connecting, errFor, stateOf, type SceneProps } from "./common";
 
@@ -81,9 +81,9 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
             </span>
           }
           description={
-            BUILD_CLUSTER === "devnet" && BUILD_TX_VERSION === 1 && INS_DEVNET_V1
-              ? `The ${fmt(INS.transfer.proof_bytes)}-byte proof (benchmark) is uploaded in chunks: ${fmt(INS_DEVNET_V1.transfer?.tx_count)} v1 transactions in the benchmarked devnet run, all signed by a session key.`
-              : `The ${fmt(INS.transfer.proof_bytes)}-byte proof (benchmark) is uploaded in chunks: about ${fmt(INS.transfer.tx_count)} legacy transactions, all signed by a session key.`
+            BUILD_CLUSTER === "devnet" && BUILD_TX_VERSION === 1 && DEVNET.transfer.tx_count
+              ? `The proof (${fmt(DEVNET.transfer.proof_bytes)} bytes in the measured devnet run) is uploaded in chunks: ${fmt(DEVNET.transfer.tx_count)} v1 transactions in that run, all signed by a session key.`
+              : `The proof is uploaded in chunks: about ${fmt(LOCALNET.transfer?.tx_count)} legacy transactions on a local validator, all signed by a session key.`
           }
           control={
             <div className="flex flex-wrap items-end gap-3">

@@ -18,6 +18,7 @@ Any program can call `sol_log_data`, so a `Program data:` line that starts with 
 | 6 | Applied | account · C_old · C_new · n u8 · deposit u64 |
 | 7 | Withdrawn | account · amount u64 · destination · C_old · C_new |
 | 8 | Frozen | account · frozen u8 |
+| 9 | InboxPolicySet | account · policy u8 (0 Open · 1 AllowList · 2 Closed) · count u8 · allowlist (count × 32 B owner wallets) |
 
 ## Rebuilding state from events
 

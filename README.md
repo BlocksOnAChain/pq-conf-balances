@@ -2,7 +2,7 @@
 
 Post-quantum confidential token balances on Solana. *Proposal · devnet demo · not audited.*
 
-**Live demo (Solana devnet): <https://pq-conf-balances.vercel.app>**. `/demo` walks through ten steps with real devnet transactions, `/docs` is the documentation, `/research` the evidence behind the design.
+**Live demo (Solana devnet): <https://pq-conf-balances-five.vercel.app>**. `/demo` walks through ten steps with real devnet transactions, `/docs` is the documentation, `/research` the evidence behind the design.
 
 ![The landing page, the walkthrough, the attack lab and the docs](docs/walkthrough.gif)
 

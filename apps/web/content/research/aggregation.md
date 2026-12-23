@@ -31,7 +31,7 @@ Method: a batch uploads ~283 KB, about 74 transactions at 4 KB (283 KB ÷ ~3,866
 | | Direct, today | Batch of 16 | Batch of 64 |
 | --- | --- | --- | --- |
 | Transactions per transfer, 4 KB | 12 (measured) | ~4.7 | **~1.2** |
-| Transactions per transfer, 12 KB | 4–6 (LiteSVM) | ~1.7 | ~0.45 |
+| Transactions per transfer, 12 KB | 4 (LiteSVM; 5 with today's channel transaction, projection) | ~1.7 | ~0.45 |
 | CU per transfer | ~4.1M (measured) | ~2.1M | ~0.53M |
 | Transfers per 50M-CU block | ~12 | ~23 | **~94** |
 | Security target | 128 conj. / 75 proven | 128 proven per layer | 128 proven per layer |

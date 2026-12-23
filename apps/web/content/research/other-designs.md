@@ -23,7 +23,7 @@ Neither design is published; their figures are their own targets.
 | Claim | Evidence against it |
 | --- | --- |
 | A ~9–11 KB proof at 128 bits conjectured | The smallest pqcb proof (withdraw: 71 columns, 256 rows, 14 queries) is 33,247–34,688 B. About 80 % of a FRI proof is per-query data, and q ≈ ⌈(128 − grinding)/log₂ blowup⌉: reaching ~10 KB needs q ≈ 3–4, i.e. blowups far beyond practical prover cost. Estimated floor for any FRI STARK at this level: ~15–40 KB |
-| ≤ 1.25M CU verification in a program | The query-independent units alone (transcript, periodic columns, constraints at ζ) cost 1.48M CU for a transfer, 1.93M for apply, before any Merkle or FRI check; full verification is 3.3–4.7M |
+| ≤ 1.25M CU verification in a program | The query-independent units alone (transcript, periodic columns, constraints at ζ) cost 1.48M CU for a transfer, 1.93M for apply, before any Merkle or FRI check; full verification is 3.3–4.8M |
 | KoalaBear degree 4 at 128 bits | Plonky3's calculator capped BabyBear degree 4 (same ≈2¹²⁴ challenge field as KoalaBear⁴) near 100 bits conjectured whatever the query count (98–101 measured). A run of the calculator on a KoalaBear⁴ configuration would settle it for KoalaBear |
 | Low blowup (16–32) to shrink proofs | Fewer bits per query means more queries: blowup 32 needs 22 queries, blowup 16 needs 27, against 14 at blowup 256 |
 | 12 KB transactions at launch | [PR #784](https://github.com/solana-foundation/solana-improvement-documents/pull/784) closed unmerged in December 2026; [SIMD-0742](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0742-increase-txv1-size-limit.md) (8 KB) is a Draft |
@@ -52,7 +52,7 @@ Further design-level concerns: counter-derived note keys with a fixed AES-GCM no
 | Encryption | X25519 + AES | X-Wing (ML-KEM-768 + X25519) + AES-256-GCM |
 | Proofs | Groth16 over BN254, trusted-setup ceremony | ZK STARK, transparent |
 | Spend authority | Ed25519 | Proved in-circuit (hash-based) |
-| Cost per transfer | 1 transaction, ~1–1.3 KB, ~140k CU (December 2026) | 12 transactions, 41 KB, ~4.1M CU |
+| Cost per transfer | 1 transaction, ~1–1.3 KB, ~140k CU (December 2026) | 12 transactions, 42.5 KB proof, ~4.1M CU |
 | Maturity | Audited, live on mainnet, anonymity mode, composability | Devnet, not audited |
 
 Helius's [post-quantum page](https://www.helius.dev/docs/privacy/post-quantum) (December 2026) lists ML-KEM-768 with AES-256 by the end of 2026, PQ signatures following Solana's roadmap by February 2027, and recursive STARKs replacing Groth16/BN254 by March 2027, with no sizes or CU figures. Rings' cost advantage comes from pairings and elliptic curves; a post-quantum Rings faces the same proof-size and verification limits described on [Why an operation takes several transactions](./transaction-count.md). A public branch of its code ([zolana](https://github.com/helius-labs/zolana)) uses a one-time ML-KEM exchange per sender–recipient pair, the same channel idea as pqcb's.

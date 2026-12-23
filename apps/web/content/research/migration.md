@@ -9,7 +9,7 @@
 | Path | What it needs |
 | --- | --- |
 | Separate wrapper program (pqcb) | Nothing from Token-2022; wraps any SPL or Token-2022 mint through a vault |
-| Token-2022 extension | New account state and instructions, and Token-2022 would have to trust an external verifier: proof context accounts must be owned by the ZK ElGamal program, and a STARK verify (3.3–4.7M CU) cannot fit one 1.4M-CU instruction ([token-2022](https://github.com/solana-program/token-2022), `confidential/proof-extraction`) |
+| Token-2022 extension | New account state and instructions, and Token-2022 would have to trust an external verifier: proof context accounts must be owned by the ZK ElGamal program, and a STARK verify (3.3–4.8M CU) cannot fit one 1.4M-CU instruction ([token-2022](https://github.com/solana-program/token-2022), `confidential/proof-extraction`) |
 | Native verifier | A validator change and SIMD, as the ZK ElGamal program needed ([SIMD-0153](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0153-elgamal-proof-program.md)); no STARK-verify SIMD exists |
 
 ## Migration paths
@@ -28,7 +28,8 @@ M1 is the only path with no new trust and no Token-2022 change. Rounding to deno
 | Token-2022 CT | pqcb |
 | --- | --- |
 | ElGamal keypair derived from an Ed25519 signature | Independent seed → spend key, X-Wing viewing key, auditor channels, note keys; no key derived from a signature |
-| `available_balance`, `decryptable_available_balance` | Commitment C = H(b ‖ r); the wallet holds (b, r) |
+| `available_balance` | Commitment C = H(b ‖ r) |
+| `decryptable_available_balance` | `decryptable_state`: the opening (b, r) under AES-256-GCM with a key derived from the seed (HKDF), stored on the account and rewritten by every apply, transfer and withdraw |
 | Pending balance and credit counter | Up to 8 pending note commitments in fixed slots; apply consumes the oldest |
 | Proof context accounts | Verify sessions of the verifier program |
 | Native sigma and range proofs | One STARK per instruction, verified on-chain across the uploads |

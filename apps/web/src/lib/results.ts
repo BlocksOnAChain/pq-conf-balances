@@ -54,10 +54,53 @@ export const META = { generatedAt: R.generated_at as string, commit: R.commit as
  */
 export const TX_SIZE = { legacy: 1232, v1: 4096, simd0784: 12288 } as const;
 
-/** Projection only (SPEC §10, at 12,288 bytes per D-060): proof bytes / per-tx payload, same formula as the docs site (apps/docs/src/components/measured.tsx). */
-export function projectTxCount(proofBytes: number, txSize: number, overhead = 232): number {
-  const per = txSize - overhead;
-  return 1 + Math.ceil(proofBytes / per) + 1; // create+init, chunks, final instruction
+export type Kind = "transfer" | "apply" | "withdraw";
+export const KINDS: Kind[] = ["transfer", "apply", "withdraw"];
+
+/**
+ * Current per-instruction numbers: the devnet run with v1 (4,096-byte) transactions. Proof bytes come
+ * from the matching e2e_devnet_v1 step (apply = "apply (note)", the run instructions_devnet_v1 records).
+ */
+type DevnetStep = { step: string; proof_bytes: number; total_tx_bytes: number | null; tx_count: number; verify_max_cu_per_tx?: number; prove_ms_wasm_node?: number };
+const E2E_DEVNET = (R as Record<string, unknown>).e2e_devnet_v1 as { generated_at: string; cluster: string; transfer_channel_open_tx_count?: number; steps: DevnetStep[] } | undefined;
+const DEVNET_STEP: Record<Kind, string> = { transfer: "transfer", apply: "apply (note)", withdraw: "withdraw" };
+export const DEVNET_META = { generatedAt: E2E_DEVNET?.generated_at, cluster: E2E_DEVNET?.cluster, channelTxs: E2E_DEVNET?.transfer_channel_open_tx_count };
+export const DEVNET = Object.fromEntries(
+  KINDS.map((k) => {
+    const i = INS_DEVNET_V1?.[k];
+    const e = E2E_DEVNET?.steps.find((x) => x.step === DEVNET_STEP[k]);
+    return [k, { proof_bytes: e?.proof_bytes, tx_count: i?.tx_count, total_tx_bytes: i?.total_tx_bytes, verify_cu: i?.verify_cu }];
+  }),
+) as Record<Kind, { proof_bytes?: number; tx_count?: number; total_tx_bytes?: number; verify_cu?: number }>;
+
+/** Local validator (Agave, 1,232-byte legacy transactions), the current program build. */
+const S4A = (R as Record<string, any>).stage4?.["4.A"]; // eslint-disable-line @typescript-eslint/no-explicit-any
+export const LOCALNET = (S4A?.instructions_localnet?.after ?? {}) as Partial<Record<Kind, { tx_count?: number; total_tx_bytes?: number; verify_cu?: number }>>;
+
+/** Measured on LiteSVM: verifier upload transactions at 12,288 bytes (InitTail plan, largest of 20 proofs). */
+const S3C = (R as Record<string, any>).stage3c?.["3c.3"]?.kinds as Record<Kind, { flows_12k: { txs_planned_init_tail: number[] } }> | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
+export const TXS_12K_LITESVM = Object.fromEntries(KINDS.map((k) => [k, S3C?.[k]?.flows_12k.txs_planned_init_tail.at(-1)])) as Record<Kind, number | undefined>;
+
+/**
+ * Byte model (research "Why an operation takes several transactions"): an operation sends P + F + n·h
+ * bytes in n transactions of at most S bytes. h = 230 B per upload transaction (3,866 B of proof per
+ * 4,096-byte transaction); F = one-time bytes, F = total bytes − P − n·h of the devnet run. With a
+ * native verifier only bytes bind, so n = ⌈(P + F) / (S − h)⌉. Projection, not a measurement.
+ */
+export const TX_OVERHEAD = 230;
+const oneTimeBytes = (k: Kind) => {
+  const d = DEVNET[k];
+  return d.proof_bytes && d.total_tx_bytes && d.tx_count ? d.total_tx_bytes - d.proof_bytes - d.tx_count * TX_OVERHEAD : undefined;
+};
+export function projectNativeTxCount(k: Kind, txSize: number): number | undefined {
+  const f = oneTimeBytes(k);
+  const p = DEVNET[k].proof_bytes;
+  return f === undefined || !p ? undefined : Math.ceil((p + f) / (txSize - TX_OVERHEAD));
+}
+/** Largest proof one transaction of txSize bytes could carry (S − h − F). Projection. */
+export function projectOneTxBudget(k: Kind, txSize: number): number | undefined {
+  const f = oneTimeBytes(k);
+  return f === undefined ? undefined : txSize - TX_OVERHEAD - f;
 }
 
 /** Display text from results.json without em/en dashes (D-026); the stored data is unchanged. */

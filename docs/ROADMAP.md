@@ -7,7 +7,7 @@ against it before merging one. The research behind each item is in [`docs/resear
 
 - **Stage 0 is done.** Every transfer, apply and withdraw proof is verified on-chain by our
   streaming Plonky3 verifier program, and the off-chain attestor is gone. The live site at
-  <https://pq-conf-balances.vercel.app> runs this build on devnet (D-035, D-037).
+  <https://pq-conf-balances-five.vercel.app> runs this build on devnet (D-035, D-037).
 - **Stage 1 is done.** The proof parameters now reach 128 bits *conjectured* (75 *proven*) in
   Plonky3 0.8.0's own soundness calculator, checked in CI; earlier parameters rated about 98–101
   conjectured and 74 proven. Fewer transactions, lower verifier compute and a size-agnostic SDK
@@ -28,7 +28,7 @@ against it before merging one. The research behind each item is in [`docs/resear
   stays the unmodified format. On devnet a first payment takes 14 transactions and a withdraw 10
   (`oneclick_devnet_v1_stage3c`). Proven 128-bit security, proof aggregation and 12 KB transactions still wait on upstream
   work: see [What we are waiting for](#what-we-are-waiting-for).
-- **Stage 4 is done** (no circuit or verifier change, D-079 to D-084): every non-proof byte
+- **Stage 4 is done** (no circuit or verifier change, D-079 to D-087): every non-proof byte
   (recipient payload, on-chain encrypted balance, channel payload) is bound into the proof's
   context; the account stores its balance opening encrypted under a seed-derived key, so the 24
   words alone restore it; an owner-set inbox policy (open, allow-list, closed); the first transfer
@@ -190,17 +190,38 @@ verifier cost bounds, pqcb instruction not counted): proofs of 41,695 / 44,517 /
 proof in the planned 4 KB flows 4.10M / 4.74M / 3.33M CU mean; at most 1,289,977 CU in one
 transaction over 900 flows.
 **Devnet record** (pqcb `AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb`, verifier
-`2UwaFCm4uoBGmrQNUGj2tPDKpZvkmCqEDGk6Fc14fnw9`; `oneclick_devnet_v1`, `e2e_devnet_v1`,
+`2UwaFCm4uoBGmrQNUGj2tPDKpZvkmCqEDGk6Fc14fnw9`; `oneclick_devnet_v1_stage3c`, `e2e_devnet_v1_stage3c`,
 `demo_browser_devnet_stage3c`): one-click apply 12, first payment 14 (2 channel), known recipient
 12, apply notes 12, withdraw 10 transactions; proofs of 41,362 / 44,210–44,978 / 33,535 B; max
 verifier CU in one transaction 1,195,302; `/demo` 9 approvals, 11,277,525 lamports per full run;
 5 / 5 attacks rejected.
 
+### Stage 4: hardening with no circuit or verifier change (done)
+
+**Stage 4 done (D-079 to D-087).** Ideas from the v1 kit and the native-verifier proposal, built
+without touching circuits, prover or verifier: the deployed verifier `2UwaFCm4…6Fc14fnw9` is reused
+and only a new pqcb program is deployed (`DZRv2dVheYaZRjbReTAouwVeJ54XqaDUqqpE6NbgV6qd`,
+`devnet_deploy_stage4`).
+
+| Item | Type | Status |
+|---|---|---|
+| ctx v2: the proof context binds the recipient payload, `decryptable_state` and the channel payload | 🛡 | **Done** (D-079). A swapped payload fails with `ProofInvalid`; sixth attack `payloadSwap` rejected on devnet (`attacks_devnet_v1`, 6 / 6) |
+| On-chain encrypted balance opening; seed-only restore | 🛡 | **Done** (D-080). 700-byte account `pqcbACC3` (`stage4."4.A".confidential_account`) |
+| Inbox policy Open / AllowList(4) / Closed (`SetInboxPolicy`) | 🛡 | **Done** (D-081). Owner-signed with Ed25519 (liveness only); an Open inbox still accepts zero-value notes |
+| First transfer opens the channel; `OpenChannel` removed | ⚙ | **Done** (D-082). First payment 13 transactions incl. 1 channel transaction, 1 wallet transaction (was 14, 2 channel, 2) |
+| Site copy, demo fixes, research section, badge placement, data refresh | ⚙ | **Done** (D-083 to D-087) |
+
+**Devnet record** (`oneclick_devnet_v1`, `e2e_devnet_v1`, `demo_browser_devnet_stage4`): one-click
+apply 12, first payment 13 (1 channel), known recipient 12, apply notes 12, withdraw 10
+transactions; proofs of 42,514 / 43,954–44,722 / 33,151 B; max verifier CU in one transaction
+1,194,665; `/demo` 9 approvals, 13,356,675 lamports, 212 checks; 6 / 6 attacks rejected. Report:
+[`system-and-costs.md`](system-and-costs.md).
+
 ## What we are waiting for
 
-Three things would lower the cost per operation or raise the proven security level. Proven 128
+Four things would lower the cost per operation or raise the proven security level. Proven 128
 needs nothing upstream; it is deferred because, without aggregation, it costs too many
-transactions. Aggregation depends on upstream Plonky3; 12 KB transactions depend on Solana (SIMD-0784, now a discussion).
+transactions. Aggregation depends on upstream Plonky3; 12 KB transactions and a native STARK-verify syscall depend on Solana (SIMD-0784, now a discussion; no syscall SIMD exists).
 pqcb does not patch or fork third-party code to get there (D-058); the Stage 3c demo-only format
 changes would be dropped for any of these paths (D-075).
 
@@ -251,6 +272,17 @@ changes would be dropped for any of these paths (D-075).
 - Research: [`proof-security-and-aggregation.md`](research/proof-security-and-aggregation.md) §3,
   [`tx-size-12kb.md`](research/tx-size-12kb.md).
 
+### Native STARK-verify syscall
+
+- **What it gives:** one native call replaces the streaming verifier's 4.10M / 4.74M / 3.33M CU
+  per proof (mean, `stage3c."3c.3".kinds.*.verifier_cu_per_proof`), the five cost-only Plonky3
+  patches and the hand-written decoder. It saves no transaction at 4 KB (bytes bind) and gives
+  4 / 4 / 3 at 12 KB (projection from the byte model, research page "Why an operation takes several
+  transactions"). Proof bytes, the temporary session account and sequential latency stay.
+- **What it needs, from Solana:** a SIMD and implementations in Agave and Firedancer that can take
+  pqcb's AIR as data with matching field, hash and FRI parameters. No SIMD exists.
+- Research: `/research/native-verifier/` (web app content `apps/web/content/research/native-verifier.md`).
+
 ## Before mainnet (not scheduled)
 
 Found by [`stark-in-snark-and-migration.md`](research/stark-in-snark-and-migration.md). Not needed
@@ -291,7 +323,9 @@ D-058) · 12 KB projections (D-060) · Stage 3b: P3 degree-4 constraints (D-067)
 parameters, salt 5 and vk label v2 (D-068), C2 decoders and C1 (D-069), `Machine::eval` stack fix
 (D-070), `InitTail` (D-071), Plonky3 upgrade rule and the kept `unsafe` (D-072) · Stage 3c: devnet-demo exception, one
 salt per Merkle leaf (D-075), R in the trace tree (D-076), final cost bounds and devnet round
-(D-077). Not yet written up: the corrected reason for the Ed25519 rule.
+(D-077) · Stage 4: ctx v2 (D-079), on-chain encrypted balance opening (D-080), inbox policy
+(D-081), channel opened by the first transfer (D-082), site copy (D-083), demo fixes and privacy
+scan (D-084), research section (D-085), badge placement (D-086), site data refresh (D-087). Not yet written up: the corrected reason for the Ed25519 rule.
 
 ## Sources
 

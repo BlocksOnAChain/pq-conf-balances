@@ -3,7 +3,7 @@ import { Badge } from "@/components/Badge";
 import { FlowSteps } from "@/components/landing";
 import { SiteFooter, SiteHeader, DOCS, DESIGN_DOC, NAME } from "@/components/site";
 import { ATTACKS } from "@pqcb/sdk";
-import { BASELINE, INS, META, TX_SIZE, fmt, measuredOn, numWord, projectTxCount } from "@/lib/results";
+import { BASELINE, DEVNET, DEVNET_META, INS, TXS_12K_LITESVM, TX_SIZE, fmt, measuredOn, numWord } from "@/lib/results";
 import { WHY } from "@/lib/why";
 import { BUILD_CLUSTER } from "@/lib/cluster";
 
@@ -33,7 +33,7 @@ const BREAKS = [
 
 const STEPS = [
   { k: "configure", t: "Configure", proved: "No proof. Keys are derived from a fresh 32-byte seed, not a signature.", chain: "K = H(sk), the hash of the ML-KEM + X25519 viewing key, the auditor commitment A." },
-  { k: "deposit", t: "Deposit", proved: "No proof: the amount is public because the underlying tokens move into the vault.", chain: "The amount, a note commitment, the deposit counter D." },
+  { k: "deposit", t: "Deposit", proved: "No proof: the amount is public because the underlying tokens move into the vault.", chain: "The amount, the account's pending-deposit total, the deposit counter D." },
   { k: "transfer", t: "Transfer", proved: "Knowledge of sk; old balance − amount = new balance, both in 64-bit range; the note and auditor ciphertext carry the same amount.", chain: "Old and new balance commitments, the note commitment, the auditor ciphertext, a sealed payload." },
   { k: "apply", t: "Apply", proved: "Pending notes open to amounts that add up to the new balance.", chain: "Old and new commitments; the applied notes leave their pending slots." },
   { k: "withdraw", t: "Withdraw", proved: "Knowledge of sk; balance − amount stays in range.", chain: "The amount (tokens leave the vault) and the withdrawal counter W ≤ D." },
@@ -47,7 +47,7 @@ const LAYERS = [
 
 
 export default function Home() {
-  const t = INS.transfer;
+  const t = DEVNET.transfer;
   const bTransfer = BASELINE?.transfer;
   const notMeasured = <span className="font-sans text-xs text-warn">not measured</span>;
   return (
@@ -141,14 +141,14 @@ export default function Home() {
         </Section>
 
         {/* 5 Live numbers: a full-width band */}
-        <Section id="numbers" eyebrow="Live numbers" title="Measured by this repository, not estimated" wide>
+        <Section id="numbers" eyebrow="Live numbers" title="Measured, not estimated" wide>
           <div className="border-y border-white/[0.08] bg-surface">
             <div className="mx-auto grid max-w-6xl grid-cols-2 px-5 md:grid-cols-4">
               {[
                 { l: "Transfer proof", v: kb(t.proof_bytes), s: "Plonky3 STARK, ZK" },
-                { l: "Transactions per transfer", v: fmt(t.tx_count), s: `${fmt(TX_SIZE.legacy)}-byte legacy txs; ${fmt(projectTxCount(t.proof_bytes ?? 0, TX_SIZE.simd0784))} at ${fmt(TX_SIZE.simd0784)} bytes (projection)` },
+                { l: "Transactions per transfer", v: fmt(t.tx_count), s: `${fmt(TX_SIZE.v1)}-byte transactions; ${fmt(TXS_12K_LITESVM.transfer)} at ${fmt(TX_SIZE.simd0784)} bytes (LiteSVM)` },
                 { l: "Compute units", v: fmt(t.verify_cu), s: "largest single transaction of the on-chain Plonky3 verifier" },
-                { l: "Prove in the browser", v: t.prove_ms_wasm ? `${fmt(t.prove_ms_wasm)} ms` : "-", s: "WASM, Web Worker, single thread" },
+                { l: "Prove in the browser", v: INS.transfer.prove_ms_wasm ? `${fmt(INS.transfer.prove_ms_wasm)} ms` : "-", s: "WASM, Web Worker, single thread" },
               ].map((x, i) => (
                 <div key={x.l} className={`py-10 pr-4 md:px-8 ${i % 2 === 1 ? "pl-4 md:pl-8" : ""} ${i === 0 ? "md:pl-0" : "md:border-l md:border-white/[0.08]"} ${i >= 2 ? "border-t border-white/[0.08] md:border-t-0" : ""}`}>
                   <div className="text-xs font-medium uppercase tracking-[0.12em] text-subtle">{x.l}</div>
@@ -159,7 +159,7 @@ export default function Home() {
             </div>
           </div>
           <p className="mx-auto mt-4 max-w-6xl px-5 text-xs text-subtle" data-testid="provenance">
-            {measuredOn(t.cluster ?? META.cluster, META.generatedAt)} <span data-testid="modified-plonky3">Modified Plonky3 proof format.</span>
+            {measuredOn(DEVNET_META.cluster, DEVNET_META.generatedAt)} <span data-testid="modified-plonky3">Modified Plonky3 proof format.</span>
           </p>
         </Section>
 
@@ -219,14 +219,14 @@ export default function Home() {
                   <th scope="row" className="p-5 font-medium">Transactions per transfer</th>
                   <td className="p-5 font-mono">{bTransfer?.tx_count ? fmt(bTransfer.tx_count) : notMeasured}</td>
                   <td className="bg-accent/[0.06] p-5 font-mono">
-                    {fmt(t.tx_count)} <span className="font-sans text-xs text-muted">({kb(t.total_tx_bytes)} on the wire)</span>
+                    {fmt(t.tx_count)} <span className="font-sans text-xs text-muted">({kb(t.total_tx_bytes)} on the wire, Solana devnet)</span>
                   </td>
                 </tr>
                 <tr className="border-t border-white/[0.08]">
                   <th scope="row" className="p-5 font-medium">Compute units</th>
                   <td className="p-5 font-mono">{bTransfer?.cu ? fmt(bTransfer.cu) : notMeasured}</td>
                   <td className="bg-accent/[0.06] p-5 font-mono">
-                    {fmt(t.verify_cu)} <span className="font-sans text-xs text-muted">(largest transaction of the on-chain STARK verifier)</span>
+                    {fmt(t.verify_cu)} <span className="font-sans text-xs text-muted">(largest transaction of the on-chain STARK verifier, Solana devnet)</span>
                   </td>
                 </tr>
                 <tr className="border-t border-white/[0.08]">

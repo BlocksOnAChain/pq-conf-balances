@@ -32,7 +32,7 @@ const client = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer,
 | `verifyDisclosure(disclosure)` | `{ signature, slot, mintConfig, sender, recipient, amount }`, or throws |
 | `withdraw({ account, amount, destination, onProgress?, oneClick? })` | write result |
 | `closeAccount({ account, owner, destination })` | `{ signature, computeUnits, withdraw }` |
-| `getBalance({ account })` | `{ balance, pendingDeposits, pendingNotes, inSync, frozen }` |
+| `getBalance({ account })` | `{ balance, pendingDeposits, pendingNotes, inSync, decryptableStateOk, inboxPolicy, frozen }` |
 | `pendingNotes(account)` | decrypted pending notes |
 | `freeze({ freezeAuthority, mintConfig, account, freeze })` | `{ signature, computeUnits }` |
 | `planUpload(kind, proof, pubs, mainIx)` | The upload plan of a proof without sending anything: `{ txCount, folded, qpf, cranks, order, grid }`. The planner tries every landing order when a proof has at most 8 body chunks, and qpf 4, 8 and 16 besides 6; it keeps a plan only if it needs fewer transactions. It also tries an `InitTail` grid at every qpf, whose tail chunk lands in Init's transaction, and takes it only when it needs strictly fewer transactions. `grid.tail` is the tail chunk's length (0 without one) |

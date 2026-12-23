@@ -3,11 +3,11 @@
 Everything below the "Today" rows is a projection or a proposal.
 
 > [!NOTE]
-> **Verdict.** pqcb and a proposed native STARK-verify syscall are complementary. pqcb already provides everything except fast verification: accounts, circuits, a browser prover, encryption, an auditor and an attack-tested program. The syscall would replace pqcb's streaming verifier program (3.3–4.7M CU per proof) and its five cost-only Plonky3 patches, and give an independent second implementation of the verifier in each validator client. It does **not** reduce transactions at 4 KB; with 12 KB transactions it gives 4 / 4 / 3 (demo format) or 5 / 5 / 4 (upstream format). One transaction per operation additionally needs proofs of at most ~11.2 KB, which requires a smaller proof system or aggregation.
+> **Verdict.** pqcb and a proposed native STARK-verify syscall are complementary. pqcb already provides everything except fast verification: accounts, circuits, a browser prover, encryption, an auditor and an attack-tested program. The syscall would replace pqcb's streaming verifier program (3.3–4.8M CU per proof), its five cost-only Plonky3 patches and its hand-written proof decoder, and give an independent second implementation of the verifier in each validator client. It does **not** reduce transactions at 4 KB; with 12 KB transactions it gives 4 / 4 / 3 (demo format) or 5 / 5 / 4 (upstream format). It does not change what proof bytes impose: the number of transactions at 4 KB, the temporary session account that holds the whole proof, and the latency of sending transactions one after another. One transaction per operation additionally needs proofs of at most about 11.1 KB (projection), which requires a smaller proof system or aggregation.
 
 ## The proposed syscall
 
-A proposed native verifier syscall design describes a narrow `sol_stark_verify(vk_hash, public_inputs, proof)`:
+Design A, one of the two unpublished one-transaction designs compared on [Other designs considered](./other-designs.md), proposes a narrow `sol_stark_verify(vk_hash, public_inputs, proof)` syscall:
 
 - constraints are data, stored in immutable verifying-key accounts addressed by `vk_hash`, so new circuits need no validator change;
 - field, extension, hash and FRI parameters are fixed by the syscall, which keeps it small enough to implement and audit twice;
@@ -34,7 +34,7 @@ No SIMD for it exists in the [SIMD repository](https://github.com/solana-foundat
 | Streaming verifier program: verification split into ordered units with static CU bounds, 4.10M / 4.74M / 3.33M CU per proof (mean) | One native call; cost set by the SIMD (an earlier estimate from native verify time × 30 CU/µs was 0.04–0.07M CU; unmeasured on current proofs) |
 | Five cost-only Plonky3 patches, a hand-written proof decoder, stack-frame workarounds | Not needed on-chain |
 | One implementation of the verifier, in a program | An independent native implementation per validator client, checkable against the program as a differential reference |
-| ~12 confidential transfers per 50M-CU block (compute-bound) | Bounded by bytes instead (5,242,880 B of entries per slot ÷ ~45 KB per transfer ≈ 115, estimate) |
+| ~12 confidential transfers per 50M-CU block, compute-bound (estimate: 50M ÷ ~4.1M CU per transfer) | Bounded by bytes instead (5,242,880 B of entries per slot ÷ ~45 KB per transfer ≈ 115, estimate) |
 
 ## Effect on transactions (from the byte model on [Why an operation takes several transactions](./transaction-count.md))
 
@@ -45,11 +45,17 @@ No SIMD for it exists in the [SIMD repository](https://github.com/solana-foundat
 | Syscall, 4 KB | 11–12 / 12 / 9–10 | 13–14 / 14–15 / 11–12 | Projection |
 | Syscall, 12 KB | **4 / 4 / 3** | **5 / 5 / 4** | Projection |
 
-At 4 KB bytes bind, so the syscall changes nothing; at 12 KB it saves one transaction where the compute floor or unit ordering bound.
+At 4 KB bytes bind, so the syscall changes nothing; at 12 KB it saves one transaction where the compute floor or unit ordering bound. The byte model, its inputs and the per-cell labels are on [Why an operation takes several transactions](./transaction-count.md).
+
+## What the syscall does not change
+
+- **Proof bytes.** The proof is still 33–45 KB and must still be uploaded, so the transaction count at 4 KB is unchanged.
+- **The temporary session account.** Any multi-transaction path needs an account that holds the whole proof until it is verified. Today that account locks 122–151M lamports of rent per operation on devnet, all refunded when it closes.
+- **Latency.** Uploads are still sent one after another; only the final verification gets faster. End-to-end time is not measured.
 
 ## What remains: proof bytes
 
-A one-transaction operation at 12 KB has a proof budget of about **11.2 KB** (12,288 − 230 B overhead − ~880 B one-time data); 10.0 KB for a first transfer that carries its 1,169 B channel inline. Measured proofs are 33–45 KB (demo) and 41–54 KB (upstream): **3.0–4.8× too large**. Two routes:
+A one-transaction operation at 12 KB has a proof budget of about **11.1 KB**, and about 9.9 KB for a first transfer that carries its 1,169 B channel inline (projections; budget ≈ S − overhead − one-time data, values on [Why an operation takes several transactions](./transaction-count.md)). Measured proofs are 33–45 KB (demo) and 41–54 KB (upstream): **3.0–4.9× too large**. Two routes:
 
 - **A smaller proof system.** STIR's argument is 1.25–2.46× smaller than FRI in its paper ([Arnon et al., ePrint 2024/390](https://eprint.iacr.org/2024/390)), but Plonky3's STIR has no ZK mode; Plonky3 0.8.0's hiding WHIR ([Chiesa, Fenzi, Weissenberg, ePrint 2026/391](https://eprint.iacr.org/2026/391)) measured 105–135 KB for the commitment alone at these sizes. Neither is usable as released.
 - **Aggregation.** One ~283 KB proof per batch; about 1.2 transactions per transfer at N = 64 on 4 KB, ~0.45 at 12 KB (estimates, [Combining many proofs into one (aggregation)](./aggregation.md)). A syscall would verify the batch proof natively too, if its fixed parameters cover the recursion's final proof.
@@ -69,7 +75,7 @@ A one-transaction operation at 12 KB has a proof budget of about **11.2 KB** (12
 
 > [!TIP]
 > **How to verify**
-> - Recompute the syscall rows: n = ⌈(P + F) / (S − 230)⌉ with the proof sizes and F = 888 / 849 / 749 B from [Why an operation takes several transactions](./transaction-count.md).
+> - Recompute the syscall rows: n = ⌈(P + F) / (S − 230)⌉ with the proof sizes and the F values on [Why an operation takes several transactions](./transaction-count.md).
 > - SIMD status: [proposals listing](https://github.com/solana-foundation/solana-improvement-documents/tree/main/proposals), [PR #784](https://github.com/solana-foundation/solana-improvement-documents/pull/784).
 > - Block data limit and CU limits: Agave [`slot_params.rs`](https://github.com/anza-xyz/agave/blob/01933600bb/runtime/src/slot_params.rs).
 

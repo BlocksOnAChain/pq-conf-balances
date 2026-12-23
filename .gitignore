@@ -26,3 +26,5 @@ id.json
 *.pem
 # operator log of the first unattended run (local paths; not part of the repo)
 RUN_REPORT.md
+.vercel
+.env*

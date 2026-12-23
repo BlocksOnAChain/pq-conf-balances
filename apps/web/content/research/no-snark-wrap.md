@@ -6,7 +6,7 @@
 
 ## What a wrap would give
 
-A pairing SNARK proves "this STARK verifies" in a few hundred bytes. On Solana, BN254 and BLS12-381 pairing syscalls are active, and a Groth16 verify costs 78,293 / 82,704 / 108,762 CU for 1 / 2 / 8 public inputs on BN254 ([groth16-solana](https://github.com/LightProtocol/groth16-solana)). Proof (~260 B), settlement data and accounts fit one 1,232-byte transaction. That is the appeal: one transaction instead of 10–14, and ~0.1M CU instead of 3.3–4.7M.
+A pairing SNARK proves "this STARK verifies" in a few hundred bytes. On Solana, BN254 and BLS12-381 pairing syscalls are active, and a Groth16 verify costs 78,293 / 82,704 / 108,762 CU for 1 / 2 / 8 public inputs on BN254 ([groth16-solana](https://github.com/LightProtocol/groth16-solana)). Proof (~260 B), settlement data and accounts fit one 1,232-byte transaction. That is the appeal: one transaction instead of 10–14, and ~0.1M CU instead of 3.3–4.8M.
 
 ## Why it fails
 
@@ -25,7 +25,7 @@ None of the released pipelines takes a custom Plonky3 AIR directly; the pqcb ver
 | --- | --- | --- | --- | --- |
 | Proof per operation | 33–45 KB | ~260 B | 192–384 B (estimate) | 213–283 KB (measured, non-ZK proxy) |
 | Transactions | 10–14 | 1 | 1 | ~56–74 per batch |
-| Verify CU | 3.3–4.7M per proof | ~83k + ~12k settle | ≈85–100k (estimate) | 31–34M per batch (estimate) |
+| Verify CU | 3.3–4.8M per proof | ~83k + ~12k settle | ≈85–100k (estimate) | 31–34M per batch (estimate) |
 | Post-quantum soundness | Yes | No | No | Yes |
 | Setup | Transparent | Ceremony | New ceremony | Transparent |
 | Client-provable | Yes (browser) | No | No | Inner proof yes; recursion on a server |

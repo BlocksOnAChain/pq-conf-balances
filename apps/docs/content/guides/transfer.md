@@ -27,8 +27,12 @@ The first transfer to a recipient also opens a **channel** (once per sender–re
 | 4 | session authority | ✓ | ✓ | Must match the session's authority |
 | 5 | verifier program | | | Must equal `MintConfig.verifier` |
 | 6 | session refund address | ✓ | | Must equal the session's refund address; receives the session rent |
+| 7 | channel buffer (optional) | ✓ | | First transfer to a recipient only: a complete pqcb buffer of kind CHANNEL holding the channel payload; logged as `ChannelOpened`, then closed |
+| 8 | channel buffer refund address (optional) | ✓ | | Passed together with 7; must equal the buffer's refund address; receives the buffer rent |
 
-Data: `c_old [32] | c_new [32] | cm [32] | ct_aud [48] | recipient [32] | payload_len u16 | payload`. The payload is the sealed note (61 bytes: version byte 2, index n, AES-256-GCM of v ‖ r_o). No owner signature is needed: the proof of knowledge of sk is the authorisation.
+Accounts 7 and 8 are passed together or not at all.
+
+Data: `c_old [32] | c_new [32] | cm [32] | ct_aud [48] | recipient [32] | decryptable_state [68] | payload_len u16 | payload`. `decryptable_state` is the sender's new balance opening, encrypted under its seed-derived key (see [Cryptography](/docs/concepts/cryptography/#balance-opening-on-chain)). The payload is the sealed note (61 bytes: version byte 2, index n, AES-256-GCM of v ‖ r_o). No owner signature is needed: the proof of knowledge of sk is the authorisation.
 
 ## Code
 
@@ -40,7 +44,7 @@ The proof is verified on-chain in a verify session before the transfer runs (see
 
 | On-chain | Private |
 | --- | --- |
-| Sender, recipient, C_old, C_new, cm, ct_aud, the sealed note, the pending index | Amount, both balances, r, r', r_o, sk |
+| Sender, recipient, C_old, C_new, cm, ct_aud, the sealed note, the pending index, the sender's encrypted balance opening (68 bytes) | Amount, both balances, r, r', r_o, sk |
 
 ## Cost
 
@@ -61,10 +65,13 @@ To show one transfer's amount to someone else, the sender or the recipient can e
 | `EpochMismatch` | The sender's auditor channel is for an old epoch |
 | `StaleCommitment` | c_old is not the sender's current C (replay, or a concurrent update) |
 | `WrongRecipient` | The proof was made for a different recipient |
+| `InboxClosed` | The recipient's inbox policy is Closed |
+| `SenderNotAllowed` | The recipient's inbox policy is AllowList and the sender's owner wallet is not on it |
 | `PendingFull` | The recipient already has 8 pending notes |
 | `InvalidCommitment` | A commitment or ciphertext word is not canonical |
-| `Unauthorized` | The session authority did not sign |
-| `ProofInvalid` | The session is not Verified, or was verified for another kind, other public values or another authority |
+| `Unauthorized` | The session authority did not sign; or account 8 is not the channel buffer's refund address |
+| `NotEnoughAccountKeys` | Only one of the optional accounts 7 and 8 is passed |
+| `ProofInvalid` | The session is not Verified, or was verified for another kind, other public values or another authority; this includes a payload, encrypted opening or channel payload other than the one proved |
 
 Replay, redirect and tampered-proof attempts are part of the [attack lab](/demo?scene=7).
 

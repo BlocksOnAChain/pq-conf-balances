@@ -45,14 +45,14 @@ Production privacy systems checked (Zcash, Monero, Aztec, Penumbra, Aleo, Namada
 - **Zero-knowledge mode** (`HidingFriPcs`, salted Merkle trees) is part of the release ([hiding_pcs.rs](https://github.com/Plonky3/Plonky3/blob/v0.8.0/fri/src/hiding_pcs.rs)), following [Haböck and Al Kindi, ePrint 2024/1037](https://eprint.iacr.org/2024/1037).
 - **A built-in security calculator** ([p3-security](https://github.com/Plonky3/Plonky3/tree/v0.8.0/security)) gives conjectured and proven bits for the exact parameters ([How secure the proofs are](./proof-security.md)).
 
-## Measured cost of the choice (devnet, 4,096-byte transactions)
+## Measured cost of the choice (4,096-byte transactions)
 
 | | Transfer | Apply | Withdraw |
 | --- | --- | --- | --- |
-| Proof bytes (20 proofs, min–max) | 39,313–42,642 | 43,570–45,490 | 33,247–34,688 |
-| Transactions, one wallet approval | 12 (13 to a new recipient) | 12 | 10 |
-| Verification CU per proof | 4.05–4.12M | 4.72–4.76M | 3.32–3.35M |
-| Browser proving, Apple M4, median | 1.7 s | 3.3 s | 0.9 s |
+| Proof bytes (20 proofs, min–max; LiteSVM) | 39,313–42,642 | 43,570–45,490 | 33,247–34,688 |
+| Transactions, one wallet approval (devnet) | 12 (13 to a new recipient) | 12 | 10 |
+| Verification CU per proof (LiteSVM, devnet verifier build) | 4.05–4.12M | 4.72–4.76M | 3.32–3.35M |
+| Browser proving, Apple M4, median (headless Chrome) | 1.7 s | 3.3 s | 0.9 s |
 | Security (Plonky3 calculator) | 128 conjectured / 75 proven | same | same |
 
 For comparison, a Token-2022 confidential transfer carries 1,120 B of proof (192 B equality, 192 B ciphertext validity, 736 B range) and costs a fixed 6,400 + 16,400 + 200,000 CU in the native proof program ([zk-elgamal-proof](https://github.com/solana-program/zk-elgamal-proof)). Most of a pqcb proof is query openings (Merkle paths and opened rows), the price of soundness from hashes alone; a smaller part is zero-knowledge overhead (salts, the masking polynomial, random codewords).

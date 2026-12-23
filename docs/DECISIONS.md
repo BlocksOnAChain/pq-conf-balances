@@ -2437,6 +2437,9 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Not covered.** Accounts are not hashed into ctx beyond `bound`; the session refund address
   only receives rent. Instructions without a proof (ConfigureAccount, OpenChannel,
   OpenAuditorChannel, SetInboxPolicy) stay Ed25519-authorised.
+  *Superseded in part by D-082:* OpenChannel no longer exists (tag 3 → `InvalidInstruction`); the
+  channel payload is posted by the first `Transfer` and bound through `aux`, so the Ed25519-authorised
+  list is ConfigureAccount, OpenAuditorChannel and SetInboxPolicy.
 - **Account and format break.** New program ID required (agent C). SDK `DEVNET_PROGRAM_ID` unchanged
   until then.
 
@@ -2458,6 +2461,8 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Effect.** `restoreAccount` needs only the seed (the `opening` argument remains for old
   backups). Known limitation 11 and D-054 are superseded: the demo backup is the passphrase-encrypted
   seed only; the restore scene, `pqcb demo restore` and `pqcb restore` read the opening from chain.
+  *Superseded in part by D-083:* the demo backup is the 24 words only (no passphrase-encrypted seed
+  in the demo); `encryptSeed` remains an optional SDK helper.
 - **Cost.** +68 bytes of instruction data per spend and +198 bytes of account (with D-081); rent and
   CU figures are in `bench/results.json` `stage4."4.A"`.
 - **Tests.** crypto `balance_state_roundtrip_and_tamper` (every flipped byte, other account, other

@@ -90,15 +90,20 @@ try {
 
   // Every metric shown in the live-numbers band must equal a value in results.json.
   const res = JSON.parse(readFileSync(path.join(repo, "bench/results.json"), "utf8"));
-  const t = res.instructions.transfer;
+  // Current numbers: the devnet run (4,096-byte v1 transactions); 12,288-byte count measured on LiteSVM.
+  const t = res.instructions_devnet_v1.transfer;
+  const tProof = res.e2e_devnet_v1.steps.find((x) => x.step === "transfer").proof_bytes;
+  const t12k = res.stage3c["3c.3"].kinds.transfer.flows_12k.txs_planned_init_tail.at(-1);
   const band = await page.$eval("#numbers", (e) => e.innerText);
   const expect = [
-    `${(t.proof_bytes / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })} KB`,
+    `${(tProof / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })} KB`,
     t.tx_count.toLocaleString("en-US"),
     t.verify_cu.toLocaleString("en-US"),
-    `${t.prove_ms_wasm.toLocaleString("en-US")} ms`,
+    `${res.instructions.transfer.prove_ms_wasm.toLocaleString("en-US")} ms`,
+    `${t12k} at 12,288 bytes (LiteSVM)`,
   ];
   for (const e of expect) check(`band shows results.json value ${e}`, band.includes(e));
+  check("band has no projection", !/projection/i.test(band), band);
   // Provenance is one short line: no commit hash, file path or raw timestamp.
   const prov = await page.$eval("[data-testid=provenance]", (e) => e.innerText);
   check("provenance is one short line", /^Measured on .+, [A-Z][a-z]+ \d{4}\./.test(prov) && prov.length <= 120, prov);
@@ -108,6 +113,8 @@ try {
   const flows = ["transfer", "apply", "withdraw"].reduce((n, k) => n + s3[k].flows_4k.verified, 0);
   const whyText = await page.$eval("#why", (e) => e.innerText);
   check(`research cards show results.json value ${flows.toLocaleString("en-US")}`, whyText.includes(`${flows.toLocaleString("en-US")} / `));
+  // The numbers band and the research cards print the same transfer counts.
+  check("research cards agree with the band", whyText.includes(`${t.tx_count} transactions per transfer on devnet; ${t12k} at 12,288 bytes (LiteSVM)`), whyText);
 
   // Source check: page.tsx must not contain metric literals (numbers ≥ 1,000 or unit-suffixed).
   for (const f of ["apps/web/src/app/page.tsx", "apps/web/src/lib/why.ts"]) {
