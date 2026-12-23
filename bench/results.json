@@ -12228,6 +12228,370 @@
         }
       },
       "wasm_sha256": "663651072e998d0a7423c80639a855ae4fc03bc4c56a5ee42fbd94cbf44541da"
+    },
+    "3c.3": {
+      "what": "Stage 3c.3: integration of P1 + P2 (devnet demo only, D-075/D-076): final COSTS refit, flows, clean browser medians; devnet round results in devnet_deploy_stage3c and the *_stage3c keys",
+      "label": "M",
+      "branch": "stage3c",
+      "base_commit": "dd66428",
+      "sources": {
+        "units": "pqcb-stream-harness units 20 per kind at SV_QPF 6, 4, 8, 16 (CU cap 10M, measurement only) on the 3c.2 devnet verifier build sha256 2deb7ed84d995924d8ade05381b1440246f741f4cc95801cdeb49bbbc721b8d6 (rebuilt byte-identical); logs bench/stage3c/3c.3/units-q{qpf}-{kind}.json",
+        "refit_rule": "as stage3b.\"3b.5\": bound = max over all 80 unit runs per kind (20 proofs x 4 qpf) + 6 %, rounded up to 5,000; F units: bound per query count n, f_per_query = (bound(n max) - bound(n min)) / (n max - n min) rounded up to 5,000, f_base = smallest multiple of 5,000 covering every n; unused trailing entries repeat a used bound",
+        "flows": "bench/stage3c/3c.3/flows-summary.json (flow 20 per kind with the refit COSTS, devnet verifier build sha256 7b704e02fb0d5ebe89a7a47d208a291b65a933bcb8563cb5ff15fa411c60ef13)",
+        "flows_12k_caveat": "12 KB transactions need SIMD-0784 (closed unmerged, moved to Discussion #787); 12 KB numbers are projections on LiteSVM only"
+      },
+      "costs_refit": {
+        "bounds_raised": 0,
+        "bounds_lowered": "T, Z, H, P and M[1] (quotient Merkle) for transfer and apply; T, H, P and M[1] for withdraw; C, R, M[0] and F unchanged",
+        "min_margin_over_measured_max_new_bounds": {
+          "transfer": 0.0601,
+          "apply": 0.0603,
+          "withdraw": 0.0612
+        },
+        "min_fold_margin_new_bounds": {
+          "transfer": 0.077,
+          "apply": 0.0833,
+          "withdraw": 0.0696
+        },
+        "min_margin_over_measured_max_previous_bounds": {
+          "transfer": 0.0634,
+          "apply": 0.064,
+          "withdraw": 0.0637
+        },
+        "sdk": "sdk/src/verifier-params.ts and sdk/test/fixtures/stream-plan.json regenerated"
+      },
+      "kinds": {
+        "transfer": {
+          "costs": {
+            "t": 670000,
+            "z": 345000,
+            "c": 560000,
+            "r": [
+              590000,
+              365000
+            ],
+            "m": [
+              295000,
+              315000
+            ],
+            "f_base": 60000,
+            "f_per_query": 45000,
+            "p": [
+              235000,
+              200000
+            ],
+            "h": 30000
+          },
+          "unit_max_cu": {
+            "C": 524426,
+            "H": 26578,
+            "M0": 275223,
+            "M1": 294453,
+            "P0": 219246,
+            "P1": 185558,
+            "R0": 554821,
+            "R1": 341045,
+            "T": 632024,
+            "Z": 324608
+          },
+          "fold_max_cu_by_queries": {
+            "2": 139281,
+            "4": 222598,
+            "6": 305890,
+            "8": 389219,
+            "14": 639082
+          },
+          "proof_bytes_20": {
+            "n": 20,
+            "min": 39313,
+            "max": 42642,
+            "mean": 41695,
+            "source": "4 KB run proofs"
+          },
+          "flows_4k": {
+            "flows": 180,
+            "verified": 180,
+            "max_cu_per_tx": 1280712,
+            "max_tx_bytes": 4096,
+            "txs_planned_max_grid": [
+              11,
+              12
+            ],
+            "txs_planned_init_tail": [
+              11,
+              12
+            ]
+          },
+          "flows_12k": {
+            "flows": 120,
+            "verified": 120,
+            "max_cu_per_tx": 1281548,
+            "max_tx_bytes": 12288,
+            "txs_planned_max_grid": [
+              5,
+              5
+            ],
+            "txs_planned_init_tail": [
+              4,
+              4
+            ]
+          },
+          "verifier_cu_per_proof": {
+            "total_cu_flow_4k_planned_max_grid": {
+              "n": 20,
+              "min": 4045824,
+              "max": 4119257,
+              "mean": 4095621
+            },
+            "total_cu_flow_12k_planned_init_tail": {
+              "n": 20,
+              "min": 4014423,
+              "max": 4061281,
+              "mean": 4041016
+            }
+          }
+        },
+        "apply": {
+          "costs": {
+            "t": 680000,
+            "z": 595000,
+            "c": 780000,
+            "r": [
+              595000,
+              365000
+            ],
+            "m": [
+              305000,
+              325000
+            ],
+            "f_base": 65000,
+            "f_per_query": 55000,
+            "p": [
+              245000,
+              215000
+            ],
+            "h": 30000
+          },
+          "unit_max_cu": {
+            "C": 733100,
+            "H": 27686,
+            "M0": 285666,
+            "M1": 304788,
+            "P0": 229631,
+            "P1": 200685,
+            "R0": 556978,
+            "R1": 342681,
+            "T": 641324,
+            "Z": 560460
+          },
+          "fold_max_cu_by_queries": {
+            "2": 161540,
+            "4": 258628,
+            "6": 355347,
+            "8": 452221,
+            "14": 742844
+          },
+          "proof_bytes_20": {
+            "n": 20,
+            "min": 43570,
+            "max": 45490,
+            "mean": 44517,
+            "source": "4 KB run proofs"
+          },
+          "flows_4k": {
+            "flows": 180,
+            "verified": 180,
+            "max_cu_per_tx": 1289977,
+            "max_tx_bytes": 4096,
+            "txs_planned_max_grid": [
+              12,
+              12
+            ],
+            "txs_planned_init_tail": [
+              12,
+              12
+            ]
+          },
+          "flows_12k": {
+            "flows": 120,
+            "verified": 120,
+            "max_cu_per_tx": 1266854,
+            "max_tx_bytes": 12288,
+            "txs_planned_max_grid": [
+              5,
+              6
+            ],
+            "txs_planned_init_tail": [
+              5,
+              5
+            ]
+          },
+          "verifier_cu_per_proof": {
+            "total_cu_flow_4k_planned_max_grid": {
+              "n": 20,
+              "min": 4718443,
+              "max": 4758014,
+              "mean": 4739062
+            },
+            "total_cu_flow_12k_planned_init_tail": {
+              "n": 20,
+              "min": 4663493,
+              "max": 4690598,
+              "mean": 4680676
+            }
+          }
+        },
+        "withdraw": {
+          "costs": {
+            "t": 625000,
+            "z": 275000,
+            "c": 440000,
+            "r": [
+              490000,
+              355000
+            ],
+            "m": [
+              275000,
+              305000
+            ],
+            "f_base": 45000,
+            "f_per_query": 35000,
+            "p": [
+              225000
+            ],
+            "h": 25000
+          },
+          "unit_max_cu": {
+            "C": 413659,
+            "H": 22454,
+            "M0": 257662,
+            "M1": 287420,
+            "P0": 211083,
+            "R0": 459759,
+            "R1": 330295,
+            "T": 586746,
+            "Z": 257645
+          },
+          "fold_max_cu_by_queries": {
+            "2": 107514,
+            "4": 168425,
+            "6": 229092,
+            "8": 289520,
+            "14": 471687
+          },
+          "proof_bytes_20": {
+            "n": 20,
+            "min": 33247,
+            "max": 34688,
+            "mean": 34069,
+            "source": "4 KB run proofs"
+          },
+          "flows_4k": {
+            "flows": 180,
+            "verified": 180,
+            "max_cu_per_tx": 1263272,
+            "max_tx_bytes": 4096,
+            "txs_planned_max_grid": [
+              9,
+              10
+            ],
+            "txs_planned_init_tail": [
+              9,
+              10
+            ]
+          },
+          "flows_12k": {
+            "flows": 120,
+            "verified": 120,
+            "max_cu_per_tx": 1262711,
+            "max_tx_bytes": 12288,
+            "txs_planned_max_grid": [
+              4,
+              4
+            ],
+            "txs_planned_init_tail": [
+              4,
+              4
+            ]
+          },
+          "verifier_cu_per_proof": {
+            "total_cu_flow_4k_planned_max_grid": {
+              "n": 20,
+              "min": 3316345,
+              "max": 3349374,
+              "mean": 3332554
+            },
+            "total_cu_flow_12k_planned_init_tail": {
+              "n": 20,
+              "min": 3315117,
+              "max": 3333446,
+              "mean": 3323706
+            }
+          }
+        }
+      },
+      "wasm": {
+        "sha256": "6a4e003ab437b6f12e99c3d20ffa27e3dcd04ec969c95eff72d7ffa17d4b56e3",
+        "bytes": 2825661,
+        "note": "rebuilt with scripts/build-wasm.sh from the 3c.3 source; differs from the 3c.2 build (663651072e99...) in 8 bytes, all panic-location line numbers of p3-fri two_adic_pcs.rs shifted by the 12 cfg-gated test-only lines (code identical)"
+      },
+      "browser_clean": {
+        "what": "Clean browser prove-time medians for the final Stage 3c build. Method as stage3b.\"3b.5\".browser_clean: /lab page, headless Chrome, fresh Chrome profile, 1 discarded warm-up + 5 runs, fresh page per run, one Web Worker; harness from exp/browser-bench 184119a (apps/web/scripts/stage3-browser-bench.mjs + /lab proof-size change), ported temporarily, not committed. No cargo, validator, test server or other browser of this agent running; load average about 4.0 on 10 cores (macOS background daemons).",
+        "label": "M",
+        "machine": "Apple M4, 10 cores, 16 GiB, macOS 15.5 (same machine as stage3b.\"3b.5\".browser_clean)",
+        "date": "2026-12-23",
+        "wasm_sha256": "6a4e003ab437b6f12e99c3d20ffa27e3dcd04ec969c95eff72d7ffa17d4b56e3",
+        "wasm_bytes": 2825661,
+        "browser": "Chrome/148.0.7778.168",
+        "measured_at": "2026-12-23T00:18:54.011Z",
+        "runs": 5,
+        "rss_peak_kib_median": 1369856,
+        "kinds": {
+          "transfer": {
+            "prove_ms_min": 1641,
+            "prove_ms_median": 1675,
+            "prove_ms_max": 1967,
+            "prove_ms_values": [
+              1641,
+              1820,
+              1967,
+              1653,
+              1675
+            ],
+            "proof_bytes_median": 42002
+          },
+          "apply": {
+            "prove_ms_min": 3214,
+            "prove_ms_median": 3290,
+            "prove_ms_max": 3556,
+            "prove_ms_values": [
+              3214,
+              3259,
+              3290,
+              3556,
+              3351
+            ],
+            "proof_bytes_median": 44210
+          },
+          "withdraw": {
+            "prove_ms_min": 816,
+            "prove_ms_median": 911,
+            "prove_ms_max": 981,
+            "prove_ms_values": [
+              911,
+              981,
+              816,
+              954,
+              900
+            ],
+            "proof_bytes_median": 34112
+          }
+        },
+        "env": {
+          "hardwareConcurrency": 10,
+          "crossOriginIsolated": false
+        }
+      }
     }
   }
 }

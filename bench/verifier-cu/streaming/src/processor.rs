@@ -112,39 +112,43 @@ pub struct Costs {
 /// to 5,000; R and M units do not depend on qpf); r[1]/m[1] (and the unused trailing entries) keep
 /// the 3b.5 quotient bounds, which still cover the measured quotient units. Other bounds unchanged
 /// (every unit measured under them). Logs in bench/stage3c/3c.2/units-q6-{kind}.json.
+/// Stage 3c.3 final refit (P1 + P2, D-077): the 3b.5 rule again, max over 20 proofs per kind, each
+/// run at qpf 6, 4, 8 and 16, plus 6 %, rounded up to 5,000 (F units as in 3b.5). No bound went up;
+/// the quotient Merkle units M[1] dropped most (one salt per leaf). Logs in
+/// bench/stage3c/3c.3/units-q{qpf}-{kind}.json, summary in bench/results.json stage3c."3c.3".
 pub const COSTS: [Costs; 3] = [
     Costs {
-        t: 675_000,
-        z: 350_000,
+        t: 670_000,
+        z: 345_000,
         c: 560_000,
         r: [590_000, 365_000, 365_000, 365_000],
-        m: [295_000, 360_000, 360_000, 360_000],
+        m: [295_000, 315_000, 315_000, 315_000],
         f_base: 60_000,
         f_per_query: 45_000,
-        p: [240_000, 200_000, 240_000, 240_000, 240_000, 240_000, 240_000, 240_000],
-        h: 35_000,
+        p: [235_000, 200_000, 235_000, 235_000, 235_000, 235_000, 235_000, 235_000],
+        h: 30_000,
     },
     Costs {
-        t: 690_000,
-        z: 600_000,
+        t: 680_000,
+        z: 595_000,
         c: 780_000,
         r: [595_000, 365_000, 365_000, 365_000],
-        m: [305_000, 375_000, 375_000, 375_000],
+        m: [305_000, 325_000, 325_000, 325_000],
         f_base: 65_000,
         f_per_query: 55_000,
-        p: [250_000, 220_000, 250_000, 250_000, 250_000, 250_000, 250_000, 250_000],
-        h: 35_000,
+        p: [245_000, 215_000, 245_000, 245_000, 245_000, 245_000, 245_000, 245_000],
+        h: 30_000,
     },
     Costs {
-        t: 630_000,
+        t: 625_000,
         z: 275_000,
         c: 440_000,
         r: [490_000, 355_000, 355_000, 355_000],
-        m: [275_000, 355_000, 355_000, 355_000],
+        m: [275_000, 305_000, 305_000, 305_000],
         f_base: 45_000,
         f_per_query: 35_000,
-        p: [230_000, 230_000, 230_000, 230_000, 230_000, 230_000, 230_000, 230_000],
-        h: 30_000,
+        p: [225_000, 225_000, 225_000, 225_000, 225_000, 225_000, 225_000, 225_000],
+        h: 25_000,
     },
 ];
 

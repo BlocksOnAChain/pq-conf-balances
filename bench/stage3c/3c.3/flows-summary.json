@@ -1,0 +1,350 @@
+{
+ "what": "Stage 3c.3 flows with the final refit COSTS: pqcb-stream-harness flow 20 per kind (SV_RANDOM=3 at 4 KB; SV_RANDOM=0 SV_TX_MAX=12288 at 12 KB), devnet verifier build (scripts/build-verifier.sh devnet, SBPF v3, platform tools v1.54) sha256 7b704e02fb0d5ebe89a7a47d208a291b65a933bcb8563cb5ff15fa411c60ef13, LiteSVM, devnet feature set, real limits (1.4M CU, 256 KiB heap), same harness seed as 3c.2 (same proofs). Tx counts exclude the pqcb instruction. total_cu = sum of CU over all transactions of one flow. Full per-tx logs not committed.",
+ "kinds": {
+  "transfer": {
+   "proof_bytes_20": {
+    "n": 20,
+    "min": 39313,
+    "max": 42642,
+    "mean": 41695,
+    "source": "4 KB run proofs"
+   },
+   "flows_4k": {
+    "flows": 180,
+    "verified": 180,
+    "max_cu_per_tx": 1280712,
+    "max_tx_bytes": 4096,
+    "max_heap_peak": 119344,
+    "txs_planned_max_grid": [
+     11,
+     12
+    ],
+    "txs_planned_init_tail": [
+     11,
+     12
+    ],
+    "txs_by_order_minmax": {
+     "planned-max-grid": [
+      11,
+      12
+     ],
+     "planned": [
+      12,
+      13
+     ],
+     "in-order": [
+      15,
+      16
+     ],
+     "head-tail-first": [
+      12,
+      16
+     ],
+     "reverse": [
+      15,
+      16
+     ],
+     "planned-init-tail": [
+      11,
+      12
+     ],
+     "random0": [
+      12,
+      16
+     ],
+     "random1": [
+      12,
+      16
+     ],
+     "random2": [
+      12,
+      16
+     ]
+    }
+   },
+   "flows_12k": {
+    "flows": 120,
+    "verified": 120,
+    "max_cu_per_tx": 1281548,
+    "max_tx_bytes": 12288,
+    "max_heap_peak": 119344,
+    "txs_planned_max_grid": [
+     5,
+     5
+    ],
+    "txs_planned_init_tail": [
+     4,
+     4
+    ],
+    "txs_by_order_minmax": {
+     "planned-max-grid": [
+      5,
+      5
+     ],
+     "planned": [
+      12,
+      13
+     ],
+     "in-order": [
+      15,
+      16
+     ],
+     "head-tail-first": [
+      12,
+      16
+     ],
+     "reverse": [
+      15,
+      16
+     ],
+     "planned-init-tail": [
+      4,
+      4
+     ]
+    }
+   },
+   "total_cu_flow_4k_planned_max_grid": {
+    "n": 20,
+    "min": 4045824,
+    "max": 4119257,
+    "mean": 4095621
+   },
+   "total_cu_flow_12k_planned_init_tail": {
+    "n": 20,
+    "min": 4014423,
+    "max": 4061281,
+    "mean": 4041016
+   }
+  },
+  "apply": {
+   "proof_bytes_20": {
+    "n": 20,
+    "min": 43570,
+    "max": 45490,
+    "mean": 44517,
+    "source": "4 KB run proofs"
+   },
+   "flows_4k": {
+    "flows": 180,
+    "verified": 180,
+    "max_cu_per_tx": 1289977,
+    "max_tx_bytes": 4096,
+    "max_heap_peak": 215872,
+    "txs_planned_max_grid": [
+     12,
+     12
+    ],
+    "txs_planned_init_tail": [
+     12,
+     12
+    ],
+    "txs_by_order_minmax": {
+     "planned-max-grid": [
+      12,
+      12
+     ],
+     "planned": [
+      13,
+      14
+     ],
+     "in-order": [
+      16,
+      16
+     ],
+     "head-tail-first": [
+      14,
+      14
+     ],
+     "reverse": [
+      16,
+      16
+     ],
+     "planned-init-tail": [
+      12,
+      12
+     ],
+     "random0": [
+      13,
+      16
+     ],
+     "random1": [
+      13,
+      16
+     ],
+     "random2": [
+      13,
+      16
+     ]
+    }
+   },
+   "flows_12k": {
+    "flows": 120,
+    "verified": 120,
+    "max_cu_per_tx": 1266854,
+    "max_tx_bytes": 12288,
+    "max_heap_peak": 215872,
+    "txs_planned_max_grid": [
+     5,
+     6
+    ],
+    "txs_planned_init_tail": [
+     5,
+     5
+    ],
+    "txs_by_order_minmax": {
+     "planned-max-grid": [
+      5,
+      6
+     ],
+     "planned": [
+      13,
+      14
+     ],
+     "in-order": [
+      16,
+      16
+     ],
+     "head-tail-first": [
+      14,
+      14
+     ],
+     "reverse": [
+      16,
+      16
+     ],
+     "planned-init-tail": [
+      5,
+      5
+     ]
+    }
+   },
+   "total_cu_flow_4k_planned_max_grid": {
+    "n": 20,
+    "min": 4718443,
+    "max": 4758014,
+    "mean": 4739062
+   },
+   "total_cu_flow_12k_planned_init_tail": {
+    "n": 20,
+    "min": 4663493,
+    "max": 4690598,
+    "mean": 4680676
+   }
+  },
+  "withdraw": {
+   "proof_bytes_20": {
+    "n": 20,
+    "min": 33247,
+    "max": 34688,
+    "mean": 34069,
+    "source": "4 KB run proofs"
+   },
+   "flows_4k": {
+    "flows": 180,
+    "verified": 180,
+    "max_cu_per_tx": 1263272,
+    "max_tx_bytes": 4096,
+    "max_heap_peak": 87136,
+    "txs_planned_max_grid": [
+     9,
+     10
+    ],
+    "txs_planned_init_tail": [
+     9,
+     10
+    ],
+    "txs_by_order_minmax": {
+     "planned-max-grid": [
+      9,
+      10
+     ],
+     "planned": [
+      10,
+      11
+     ],
+     "in-order": [
+      12,
+      13
+     ],
+     "head-tail-first": [
+      10,
+      13
+     ],
+     "reverse": [
+      12,
+      13
+     ],
+     "planned-init-tail": [
+      9,
+      10
+     ],
+     "random0": [
+      10,
+      13
+     ],
+     "random1": [
+      10,
+      13
+     ],
+     "random2": [
+      10,
+      13
+     ]
+    }
+   },
+   "flows_12k": {
+    "flows": 120,
+    "verified": 120,
+    "max_cu_per_tx": 1262711,
+    "max_tx_bytes": 12288,
+    "max_heap_peak": 87136,
+    "txs_planned_max_grid": [
+     4,
+     4
+    ],
+    "txs_planned_init_tail": [
+     4,
+     4
+    ],
+    "txs_by_order_minmax": {
+     "planned-max-grid": [
+      4,
+      4
+     ],
+     "planned": [
+      10,
+      11
+     ],
+     "in-order": [
+      12,
+      13
+     ],
+     "head-tail-first": [
+      10,
+      13
+     ],
+     "reverse": [
+      12,
+      13
+     ],
+     "planned-init-tail": [
+      4,
+      4
+     ]
+    }
+   },
+   "total_cu_flow_4k_planned_max_grid": {
+    "n": 20,
+    "min": 3316345,
+    "max": 3349374,
+    "mean": 3332554
+   },
+   "total_cu_flow_12k_planned_init_tail": {
+    "n": 20,
+    "min": 3315117,
+    "max": 3333446,
+    "mean": 3323706
+   }
+  }
+ }
+}
