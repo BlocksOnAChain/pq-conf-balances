@@ -39,7 +39,7 @@ It keeps the account model and the five-step flow of Token-2022 Confidential Tra
 9. **Withdraw and recover.** A one-click withdraw is stopped after 3 uploads and the page reloads; `findRecoverable` finds the stranded rent and `recoverAbandoned` returns it; then a real withdraw.
 10. **Cost summary.** Alice's wallet approvals per action, and the leftover SOL returned.
 
-Each of Alice's actions shows its wallet approvals. Measured on devnet with the production program IDs (`demo_browser_devnet_stage3c` in `bench/results.json`): 9 approvals in a full run (configure 1 and deposit 1, each a single transaction the owner signs once; 1 for each one-click operation and for the recovery), the abandoned withdraw's rent recovered with a net loss of 449,600 lamports, a full run of all steps in 5.90 minutes without reading time, and 11,277,525 lamports of devnet SOL for a full run. The demo's proofs use a modified Plonky3 (two demo-only format changes that no cryptographer has reviewed; see [Plonky3 changes](/docs/concepts/plonky3-changes/)).
+Each of Alice's actions shows its wallet approvals. Measured on devnet with the production program IDs: 9 approvals in a full run (configure 1 and deposit 1, each a single transaction the owner signs once; 1 for each one-click operation and for the recovery), the abandoned withdraw's rent recovered with a net loss of 449,600 lamports, a full run of all steps in 5.90 minutes without reading time, and 11,277,525 lamports of devnet SOL for a full run. The demo's proofs use a modified Plonky3 (two demo-only format changes; see [Plonky3 changes](/docs/concepts/plonky3-changes/)).
 
 ## Where to go next
 

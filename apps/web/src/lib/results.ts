@@ -16,7 +16,7 @@ export const T22 = t22sample as unknown as {
   steps: Record<string, { signature: string; bytes: number; cu: number }[]>;
 };
 
-type Ins = { proof_bytes?: number; proof_bytes_min?: number; prove_ms_native?: number; prove_ms_wasm?: number; verify_ms_native?: number; tx_count?: number; total_tx_bytes?: number; verify_cu?: number; trace_rows?: number; trace_width?: number };
+type Ins = { cluster?: string; proof_bytes?: number; proof_bytes_min?: number; prove_ms_native?: number; prove_ms_wasm?: number; verify_ms_native?: number; tx_count?: number; total_tx_bytes?: number; verify_cu?: number; trace_rows?: number; trace_width?: number };
 export const INS = R.instructions as unknown as Record<"transfer" | "apply" | "withdraw", Ins>;
 
 export type Baseline = Record<string, { tx_count?: number; total_tx_bytes?: number; cu?: number; error?: string; program_logs?: string[] }> & { measured_at?: string; source?: string; cluster?: string };
@@ -35,6 +35,15 @@ export const E2E = (R as Record<string, unknown>).e2e_localnet as
   | undefined;
 
 export const ONCHAIN = (R as Record<string, unknown>).onchain as { cu: Record<string, number>; tx_count_legacy_1232: Record<string, number>; chunk_bytes: number } | undefined;
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** One short provenance line for a measured block, e.g. "Measured on Solana devnet, December 2026." */
+export function measuredOn(cluster: string | undefined, iso: string | undefined): string {
+  const d = iso ? new Date(iso) : undefined;
+  const when = d && !Number.isNaN(d.getTime()) ? `, ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` : "";
+  const where = cluster === "localnet" ? "a local Solana validator" : cluster === "devnet" ? "Solana devnet" : "Solana devnet and a local validator";
+  return `Measured on ${where}${when}.`;
+}
 
 export const META = { generatedAt: R.generated_at as string, commit: R.commit as string, cluster: R.cluster as string, config: R.config as Record<string, unknown> };
 

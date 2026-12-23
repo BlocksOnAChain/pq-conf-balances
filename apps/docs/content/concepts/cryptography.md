@@ -2,17 +2,17 @@
 
 | Purpose | Primitive | Implementation |
 | --- | --- | --- |
-| Balance and note commitments | Poseidon2 (width 16, BabyBear), 8-element output | `circuits/src/common.rs` |
-| Proofs | Plonky3 uni-STARK, FRI, Keccak-256 Merkle trees | `circuits/` |
-| Viewing keys and channels | X-Wing hybrid KEM (ML-KEM-768 + X25519), IETF draft `draft-connolly-cfrg-xwing-kem-11` | `crypto/` (RustCrypto `x-wing` 0.1.1) |
-| Key derivation | HKDF-SHA256, salt "pqcb/v1" | `crypto/` |
-| Pair secrets | HKDF of the sender's seed, the pair and the recipient's viewing-key hash | `crypto/` |
-| Ratchet | chain_{n+1} = SHA3-256("pqcb/ratchet" ‖ chain_n) | `crypto/` |
-| Note payloads | AES-256-GCM, one key per message | `crypto/` |
+| Balance and note commitments | Poseidon2 (width 16, BabyBear), 8-element output | pqcb circuits |
+| Proofs | Plonky3 uni-STARK, FRI, Keccak-256 Merkle trees | Plonky3 0.8.0 |
+| Viewing keys and channels | X-Wing hybrid KEM (ML-KEM-768 + X25519), IETF draft `draft-connolly-cfrg-xwing-kem-11` | RustCrypto `x-wing` 0.1.1 |
+| Key derivation | HKDF-SHA256, salt "pqcb/v1" | pqcb crypto crate |
+| Pair secrets | HKDF of the sender's seed, the pair and the recipient's viewing-key hash | pqcb crypto crate |
+| Ratchet | chain_{n+1} = SHA3-256("pqcb/ratchet" ‖ chain_n) | pqcb crypto crate |
+| Note payloads | AES-256-GCM, one key per message | pqcb crypto crate |
 | Auditor ciphertext | Poseidon2 keystream under k_a, nonce = sender's C_old | in-circuit |
-| Seed backup | 24 BIP-39 words (encoding) and PBKDF2-SHA256 + AES-256-GCM at rest | `crypto/`, `sdk/src/wallet.ts` |
-| Threshold auditor | Shamir 2-of-3 over GF(2^8) | `crypto/` |
-| Upload signing (one-click) | A fresh Ed25519 session key per apply, transfer or withdraw: WebCrypto, non-extractable, memory only, funded with the operation's exact budget; pays fees and rent only | `sdk/src/oneclick.ts`, `sdk/src/client.ts` |
+| Seed backup | 24 BIP-39 words (encoding) and PBKDF2-SHA256 + AES-256-GCM at rest | pqcb crypto crate, SDK wallet |
+| Threshold auditor | Shamir 2-of-3 over GF(2^8) | pqcb crypto crate |
+| Upload signing (one-click) | A fresh Ed25519 session key per apply, transfer or withdraw: WebCrypto, non-extractable, memory only, funded with the operation's exact budget; pays fees and rent only | SDK |
 
 ## Commitments
 
@@ -26,11 +26,11 @@ Viewing keys and channels use **X-Wing**, a hybrid KEM built from ML-KEM-768 and
 - **Combiner.** The shared secret is SHA3-256 over the ML-KEM shared secret, the X25519 shared secret, the X25519 ciphertext, the X25519 public key and a fixed label (draft §5.3).
 - **Security claim.** The draft says, informally, that X-Wing is secure if SHA3 is secure and either X25519 or ML-KEM-768 is secure (draft §6).
 - **Viewing key.** The wallet derives the 32-byte X-Wing private key as HKDF(seed, "pqcb/view/xwing"). The draft expands it with SHAKE256 into the ML-KEM-768 and X25519 keys (draft §5.2).
-- **Implementation.** The RustCrypto `x-wing` crate, version 0.1.1, used as released. Neither the crate nor this code has had a third-party audit. `crypto/tests/xwing_draft11.rs` checks the three test vectors of draft-11 Appendix C.
+- **Implementation.** The RustCrypto `x-wing` crate, version 0.1.1, used as released. Neither the crate nor this code has had a third-party audit. A test checks the three test vectors of draft-11 Appendix C.
 
 ## Channels and the ratchet
 
-Each sender→recipient pair has one channel, opened once by the first `Transfer` (the owner-signed `OpenChannel` instruction remains for compatibility).
+Each sender→recipient pair has one channel, opened by the first `Transfer` between them; the proof binds the channel payload, and no other instruction opens a channel.
 
 1. **Pair secret.** The sender derives the channel root chain_0 from its own seed. A wallet restored from the seed derives the same chain_0 again.
 2. **Delivery.** chain_0 reaches the recipient once, wrapped to the recipient's X-Wing viewing key. `ChannelOpened` logs the wrapped value, the **channel payload** (1,169 bytes). The recipient opens it with its own seed.
@@ -54,7 +54,7 @@ All HKDF calls are HKDF-SHA256 with salt "pqcb/v1". All chain_0 inputs are 32 by
 - **Nonces.** AES-GCM uses an all-zero nonce. This is safe because every key encrypts one message: k_wrap comes from a fresh encapsulation, and k_n binds cm, which carries fresh randomness r_o. So two notes never share a key, even if a restored wallet reuses an index n.
 - **Format version.** Channel payloads, auditor payloads and sealed notes start with version byte 2. Readers reject any other value.
 
-**What the ratchet protects, and what it does not.** A holder that keeps only the newest chain key, and not the seed, cannot decrypt earlier notes from that key. The seed, however, re-derives every outgoing chain_0 and opens every incoming channel payload, so a leaked seed exposes every note on the account's channels. The SDK's wallet state (`sdk/src/wallet.ts`) stores the seed and each channel's chain_0, so stolen wallet state exposes every note too.
+**What the ratchet protects, and what it does not.** A holder that keeps only the newest chain key, and not the seed, cannot decrypt earlier notes from that key. The seed, however, re-derives every outgoing chain_0 and opens every incoming channel payload, so a leaked seed exposes every note on the account's channels. The SDK's wallet state stores the seed and each channel's chain_0, so stolen wallet state exposes every note too.
 
 **Disclosing one note.** Exporting k_n reveals exactly one note: k_n is an HKDF output of chain_n and cm, so it does not give chain_n or any other note key. See [Auditor keys](/docs/overview/auditor-keys/#disclose-one-transfer).
 

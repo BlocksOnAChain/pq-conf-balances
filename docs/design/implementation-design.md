@@ -1,16 +1,14 @@
 # Post-quantum confidential balances on Solana: implementation design
 
-Dec 14, 2026 · @Gagi · updated 2026-12-23
-
 ## Summary
 
-**Post-Quantum Confidential Balances is a wrapper confidential token that keeps today's account model and swaps its cryptography. Each account holds a hash commitment to its balance instead of an ElGamal ciphertext, and every change is proved by a small STARK built with Plonky3 and verified on-chain.** Measured on devnet, a proof is 42,002–53,668 bytes (`bench/results.json` `e2e_devnet_v1` `proof_bytes`), and a proof-bearing operation takes 12–16 transactions of 4,096 bytes on the live program (`oneclick_devnet_v1` `tx_count`, not counting the 2 channel-open transactions of a first transfer to a new recipient). The docs page Costs and limits shows every measured value.
+**Post-Quantum Confidential Balances is a wrapper confidential token that keeps today's account model and swaps its cryptography. Each account holds a hash commitment to its balance instead of an ElGamal ciphertext, and every change is proved by a small STARK built with Plonky3 and verified on-chain.** Measured on devnet, a proof is 42,002–53,668 bytes in an earlier devnet run, and a proof-bearing operation takes 12–16 transactions of 4,096 bytes, not counting the 2 channel-payload transactions of a first transfer to a new recipient. The docs page Costs and limits shows every measured value.
 
 - **Only Solana features that exist today or are pending.** We use v1 transactions (4,096 bytes) \[1\], the 1.4M CU budget, and the existing Keccak and SHA-256 syscalls. Nothing depends on a lattice proof verifier or on BN254.
 - **Same user flow as Confidential Transfers:** configure, deposit, transfer, apply pending balance, withdraw.
 - **No global Merkle tree.** Transfers to different recipients touch different accounts, so they run in parallel.
 - **Post-quantum throughout.** Soundness and spend authorisation rest on hash functions. Confidentiality rests on X-Wing (ML-KEM-768 + X25519) and AES-256.
-- **Plonky3 is the proof system**, because its field, hash and proof parameters can be configured: BabyBear, Poseidon2 inside the circuit, and Keccak-256 through the syscall for verification. A STARK has been verified on Solana at about 1.1M CU \[2\] for a small 4,437-byte statement. Our proofs are larger, so a streaming verifier checks them across the upload transactions, using at most 1,168,872 CU in any one transaction (measured on program `Anrhe…` with verifier `6n9q…`, `instructions_devnet_v1` `verify_cu`).
+- **Plonky3 is the proof system**, because its field, hash and proof parameters can be configured: BabyBear, Poseidon2 inside the circuit, and Keccak-256 through the syscall for verification. A STARK has been verified on Solana at about 1.1M CU \[2\] for a small 4,437-byte statement. Our proofs are larger, so a streaming verifier checks them across the upload transactions, using at most 1,168,872 CU in any one transaction (measured on devnet).
 
 ## Goals and non-goals
 
@@ -42,12 +40,12 @@ The sender's proof replaces its balance commitment and stores a note commitment 
 
 ## On-chain state
 
-A confidential account is 502 bytes and the mint config 339 bytes (`ConfidentialAccount::LEN` and `MintConfig::LEN` in `programs/pqcb/src/state.rs`). The large post-quantum public keys live in transaction logs, and the account keeps only their hashes.
+A confidential account is 700 bytes and the mint config 339 bytes (`ConfidentialAccount::LEN`, `MintConfig::LEN`). The large post-quantum public keys live in transaction logs, and the account keeps only their hashes.
 
 | Account | Fields | Size |
 | --- | --- | --- |
 | Mint config (one per wrapped asset) | Underlying mint; vault; deposit counter D; withdrawal counter W; rate limit and its window; auditor epoch and hash of the auditor's X-Wing key; freeze authority and authority (classical keypairs; a post-quantum smart account is not built); hashes of the three circuit verifying keys; the verifier program's address | 339 B |
-| Confidential account (one per owner) | Balance commitment C; spend-key commitment K = H(sk); hash of the viewing key; auditor key commitment A and epoch; 8 pending-note slots; pending count; applied count; pending deposits; flags | 502 B |
+| Confidential account (one per owner) | Balance commitment C; spend-key commitment K = H(sk); hash of the viewing key; auditor key commitment A and epoch; 8 pending-note slots; pending count; applied count; pending deposits; flags; encrypted balance opening (68 B); inbox policy and allow-list (up to 4 senders) | 700 B |
 | Verify session (temporary, owned by the verifier program) | Proof chunks and verification state for one instruction, plus the refund address that gets its rent; closed when the instruction consumes it | Sized to the measured proof |
 | Proof buffer (temporary) | A viewing key or channel payload on its way to the log, plus its refund address; closed by the instruction that uses it | 81-byte header + data |
 | Vault | Token account of the underlying asset, owned by the program | Standard |
@@ -56,33 +54,33 @@ The **pending slots** hold up to 8 incoming note commitments in arrival order, s
 
 ## Instructions
 
-Three instructions need a proof. Configure and Open channel need no proof but take several transactions, because the post-quantum key or channel payload goes through a buffer into the log; everything else is one transaction. The values below are measured on devnet with 4,096-byte transactions (`bench/results.json` `e2e_devnet_v1` and `instructions_devnet_v1`, a Stage 3b run on program `AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb`; Stage 1 to 3a values kept under `*_pre3b`). Proof size, and with it the count, varies per proof. The docs page Costs and limits has the full tables.
+Three instructions need a proof. Configure needs no proof but takes several transactions, because the post-quantum key goes through a buffer into the log; a first transfer to a new recipient also uploads its channel payload through a buffer, and the `Transfer` logs it. Everything else is one transaction. The values below were measured on devnet with 4,096-byte transactions in an earlier run with larger proofs. Proof size, and with it the count, varies per proof. The docs page Costs and limits has the full tables.
 
 | Instruction | Proof | Proof bytes | Devnet txs | Max verifier CU in one tx |
 | --- | --- | --- | --- | --- |
 | Configure account (includes opening the auditor channel) | None | - | 3 | - |
-| Open channel (first transfer to a counterparty) | None | - | 2 | - |
+| Channel payload upload (first transfer to a counterparty; the Transfer opens the channel) | None | - | 2 | - |
 | Deposit | None: amount is public | - | 1 (486 B) | - |
 | Transfer | Plonky3 STARK | 50,756 | 14 | 1,168,872 |
 | Apply pending balance | Plonky3 STARK | 52,868–53,668 | 14–16 | 1,167,259–1,167,977 |
 | Withdraw | Plonky3 STARK | 42,002 | 12 | 977,450 |
 
-Proof chunks are written to a verify session of the streaming verifier program over as many transactions as needed; each chunk transaction also runs the verification steps that are ready, within the 1.4M CU limit, and the state change rides in the last one when it fits. Since Stage 3b the verifier also has `InitTail`: Init plus a tail chunk, the proof's last section, that lands in Init's transaction so the first verification unit can run there; the SDK uses it only when it saves a transaction. The SDK reads the transaction size from the cluster, so larger transactions lower these counts without a code change; 12,288-byte transactions were proposed in SIMD-0784, whose PR was closed unmerged on 2026-12-22 and continued as a discussion; they are not active on Solana \[3\], so they are not measured on a cluster.
+Proof chunks are written to a verify session of the streaming verifier program over as many transactions as needed; each chunk transaction also runs the verification steps that are ready, within the 1.4M CU limit, and the state change rides in the last one when it fits. The verifier also has `InitTail`: Init plus a tail chunk, the proof's last section, that lands in Init's transaction so the first verification unit can run there; the SDK uses it only when it saves a transaction. The SDK reads the transaction size from the cluster, so larger transactions lower these counts without a code change; 12,288-byte transactions were proposed in SIMD-0784, whose PR was closed unmerged and continued as a discussion; they are not active on Solana \[3\], so they are not measured on a cluster.
 
 Anyone can pay the fee for the upload, because authorisation is proved inside the STARK. The SDK uses this for one-click operations: for each apply, transfer or withdraw the wallet approves one request, which funds a freshly generated session key with the operation's exact budget; the session key signs every upload transaction and the final instruction, and sends its leftover back at the end. A first transfer to a new recipient opens the channel inside the `Transfer` itself: the session key uploads the channel payload to a buffer, the proof binds it through ctx, and no owner signature is needed. The verify session and the channel buffer record the wallet as their refund address, so their rent goes back to the wallet, and if the page closes mid-operation the wallet closes them itself (`recoverAbandoned`). No key is derived from an Ed25519 signature. Configure, `OpenAuditorChannel` and Deposit are not one-click: each is an owner-signed transaction.
 
-**Per-transfer bytes (devnet, `e2e_devnet_v1` and `instructions_devnet_v1`)**
+**Per-transfer bytes (devnet, earlier run)**
 
 | Part | Bytes | Source |
 | --- | --- | --- |
-| Plonky3 STARK proof | 50,756 | `e2e_devnet_v1` transfer `proof_bytes` |
-| Recipient payload: version byte, ratchet index, amount and randomness under AES-256-GCM | 61 | `SEALED_NOTE_LEN`, `crypto/src/lib.rs` |
-| Auditor payload `ct_aud`: amount and randomness under the in-circuit cipher | 48 | `programs/pqcb/src/instructions/transfer.rs` |
+| Plonky3 STARK proof | 50,756 | measured |
+| Recipient payload: version byte, ratchet index, amount and randomness under AES-256-GCM | 61 | `SEALED_NOTE_LEN` |
+| Auditor payload `ct_aud`: amount and randomness under the in-circuit cipher | 48 | Transfer instruction |
 | New sender commitment and pending note commitment | 64 | instruction data |
-| **All 14 transactions of a transfer over an open channel** | **54,872** | `instructions_devnet_v1` transfer `total_tx_bytes` |
-| The 2 channel-open transactions of a first transfer to a new recipient (1,169-byte payload) | 1,968 | `e2e_devnet_v1` `transfer_channel_tx_bytes` |
+| **All 14 transactions of a transfer over an open channel** | **54,872** | measured |
+| The 2 channel-payload transactions of a first transfer to a new recipient (1,169-byte payload) | 1,968 | measured |
 
-**What sets the proof size.** The published 4,437-byte proof \[2\] covered a very small statement. Our circuits open the value of every trace column at each query, and Merkle authentication paths dominate. The parameters, blowup 256 with 14 queries and proof-of-work grinding since Stage 3b (blowup 128 with 16 queries up to Stage 3a), keep the query count low (see Proof system). The table above is the Stage 3b devnet run; with the same proofs the verifier upload takes 14 / 14–15 / 12 transactions for transfer / apply / withdraw on LiteSVM at 4,096 bytes, proofs of 47,876–51,236 / 51,268–54,148 / 41,874–42,770 bytes (`bench/results.json` `stage3b."3b.2"` and `"3b.4"`); the devnet counts in the table include the pqcb instruction, which rides in the last upload transaction when it fits and takes its own transaction otherwise (`instructions_devnet_v1` `folded`).
+**What sets the proof size.** The published 4,437-byte proof \[2\] covered a very small statement. Our circuits open the value of every trace column at each query, and Merkle authentication paths dominate. The parameters, blowup 256 with 14 queries and proof-of-work grinding, keep the query count low (see Proof system). With the proofs of the table above the verifier upload takes 14 / 14–15 / 12 transactions for transfer / apply / withdraw on LiteSVM at 4,096 bytes, proofs of 47,876–51,236 / 51,268–54,148 / 41,874–42,770 bytes; the devnet counts in the table include the pqcb instruction, which rides in the last upload transaction when it fits and takes its own transaction otherwise.
 
 ## Circuits
 
@@ -118,9 +116,9 @@ The program rejects any proof whose C\_old is not the account's current commitme
 | Hash inside the circuit | Poseidon2 over the field | Standard arithmetic-friendly hash for small fields |
 | Constraint degree | 4: one auxiliary column per Poseidon2 lane holds the cube of the S-box input, so x⁷ is written y²·x; 8 quotient chunks; trace widths 95 / 95 / 71 (degree 8 and 16 chunks before) | Fewer quotient chunks, so a smaller proof and less verifier compute |
 | Hash for the verifier's Merkle checks and Fiat-Shamir | Keccak-256 through `sol_keccak256` | Priced the same as SHA-256 today: 85 CU, plus the larger of 10 CU or 1 CU per 2 bytes per input slice \[9\]. The proposed Keccak-p1600 syscall (SIMD-0579) should lower it further \[4\]. Switching to SHA-256 is a configuration change |
-| FRI settings | Per circuit (`circuits/src/params.rs` `params_for`): blowup 256, 14 queries, folding arity 8, final polynomial 32 for transfer and apply and 64 for withdraw; 20 bits of proof-of-work grinding before the queries and 8 bits each before the batch-combination, FRI-commit and out-of-domain challenges. Merkle-leaf salts of 5 BabyBear elements. Up to Stage 3a: one set for all circuits, blowup 128, 16 queries, 4-element salts | Fewer queries, which means a smaller proof and fewer hashes |
+| FRI settings | Per circuit (`params_for`): blowup 256, 14 queries, folding arity 8, final polynomial 32 for transfer and apply and 64 for withdraw; 20 bits of proof-of-work grinding before the queries and 8 bits each before the batch-combination, FRI-commit and out-of-domain challenges. Merkle-leaf salts of 5 BabyBear elements | Fewer queries, which means a smaller proof and fewer hashes |
 | Circuit identifier | `vk_hash = keccak256("pqcb/vk/v2/{kind}/{label}")`, the label naming every parameter, the salt size, the random codewords, the challenge degree and the AIR revision (v1 named the parameters only) | Two configurations that can give different proofs never share an identifier |
-| Security target | 128-bit conjectured, checked with Plonky3's own calculator in CI (`circuits/tests/security.rs`); proven level recorded separately (75 bits for every circuit at its own parameters) | Stated up front so auditors can check it |
+| Security target | 128-bit conjectured, checked with Plonky3's own calculator in CI; proven level recorded separately (75 bits for every circuit at its own parameters) | Stated up front so auditors can check it |
 | Fiat-Shamir transcript | Plonky3's own challenger, never hand-written | Both ZK ElGamal bugs were omissions from the Fiat-Shamir transcript \[5\] |
 | On-chain verifier | A port of the Plonky3 verifier to a Solana program that streams verification across the proof-upload transactions | Keeps verification within today's compute limits |
 
@@ -129,7 +127,7 @@ The program rejects any proof whose C\_old is not the account's current commitme
 **Levers for proof size**, roughly in order of effect:
 
 1. Keep the trace narrow. Every query opens the value of every trace column, so fewer columns mean fewer bytes per query; Merkle authentication paths still dominate proof size.
-2. Use a higher blowup (256 since Stage 3b, 128 before), so fewer queries are needed.
+2. Use a higher blowup (256), so fewer queries are needed.
 3. Grind proof-of-work bits (20 before the queries is deployed), which cuts queries further.
 4. Batch Merkle openings so that query paths share nodes.
 5. Keep the constraint degree low: degree 4 instead of 8 halves the quotient chunks, at the cost of 16 auxiliary columns.
@@ -143,7 +141,7 @@ The expensive post-quantum key exchange happens once per counterparty and once p
 3. **Ratchet.** Each transfer uses k\_n = KDF(chain\_n, cm), and then chain\_{n+1} = H(chain\_n). Binding cm gives every note its own key, even if a restored wallet reuses an index. A chain key stolen today, without the seed, cannot decrypt earlier transfers. The seed re-derives every channel root, so a leaked seed exposes every note on the account's channels.
 4. **Recipient payload.** The amount and note randomness, under AES-256-GCM. The recipient checks them against cm before applying.
 5. **Disclosing one transfer.** The sender or the recipient can hand one k\_n to a third party, who decrypts that note and checks it against the cm the transfer proof bound on-chain. k\_n reveals no other key.
-6. **Wallet restore.** The seed restores the keys and the outgoing channels; the next ratchet index comes from the sender's own logged notes. The balance opening (b, r) cannot come from the seed and must be backed up with it.
+6. **Wallet restore.** The seed restores the keys and the outgoing channels; the next ratchet index comes from the sender's own logged notes. The balance opening (b, r) is stored in the account as `decryptable_state`, AES-256-GCM under a key derived from the seed and bound into every proof's context, so the seed alone restores it.
 7. **Auditor channel.** Once per epoch, each account opens a channel to the mint's threshold auditor key and commits A = H(k\_a). The auditor decrypts the channel and checks it against A; the supply check flags an account whose channel is missing or does not match. Freezing a flagged account is a manual `Freeze` by the freeze authority. From then on, the transfer circuit *proves* that every auditor payload encrypts the true amount. Rotating the epoch bounds what one compromised key exposes.
 
 ## Security properties
@@ -163,7 +161,7 @@ Soundness and spend authorisation rest on two hash functions: Keccak-256 in the 
 **Defence in depth.** The most likely failure is a bug in a circuit or the verifier, not a broken hash: one missing range check on b − v lets the value wrap around and creates tokens. Four layers limit the damage, and none of them depends on the proofs being correct:
 
 1. **Pool cap and rate limit.** Withdrawals can never exceed deposits (W ≤ D), and a per-hour limit, set as a share of the pool, slows any drain. This bounds total loss to the pool. It does not stop a forged proof from taking other holders' share.
-2. **Supply check by the auditor (built).** Every auditor payload is proved to carry the true amount, so the auditor service rebuilds every balance and compares the total with the vault and with D − W when asked (`services/auditor`, `GET /reconcile`). The response lists flagged accounts (an account whose rebuilt balance is negative, an account without a valid auditor channel, and the sender of any transfer whose auditor payload has no valid channel, fails to decrypt or does not open the note commitment cm) and sets `ok` to false when any account is flagged or the rebuilt total, the vault and D − W do not all agree. A total mismatch on its own sets `ok` to false without naming an account. Freezing an account is a manual `Freeze` by the freeze authority; nothing freezes automatically.
+2. **Supply check by the auditor (built).** Every auditor payload is proved to carry the true amount, so the auditor service rebuilds every balance and compares the total with the vault and with D − W when asked (`GET /reconcile`). The response lists flagged accounts (an account whose rebuilt balance is negative, an account without a valid auditor channel, and the sender of any transfer whose auditor payload has no valid channel, fails to decrypt or does not open the note commitment cm) and sets `ok` to false when any account is flagged or the rebuilt total, the vault and D − W do not all agree. A total mismatch on its own sets `ok` to false without naming an account. Freezing an account is a manual `Freeze` by the freeze authority; nothing freezes automatically.
 3. **Two independent verifiers (not built).** The Plonky3 verifier port is the only verifier. A separately written or formally verified second verifier, run off-chain as a shadow at first, would stop a bug in one verifier alone from minting.
 4. **Post-quantum or no program authority (not built).** Authorities are classical keypairs without a timelock. A timelock would leave time to react to a malicious upgrade; immutability would remove the key entirely.
 
@@ -182,11 +180,11 @@ Lattice proofs, FHE and pairing-based SNARKs are out of scope: they don't fit So
 
 Built:
 
-- **Milestone 1:** the transfer, apply and withdraw circuits in Plonky3, with proof bytes and verification CU measured on localnet and devnet (`bench/results.json`). Winterfell was not benchmarked
-- Configuration sweep: blowup 16 vs 32, grinding 16–24 bits, Keccak-256 vs SHA-256 syscall, FRI arity; then the 128-bit conjectured parameters, and the Stage 3b per-circuit parameters
-- The Plonky3 verifier compiled for Solana programs (`no_std`, SBF target) and ported; since Stage 3b it reads proof sections with hand-written decoders checked against the generic ones, and any Plonky3 version change reruns those checks
+- **Milestone 1:** the transfer, apply and withdraw circuits in Plonky3, with proof bytes and verification CU measured on localnet and devnet. Winterfell was not benchmarked
+- Configuration sweep: blowup 16 vs 32, grinding 16–24 bits, Keccak-256 vs SHA-256 syscall, FRI arity; then the 128-bit conjectured parameters, and per-circuit parameters
+- The Plonky3 verifier compiled for Solana programs (`no_std`, SBF target) and ported; it reads proof sections with hand-written decoders checked against the generic ones, and any Plonky3 version change reruns those checks
 - Verification exceeds 1.4M CU, so it streams across the proof-upload transactions
-- The auditor's supply-check service (`services/auditor`)
+- The auditor's supply-check service
 
 Not built or not reviewed (known limitations of the built system):
 
@@ -200,7 +198,7 @@ Not built or not reviewed (known limitations of the built system):
 - pqcb is built independently of Helius/Anza Rings v2
 - There is no independent audit and no formal verification of the circuits
 
-The Solana and Plonky3 changes that would lower the transaction count or raise the proven security level are listed in `docs/ROADMAP.md`, section "What we are waiting for", and on the docs roadmap page.
+The Solana and Plonky3 changes that would lower the transaction count or raise the proven security level are listed on the docs roadmap page and the Research pages.
 
 ## Sources
 

@@ -23,13 +23,17 @@ const TX = { legacy: 1232, v1: 4096, simd0784: 12288 };
 /** Projection only: create+init, chunk writes, final instruction. */
 const project = (bytes: number, size: number) => 2 + Math.ceil(bytes / (size - 232));
 
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const month = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : `, ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
+
+/** One provenance line under every measured table; the note on CU changes how the numbers read. */
 function Source() {
   return (
-    <p className="source">
-      Source: <code>bench/results.json</code> · generated {R.generated_at} · commit <code>{R.commit}</code> · cluster {R.cluster}
-      {R.e2e_localnet ? ` · localnet e2e ${R.e2e_localnet.generated_at}` : ""}
-      {R.e2e_devnet_v1 ? ` · devnet e2e ${R.e2e_devnet_v1.generated_at} (program ${R.e2e_devnet_v1.program_id})` : ""}. Localnet compute units of proof-bearing instructions are the largest CU of one transaction of the{" "}
-      <strong>on-chain streaming verifier</strong> (Verification: on-chain Plonky3 verifier (split across transactions)). Devnet v1 rows were measured with on-chain verification on the program named above; their CU is the largest CU of one verifier transaction. Devnet legacy-transaction counts come from an earlier build that used an off-chain attestation check (D-013).
+    <p className="source" data-testid="measured">
+      Measured on a local Solana validator and Solana devnet{month(R.generated_at)}. Compute units of a proof-bearing instruction are those of its largest verifier transaction.
     </p>
   );
 }
@@ -83,8 +87,8 @@ export function Cost({ step }: { step: string }) {
     );
   }
   return (
-    <p className="source">
-      Not measured in <code>bench/results.json</code> yet. Close is one small transaction; if the balance is not already H(0, 0) it is preceded by a withdraw (see{" "}
+    <p className="source" data-testid="measured">
+      Not measured. Close is one small transaction; if the balance is not already H(0, 0) it is preceded by a withdraw (see{" "}
       <a href="/docs/guides/withdraw/">Withdraw</a> for its cost).
     </p>
   );
@@ -157,14 +161,13 @@ export function Config() {
           {Object.entries(R.config).map(([k, v]) => (
             <tr key={k}>
               <th>{k}</th>
-              <td>{String(v)}</td>
+              {/* Values are shown as stored, minus repository file references (the repository is private). */}
+              <td>{String(v).replace(/ in [\w.-]+(?:\/[\w.-]+)+/g, "")}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="source">
-        Source: <code>bench/results.json</code> <code>config</code>.
-      </p>
+      <p className="source" data-testid="measured">The proof-system configuration the measurements were taken with.</p>
     </div>
   );
 }
@@ -191,7 +194,7 @@ export function Errors() {
         </tbody>
       </table>
       <p className="source">
-        Parsed from <code>programs/pqcb/src/error.rs</code> at build time. Errors are returned as <code>ProgramError::Custom(code)</code>; the SDK maps them to{" "}
+        Read from the program&apos;s error definitions at build time. Errors are returned as <code>ProgramError::Custom(code)</code>; the SDK maps them to{" "}
         <code>PqcbTxError.errorName</code>.
       </p>
     </div>

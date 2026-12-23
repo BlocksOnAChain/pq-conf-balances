@@ -1,13 +1,12 @@
 # Program instructions
 
-Instruction data is a 1-byte tag followed by little-endian fields. Account lists use (s) for signer and (w) for writable. The source of truth is the doc comment at the top of each `programs/pqcb/src/instructions/*.rs` file; builders are in `sdk/src/instructions.ts` and `clients/rust/src/lib.rs`.
+Instruction data is a 1-byte tag followed by little-endian fields. Account lists use (s) for signer and (w) for writable. Instruction builders are in the TypeScript SDK and the Rust client (`pqcb-client`).
 
 | Tag | Instruction | Data | Accounts |
 | --- | --- | --- | --- |
 | 0 | InitializeMint | rate_limit_bps u16 · auditor_epoch u32 · auditor_key_hash [32] · freeze_authority [32] · verifier [32] · vk_hash [3][32] · requires_approval u8 | payer (s,w) · authority (s) · mint_config PDA (w) · underlying mint · vault · system program |
 | 1 | UpdateMint | auditor_epoch u32 · auditor_key_hash [32] · rate_limit_bps u16 | authority (s) · mint_config (w) |
 | 2 | ConfigureAccount | K [32] | payer (s,w) · owner (s) · mint_config · account PDA (w) · key buffer (w) · system program; the payer must be the buffer's refund address |
-| 3 | OpenChannel | - | owner of `from` (s) · from account · to account · buffer (w) · buffer refund address (w) |
 | 4 | OpenAuditorChannel | A [32] · epoch u32 | owner (s) · mint_config · account (w) · buffer (w) · buffer refund address (w) |
 | 5 | ApproveAccount | - | authority (s) · mint_config · account (w) |
 | 6 | CloseAccount | - | owner (s) · account (w) · rent destination (w) |
@@ -24,7 +23,7 @@ Instruction data is a 1-byte tag followed by little-endian fields. Account lists
 | 17 | Thaw | - | freeze authority (s) · mint_config · account (w) |
 | 18 | SetInboxPolicy | policy u8 (0 Open · 1 AllowList · 2 Closed) · count u8 · count × owner [32] (at most 4; 0 unless AllowList) | owner (s) · account (w) |
 
-Apply, Transfer and Withdraw bind every non-proof byte through the proof's ctx: `ctx = keccak("pqcb/ctx/v2" ‖ program ‖ mint ‖ kind ‖ bound ‖ epoch ‖ aux)` reduced to 8 BabyBear words, with `aux = keccak("pqcb/ctx-aux/v2" ‖ len ‖ decryptable_state ‖ len ‖ payload ‖ len ‖ channel)`. A swapped payload, state or channel buffer fails with ProofInvalid.
+Apply, Transfer and Withdraw bind every non-proof byte through the proof's ctx: `ctx = keccak("pqcb/ctx/v2" ‖ program ‖ mint ‖ kind ‖ bound ‖ epoch ‖ aux)` reduced to 8 BabyBear words, with `aux = keccak("pqcb/ctx-aux/v2" ‖ len ‖ decryptable_state ‖ len ‖ payload ‖ len ‖ channel)`. A swapped payload, state or channel buffer fails with ProofInvalid. Tag 3 is unused and fails with InvalidInstruction: a channel is opened only by the first `Transfer` to a recipient, through its proof.
 
 ## PDAs
 
@@ -36,11 +35,11 @@ Apply, Transfer and Withdraw bind every non-proof byte through the proof's ctx: 
 
 ## Proof buffers
 
-Buffers are ordinary accounts created by the client (`SystemProgram.createAccount`, owner = pqcb, space = 81 + length) because an account created by CPI is limited to 10 KiB. ConfigureAccount, OpenChannel and OpenAuditorChannel use them (kinds 3 viewing keys and 4 channel payload). InitProofBuffer records a **refund address** (the funding wallet; it must not be the buffer itself). Only the payer can write; the payer or the refund address can close, and the lamports always go to the refund address. The instruction that consumes a buffer closes it and sends its rent to that address. Proofs do not go into pqcb buffers: they go into verify sessions (below).
+Buffers are ordinary accounts created by the client (`SystemProgram.createAccount`, owner = pqcb, space = 81 + length) because an account created by CPI is limited to 10 KiB. ConfigureAccount, OpenAuditorChannel and a Transfer that opens a channel use them (kinds 3 viewing keys and 4 channel payload). InitProofBuffer records a **refund address** (the funding wallet; it must not be the buffer itself). Only the payer can write; the payer or the refund address can close, and the lamports always go to the refund address. The instruction that consumes a buffer closes it and sends its rent to that address. Proofs do not go into pqcb buffers: they go into verify sessions (below).
 
 ## Verify sessions (on-chain verification)
 
-ApplyPendingBalance, Transfer and Withdraw consume a **verify session** of the streaming verifier program (`bench/verifier-cu/streaming`). The client creates the session account (owner = verifier) and fills it with the verifier's own instructions, documented at the top of `bench/verifier-cu/streaming/src/processor.rs`:
+ApplyPendingBalance, Transfer and Withdraw consume a **verify session** of the streaming verifier program. The client creates the session account (owner = verifier) and fills it with the verifier's own instructions:
 
 | Tag | Verifier instruction | Data | Accounts |
 | --- | --- | --- | --- |

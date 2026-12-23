@@ -13,12 +13,13 @@ Layer 1 bounds total loss to the pool. It does not stop a forged proof from taki
 
 ## Seeing it work
 
-The live site's [attack lab](/demo?scene=7) sends five attack transactions that the program rejects:
+The live site's [attack lab](/demo?scene=7) sends six attack transactions that the program rejects:
 
 - a tampered proof (`ProofInvalid`);
 - a replay (`StaleCommitment`);
 - a redirect to another recipient (`WrongRecipient`);
 - a withdrawal beyond deposits (`CapExceeded`);
-- a withdrawal above the hourly limit (`RateLimited`).
+- a withdrawal above the hourly limit (`RateLimited`);
+- a transfer whose recipient payload was swapped after proving (`ProofInvalid`).
 
 The drain and rate-limit attacks use proofs that never get examined: the limits fail first.

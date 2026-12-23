@@ -75,11 +75,18 @@ try {
   check("no horizontal overflow at 375 px", overflow <= 1, `${overflow}px`);
   const text = await page.evaluate(() => document.body.innerText);
   check("proposal badge", text.includes("Proposal · devnet demo · not audited"));
-  for (let i = 1; i <= 10; i++) void i;
   // Showcase (D-051): the demo note names Alice's demo wallet (devnet build) and no longer the old session keypair.
   check("demo note matches the showcase wording", !text.includes("ephemeral session keypair") && (text.includes("demo wallet for Alice") || text.includes("runs on a local validator")));
-  const sections = await page.$$eval("main > section", (s) => s.length);
-  check("nine sections (no roadmap section on the landing)", sections === 9, String(sections));
+  const sections = await page.$$eval("main > section", (s) => s.map((x) => x.id));
+  check("eight sections (no roadmap, engineers or FAQ section on the landing)", sections.length === 8, sections.join(","));
+  check("no engineers or FAQ section", !sections.includes("engineers") && !sections.includes("faq"));
+  // "Why it's built this way": six cards, each linking to a research page.
+  const why = await page.$$eval("#why li a", (a) => a.map((x) => x.getAttribute("href")));
+  check("six research cards", why.length === 6 && why.every((h) => /^\/research\/[a-z0-9-]+$/.test(h ?? "")), why.join(","));
+  const nav = await page.$$eval("header nav a", (a) => a.map((x) => x.textContent?.trim()));
+  check("main navigation has Docs, Demo and Research", ["Docs", "Demo", "Research"].every((l) => nav.includes(l)), nav.join(","));
+  const foot = await page.$$eval("footer a", (a) => a.map((x) => x.getAttribute("href")));
+  check("footer links Research and Status and roadmap", foot.includes("/research") && foot.includes("/docs/overview/roadmap/"), foot.join(","));
 
   // Every metric shown in the live-numbers band must equal a value in results.json.
   const res = JSON.parse(readFileSync(path.join(repo, "bench/results.json"), "utf8"));
@@ -90,14 +97,24 @@ try {
     t.tx_count.toLocaleString("en-US"),
     t.verify_cu.toLocaleString("en-US"),
     `${t.prove_ms_wasm.toLocaleString("en-US")} ms`,
-    res.commit,
   ];
   for (const e of expect) check(`band shows results.json value ${e}`, band.includes(e));
+  // Provenance is one short line: no commit hash, file path or raw timestamp.
+  const prov = await page.$eval("[data-testid=provenance]", (e) => e.innerText);
+  check("provenance is one short line", /^Measured on .+, [A-Z][a-z]+ \d{4}\./.test(prov) && prov.length <= 120, prov);
+  check("provenance has no commit, path or timestamp", !prov.includes(res.commit) && !/bench\/|results\.json|\d{4}-\d{2}-\d{2}T/.test(prov), prov);
+  // Every number in the research cards comes from results.json (spot-check the verified-flow count).
+  const s3 = res.stage3c["3c.3"].kinds;
+  const flows = ["transfer", "apply", "withdraw"].reduce((n, k) => n + s3[k].flows_4k.verified, 0);
+  const whyText = await page.$eval("#why", (e) => e.innerText);
+  check(`research cards show results.json value ${flows.toLocaleString("en-US")}`, whyText.includes(`${flows.toLocaleString("en-US")} / `));
 
   // Source check: page.tsx must not contain metric literals (numbers ≥ 1,000 or unit-suffixed).
-  const src = readFileSync(path.join(repo, "apps/web/src/app/page.tsx"), "utf8").replace(/const SNIPPET = `[\s\S]*?`;/, "");
-  const literals = [...src.matchAll(/\b\d[\d,_.]*\s?(KB|ms|CU|bytes|B\b)/g)].map((m) => m[0]);
-  check("no hard-coded metrics in page.tsx", literals.length === 0, literals.join(", "));
+  for (const f of ["apps/web/src/app/page.tsx", "apps/web/src/lib/why.ts"]) {
+    const src = readFileSync(path.join(repo, f), "utf8");
+    const literals = [...src.matchAll(/\b\d[\d,_.]*\s?(KB|ms|CU|bytes|B\b)/g)].map((m) => m[0]);
+    check(`no hard-coded metrics in ${path.basename(f)}`, literals.length === 0, literals.join(", "));
+  }
 
   const out = path.join(repo, "bench/results.json");
   const cur = JSON.parse(readFileSync(out, "utf8"));

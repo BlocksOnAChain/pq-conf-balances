@@ -25,7 +25,6 @@ const client = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer,
 | `deposit({ account, owner, amount, source })` | `{ signature, computeUnits, … }` |
 | `applyPending({ account, max?, onProgress?, oneClick? })` | write result + `credited`, `skipped`, `applied` (notes applied, oldest first, at most `max`) |
 | `transfer({ from, to, amount, onProgress?, oneClick? })` | write result + `cm`, `channelTxCount`, `channelTxBytes`, `channelPayloadBytes` (0 when no channel was opened). A first transfer to a recipient uploads the channel payload to a buffer and the `Transfer` itself opens the channel; no owner signature |
-| `ensureChannel(handle, owner, to)` | `{ signatures, txBytes, payloadBytes }`; opens a channel with the owner-signed `OpenChannel` instruction, only if no usable one is on-chain (`transfer` does not call it) |
 | `setInboxPolicy({ account, owner, policy, allow? })` | `{ signature, computeUnits }`; `policy` is `"open"`, `"allowList"` (up to 4 sender owner wallets in `allow`) or `"closed"` |
 | `restoreAccount({ owner, mint, seed, opening? })` | `{ account, channels, openingRestored, openingSource }`; rebuilds keys, the balance opening (from the on-chain `decryptable_state`) and outgoing channels from the seed alone (see [Create an account](/docs/guides/create-account/#restore-from-the-seed)) |
 | `exportDisclosure({ account, signature, cluster? })` | a `Disclosure` (JSON) for one transfer of this account |
@@ -101,4 +100,4 @@ await auditor.reconcileSupply({ mint });    // { vault, rebuiltTotal, ok, flagge
 
 ## Rust
 
-`clients/rust` (`pqcb-client`) provides the same instruction builders plus native proving (`prove::prepare_transfer`, `prepare_apply`, `prepare_withdraw`, `prepare_withdraw_all`) for Rust services. See the Rust tabs in the guides.
+The Rust client `pqcb-client` provides the same instruction builders plus native proving (`prove::prepare_transfer`, `prepare_apply`, `prepare_withdraw`, `prepare_withdraw_all`) for Rust services. See the Rust tabs in the guides.

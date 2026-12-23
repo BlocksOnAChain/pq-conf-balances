@@ -67,23 +67,37 @@ try {
       const tabs = await page.$$eval("[role=tab]", (t) => t.map((x) => x.textContent));
       const want = ["TypeScript", "Rust", "CLI"];
       check(`${name} code tabs`, want.every((w) => tabs.includes(w)), tabs.join(","));
-      check(`${name} cost from results.json`, text.includes("bench/results.json"));
+      check(`${name} cost table with its one-line measurement note`, (await page.$$("[data-testid=measured]")).length > 0);
     }
     if (slug === "overview/how-it-works") {
       await page.waitForSelector("pre.mermaid svg", { timeout: 15000 }).catch(() => undefined);
       const svgs = await page.$$eval("pre.mermaid svg", (s) => s.filter((x) => !x.querySelector(".error-icon") && !x.textContent.includes("Syntax error")).length);
       check("how-it-works: two mermaid diagrams rendered without errors", svgs === 2, String(svgs));
     }
-    for (const l of await page.$$eval("a[href^='/docs/']", (a) => a.map((x) => x.getAttribute("href")))) links.add(l.split("#")[0]);
+    for (const l of await page.$$eval("a[href^='/docs/'], a[href^='/research']", (a) => a.map((x) => x.getAttribute("href")))) links.add(l.split("#")[0]);
     check(`${name} no console errors`, errors.length === 0, errors.join(" / "));
+  }
+  // Research pages (web app, linked from the docs header and pages): each loads with the proposal
+  // badge, no console errors, and its internal links are added to the link check below.
+  const researchSrc = readFileSync(path.join(repo, "apps/web/src/lib/research.ts"), "utf8");
+  const research = [...researchSrc.matchAll(/slug: "([a-z0-9-]+)"/g)].map((m) => `/research/${m[1]}`);
+  check("research pages listed", research.length >= 10, String(research.length));
+  for (const r of ["/research", ...research]) {
+    errors.length = 0;
+    const res = await page.goto(`${base}${r}`, { waitUntil: "networkidle0" });
+    if (!check(`${r} loads`, res?.status() === 200, String(res?.status()))) continue;
+    const text = await page.evaluate(() => document.body.innerText);
+    check(`${r} proposal badge`, text.includes("Proposal · devnet demo · not audited"));
+    check(`${r} no console errors`, errors.length === 0, errors.join(" / "));
+    for (const l of await page.$$eval("a[href^='/docs/'], a[href^='/research']", (a) => a.map((x) => x.getAttribute("href")))) links.add(l.split("#")[0]);
   }
   for (const l of links) {
     const r = await fetch(`${base}${l}`);
     check(`link ${l}`, r.status === 200, String(r.status));
   }
   await page.setViewport({ width: 375, height: 800, isMobile: true });
-  for (const slug of ["guides/transfer", "reference/program-instructions", "concepts/costs-and-limits"]) {
-    await page.goto(`${base}/docs/${slug}/`, { waitUntil: "networkidle0" });
+  for (const slug of ["/docs/guides/transfer/", "/docs/reference/program-instructions/", "/docs/concepts/costs-and-limits/", "/research/transaction-count"]) {
+    await page.goto(`${base}${slug}`, { waitUntil: "networkidle0" });
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(`375 px ${slug}`, over <= 1, `${over}px`);
   }
