@@ -771,3 +771,30 @@ and its risks: `apps/docs/content/concepts/plonky3-changes.md`. Measurements:
   operation, 1 wallet request each (`oneclick_devnet_v1`). e2e and reconcile OK; 5 / 5 attacks
   rejected (`attacks_devnet_v1`). The deployer funded the deploy and played the faucet's role; the
   faucet was not touched.
+
+## Stage 4.A: bind every byte, on-chain opening, inbox policy, channel in transfer (2026-12-23, D-078 to D-081)
+
+Branch `stage4`, local only (no deploy; new program id comes with the devnet round). No circuit,
+AIR, prover-parameter or verifier change: ctx is a public value absorbed into the transcript
+(D-078 evidence).
+
+- **A1 ctx v2 (D-078).** ctx binds the decryptable_state, the recipient payload and the channel
+  bytes through `aux`; new label `pqcb/ctx/v2` rejects v1-label proofs. Swapped payload or state →
+  ProofInvalid (LiteSVM); sixth attack `payloadSwap` in the SDK, CLI and demo.
+- **A2 decryptable_state (D-079).** 68-byte AES-256-GCM opening per account (seed-derived HKDF key,
+  never Ed25519), written by Apply, Transfer and Withdraw; restore needs the seed only. Tampered,
+  copied or stale state is refused.
+- **A3 inbox policy (D-080).** Open / AllowList (4) / Closed, `SetInboxPolicy` (tag 18, owner
+  Ed25519: classical-auth limitation). Closed and not-allowed transfers fail before the session is
+  consumed.
+- **A4 channel in transfer (D-081).** Optional CHANNEL buffer on Transfer; the proof binds it;
+  OpenChannel no longer sent by `transfer`. One-click first payment: 1 wallet transaction (was 2),
+  channel transactions 2 (was 3).
+- **Measured** (`stage4."4.A"`): ConfidentialAccount 700 B (was 502). LiteSVM CU: Transfer 12,984
+  (was 11,958), Apply 12,559 (11,939), Withdraw 16,598 (20,500), SetInboxPolicy 2,526. Localnet
+  e2e: first transfer 46 transactions (was 47), pqcb Transfer instruction 16,057 CU with the channel
+  (was 12,013). Total transaction counts vary by ±1–2 between runs with proof size.
+- **Suite once** (`.localenv/stage4a/f1`): cargo 57 / 0, verifier workspace 34 / 0 with the devnet
+  `.so`, clippy `-D warnings`, SDK 73 / 0, site and docs tests; localnet e2e, attacks (6), forge,
+  one-click, disclosure, reconcile and docs examples pass. Restore first failed on a demo check that
+  read the opening after the next transfer; fixed in the check, rerun passes.

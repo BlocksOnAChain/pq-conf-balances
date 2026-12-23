@@ -13067,5 +13067,308 @@
     },
     "upgrade_authority": "AKfSF7SEDDHPiwJdp4MfWMV5tis8qp84TAnXRJ1Qdipw",
     "buffer_keypairs_deleted": true
+  },
+  "stage4": {
+    "4.A": {
+      "generated_at": "2026-12-23T12:11:31.800Z",
+      "source": "Stage 4.A local suite (.localenv/stage4a/f1): LiteSVM (programs/pqcb/tests/flow.rs) and pqcb demo e2e/oneclick/restore on solana-test-validator (Agave 3.1.14, legacy 1,232-byte txs). Local program build only; not deployed. 'before' = the committed Stage 3c localnet entries.",
+      "commit_base": "e6a7b30",
+      "confidential_account": {
+        "len_bytes": 700,
+        "len_bytes_before": 502,
+        "discriminator": "pqcbACC3",
+        "rent_exempt_lamports_computed": 5762880,
+        "rent_exempt_lamports_before_computed": 4384800,
+        "rent_note": "computed with Solana's default rent: (128 + len) x 3480 lamports/byte-year x 2 years; not read from a cluster"
+      },
+      "cu_litesvm_stage4_test": {
+        "ConfigureAccount": 16739,
+        "InitializeMint": 7650,
+        "OpenAuditorChannel": 4896,
+        "SetInboxPolicy": 2526,
+        "Transfer (stage4)": 13003,
+        "VerifierMaxTx": 1284204,
+        "WriteProofChunk": 788
+      },
+      "onchain_litesvm": {
+        "after": {
+          "ApplyPendingBalance": 12559,
+          "ConfigureAccount": 12239,
+          "Deposit": 6036,
+          "Freeze": 2797,
+          "InitializeMint": 10650,
+          "OpenAuditorChannel": 4896,
+          "Transfer": 12984,
+          "Transfer#2": 12984,
+          "VerifierMaxTx": 1275636,
+          "Withdraw": 16598,
+          "WriteProofChunk": 788
+        },
+        "before": {
+          "ApplyPendingBalance": 11939,
+          "ConfigureAccount": 9119,
+          "Deposit": 5715,
+          "Freeze": 2477,
+          "InitializeMint": 18150,
+          "OpenAuditorChannel": 4575,
+          "Transfer": 11958,
+          "Transfer#2": 11970,
+          "VerifierMaxTx": 1277026,
+          "Withdraw": 20500,
+          "WriteProofChunk": 790
+        },
+        "tx_count_legacy_1232_after": {
+          "apply": 55,
+          "transfer": 52,
+          "withdraw": 41
+        },
+        "tx_count_legacy_1232_before": {
+          "apply": 55,
+          "transfer": 51,
+          "withdraw": 42
+        }
+      },
+      "e2e_localnet": {
+        "after": {
+          "configure": {
+            "tx_count": 5,
+            "pqcb_instruction_cu": null,
+            "compute_units": 14184
+          },
+          "deposit": {
+            "tx_count": 1,
+            "pqcb_instruction_cu": null,
+            "compute_units": 12105
+          },
+          "apply (deposit)": {
+            "tx_count": 47,
+            "pqcb_instruction_cu": 12619,
+            "compute_units": 235937
+          },
+          "transfer": {
+            "tx_count": 46,
+            "pqcb_instruction_cu": 16057,
+            "compute_units": 219428
+          },
+          "apply (note)": {
+            "tx_count": 47,
+            "pqcb_instruction_cu": 12621,
+            "compute_units": 235783
+          },
+          "withdraw": {
+            "tx_count": 36,
+            "pqcb_instruction_cu": 24284,
+            "compute_units": 246606
+          }
+        },
+        "before": {
+          "configure": {
+            "tx_count": 5,
+            "pqcb_instruction_cu": null,
+            "compute_units": 16743
+          },
+          "deposit": {
+            "tx_count": 1,
+            "pqcb_instruction_cu": null,
+            "compute_units": 11784
+          },
+          "apply (deposit)": {
+            "tx_count": 47,
+            "pqcb_instruction_cu": 11999,
+            "compute_units": 235189
+          },
+          "transfer": {
+            "tx_count": 47,
+            "pqcb_instruction_cu": 12013,
+            "compute_units": 215440
+          },
+          "apply (note)": {
+            "tx_count": 47,
+            "pqcb_instruction_cu": 12003,
+            "compute_units": 236074
+          },
+          "withdraw": {
+            "tx_count": 36,
+            "pqcb_instruction_cu": 20680,
+            "compute_units": 246998
+          }
+        },
+        "transfer_channel_open_tx_count_after": 2,
+        "transfer_channel_open_tx_count_before": 3,
+        "note": "transfer = first transfer to a new recipient, channel transactions included; after D-081 the channel is opened by the Transfer itself (no OpenChannel tx)"
+      },
+      "instructions_localnet": {
+        "after": {
+          "apply": {
+            "tx_count": 47,
+            "total_tx_bytes": 57652,
+            "verify_cu": 1161528
+          },
+          "transfer": {
+            "tx_count": 44,
+            "total_tx_bytes": 54091,
+            "verify_cu": 922954
+          },
+          "withdraw": {
+            "tx_count": 36,
+            "total_tx_bytes": 43547,
+            "verify_cu": 1196237
+          }
+        },
+        "before": {
+          "apply": {
+            "tx_count": 47,
+            "total_tx_bytes": 57711,
+            "verify_cu": 1161716
+          },
+          "transfer": {
+            "tx_count": 44,
+            "total_tx_bytes": 53989,
+            "verify_cu": 924186
+          },
+          "withdraw": {
+            "tx_count": 36,
+            "total_tx_bytes": 44055,
+            "verify_cu": 1196097
+          }
+        }
+      },
+      "oneclick_localnet": {
+        "after": {
+          "apply (deposit)": {
+            "wallet_requests": 1,
+            "wallet_transactions_signed": 1,
+            "tx_count": 46,
+            "channel_tx_count": 0,
+            "session_transactions": 47,
+            "peak_rent_lamports": "393894240",
+            "wallet_net_cost_lamports": "245000",
+            "session_key_final_lamports": "0"
+          },
+          "transfer (new recipient)": {
+            "wallet_requests": 1,
+            "wallet_transactions_signed": 1,
+            "tx_count": 47,
+            "channel_tx_count": 2,
+            "session_transactions": 48,
+            "peak_rent_lamports": "391680960",
+            "wallet_net_cost_lamports": "255000",
+            "session_key_final_lamports": "0"
+          },
+          "transfer (existing recipient)": {
+            "wallet_requests": 1,
+            "wallet_transactions_signed": 1,
+            "tx_count": 45,
+            "channel_tx_count": 0,
+            "session_transactions": 46,
+            "peak_rent_lamports": "384762720",
+            "wallet_net_cost_lamports": "240000",
+            "session_key_final_lamports": "0"
+          },
+          "apply (notes)": {
+            "wallet_requests": 1,
+            "wallet_transactions_signed": 1,
+            "tx_count": 48,
+            "channel_tx_count": 0,
+            "session_transactions": 49,
+            "peak_rent_lamports": "404584800",
+            "wallet_net_cost_lamports": "255000",
+            "session_key_final_lamports": "0"
+          },
+          "withdraw": {
+            "wallet_requests": 1,
+            "wallet_transactions_signed": 1,
+            "tx_count": 37,
+            "channel_tx_count": 0,
+            "session_transactions": 38,
+            "peak_rent_lamports": "329625600",
+            "wallet_net_cost_lamports": "200000",
+            "session_key_final_lamports": "0"
+          }
+        },
+        "before": {
+          "apply (deposit)": {
+            "wallet_requests": 1,
+            "wallet_transactions_signed": 1,
+            "tx_count": 47,
+            "channel_tx_count": 0,
+            "session_transactions": 48,
+            "peak_rent_lamports": "401912160",
+            "wallet_net_cost_lamports": "250000",
+            "session_key_final_lamports": "0"
+          },
+          "transfer (new recipient)": {
+            "wallet_requests": 1,
+            "wallet_transactions_signed": 2,
+            "tx_count": 48,
+            "channel_tx_count": 3,
+            "session_transactions": 48,
+            "peak_rent_lamports": "392571840",
+            "wallet_net_cost_lamports": "260000",
+            "session_key_final_lamports": "0"
+          },
+          "transfer (existing recipient)": {
+            "wallet_requests": 1,
+            "wallet_transactions_signed": 1,
+            "tx_count": 45,
+            "channel_tx_count": 0,
+            "session_transactions": 46,
+            "peak_rent_lamports": "382980960",
+            "wallet_net_cost_lamports": "240000",
+            "session_key_final_lamports": "0"
+          },
+          "apply (notes)": {
+            "wallet_requests": 1,
+            "wallet_transactions_signed": 1,
+            "tx_count": 47,
+            "channel_tx_count": 0,
+            "session_transactions": 48,
+            "peak_rent_lamports": "401021280",
+            "wallet_net_cost_lamports": "250000",
+            "session_key_final_lamports": "0"
+          },
+          "withdraw": {
+            "wallet_requests": 1,
+            "wallet_transactions_signed": 1,
+            "tx_count": 36,
+            "channel_tx_count": 0,
+            "session_transactions": 37,
+            "peak_rent_lamports": "326284800",
+            "wallet_net_cost_lamports": "195000",
+            "session_key_final_lamports": "0"
+          }
+        }
+      },
+      "restore_localnet": {
+        "opening_source": "chain (decryptable_state, D-079): backup = seed only",
+        "first_transfer": {
+          "signature": "2Xo2xv2ef54VhyWA5GLT8c2h5vJikva12QTcGMHSz6zkXbZ8pCsphdQwKqWfSu8sjasVcStMctbahNVqaorY7ndE",
+          "tx_count": 47,
+          "channel_open_tx_count": 2,
+          "channel_payload_bytes": 1169,
+          "channel_tx_bytes": 1783
+        },
+        "second_transfer": {
+          "signature": "3dDd8BQ7BCCsTibTQi24y6KVDjwyZRd4v83R6jhZc1Gihw24V2Cn77ahWcMt5gDL3txhoXC3mxadkC6NkUqV3HVc",
+          "tx_count": 45,
+          "channel_open_tx_count": 0
+        },
+        "first_transfer_before": {
+          "signature": "M64ygckEkwQUHqvLPvZCk46iyhxnVDM7cN9MoRRdvEetKQWAAg3dUGdWdPaswNiqs6rubFyr6iQG6pTeKp3Mtvx",
+          "tx_count": 45,
+          "channel_open_tx_count": 3,
+          "channel_payload_bytes": 1169,
+          "channel_tx_bytes": 2150
+        }
+      },
+      "suite": {
+        "cargo_tests_passed": 57,
+        "cargo_tests_failed": 0,
+        "bench_tests_passed": 34,
+        "sdk_tests_passed": 73,
+        "attacks_cli": "PASS (6 attacks incl. payloadSwap)",
+        "restore_cli": "PASS after demo-check fix (first run failed on a check read after the next transfer)"
+      }
+    }
   }
 }

@@ -2499,5 +2499,8 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   proof bound to a channel but no buffer → ProofInvalid; missing refund account → error; wrong
   refund → Unauthorized; a KEYS buffer → InvalidAccount; honest path logs ChannelOpened then
   Transferred, closes the buffer, and the recipient's restore opens the note.
-- **Cost.** One transaction fewer for a first transfer (no OpenChannel); the final Transfer carries
-  two more account keys. Measured counts are in `bench/results.json` `stage4."4.A"`.
+- **Cost** (`bench/results.json` `stage4."4.A"`, localnet). Channel transactions of a first
+  transfer 2 (was 3: OpenChannel gone); e2e first transfer 46 transactions (was 47). One-click first
+  payment: 1 wallet transaction signed (was 2). The Transfer that opens the channel costs 16,057 CU
+  (12,013 without a channel before), for logging the 1,169-byte payload and closing the buffer.
+  Totals move by ±1–2 transactions between runs with the proof size.

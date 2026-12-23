@@ -408,6 +408,8 @@ export async function restore(): Promise<boolean> {
     const fresh = createPqcbClient({ ...rpcs(), programId: s.client.programId, core: s.core, payer: s.payer, verifierProgram: s.client.verifierProgram, txVersion: txVersion(), store: memoryStore(), auditorPublicKey: s.core.viewPublicKey(s.auditorSeed) });
     const rs = await fresh.restoreAccount({ owner: alice.owner.address, mint: s.mint, seed: s.core.wordsToSeed(words) });
     log(`  balance opening read from the on-chain decryptable_state: ${fmt(rs.account.balance)} (${rs.openingSource})`);
+    // Read now: the transfer below advances the restored handle's opening.
+    const restoredOpening = { b: rs.account.balance, r: Array.from(rs.account.r) };
     const restoredNext = rs.account.state.out[bob.handle.address]?.next; // read now: the transfer below advances it
     log(`  restored Alice from the seed into an empty wallet: ${rs.channels} channel(s), next index to Bob ${restoredNext}`);
     const t2 = await fresh.transfer({ from: rs.account, owner: alice.owner, to: bob.handle.address, amount: 30_000n });
@@ -435,7 +437,7 @@ export async function restore(): Promise<boolean> {
     const ab = await fresh.getBalance({ account: rs.account });
     const checks: Record<string, boolean> = {
       first_transfer_opened_channel: t1.channelTxCount > 0,
-      opening_restored_from_chain: rs.openingSource === "chain" && rs.account.balance === expected.b && rs.account.r.every((x, i) => x === expected.r[i]),
+      opening_restored_from_chain: rs.openingSource === "chain" && restoredOpening.b === expected.b && restoredOpening.r.every((x, i) => x === expected.r[i]),
       restored_one_channel: rs.channels === 1,
       restored_next_index_1: restoredNext === 1,
       second_transfer_no_channel: t2.channelTxCount === 0,
