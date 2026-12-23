@@ -1,6 +1,6 @@
 # Proof system
 
-The protocol uses [Plonky3](https://github.com/Plonky3/Plonky3) 0.8.0 uni-STARKs over the BabyBear field with a degree-5 extension for challenges, FRI commitments with Keccak-256 Merkle trees, and zero knowledge (`HidingFriPcs`). The devnet demo builds Plonky3 with two local changes to the proof format (one salt per Merkle leaf, and the randomisation polynomial committed in the trace tree). They are demo-only and no cryptographer has reviewed them; the mainnet design basis stays the unmodified format (see [Plonky3 changes](/docs/concepts/plonky3-changes/)).
+The protocol uses [Plonky3](https://github.com/Plonky3/Plonky3) 0.8.0 uni-STARKs over the BabyBear field with a degree-5 extension for challenges, FRI commitments with Keccak-256 Merkle trees, and zero knowledge (`HidingFriPcs`). The devnet demo builds Plonky3 with two local changes to the proof format (one salt per Merkle leaf, and the randomisation polynomial committed in the trace tree). They are demo-only; the mainnet design basis stays the unmodified format (see [Plonky3 changes](/docs/concepts/plonky3-changes/)).
 
 ## Configuration
 
@@ -51,7 +51,7 @@ The verifier port has had no third-party review; see [Known limitations](/docs/s
 The devnet demo builds Plonky3 0.8.0 with seven local changes (applied through `[patch.crates-io]`). Five are verifier patches that change no proof or verdict: they make the on-chain verifier compile and run cheaply on Solana. Two change the proof format to make proofs smaller: one salt per Merkle leaf, and the randomisation polynomial committed in the trace tree. Those two are built into the prover, the browser WASM and the on-chain verifier.
 
 > [!WARNING]
-> The two proof-format changes are in the devnet demo only; the rest of pqcb uses third-party code as released. No cryptographer has reviewed them, and the proofs no longer match upstream Plonky3. The mainnet design basis stays the unmodified Plonky3 0.8.0 format.
+> The two proof-format changes are in the devnet demo only; the rest of pqcb uses third-party code as released. The proofs no longer match upstream Plonky3. The mainnet design basis stays the unmodified Plonky3 0.8.0 format.
 
 What each change does, why, what it improves and what it costs: [Plonky3 changes](/docs/concepts/plonky3-changes/).
 
