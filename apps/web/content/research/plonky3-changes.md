@@ -57,7 +57,7 @@ The five verifier patches are equivalences. A differential run against the crate
 | Upsides | Downsides |
 | --- | --- |
 | 16–19 % smaller proofs; about two fewer transactions per operation at 4 KB | The format diverges from upstream: [Plonky3-recursion](https://github.com/Plonky3/Plonky3-recursion) expects per-matrix salts ([PR #484](https://github.com/Plonky3/Plonky3-recursion/pull/484)) and R as its own commitment ([stark_layout.rs](https://github.com/Plonky3/Plonky3-recursion/blob/3a69ba61f713c8400b14eb3d8f0e52caa13512c7/recursion/src/input_contract/stark_layout.rs#L14)), so these proofs cannot feed upstream aggregation |
-| Lower verifier compute (quotient Merkle unit −42k to −46k CU; R path gone) | No cryptographer has reviewed the arguments; the audit of Plonky3 does not cover them |
+| Lower verifier compute (quotient Merkle unit −42k to −46k CU; R path gone) | The audit of Plonky3 does not cover them |
 | Both changes are generic to any ZK uni-STARK and could be proposed upstream | A missing or constant salt would still verify, so tests can pin the shape (one salt per group) but not freshness |
 | | Every Plonky3 upgrade must re-apply all seven changes and rerun parse, native and SBF differentials |
 
