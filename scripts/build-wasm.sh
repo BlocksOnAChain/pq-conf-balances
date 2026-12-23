@@ -5,8 +5,10 @@
 # Requires: rustup target wasm32-unknown-unknown, wasm-bindgen-cli 0.2.130.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-cargo build -p pqcb-prover --target wasm32-unknown-unknown --release
-WASM=target/wasm32-unknown-unknown/release/pqcb_prover.wasm
+# Panic locations carry source paths: remap local prefixes so the shipped .wasm has none
+# (scripts/remap-flags.sh; checked by scripts/privacy-scan.mjs).
+RUSTFLAGS="$(bash scripts/remap-flags.sh) ${RUSTFLAGS:-}" cargo build -p pqcb-prover --target wasm32-unknown-unknown --release
+WASM="${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/pqcb_prover.wasm"
 wasm-bindgen --target web --out-dir sdk/wasm/web "$WASM"
 wasm-bindgen --target nodejs --out-dir sdk/wasm/node "$WASM"
 # The nodejs target emits CommonJS; the SDK package is "type": "module".

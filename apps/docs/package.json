@@ -13,7 +13,7 @@
     "test": "node scripts/test-examples.mjs ts",
     "test:examples": "node scripts/test-examples.mjs offline",
     "test:examples:localnet": "node scripts/test-examples.mjs localnet",
-    "test:site": "node scripts/site-test.mjs"
+    "test:site": "node scripts/site-test.mjs && node ../../scripts/privacy-scan.mjs"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",

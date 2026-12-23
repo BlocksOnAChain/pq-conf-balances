@@ -77,7 +77,7 @@ pnpm auditor              # auditor service on 127.0.0.1:8787 (keep it running)
 pnpm start                # http://127.0.0.1:3000  →  /demo  and  /docs
 ```
 
-Open <http://127.0.0.1:3000/demo> and go through the ten steps: set up Alice's wallet and a pool, configure her account and back up the seed under a passphrase, deposit and apply, send a one-click private transfer (each transaction links to an explorer), see what the recipient, the auditor and the supply check each see, apply while a payment lands mid-upload, restore from the backup and disclose one transfer, run the six attacks the program must reject, withdraw and recover the rent of an abandoned operation, and read the cost summary.
+Open <http://127.0.0.1:3000/demo> and go through the ten steps: set up Alice's wallet and a pool, configure her account and back up its 24 words, deposit and apply, send a one-click private transfer (each transaction links to an explorer), see what the recipient, the auditor and the supply check each see, apply while a payment lands mid-upload, restore from the backup and disclose one transfer, run the six attacks the program must reject, withdraw and recover the rent of an abandoned operation, and read the cost summary.
 
 Measured on a fresh `git clone` (`node scripts/fresh-clone-check.mjs`, Apple Silicon, pnpm store and cargo registry already downloaded): install 2.8 s, `build:program` 6.7 s, `-r build` 10.4 s, `build:site` 5.9 s. A machine with empty caches also has to download the Rust crates and npm packages first, so the first build takes longer.
 
@@ -148,7 +148,10 @@ The CLI reference is at `/docs/reference/cli/`.
 | `pnpm --filter @pqcb/web test:browser` | Browser proving (`/lab`), recipient and auditor decrypt |
 | `pnpm --filter @pqcb/web test:demo` | All ten `/demo` steps against localnet; with `PQCB_SITE_URL=<url>` against a deployed devnet site |
 | `pnpm --filter @pqcb/web test:landing` | Lighthouse, 375 px, numbers bound to results.json |
-| `pnpm --filter @pqcb/docs test:site` | Every docs page, tabs, diagrams, links |
+| `pnpm --filter @pqcb/docs test:site` | Every docs page, tabs, diagrams, links; then the privacy scan |
+| `pnpm privacy-scan` | Every shipped artifact (site exports, SDK dist, every `.wasm`, `bench/results.json`, `target/deploy*/*.so`) has no absolute home path, local username, repo-local directory name, keypair array or token; `pnpm build:site` runs it too |
+
+Rust builds that ship (`pnpm build:wasm`, `pnpm build:program[:devnet]`) remap local path prefixes (`scripts/remap-flags.sh`: repo → `/build`, `CARGO_HOME` → `/cargo`, home → `/home`), so panic locations carry no local paths. The verifier build is not remapped: it has to reproduce the deployed verifier's bytes.
 
 CI (`.github/workflows/ci.yml`) runs these jobs on a local validator only; the devnet runs are manual.
 

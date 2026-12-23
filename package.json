@@ -10,17 +10,18 @@
   "scripts": {
     "dev": "pnpm --filter @pqcb/web dev",
     "build": "pnpm -r build",
-    "build:site": "pnpm --filter @pqcb/sdk build && pnpm --filter @pqcb/web build && pnpm --filter @pqcb/docs build && node scripts/merge-site.mjs",
+    "build:site": "pnpm --filter @pqcb/sdk build && pnpm --filter @pqcb/web build && pnpm --filter @pqcb/docs build && node scripts/merge-site.mjs && node scripts/privacy-scan.mjs",
+    "privacy-scan": "node scripts/privacy-scan.mjs",
     "start": "pnpm --filter @pqcb/web start",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "validator": "bash scripts/localnet.sh",
     "build:wasm": "bash scripts/build-wasm.sh",
-    "build:program": "cargo build-sbf --manifest-path programs/pqcb/Cargo.toml && cargo build-sbf --manifest-path programs/pqcb/Cargo.toml --features test-forge --sbf-out-dir target/deploy-forge && cargo build-sbf --manifest-path programs/test-log-spoof/Cargo.toml --sbf-out-dir target/deploy-spoof && bash scripts/build-verifier.sh",
+    "build:program": "bash scripts/build-program.sh",
     "pqcb": "node cli/dist/index.js",
     "auditor": "node services/auditor/dist/index.js",
-    "build:program:devnet": "cargo build-sbf --manifest-path programs/pqcb/Cargo.toml --tools-version v1.54 --arch v3 --sbf-out-dir target/deploy-devnet && bash scripts/build-verifier.sh devnet"
+    "build:program:devnet": "bash scripts/build-program.sh devnet"
   },
   "devDependencies": {
     "typescript": "5.9.3"
