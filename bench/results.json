@@ -89,9 +89,9 @@
     "sol_cost_lamports": "10828925"
   },
   "attacks_devnet_v1": {
-    "generated_at": "2026-12-23T01:13:20.682Z",
+    "generated_at": "2026-12-23T13:44:41.720Z",
     "cluster": "devnet",
-    "program_id": "AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb",
+    "program_id": "DZRv2dVheYaZRjbReTAouwVeJ54XqaDUqqpE6NbgV6qd",
     "all_rejected": true,
     "results": [
       {
@@ -99,38 +99,45 @@
         "expected": "ProofInvalid",
         "got": "ProofInvalid",
         "rejected": true,
-        "signature": "3bLrH7jEeNyqLaSrmo9eFzipzB88MgGcN23RB15hymTzvWNX4UJXK5PjsQ8tg92SyPuuLVKsV4YsoeEKm9s1kU25"
+        "signature": "2qxRbXhNbrLAwiBU7FeTSFgcRU3msA2rXT8xMLmRy1PjKCqSXsKVq3RXohohUBC27yHC1bSoZE5AP5cVRqmN98uq"
       },
       {
         "attack": "replay",
         "expected": "StaleCommitment",
         "got": "StaleCommitment",
         "rejected": true,
-        "signature": "yJcZNkVdCzghLmptBkMSpC1wgENMLfq7snqsXLatbJLXTVoadAvx7hGe68jM8t1oyzj8Pzvj8Bx5Tt56P3F5Wmw"
+        "signature": "5amwAMCaFEXARKYD6nLUZGCWtAbyyTzGr9jucbXdj2kdoAfKN7RN5YnJDPafSRG49GHHGE9VP24sK1eTrsuXXkuf"
       },
       {
         "attack": "redirect",
         "expected": "WrongRecipient",
         "got": "WrongRecipient",
         "rejected": true,
-        "signature": "4iCs46tt2yULxf45ZoC41Sw5BCiATafx8BzEDyHLtPPhZWBVGA3yN2PvfjpFYBuM3AcG6KG733Pm3sy5QJizhsfq"
+        "signature": "axQe8xBgGcvkJ8wGM5QvrwZVgCDn6Tj2sygyomQhgJnQFBcGrbM9RkZHnhrZtTrsKbNQk9y8QyVwHQLNvuNgXYZ"
       },
       {
         "attack": "drain",
         "expected": "CapExceeded",
         "got": "CapExceeded",
         "rejected": true,
-        "signature": "uSiyHSEQf9m68yTNEaGSj3RzGThPp84jDguvKhSUaYge5KfrizzhuYaVo4PXDQVu9QJN4AMXkn3ziPWjxiwNcAD"
+        "signature": "45UDkV6sJ2TZM3GxewKFwrMsPGngYdcwHLrZxjV8StRbtE4bHGWV66LtqZowxbv3w14weuxitsdztnjSiSGPrYRL"
       },
       {
         "attack": "tooFast",
         "expected": "RateLimited",
         "got": "RateLimited",
         "rejected": true,
-        "signature": "W2cuGN6aJXQNEbvBVAduDnxrhfgfx75LVdZEJLhfmytQwdARXMbWb99NxLqc9iGz4y8KxSAxoP634F6RHeHBTtc"
+        "signature": "52Mx9oWa3DnQLi2h4ZCsUs2QTi9sg2hMENsk8aELDepguXJvz4fb642FfoSASmd7JkyUHzaDJ516QUQKLVZRqVMA"
+      },
+      {
+        "attack": "payloadSwap",
+        "expected": "ProofInvalid",
+        "got": "ProofInvalid",
+        "rejected": true,
+        "signature": "H1Qq3ev8FCg4X2NhLCM2bbAKFts8bCdupWbgL98JqFLQZMqCdBDcSLvr38sEAS2FKqGXb3KubfZXcUqWjABdjnB"
       }
     ],
-    "sol_cost_lamports": "10282925"
+    "sol_cost_lamports": "11947475"
   },
   "attacks_devnet_v1_attestation": {
     "all_rejected": true,
@@ -462,7 +469,7 @@
     }
   },
   "cluster": "localnet + devnet (each section names its cluster)",
-  "commit": "d0b9344",
+  "commit": "dff127e",
   "config": {
     "batch_pow_bits": 8,
     "blowup": 256,
@@ -778,9 +785,9 @@
     "verification": "Verification: off-chain attestation (demo only)"
   },
   "e2e_devnet_v1": {
-    "generated_at": "2026-12-23T01:07:21.439Z",
+    "generated_at": "2026-12-23T13:37:58.378Z",
     "cluster": "devnet",
-    "program_id": "AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb",
+    "program_id": "DZRv2dVheYaZRjbReTAouwVeJ54XqaDUqqpE6NbgV6qd",
     "source": "pqcb demo e2e (cli/src/demo.ts) on Solana devnet, v1 4,096-byte txs, WASM prover in Node",
     "verification": "Verification: on-chain Plonky3 verifier (split across transactions)",
     "steps": [
@@ -788,7 +795,7 @@
         "step": "configure",
         "tx_count": 3,
         "total_tx_bytes": null,
-        "compute_units": 19620,
+        "compute_units": 15561,
         "proof_bytes": 0,
         "prove_ms_wasm_node": 0
       },
@@ -796,72 +803,72 @@
         "step": "deposit",
         "tx_count": 1,
         "total_tx_bytes": 486,
-        "compute_units": 5650,
+        "compute_units": 5970,
         "proof_bytes": 0,
         "prove_ms_wasm_node": 0
       },
       {
         "step": "apply (deposit)",
         "tx_count": 12,
-        "total_tx_bytes": 48587,
-        "compute_units": 265939,
-        "proof_bytes": 44978,
-        "prove_ms_wasm_node": 3786,
-        "verify_max_cu_per_tx": 1160961,
-        "pqcb_instruction_cu": 11903,
+        "total_tx_bytes": 48399,
+        "compute_units": 265107,
+        "proof_bytes": 44722,
+        "prove_ms_wasm_node": 3846,
+        "verify_max_cu_per_tx": 1160981,
+        "pqcb_instruction_cu": 12508,
         "state_change_folded_into_last_verify_tx": true,
         "cranks": 0,
-        "chunk_bytes": 3810
+        "chunk_bytes": 3791
       },
       {
         "step": "transfer",
         "tx_count": 13,
-        "total_tx_bytes": 46748,
-        "compute_units": 1150858,
-        "proof_bytes": 41362,
-        "prove_ms_wasm_node": 1763,
-        "verify_max_cu_per_tx": 1150858,
-        "pqcb_instruction_cu": 11945,
+        "total_tx_bytes": 47852,
+        "compute_units": 1167757,
+        "proof_bytes": 42514,
+        "prove_ms_wasm_node": 1999,
+        "verify_max_cu_per_tx": 1167757,
+        "pqcb_instruction_cu": 15995,
         "state_change_folded_into_last_verify_tx": true,
         "cranks": 0,
-        "chunk_bytes": 3836
+        "chunk_bytes": 3578
       },
       {
         "step": "apply (note)",
         "tx_count": 12,
-        "total_tx_bytes": 47819,
-        "compute_units": 261760,
-        "proof_bytes": 44210,
-        "prove_ms_wasm_node": 3515,
-        "verify_max_cu_per_tx": 1161030,
-        "pqcb_instruction_cu": 11897,
+        "total_tx_bytes": 47631,
+        "compute_units": 261000,
+        "proof_bytes": 43954,
+        "prove_ms_wasm_node": 3714,
+        "verify_max_cu_per_tx": 1161427,
+        "pqcb_instruction_cu": 12504,
         "state_change_folded_into_last_verify_tx": true,
         "cranks": 0,
-        "chunk_bytes": 3733
+        "chunk_bytes": 3714
       },
       {
         "step": "withdraw",
         "tx_count": 9,
-        "total_tx_bytes": 36354,
-        "compute_units": 787516,
-        "proof_bytes": 33535,
-        "prove_ms_wasm_node": 978,
-        "verify_max_cu_per_tx": 1195302,
-        "pqcb_instruction_cu": 14414,
+        "total_tx_bytes": 36038,
+        "compute_units": 785423,
+        "proof_bytes": 33151,
+        "prove_ms_wasm_node": 973,
+        "verify_max_cu_per_tx": 1194665,
+        "pqcb_instruction_cu": 16517,
         "state_change_folded_into_last_verify_tx": true,
         "cranks": 0,
-        "chunk_bytes": 3794
+        "chunk_bytes": 3748
       }
     ],
-    "transfer_channel_open_tx_count": 2,
+    "transfer_channel_open_tx_count": 1,
     "transfer_channel_payload_bytes": 1169,
-    "transfer_channel_tx_bytes": 1968,
+    "transfer_channel_tx_bytes": 1588,
     "reconcile_ok": true,
-    "mint_config": "2ZbtK6VEEremXVbhXrfPLAvSMak7q2k1VPdK78Nvfrp1",
-    "final_signature": "2jooF9PfcGUf68caDVp3WLA3zKT1TjhKHcmYpiaxw8AuhjLmw8hdU19owGC4KsGrbTAysBHGfCHybWwwMzNtKqSy",
-    "sol_cost_lamports": "7611200",
+    "mint_config": "4bGxnHcCeYL6AL4WCjv9pJcHMTE9HAeR4H7AuPYKHHaG",
+    "final_signature": "5rAzDjaazysUZZBjAvreFQquQwN7dqhUpPxknZNwf6ktgTQUaGd4xtw8cAwDcuWoizK2CZEpyAfd4dYZfboR6Z14",
+    "sol_cost_lamports": "8625900",
     "sol_cost_note": "lamports the burner payer spent (funded − returned): fees plus rent left in the pool, accounts and token accounts; proof-buffer rent is refunded",
-    "elapsed_s": 95
+    "elapsed_s": 101
   },
   "e2e_devnet_v1_attestation": {
     "build": "Attestation build (FxX2sBqu9eLBDYsRm2233GMvNn8ctGxbTfM4xB4r6nSd, off-chain attestation; superseded by the on-chain-verified build, D-037). Kept for comparison.",
@@ -1490,7 +1497,7 @@
     "transfer_channel_open_tx_count": 3,
     "verification": "Verification: on-chain Plonky3 verifier (split across transactions)"
   },
-  "generated_at": "2026-12-23T00:57:34Z",
+  "generated_at": "2026-12-23T13:44:41Z",
   "instructions": {
     "apply": {
       "cluster": "localnet",
@@ -1597,8 +1604,8 @@
   "instructions_devnet_v1": {
     "apply": {
       "tx_count": 12,
-      "total_tx_bytes": 47819,
-      "verify_cu": 1161030,
+      "total_tx_bytes": 47631,
+      "verify_cu": 1161427,
       "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
       "folded": true,
       "cluster": "devnet",
@@ -1606,17 +1613,17 @@
     },
     "withdraw": {
       "tx_count": 9,
-      "total_tx_bytes": 36354,
-      "verify_cu": 1195302,
+      "total_tx_bytes": 36038,
+      "verify_cu": 1194665,
       "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
       "folded": true,
       "cluster": "devnet",
       "tx_format": "v1 (4,096 B)"
     },
     "transfer": {
-      "tx_count": 11,
-      "total_tx_bytes": 44780,
-      "verify_cu": 1150858,
+      "tx_count": 12,
+      "total_tx_bytes": 46264,
+      "verify_cu": 1167757,
       "verify_cu_note": "max CU of one transaction of the on-chain streaming verifier (D-035)",
       "folded": true,
       "cluster": "devnet",
@@ -2138,10 +2145,10 @@
     "tx_cu_limit": 1400000
   },
   "oneclick_devnet_v1": {
-    "generated_at": "2026-12-23T01:10:27.404Z",
+    "generated_at": "2026-12-23T13:41:04.547Z",
     "cluster": "devnet",
-    "program_id": "AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb",
-    "mint_config": "Ac15RofpraGCTv1NWa8hoPAQQ5yNRETiMEqbP6x6yLyZ",
+    "program_id": "DZRv2dVheYaZRjbReTAouwVeJ54XqaDUqqpE6NbgV6qd",
+    "mint_config": "FfqRG4jUUgimB51XxZ8STnVBj8Yp743qgG4kViBGkiDQ",
     "source": "pqcb demo oneclick (cli/src/demo.ts): keypair-backed wallet-standard test wallet that counts signTransaction requests (D-048)",
     "tx_format": {
       "session_key": "v1",
@@ -2156,55 +2163,53 @@
         "channel_tx_count": 0,
         "session_transactions": 13,
         "budget_lamports": {
-          "total": "147832150",
+          "total": "151128150",
           "fees": "125000",
-          "peak_rent": "147377550",
+          "peak_rent": "150673550",
           "rent_floor": "329600",
           "lamports_per_signature": "5000",
           "planned_signatures": 13,
           "cleanup_signatures": 1,
           "margin_signatures": 10
         },
-        "funded_lamports": "147832150",
+        "funded_lamports": "151128150",
         "spent_lamports": "70000",
         "refunded_lamports": "384600",
-        "rent_returned_lamports": "147377550",
+        "rent_returned_lamports": "150673550",
         "session_key_final_lamports": "0",
         "wallet_fees_lamports": "5000",
         "wallet_net_cost_lamports": "75000",
-        "funding_signature": "2UD3eoKdM9rRviXnb9Dd6ozc4QnREcBMF6EF59xhzr2KHUcCYfiXAtBkW1jhgqjzQUULKLVdLEdDEdyjBdBPwxw1",
-        "open_channel_signature": null,
-        "sweep_signature": "2PbN5vnBtHwbpvTs4523SJhi65upoVZo2kHmE6nTerFRvaJH343Vxv1QEBdQVwTj6a3rkdhNPLYBTw29PoUXG415",
-        "signature": "33cqH432jjPYfU99xh2HrK6Xg7UeHzR3vbVaUULSfceza8PE9kLi79js7ggq5Lpv7DRYfVQL8123bt82Eh1GFuAM"
+        "funding_signature": "5XdjCQiPE5qDC7MVWVyZVBoqGpZ2GtKXW73U9coVWGAB4yaLqbRbsXbPLuLs7qCyRRxArhxLgZKu4281tWo7GzyZ",
+        "sweep_signature": "3pWYLsAmYQMzESmJUdFWFNdWnQeW9DSoYakkGxqTrKqymHEUGHDJFB5eH2ckKFN1tEs6QViTWKF9UXGbihZdjqXo",
+        "signature": "293KZybXpaRoqiVqQ9srvujUgnwd3gG8cA7pZGE5zs9towGzKF1p3qigawAni3xiHMSQmFYgdXWc7zvvfYua1TJp"
       },
       {
         "op": "transfer (new recipient)",
         "wallet_requests": 1,
-        "wallet_transactions_signed": 2,
-        "tx_count": 14,
-        "channel_tx_count": 2,
+        "wallet_transactions_signed": 1,
+        "tx_count": 13,
+        "channel_tx_count": 1,
         "session_transactions": 14,
         "budget_lamports": {
-          "total": "146039500",
-          "fees": "140000",
-          "peak_rent": "145569900",
+          "total": "146693700",
+          "fees": "135000",
+          "peak_rent": "146229100",
           "rent_floor": "329600",
           "lamports_per_signature": "5000",
-          "planned_signatures": 15,
+          "planned_signatures": 14,
           "cleanup_signatures": 2,
           "margin_signatures": 10
         },
-        "funded_lamports": "146039500",
+        "funded_lamports": "146693700",
         "spent_lamports": "80000",
-        "refunded_lamports": "389600",
-        "rent_returned_lamports": "145569900",
+        "refunded_lamports": "384600",
+        "rent_returned_lamports": "146229100",
         "session_key_final_lamports": "0",
-        "wallet_fees_lamports": "10000",
-        "wallet_net_cost_lamports": "90000",
-        "funding_signature": "5i6UHgyqDNCyGctUAQLWJGKRs79TvCmtrNgp34zFQb7uiApYWUrcg47dLRvDET5vQAvtYaqxFNZ5So3zYDakjZ1i",
-        "open_channel_signature": "5fwLjkYWGpyKg9wTrXVN5wHcTdG8dnch6BuBuS4PurRHyHmpCKP1VKGK7RokJxaZYvtk5fcxcdfYWkpDhkRK9Lw2",
-        "sweep_signature": "35zcBP2z7CAwKHcV3YfiugrMR3ANGC4Ybv7Carca1KooaCATfhzars1mrKWRKQNShoYJnNhpNEJMFeyfPqM2MK96",
-        "signature": "2XUhLKEzC24XD22kUkocZbQqH8bVY6Gj7JPFmjD14cUfwnq2rwPFpTdqrkCbJ1NARMBButNuff8dTM76nV5XoBaM"
+        "wallet_fees_lamports": "5000",
+        "wallet_net_cost_lamports": "85000",
+        "funding_signature": "5SXjsLGW2o6BUP3EybNubsVEfEAYDBRHFbiEtbw3MtFwurWU8ERTurRcDEk4BxKn2JWK3RnTxvHe67Nq3sU6V6Z2",
+        "sweep_signature": "2dwS6WVQwkuSchupyxMcyuCUtCJiaeaUMBcMyXWqu71x9RN16ZVamni3VPMKweECrdjpDWYLsCcHzYrfqZwyVjeU",
+        "signature": "GfqsSi7uGm3gazvFu9Q3B2cCDWHjY8weNECEMXqfgqAsVDZWPPT1AoDXucdQe3BRykNkqed1JZkNTk773yJ8Zyu"
       },
       {
         "op": "transfer (existing recipient)",
@@ -2214,26 +2219,25 @@
         "channel_tx_count": 0,
         "session_transactions": 13,
         "budget_lamports": {
-          "total": "143135350",
+          "total": "143464950",
           "fees": "125000",
-          "peak_rent": "142680750",
+          "peak_rent": "143010350",
           "rent_floor": "329600",
           "lamports_per_signature": "5000",
           "planned_signatures": 13,
           "cleanup_signatures": 1,
           "margin_signatures": 10
         },
-        "funded_lamports": "143135350",
+        "funded_lamports": "143464950",
         "spent_lamports": "70000",
         "refunded_lamports": "384600",
-        "rent_returned_lamports": "142680750",
+        "rent_returned_lamports": "143010350",
         "session_key_final_lamports": "0",
         "wallet_fees_lamports": "5000",
         "wallet_net_cost_lamports": "75000",
-        "funding_signature": "5AWx7eWmEihxy5FDbY4cgEE5MTjjB3ErV11nCPB7xDzDY4YPJJAHJKi2hsHZkxgJ7BHWQCAURRFmQub9s9MMFiBJ",
-        "open_channel_signature": null,
-        "sweep_signature": "Go9A7goxZAeYpXZMVWtFXsPMbtDY5XYuNWwdeQTAceXmbQQMQNHvMLkn1n5avfqpLWo7zcXHtm6LeYwSZDwzSn7",
-        "signature": "2AQDNaLmM5nmiV2ZsXMw9oAijSdQYobqjXVRQG7z6peaRzqHHNLor8yvZThbvwwbqciPRZhtBKshzBw7RMrpDRKi"
+        "funding_signature": "55D9VnU3FFxw38dRCXJ9ucRbkvHfNcLK5kKq7fSigr7eeSNT8STWyLih9WB8gCbwhKsqYV4uWQMztkUt5h4x47e8",
+        "sweep_signature": "3bxKcWVCGaZhGNgsFL8AkHGchpdbconZbGKc6BGqh1k3rdwJ6f3JErjDBYBwsZpokkacEGen3fKnn3d21nJEsrMQ",
+        "signature": "5tiutsBTjSbJwf9SSotDK6WntSs8B7GJDVKsXW1CD9xkQ6m1vyVWGuQpAjnH4rtDHTx61DsZcBeManCaiH8bURVQ"
       },
       {
         "op": "apply (notes)",
@@ -2243,26 +2247,25 @@
         "channel_tx_count": 0,
         "session_transactions": 13,
         "budget_lamports": {
-          "total": "148820950",
+          "total": "150139350",
           "fees": "125000",
-          "peak_rent": "148366350",
+          "peak_rent": "149684750",
           "rent_floor": "329600",
           "lamports_per_signature": "5000",
           "planned_signatures": 13,
           "cleanup_signatures": 1,
           "margin_signatures": 10
         },
-        "funded_lamports": "148820950",
+        "funded_lamports": "150139350",
         "spent_lamports": "70000",
         "refunded_lamports": "384600",
-        "rent_returned_lamports": "148366350",
+        "rent_returned_lamports": "149684750",
         "session_key_final_lamports": "0",
         "wallet_fees_lamports": "5000",
         "wallet_net_cost_lamports": "75000",
-        "funding_signature": "Wac9wTtGYdeYfKx1LXpzfkK5Ln27JSQwvayiTqoAWUFqmYx5jz4BhbqoTGXi4JuAvzsi2Q9GVzZ7SD5JqwMNfSy",
-        "open_channel_signature": null,
-        "sweep_signature": "48XVQUXWFCQpmeXDwvT1uhb9hfSrVKVnypfizPKMJYg97DnNcuxzni9ZdLSq1L7WRupQw2n48aUhySgNgo1txQ9x",
-        "signature": "wJsnKTnuyBnoiSQY6deLtn65MZzratEeCdYzZz4N72fxPYyCshcJRiFbMCf5HrcZL6ujJsT8CRMkFb4XnxRypoe"
+        "funding_signature": "4dL3wZHTHdeZvZ5HG3zZUUC9mfzHCPHmvThW8mDdBsyS59XF4d5QMT2fryTrgGP1Q6AttY3v5SF3fh6HRNFYVrNN",
+        "sweep_signature": "3xCEj8TEJCbzeTxAgTXkC1hUNpBp9EVP53R1fFqNgt4NX3jFEn36MdEXZ8b1z6Ekq2HEzaBFzsEyrDP6tJ3KTe3r",
+        "signature": "2BozG7bNyutXy8gZLvPoZAHEKLEGem4yrhGH3yGKK7XLZWuLEd62wRNCrorQJdNAwRXDwQqpnjDiQ7Dc554wNAYw"
       },
       {
         "op": "withdraw",
@@ -2272,57 +2275,56 @@
         "channel_tx_count": 0,
         "session_transactions": 11,
         "budget_lamports": {
-          "total": "121902200",
+          "total": "122396600",
           "fees": "115000",
-          "peak_rent": "121457600",
+          "peak_rent": "121952000",
           "rent_floor": "329600",
           "lamports_per_signature": "5000",
           "planned_signatures": 11,
           "cleanup_signatures": 1,
           "margin_signatures": 10
         },
-        "funded_lamports": "121902200",
+        "funded_lamports": "122396600",
         "spent_lamports": "60000",
         "refunded_lamports": "384600",
-        "rent_returned_lamports": "121457600",
+        "rent_returned_lamports": "121952000",
         "session_key_final_lamports": "0",
         "wallet_fees_lamports": "5000",
         "wallet_net_cost_lamports": "65000",
-        "funding_signature": "52qmARLBvGrkycjgWZTw4XCC5kDskXmVRhN2i6Ubua5ydKxNTuYRnZodXZM8sN8HwkTxX352YEBWBjsitAYe16De",
-        "open_channel_signature": null,
-        "sweep_signature": "2yu6Hq8Y73xX9iV6THvyQpdhGmZff85VRfYnijC7ARHCfznSiqtVXmAWfb69PhbyLcmy7nLRfidx7EUuHYbDz1sA",
-        "signature": "4jxgMSA79TV2iobWqPqxncQryvc6EjqBNVHVDdxLRXVMezqBju4Pd1DfMTnjU9zg9wWNbi2fJjmSW6ATYPqyinSY"
+        "funding_signature": "3GyoRh7VMb2YVtTMeDukqZhweAKbZwWKPBgpxK6DVPNBEnNTwWG4uGgf4AZRjc6GajKkquD3rcDXnsyTZaXg3ciB",
+        "sweep_signature": "RyTbaUNvLQfK9BjZizKbp2hpPNNGaH1MRaWmpka7fdZfG3qotSTsLNRB3STvDiDyzx6fsdVTUSEEr6h6h9RwuKw",
+        "signature": "3SQCZor6CTio3Ycpwr6eS4xk6Pz9iM29d8L8uuzaBLyYxpJMej4brfamXFbvnELykFf3oQvYA82NMGjnrFnU19hD"
       }
     ],
     "abort": {
-      "funded_lamports": "120908400",
+      "funded_lamports": "121402800",
       "refunded_lamports": "414600",
-      "rent_returned_lamports": "120468800",
+      "rent_returned_lamports": "120963200",
       "spent_lamports": "25000",
       "session_key_final_lamports": "0",
       "wallet_net_cost_lamports": "30000",
-      "sweep_signature": "5ycMtQzDNh8htxVAxbAjYxQzLJ47AXz9RGCkLL6TPwWH8Aeof6NxT8iwoAsiHyQ9Q6bn2tFLMpxdPXxhu9hRyrkd"
+      "sweep_signature": "581nXH8UwrrXiFnv5so76jVfKJBNuxoveJwqQd6rF8XA7UYUCb6aAseZRNAT9CuDSRRsRvuYvYi1gwQ2CqYsqtLN"
     },
     "abandoned": {
       "note": "page closed after 3 upload transactions (session key lost); the wallet then ran recoverAbandoned (D-050)",
       "budget_lamports": {
-        "total": "120908400",
-        "fees": "110000",
-        "rent": "120468800",
+        "total": "122396600",
+        "fees": "115000",
+        "rent": "121952000",
         "rent_floor": "329600"
       },
-      "wallet_lost_before_recovery_lamports": "120913400",
+      "wallet_lost_before_recovery_lamports": "122401600",
       "recovered_accounts": 1,
-      "recovered_lamports": "120468800",
+      "recovered_lamports": "121952000",
       "recovery_wallet_requests": 1,
       "recovery_fees_lamports": "5000",
       "recovery_signatures": [
-        "4VKgopgjhawYobt5bBQYAYwFJt9Cz8G64KodVCx6a7t9gsNjUdwRGqvDNqXyHjW22Ecm7SoeRYNnb6CQKSUkm8V1"
+        "3q6BFuSjyifREmvNdJE6Sd2oYbVRB3VoMwaehRrcFjwo9FhXWqbty8F16MDjdde6P1ibEsQfmS1Rmit8AiR9JWY1"
       ],
-      "session_key": "8JUbuXbBD7Zeva8Za8bpyevukJAwPWjGRAhN6qKDTaYR",
-      "session_key_lamports_left": "419600",
+      "session_key": "ABNN23b4JZfzcG3ioVhSt7Tae2PLnqBkoxx2mjBkJsoL",
+      "session_key_lamports_left": "424600",
       "funding_fee_lamports": "5000",
-      "wallet_net_cost_lamports": "449600"
+      "wallet_net_cost_lamports": "454600"
     },
     "configure": [
       {
@@ -2331,9 +2333,9 @@
         "owner_requests": 1,
         "owner_transactions_signed": 1,
         "signatures": [
-          "631qbvsiSJ1dsEN4cadoB67g4ZVaWm7F6ySzepxBfqzBrAjb4tTBNxU8gk25yTTJzCLmZLA9F6kGFFpTt3aafXmz",
-          "4FGP8DMVtV9PetMh8dsqPzTrpqsfGd3ET4uGjMMDNfBJgFwqn5Cn2TucYboHMbqvxxDwhtjyUEdVfqE2UKYSJvzS",
-          "hZ2RSqsVgHqr8gHSs6ohnUG6VWME1bLqauARPy5LZXszs5EoTqqqG3XyynE19Z39nGJedo6k9vb2ARDrRHLk32U"
+          "4c8DMqw6t9YCXkSoX9R9F25X61PfirGh8Mqx89QxWPYgjz2X7K9gj4xmJxhr7rjL3Cj9sB8qBV26jQDU12J95h7B",
+          "2hPd1RcWbvpoSNmxSKd377P2PPk3c8YnWrx8Veqt2i4ffx3MammbwqT47dqpnRm7ADGE2mh88BihyjszeexMptPc",
+          "2ptprP42UPQ5eJxgQkgaX4Tf4yecq31XsoLBeDfQaEiwHjUXNCV63RSmmdeBN3bd3otM4rvMKKmVQPKdgferxmEc"
         ]
       },
       {
@@ -2342,9 +2344,9 @@
         "owner_requests": 1,
         "owner_transactions_signed": 1,
         "signatures": [
-          "5pPPThZeWpqytTMJhvfk4GSRP7bw2vZFDnKk2UwdiDhajsPG36zK93Ejbk7UkzwX3QCirT1Z6uxTduAmMibdm8wv",
-          "26krgSmSoPKjfbh3wWRbgt8fXiigGpgzMZTd2wJXmMvj2EiSX4WTXhfJG78KJXjJ6vQkrUdmjbbBXp8JseSmfrog",
-          "619RRBWFrHVGsjSYXXtf7quYkSAFzPgPPu1kfjs49uciEAN64E935i4unpvrE7yHQtbozksD5tUDSuxxGXGm9pY2"
+          "5nwaL4XLnb1KMcfnomxQnZVbtCV7Q8icJbJVod6fh447sYYp7voN1QjWbPKjSgQcGzp5FERu7ekThDRoJuNRg3Lt",
+          "2DR8tkjReFbCerS8MkTqHfSaa5TdKJPLubQ9ERg2cfU6Gqyh818SGVCLipxTt1BdpZmYP24bJsctpmJgoquBDhLY",
+          "3MNtNUXppe6cxXPoDGhnqoQEdjaMjGpC2Cc1oyeN8Q6iMdFJg58xtX1A261mABVYeCRurDyVn9qM7X4CPs7q2ZPj"
         ]
       }
     ],
@@ -2352,10 +2354,10 @@
       "tx_count": 1,
       "owner_requests": 1,
       "owner_transactions_signed": 1,
-      "signature": "4uPUzZqPUNg46iVV8LkHb7Gi3XW2shHQ3NYaZWQRDWnUQRoiyLYev5G1bRGxqGkD9bwui2g8uS2GYzVwNgBfZ8hT"
+      "signature": "2cmBYiCE3UsSLxiyTRRFRvJqa1wqjdA8ZgfiZJEav8dcgQLrxPxevfQcBmr9xoXxmYGoWa9Fpd5XkcGcdvibyCyC"
     },
     "reconcile_ok": true,
-    "sol_cost_lamports": "8230800",
+    "sol_cost_lamports": "9250500",
     "elapsed_s": 185
   },
   "oneclick_localnet": {
