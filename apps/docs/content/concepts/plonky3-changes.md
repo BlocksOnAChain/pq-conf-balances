@@ -6,7 +6,7 @@ pqcb uses [Plonky3](https://github.com/Plonky3/Plonky3) 0.8.0. The devnet demo b
 - **Two proof-format changes** make proofs smaller: one salt per Merkle leaf, and the randomisation polynomial committed in the trace tree. They change what a proof contains, so the prover, the browser WASM and the on-chain verifier all use them.
 
 > [!WARNING]
-> The two proof-format changes are in the **devnet demo only**. The rest of pqcb uses third-party code as released. No cryptographer has reviewed them. The mainnet design basis stays the unmodified Plonky3 0.8.0 proof format.
+> The two proof-format changes are in the **devnet demo only**. The rest of pqcb uses third-party code as released. The mainnet design basis stays the unmodified Plonky3 0.8.0 proof format.
 
 | Change | Crate (file) | Changes proofs? | Built into |
 | --- | --- | --- | --- |

@@ -2596,3 +2596,52 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   devnet test:demo run stopped after 57 passing checks. demo-test now takes `PQCB_SERVICE_URL`
   (service served apart from the site); Vercel keeps `/api/config`. Rerun once: 212/0.
 
+
+## D-085 — Research section in the web app; permanent site-text audit (Stage 4.C4, 2026-12-23)
+
+- **Context.** The evidence behind the design (proof system choice, security level, Plonky3
+  changes, transaction count, verification options, aggregation, migration, native-verifier end
+  state, other designs, ideas that do not work, proposed improvements) lived only in repo reports.
+  The built site still carried 212 internal strings (repository paths, results keys, raw
+  timestamps, stage language, commit hashes, decision IDs, bylines) on rendered pages.
+- **Decision.**
+  - Top-level `/research` index and twelve pages in the web app (static export; markdown in
+    `apps/web/content/research/`, loader `apps/web/src/lib/research.ts`, `marked`), linked from the
+    web and docs navigation; landing strip "Why it's built this way" with figures computed from
+    `bench/results.json` (`apps/web/src/lib/why.ts`). Each research page carries the badge and one
+    line "Sources and Solana status checked in December 2026."
+  - `scripts/site-text-audit.mjs` scans the visible text and hrefs of every built page for those
+    seven classes; it runs in the docs `test:site` and web `test:landing` (not in `build:site`, so
+    the hosted build is unaffected). Result: 0 hits.
+  - Allowlist: the TypeDoc pages under `docs/sdk-api/` render SDK source comments that still hold
+    decision IDs, stage words and two results paths. They are allowlisted per rule in the script
+    until the `sdk/src` comments are cleaned (follow-up; comments only, no code change).
+- **Not covered.** Client-rendered demo strings are not in the static HTML; they are checked by
+  a scan of the built JS chunks at ship time.
+
+## D-086 — Badge and cryptographer-review statement placement (user decision, Stage 4, 2026-12-23)
+
+- **Decision.**
+  - The badge "Proposal · devnet demo · not audited" is shown on the landing page, `/demo` and every
+    research page, not on docs pages: D-043 stands, and the docs site test still enforces it.
+  - The statement that no cryptographer has reviewed the demo's Plonky3 changes appears once per
+    place where it is a disclosure: docs Known limitations, the docs Status table, the docs Plonky3
+    changes page, and the verdict of the research page "What changed in Plonky3, and why". It is
+    removed elsewhere (landing note, demo cost step, other docs and research pages), which keep a
+    short "Modified Plonky3" note.
+
+## D-087 — Site data refresh for Stage 4 (Stage 4.C5, 2026-12-23)
+
+- **Decision.** As in D-077, the top-level devnet keys the site reads (`e2e_devnet_v1`,
+  `instructions_devnet_v1`, `oneclick_devnet_v1`, `attacks_devnet_v1`) are copies of the
+  `*_stage4` keys from the Stage 4 devnet round (pqcb `DZRv2dVheYaZRjbReTAouwVeJ54XqaDUqqpE6NbgV6qd`,
+  verifier `2UwaFCm4uoBGmrQNUGj2tPDKpZvkmCqEDGk6Fc14fnw9`, unchanged). `generated_at` is the end of
+  that round, `commit` the build that was deployed (dff127e). No `*_pre4` keys; the `*_stage3c`
+  keys keep the previous values.
+- **Not refreshed.** The localnet keys (`instructions`, `e2e_localnet`, `oneclick_localnet`,
+  `restore_localnet`, `onchain`) keep the Stage 3c values: Stage 4 changed no circuit, and agent A's
+  Stage 4 localnet figures are recorded under `stage4."4.A"` (before/after) rather than in the
+  full key shapes. The landing numbers come from `instructions` (localnet) and say so.
+- **Docs and research** quote the Stage 4 devnet figures: a first payment to a new recipient takes
+  13 transactions (1 channel transaction, 1 wallet transaction signed; Stage 3c: 14, 2, 2), wallet
+  fees 85,000 lamports (Stage 3c: 90,000).

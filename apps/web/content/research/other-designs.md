@@ -8,7 +8,7 @@
 
 | | pqcb (devnet) | Design A: one transaction with a native verifier | Design B: one transaction with an in-program verifier |
 | --- | --- | --- | --- |
-| Transaction model | Proof uploaded over 10–14 txs, verified by a streaming program; one wallet approval | One tx per action; native `sol_stark_verify` syscall; 12 KB transactions | One tx per action; verifier compiled into the program; assumes 12 KB transactions at launch |
+| Transaction model | Proof uploaded over 10–13 txs, verified by a streaming program; one wallet approval | One tx per action; native `sol_stark_verify` syscall; 12 KB transactions | One tx per action; verifier compiled into the program; assumes 12 KB transactions at launch |
 | Proof target | 33–45 KB measured | ~9.1 KB (target, unmeasured) | ≤ 10.5 KB spend, ≤ 11.5 KB apply; ≤ 1.25M CU verify (budgets, unmeasured) |
 | Field | BabyBear, degree-5 extension | Plonky3, unspecified | KoalaBear, degree-4 extension |
 | Circuits | Transfer, apply, withdraw, each with its own parameters | — | One fixed-shape Spend (deposit, transfer, withdraw, reclaim, rotation) + Apply |

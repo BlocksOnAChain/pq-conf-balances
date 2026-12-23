@@ -44,7 +44,7 @@ The seed derives the spend key, the viewing key, the auditor key and every outgo
 
 1. It checks the seed against the account's on-chain K and viewing-key hash.
 2. It decrypts the balance opening from the account's `decryptable_state` with the seed-derived key. If `opening` is given instead, it checks H(b, r) against the on-chain C.
-3. It re-derives the root chain_0 of every outgoing channel from the seed. It takes the next ratchet index from the account's own `Transferred` events. A channel counts as open if its `ChannelOpened` was logged after the latest `ConfigureAccount` of both accounts; the next transfer then sends no new `OpenChannel`.
+3. It re-derives the root chain_0 of every outgoing channel from the seed. It takes the next ratchet index from the account's own `Transferred` events. A channel counts as open if its `ChannelOpened` was logged after the latest `ConfigureAccount` of both accounts; the next transfer then does not upload the channel payload again.
 4. Incoming channel roots are reopened from the logged channel payloads when notes are read.
 
 It returns `{ account, channels, openingRestored, openingSource }`. `pnpm pqcb demo restore` runs the whole path: Alice pays Bob, her wallet is rebuilt in an empty store from the 24 words alone, and she pays Bob again without a new channel. Step 7 of `/demo` does the same in the browser: it wipes Alice's local state, restores it from the 24 words, and pays Bob again with no channel transaction.

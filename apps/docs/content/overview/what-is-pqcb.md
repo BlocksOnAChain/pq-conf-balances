@@ -31,7 +31,7 @@ It keeps the account model and the five-step flow of Token-2022 Confidential Tra
 1. **Setup.** Alice's wallet and the pool, with a new test token.
 2. **Why post-quantum.** Token-2022 next to this design, today and after a quantum computer (a simulation).
 3. **Account setup.** Configure, a 24-word backup of the seed, a deposit, a one-click Apply.
-4. **Private transfer.** A one-click transfer to Bob; the first payment also opens the channel (1 approval, 2 transactions signed).
+4. **Private transfer.** A one-click transfer to Bob; the first payment also opens the channel (1 approval, 1 transaction signed).
 5. **Three views.** What the recipient, the auditor and the supply check each see.
 6. **Apply with a payment mid-upload.** Bob's Apply holds its last transaction until Alice's second payment lands, so the overlap always happens; the Apply credits only the note it was made for, and the next Apply credits the new one.
 7. **Restore and disclose.** Alice's local state is wiped and restored from the 24 words; she pays again with no channel transaction, and one transfer is disclosed and checked, with two forgeries refused.
@@ -39,7 +39,7 @@ It keeps the account model and the five-step flow of Token-2022 Confidential Tra
 9. **Withdraw and recover.** A one-click withdraw is stopped after 3 uploads and the page reloads; `findRecoverable` finds the stranded rent and `recoverAbandoned` returns it; then a real withdraw.
 10. **Cost summary.** Alice's wallet approvals per action, and the leftover SOL returned.
 
-Each of Alice's actions shows its wallet approvals. Measured on devnet with the production program IDs: 9 approvals in a full run (configure 1 and deposit 1, each a single transaction the owner signs once; 1 for each one-click operation and for the recovery), the abandoned withdraw's rent recovered with a net loss of 449,600 lamports, a full run of all steps in 5.90 minutes without reading time, and 11,277,525 lamports of devnet SOL for a full run. The demo's proofs use a modified Plonky3 (two demo-only format changes; see [Plonky3 changes](/docs/concepts/plonky3-changes/)).
+Each of Alice's actions shows its wallet approvals. Measured on devnet with the production program IDs: 9 approvals in a full run (configure 1 and deposit 1, each a single transaction the owner signs once; 1 for each one-click operation and for the recovery), the abandoned withdraw's rent recovered with a net loss of 449,600 lamports, a full run of all steps in 6.56 minutes without reading time, and 13,356,675 lamports of devnet SOL for a full run. The demo's proofs use a modified Plonky3 (two demo-only format changes; see [Plonky3 changes](/docs/concepts/plonky3-changes/)).
 
 ## Where to go next
 

@@ -1,6 +1,6 @@
 # Status
 
-- Post-Quantum Confidential Balances runs on Solana devnet (program `AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb`, verifier `2UwaFCm4uoBGmrQNUGj2tPDKpZvkmCqEDGk6Fc14fnw9`) and on a local validator. There is no mainnet deployment, and the SDK, the CLI and the auditor service refuse mainnet RPCs.
+- Post-Quantum Confidential Balances runs on Solana devnet (program `DZRv2dVheYaZRjbReTAouwVeJ54XqaDUqqpE6NbgV6qd`, verifier `2UwaFCm4uoBGmrQNUGj2tPDKpZvkmCqEDGk6Fc14fnw9`) and on a local validator. There is no mainnet deployment, and the SDK, the CLI and the auditor service refuse mainnet RPCs.
 - **External review.** No third-party audit or cryptographic review has been done of the circuits, the program, the on-chain verifier port, the in-circuit auditor cipher or the client cryptography. The security level of the proofs is 128 bits conjectured and 75 bits proven (see [Proof system](/docs/concepts/proof-system/)).
 
 ## What each component is

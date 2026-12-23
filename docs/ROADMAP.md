@@ -26,14 +26,16 @@ against it before merging one. The research behind each item is in [`docs/resear
   changes to Plonky3's proof format, one salt per Merkle leaf and the randomisation polynomial R
   committed in the trace tree. No cryptographer has reviewed them, and the mainnet design basis
   stays the unmodified format. On devnet a first payment takes 14 transactions and a withdraw 10
-  (`oneclick_devnet_v1`). Proven 128-bit security, proof aggregation and 12 KB transactions still wait on upstream
+  (`oneclick_devnet_v1_stage3c`). Proven 128-bit security, proof aggregation and 12 KB transactions still wait on upstream
   work: see [What we are waiting for](#what-we-are-waiting-for).
 - **Stage 4 is done** (no circuit or verifier change, D-079 to D-084): every non-proof byte
   (recipient payload, on-chain encrypted balance, channel payload) is bound into the proof's
   context; the account stores its balance opening encrypted under a seed-derived key, so the 24
   words alone restore it; an owner-set inbox policy (open, allow-list, closed); the first transfer
-  opens the channel and the `OpenChannel` instruction is removed; six attack-lab cases. Summary in
-  [`pqcb-stage4.md`](pqcb-stage4.md); devnet counts in `stage4` of `bench/results.json`.
+  opens the channel and the `OpenChannel` instruction is removed; six attack-lab cases. On devnet a first payment takes 13 transactions (1 of them a channel
+  transaction, signed in 1 wallet transaction) and a withdraw 10 (`oneclick_devnet_v1`); new pqcb
+  program `DZRv2dVheYaZRjbReTAouwVeJ54XqaDUqqpE6NbgV6qd`, verifier unchanged. Summary in
+  [`pqcb-stage4.md`](pqcb-stage4.md).
 - Everything runs on devnet or localnet.
 
 ## The goal
@@ -119,7 +121,7 @@ Research: [`pq128-prep.md`](research/pq128-prep.md), [`tx-reduction.md`](researc
 | Item | Type | Status |
 |---|---|---|
 | Fix Apply: incoming payments during upload no longer block it (fixed pending slots) | ⚙ | **Done** (Stage 2a, D-042). The account stores pending note commitments in 8 slots; Apply proves the oldest n and a deposit amount, and later arrivals stay pending. Circuit and verifier unchanged. Devnet: new pqcb `ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv` with verifier `3EML…`; the mid-upload race test passes there (`race_devnet_v1`) |
-| One-click transfers: one wallet approval for the whole upload | ⚙ | **Done** (Stage 2c, D-048). SDK `oneClick: { wallet }` on apply, transfer and withdraw: one wallet-standard `signTransaction` request funds a per-operation in-memory session key with the exact budget (Stage 4, D-082: a first transfer opens the channel inside the `Transfer`, no OpenChannel); the session key pays every upload transaction and sweeps every lamport back. Measured on devnet: 1 wallet request per operation, every session key swept to 0, fees 85,000–105,000 lamports per operation (`oneclick_devnet_v1`) |
+| One-click transfers: one wallet approval for the whole upload | ⚙ | **Done** (Stage 2c, D-048). SDK `oneClick: { wallet }` on apply, transfer and withdraw: one wallet-standard `signTransaction` request funds a per-operation in-memory session key with the exact budget (Stage 4, D-082: a first transfer opens the channel inside the `Transfer`, no OpenChannel); the session key pays every upload transaction and sweeps every lamport back. Measured on devnet: 1 wallet request per operation, every session key swept to 0, fees 65,000–85,000 lamports per operation (`oneclick_devnet_v1`) |
 | Recover the rent of an abandoned one-click operation | ⚙ | **Done** (Stage 2c.1, D-050). Verify sessions and proof buffers record the funding wallet as refund address, which may also close them; `recoverAbandoned` / `pqcb recover` take the rent back in one wallet request. Devnet: an abandoned operation's net loss fell from the whole budget (172,924,925 lamports down before recovery) to 479,600 lamports (`oneclick_devnet_v1.abandoned`). New verifier and pqcb program IDs (blue/green) |
 | X-Wing standard key combiner, replacing our custom combiner | 🛡 | **Done** (Stage 2b, D-044, D-047). draft-connolly-cfrg-xwing-kem-11 (an individual draft) via RustCrypto `x-wing` 0.1.1, used as released. Channel payload 1,169 B, still 3 channel-open transactions on devnet (`e2e_devnet_v1`) |
 | Stateless sender→recipient secret, derived from the user's root key | ⚙ | **Done** (Stage 2b, D-045). A wallet restored from the seed reuses its channels (devnet: second transfer, 0 channel transactions, `restore_devnet_v1`). The balance opening still has to be backed up |
@@ -207,7 +209,7 @@ changes would be dropped for any of these paths (D-075).
 - **Today:** 128 bits conjectured / 75 proven (`bench/results.json` `security`).
 - **What it costs, measured:** proven 128 roughly doubles proof size, and so roughly doubles the
   transactions per operation. The measured proven-128 option (degree-8 field, 32 queries) has
-  proofs of 125,109–147,870 B (`proven128_tier_offchain`), against 33,535–44,978 B for the
+  proofs of 125,109–147,870 B (`proven128_tier_offchain`), against 33,151–44,722 B for the
   current proofs on devnet (`e2e_devnet_v1`).
 - **What it needs:** the same field with 34 queries instead of 16 and a little more grinding
   (worked out against the Stage 1 to 3a parameters; not redone for Stage 3b's blowup 256).

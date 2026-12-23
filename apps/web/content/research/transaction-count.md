@@ -8,13 +8,13 @@
 
 | Operation | Transactions | Proof bytes | Verify CU per proof | Wallet fees (lamports) |
 | --- | --- | --- | --- | --- |
-| Transfer, known recipient | 12 | 41,362 | 4.05–4.12M | 75,000 |
-| Transfer, new recipient | 14 (2 upload the channel payload) | 41,362 | 4.05–4.12M | 90,000 |
-| Apply | 12 | 44,210–44,978 | 4.72–4.76M | 75,000 |
-| Withdraw | 10 | 33,535 | 3.32–3.35M | 65,000 |
+| Transfer, known recipient | 12 | 42,514 | 4.05–4.12M | 75,000 |
+| Transfer, new recipient | 13 (1 uploads the channel payload) | 42,514 | 4.05–4.12M | 85,000 |
+| Apply | 12 | 43,954–44,722 | 4.72–4.76M | 75,000 |
+| Withdraw | 10 | 33,151 | 3.32–3.35M | 65,000 |
 | Configure / deposit | 3 / 1 | — | — | — |
 
-Counts include the final pqcb instruction (folded into the last upload when it fits), not the wallet's funding transaction or the closing sweep. The temporary session account (121–148M lamports of rent, holding the whole proof) is refunded. Over 20 proofs per kind, the verifier upload alone takes 11–12 / 12 / 9–10 transactions; all 540 LiteSVM flows verified, with at most 1,289,977 CU in any transaction against Solana's 1.4M cap ([execution_budget.rs](https://github.com/anza-xyz/agave/blob/01933600bb/program-runtime/src/execution_budget.rs)).
+Counts include the final pqcb instruction (folded into the last upload when it fits), not the wallet's funding transaction or the closing sweep. The temporary session account (122–151M lamports of rent, holding the whole proof) is refunded. Over 20 proofs per kind, the verifier upload alone takes 11–12 / 12 / 9–10 transactions; all 540 LiteSVM flows verified, with at most 1,289,977 CU in any transaction against Solana's 1.4M cap ([execution_budget.rs](https://github.com/anza-xyz/agave/blob/01933600bb/program-runtime/src/execution_budget.rs)).
 
 ## Why: a byte model that reproduces the counts
 
@@ -33,13 +33,13 @@ Rows marked [M] are measured on LiteSVM with the devnet verifier build and featu
 
 | Scenario | Transfer | Transfer, new recipient | Apply | Withdraw |
 | --- | --- | --- | --- | --- |
-| Today: 4 KB, in-program verifier [M] | 11–12 | 14 | 12 | 9–10 |
-| 12 KB, in-program verifier [M] | 4 | 6 | 5 | 4 |
-| Native verifier, 4 KB [P] | 11–12 | 14 | 12 | 9–10 |
-| Native verifier, 8 KB [P] | 6 | 8 | 6 | 5 |
-| Native verifier, 12 KB [P] | 4 | 6 (4 if the channel rides in the transfer) | 4 | 3 |
+| Today: 4 KB, in-program verifier [M] | 11–12 | 13 | 12 | 9–10 |
+| 12 KB, in-program verifier [M] | 4 | 5 | 5 | 4 |
+| Native verifier, 4 KB [P] | 11–12 | 13 | 12 | 9–10 |
+| Native verifier, 8 KB [P] | 6 | 7 | 6 | 5 |
+| Native verifier, 12 KB [P] | 4 | 5 (4 if the channel rides in the transfer) | 4 | 3 |
 
-The 12 KB measured rows are the verifier upload; the new-recipient column adds today's 2 channel transactions.
+The 12 KB measured rows are the verifier upload; the new-recipient column adds today's 1 channel transaction.
 
 With the unmodified upstream proof format (+7.7–8.7 KB per proof): 13–14 / 14–15 / 11–12 at 4 KB [M], 5 / 6 / 4 at 12 KB [M], 5 / 5 / 4 with a native verifier at 12 KB [P].
 
@@ -47,7 +47,7 @@ With the unmodified upstream proof format (+7.7–8.7 KB per proof): 13–14 / 1
 - A native verifier alone saves no transaction at 4 KB: bytes already bind.
 - 12 KB alone does most of the work. A native verifier on top removes the compute floor and unit ordering, saving at most one more.
 - What a native verifier changes is compute: ~4.1M CU per transfer today, almost unchanged at 12 KB (4.01–4.06M). Fewer CU per operation means more confidential operations per block (50M CU per block at 200 ms slots).
-- Fees scale with n: one-click fees fit (n + 3) × 5,000 lamports in every measured operation; a 12 KB transfer would cost about 35,000–40,000 [P].
+- Fees scale with n: one-click fees fit (n + 3) × 5,000 lamports in every measured operation, plus 5,000 for closing a first transfer's channel buffer; a 12 KB transfer would cost about 35,000–40,000 [P].
 - Any multi-transaction path still needs a temporary account holding the whole proof.
 
 ## The proof size one transaction would need

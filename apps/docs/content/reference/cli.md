@@ -17,7 +17,7 @@
 | `pqcb balance <name>` | Locally decrypted balance, checked against the on-chain C |
 | `pqcb audit` | Decrypt all transfers and run the supply check for the CLI's pool |
 | `pqcb account close <name>` | Withdraw everything with r' = 0, then CloseAccount |
-| `pqcb restore <name> <24 words>` | Rebuild a named account's keys and outgoing channels from its seed; keeps the balance opening already in the wallet file if it still matches C, otherwise the account can only receive and disclose |
+| `pqcb restore <name> <24 words>` | Rebuild a named account's keys and outgoing channels from its seed, and its balance opening from the account's on-chain encrypted balance |
 | `pqcb disclose <name> <transfer signature> [--out file]` | Export the single-transfer disclosure (JSON) of one transfer the account sent or received |
 | `pqcb verify-disclosure <file>` | Check a disclosure against the chain; needs no wallet. Prints `VALID` or `INVALID` |
 | `pqcb demo e2e` | Scripted end-to-end flow; writes the measured numbers to the results file |

@@ -50,7 +50,7 @@ Production privacy systems checked (Zcash, Monero, Aztec, Penumbra, Aleo, Namada
 | | Transfer | Apply | Withdraw |
 | --- | --- | --- | --- |
 | Proof bytes (20 proofs, min–max) | 39,313–42,642 | 43,570–45,490 | 33,247–34,688 |
-| Transactions, one wallet approval | 12 (14 to a new recipient) | 12 | 10 |
+| Transactions, one wallet approval | 12 (13 to a new recipient) | 12 | 10 |
 | Verification CU per proof | 4.05–4.12M | 4.72–4.76M | 3.32–3.35M |
 | Browser proving, Apple M4, median | 1.7 s | 3.3 s | 0.9 s |
 | Security (Plonky3 calculator) | 128 conjectured / 75 proven | same | same |
