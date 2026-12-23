@@ -630,6 +630,18 @@ where
             })
             .collect_vec();
 
+        // pqcb negative tests only (feature `pqcb-negative-tests`, Stage 3c.3, D-076; never in a
+        // shipped build): skew one claimed value of round 0, matrix 1 (R under P2) before it is
+        // bound, so the transcript stays consistent but R's claim no longer matches its codeword.
+        #[cfg(feature = "pqcb-negative-tests")]
+        let all_opened_values = {
+            let mut v = all_opened_values;
+            if crate::PQCB_NEG_SKEW_ROUND0_MATRIX1.load(core::sync::atomic::Ordering::SeqCst) {
+                v[0][1][0][0] += Challenge::ONE;
+            }
+            v
+        };
+
         // Describe the transcript before running it.
         //
         // Every number comes from the parameters and the matrices this prover holds.
