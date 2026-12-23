@@ -370,7 +370,7 @@
     "measured_at": "2026-12-14T20:28:40.143Z",
     "source": "bench/token2022-baseline.mjs — spl-token-cli 5.1.0 confidential-transfer commands; counts every tx the fee payer signed per step",
     "transfer": {
-      "error": "Error: Command failed: .localenv/spl-5.1.0/bin/spl-token --url http://127.0.0.1:8899 --fee-payer /Users/gagizurzin/local_folder/pqcb-kit/.pqcb/t22/payer.json --program-2022 transfer 46uiFc9ivrSMjL4i8RVhtpRaLCJPgw49GZxM2ZVkyMvf 0.25 9YjAyn2NWFP6ivmQKCQErEXzd1QnpPdq1o9yWwmmNUd5 --confidential --from EQXaPHa2PZ6Ge1PeF12jxqQcoukhD4nQJ6we6nM78zFP --owner /Users/gagizurzin/local_folder/pqcb-kit/.pqcb/t22/payer.json\n\nthread 'main' (10618665) panicked at /Users/gagizurzin/local_folder/pqcb-kit/.localenv"
+      "error": "not measured: spl-token CLI command failed"
     },
     "withdraw": {
       "error": "Error: InsufficientFunds"

@@ -2390,6 +2390,18 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   `prove_ms_wasm` from the clean medians; a README table fix in `bench/verifier-cu/patches`; a sweep
   run for `config` and the proof fields of `instructions`; the deployer as faucet in the round.
 
+## D-078 — Local path removed from the baseline error text (hotfix, 2026-12-23)
+- **Why.** `bench/results.json` `baseline_token2022_ct.transfer.error` held the raw error of the
+  failed `spl-token` CLI command (commit 979ec67), which included absolute local keypair paths. The
+  web app imports `results.json` (`apps/web/src/lib/results.ts`), so the string reached the
+  production JS bundle, and the cost step rendered its first 120 characters.
+- **What.** That one value is now `"not measured: spl-token CLI command failed"`; the key and shape
+  are kept and no number changed. The cost step (`apps/web/src/components/demo/scenes/cost.tsx`)
+  no longer renders raw baseline error text: a row with an error shows the fixed "not measured: the
+  spl-token CLI command failed", and the devnet line falls back to the same text when it has no
+  program logs (the on-chain program logs are still shown).
+- **Check.** The built site (`pnpm build:site`) has no `/Users/`, user name or `local_folder` string.
+
 ## D-079 — ctx v2: every non-proof byte of a proof-bearing instruction is bound (Stage 4.A1, 2026-12-23)
 
 - **Gap closed.** Up to Stage 3c, `ctx = keccak("pqcb/ctx/v1" ‖ program ‖ mint ‖ kind ‖ bound ‖

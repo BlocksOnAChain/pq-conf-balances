@@ -154,7 +154,7 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
                       <td className="px-3 py-2.5 font-sans font-medium">{key}</td>
                       {b?.error ? (
                         <td colSpan={3} className="px-3 py-2.5 font-sans text-xs text-warn">
-                          not measured: {dash(b.error.slice(0, 120))}…
+                          not measured: the spl-token CLI command failed
                         </td>
                       ) : (
                         <>
@@ -263,7 +263,7 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
           <p className="text-xs leading-5 text-subtle" data-testid="t22-devnet">
             Re-run on Solana devnet ({BASELINE_DEVNET.measured_at?.slice(0, 10)}):{" "}
             {BASELINE_DEVNET.configure?.error
-              ? `not measured; configure failed: ${dash((BASELINE_DEVNET.configure.program_logs ?? []).join("; ") || BASELINE_DEVNET.configure.error.slice(0, 120))}`
+              ? `not measured; configure failed: ${dash((BASELINE_DEVNET.configure.program_logs ?? []).join("; ") || "the spl-token CLI command failed")}`
               : `configure ${fmt(BASELINE_DEVNET.configure?.tx_count)} txs`}
             . {dash(BASELINE_DEVNET.source)}
           </p>
