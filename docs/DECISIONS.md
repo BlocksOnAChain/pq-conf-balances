@@ -2315,3 +2315,59 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Not mainnet.** As for P1: the format no longer matches upstream Plonky3. Plonky3-recursion
   expects R as its own commitment, so these proofs would not plug into upstream aggregation or
   recursion.
+
+## D-077 — Final verifier cost bounds for Stage 3c; verifier-only devnet deploy; site data refresh (Stage 3c.3, 2026-12-23)
+
+- **COSTS refit.** `processor.rs` `COSTS` refit with the D-073 rule (max + 6 %, rounded up to 5,000;
+  `f_per_query` fitted between the smallest and largest query count) over 20 proofs per kind at
+  every queries-per-fold value the SDK may choose (6, 4, 8, 16), each unit alone in one transaction,
+  devnet verifier build (SBPF v3), P1 + P2 proofs. No bound went up; T, Z, M1, P and H came down, the most
+  the quotient Merkle unit M1 (−45,000 to −50,000 CU, P1); C, R, the fold bounds and withdraw Z are unchanged. Thinnest margin 6.01 / 6.03 / 6.12 % (transfer / apply /
+  withdraw), folds 7.7 / 8.33 / 6.96 %. `sdk/src/verifier-params.ts` and the planner fixture are
+  regenerated. 900 flows (4 KB and 12 KB, 20 proofs per kind) verify under real limits, at most
+  1,289,977 CU per transaction. Numbers: `bench/results.json` `stage3c."3c.3"`.
+- **Review fix-ups.** D-076 now states what is disclosed about R (its values at zeta and its random
+  codeword values, stored in the proof; its full row at each of the 14 query rows) and that the
+  hiding budget still holds. A new test, `bench/verifier-cu/streaming/tests/p2_r_batch.rs`, checks
+  that a proof whose round-0 opening of R is skewed inside the FRI batch is rejected by the
+  reference verifier and by the streaming verifier (code 52) for every kind, with an unskewed control
+  that verifies. The skew needs a test-only hook in the p3-fri patch (`pqcb-negative-tests`
+  feature, `PQCB_NEG_SKEW_ROUND0_MATRIX1`), enabled only as a dev-dependency of the streaming
+  crate; `cargo tree -e normal,features` shows it is off in the verifier and prover builds. The test
+  is not mutation-tested against a verifier that drops R from the batch.
+- **WASM rebuilt.** The hook adds 12 `cfg`-gated lines to `two_adic_pcs.rs`, so panic locations in the
+  prover WASM shift: the committed WASM (sha256 `6a4e003a…56e3`) differs from the 3c.2 build in 8
+  bytes, all panic line numbers; the code is unchanged.
+- **Browser prove time.** Clean medians, method as `stage3b."3b.5".browser_clean` (5 runs per kind
+  after a warm-up, headless Chrome, Apple M4): 1,675 / 3,290 / 911 ms
+  (`stage3c."3c.3".browser_clean`). `instructions.*.prove_ms_wasm` and `wasm_prover` take these
+  medians instead of a `test:browser` run (one run per kind).
+- **Deploy (blue/green, verifier only).** The local pqcb devnet build is byte-identical to the live
+  `AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb` (sha256 `691fbb54…807d` on both), so only a new
+  verifier was deployed: `2UwaFCm4uoBGmrQNUGj2tPDKpZvkmCqEDGk6Fc14fnw9`, dumped bytes equal the
+  local build (sha256 `7b704e02…ef13`, 779,712 B), SBPF v3 stack scan of the dump clean. New mints
+  name it in `MintConfig.verifier`; verifier `6n9q…` stays deployed for rollback. The deployer paid
+  (6,042,987,875 lamports before, 3,993,059,250 after the round); nothing came from the faucet.
+  `devnet_deploy_stage3c`.
+- **Round, once each on the new verifier.** `test:demo` against a local devnet build: 180 / 0, 9
+  approvals, 11,277,525 lamports per full run. CLI e2e, one-click (apply 12, first payment 14,
+  known recipient 12, apply notes 12, withdraw 10 transactions), reconcile OK, 5 / 5 attacks
+  rejected. The deployer played the faucet's role in the round; the faucet was not touched and got
+  no refill.
+- **Site data refresh.** The top-level keys hold the 3c values: `config` and the proof fields of
+  `instructions` from `PQCB_SWEEP=default cargo bench -p pqcb-circuits`; `onchain`, `e2e_localnet`,
+  `restore_localnet`, `oneclick_localnet`, `landing_lighthouse` and the localnet transaction fields
+  of `instructions` from the 3c.3 full suite; `e2e_devnet_v1`, `instructions_devnet_v1`,
+  `oneclick_devnet_v1`, `attacks_devnet_v1` and `instructions_devnet_v1_verifier_id` from the devnet
+  round (copies of the `*_stage3c` keys). No `*_pre3c` keys (the site shows only the current
+  version). The SDK's `DEVNET_VERIFIER_ID` names `2UwaFCm4…`; `DEVNET_PROGRAM_ID` is unchanged.
+  The hosted site and service take their IDs from the Vercel environment, so they flip only when
+  `PQCB_VERIFIER_ID` is changed there.
+- **Labels.** The landing page (live numbers, FAQ), the demo's cost scene, the README and the docs
+  site say that the demo uses a modified Plonky3, demo-only and not reviewed by a cryptographer. The
+  docs site has a new page, Plonky3 changes, for all seven patches. The docs-site test bans some
+  label strings (D-043), so its pages use other wording.
+- **Off-plan items in 3c.3.** The test-only hook in the p3-fri patch; the WASM rebuild; lowered
+  COSTS bounds; the CLI e2e run in the devnet round (so the top-level e2e keys are fresh);
+  `prove_ms_wasm` from the clean medians; a README table fix in `bench/verifier-cu/patches`; a sweep
+  run for `config` and the proof fields of `instructions`; the deployer as faucet in the round.
