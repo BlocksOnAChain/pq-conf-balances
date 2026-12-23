@@ -35,7 +35,6 @@ export const oneClickApprovals = (r: { walletRequests: number; walletTransaction
 
 export function AccountSetup({ s, run, busy, err }: SceneProps) {
   const [words24, setWords] = useState<string | null>(null);
-  const [pass, setPass] = useState("");
   const ready = !!s.client && !!s.mintConfig;
   const configured = s.done("configure");
   const backedUp = s.done("backup");
@@ -49,7 +48,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
   useEffect(() => {
     if (!configured || !s.client) return;
     s.handle("Alice")
-      .then((a) => a && setWords(s.client!.core.seedToWords(a.seed)))
+      .then((a) => setWords(a ? s.client!.core.seedToWords(a.seed) : (s.backup()?.words ?? null)))
       .catch(() => undefined);
   }, [configured, s, s.client, s.version]);
 
@@ -84,7 +83,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
 
   return (
     <Step
-      basis={<>This project&apos;s proposal (implementation design). X-Wing (draft-connolly-cfrg-xwing-kem-11) combines ML-KEM-768 (NIST FIPS 203) with X25519; its use here is part of the proposal (D-044).</>}
+      basis={<>Implementation design, On-chain state and Encryption. X-Wing (draft-connolly-cfrg-xwing-kem-11) combines ML-KEM-768 (NIST FIPS 203) with X25519.</>}
       refs={[REF.designState, REF.designEncryption, REF.docsCreateAccount, REF.docsDeposit, REF.docsCrypto, REF.docsOneClick]}
       points={[
         <>
@@ -92,7 +91,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
           large post-quantum public keys go to the transaction log.
         </>,
         <>
-          Every key derives from one fresh 32-byte seed with HKDF. <b className="font-semibold text-fg">No key comes from an Ed25519 signature</b>, unlike today&apos;s design.
+          Every key derives from one fresh 32-byte seed with HKDF. <b className="font-semibold text-fg">No key comes from an Ed25519 signature</b>, unlike Token-2022 Confidential Transfers.
         </>,
         <>
           Apply is <b className="font-semibold text-fg">one-click</b>: Alice&apos;s wallet approves once, a temporary key does the uploads, and every unused lamport comes back.
@@ -100,7 +99,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
       ]}
       lead={
         <>
-          Three confidential accounts are configured: Alice (you), Bob, who will receive, and Carol, who appears in the attack lab. Alice backs up her keys, deposits test tokens and folds them
+          Three confidential accounts are configured: Alice (you), Bob, who will receive, and Carol, who appears in the attack lab. Alice backs up her seed, deposits test tokens and folds them
           into her hidden balance.
         </>
       }
@@ -147,25 +146,17 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
             state={stateOf("backup", backedUp, configured, busy)}
             error={errFor(err, "backup")}
             busy={busy}
-            title="Back up Alice's keys"
-            description="The 24 words encode Alice's seed. The passphrase encrypts it in this browser (PBKDF2-SHA256, 600,000 iterations, then AES-256-GCM); step 6 restores Alice from this backup."
+            title="Back up Alice's seed"
+            description="The 24 words encode Alice's 32-byte seed. The seed derives her spend key, her X-Wing viewing key, her auditor channel and every channel to people she pays. Step 7 restores Alice from these words alone."
             control={
               configured && (
                 <div className="space-y-3">
                   {words24 && <Words words={words24} />}
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <input
-                      type="password"
-                      placeholder="Passphrase"
-                      data-testid="passphrase"
-                      className="rounded-md border border-white/10 bg-ink px-3 py-1.5 text-fg placeholder:text-subtle"
-                      value={pass}
-                      onChange={(e) => setPass(e.target.value)}
-                      aria-label="Passphrase"
-                    />
-                    <Button testid="backup" disabled={!pass || !!busy} onClick={() => run("backup", "Encrypting the backup", () => s.makeBackup(pass))}>
-                      Encrypt backup
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    <Button testid="backup" disabled={!words24 || !!busy} onClick={() => run("backup", "Saving the backup", () => s.makeBackup())}>
+                      I have saved the words
                     </Button>
+                    <span className="text-xs text-subtle">Kept in this browser for the demo.</span>
                   </div>
                 </div>
               )
@@ -175,8 +166,8 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
                 <div className="space-y-3" data-testid="outcome-backup">
                   {words24 && <Words words={words24} />}
                   <p className="text-xs leading-5 text-ok">
-                    Encrypted in this browser. The words never change. The balance opening needs no backup: every balance change writes it to Alice&apos;s account on-chain, encrypted under
-                    a key derived from the seed.
+                    Saved. The words never change. The balance opening needs no backup: every balance change writes it to Alice&apos;s account on-chain, encrypted under a key
+                    derived from the seed.
                   </p>
                 </div>
               )
@@ -277,7 +268,7 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
           </p>
           <p>
             A 32-byte secret (a channel root or the auditor key) is wrapped as version ‖ X-Wing ciphertext ‖ AES-256-GCM(secret), 1,169 bytes, bound to the mint and the two accounts (or the
-            account and the auditor epoch). Implementation: RustCrypto <code>x-wing</code> 0.1.1, used as released and not audited (D-044).
+            account and the auditor epoch). Implementation: RustCrypto <code>x-wing</code> 0.1.1, unmodified, not audited.
           </p>
         </DeepDive>
       }

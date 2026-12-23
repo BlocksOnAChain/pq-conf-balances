@@ -1,5 +1,5 @@
 "use client";
-/* Showcase pieces (D-051): the "With a real wallet: N approval(s)" label, the one-click card
+/* Showcase pieces (D-051): the "Wallet approvals: N" label, the one-click card
    (budget, transactions, refund, from the SDK's OneClickReport) and collapsed deep dives. Every
    number shown here comes from a live SDK result recorded by the step. */
 import type { ReactNode } from "react";
@@ -20,7 +20,7 @@ export function ApprovalsLabel({ a, testid, note }: { a: Approvals; testid: stri
     <div className="space-y-1" data-testid={testid}>
       <span className="inline-flex flex-wrap items-center gap-x-2 rounded-md border border-accent/30 bg-accent/[0.06] px-2.5 py-1 text-[13px] text-fg">
         <span>
-          With a real wallet: <b className="font-semibold">{plural(a.requests, "approval")}</b>
+          Wallet approvals: <b className="font-semibold">{fmt(a.requests)}</b>
         </span>
         <span className="text-xs text-muted">({plural(a.transactions, "transaction")} signed)</span>
       </span>
@@ -35,7 +35,7 @@ export function ApprovalsLabel({ a, testid, note }: { a: Approvals; testid: stri
  * (D-061).
  */
 export function notOneClickNote(ownerTxs: number): ReactNode {
-  return <>Not one-click in the SDK yet (D-048). It sends {plural(ownerTxs, "transaction")} that the owner signs. The demo wallet signs these without asking.</>;
+  return <>The owner signs {plural(ownerTxs, "transaction")} directly; no session key is used.</>;
 }
 
 /** What one one-click operation did, from the SDK's OneClickReport. */
@@ -54,7 +54,7 @@ export function OneClickCard({ r, s, testid }: { r: OneClickOutcome; s: DemoSess
       <KV
         rows={[
           ["Budget formula", `${fmt(Number(b.lamportsPerSignature))} × (${fmt(Number(b.plannedSignatures))} planned + ${fmt(Number(b.cleanupSignatures))} cleanup + 1 sweep + ${fmt(Number(b.marginSignatures))} margin) + ${sol(String(b.peakRent))} rent + ${sol(String(b.rentFloor))} rent-exempt floor = ${sol(String(b.total))}`],
-          ["Rent returned", `${sol(r.rentReturned)}: the verify session and channel buffer record Alice's wallet as refund address (D-050)`],
+          ["Rent returned", `${sol(r.rentReturned)}: the verify session and channel buffer record Alice's wallet as refund address`],
           ["Swept back", `${sol(r.refunded)} by the session key's last transaction`],
           ["Fees spent", `${sol(r.spent)} by the session key, plus ${sol(r.walletFees)} for the wallet's own transactions`],
           ["Session key", <Addr key="k" s={s} value={r.sessionKey} />],

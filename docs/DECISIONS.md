@@ -2516,3 +2516,22 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   payment: 1 wallet transaction signed (was 2). The Transfer that opens the channel costs 16,057 CU
   (12,013 without a channel before), for logging the 1,169-byte payload and closing the buffer.
   Totals move by ±1–2 transactions between runs with the proof size.
+
+## D-083 — Site copy shows the current state only; demo backup is the 24 words; landing without the roadmap section (Stage 4 copy pass, 2026-12-23)
+
+- **Decision (user).** The demo, the landing page and the docs site are written for an outside
+  tester: no decision IDs, no stage or phase labels, no "not yet / planned", no internal process
+  notes. The modified-Plonky3 / no-cryptographer note and the "Proposal · devnet demo · not
+  audited" badge stay. Audit: `.localenv/reports/stage4-copy-audit.md`.
+- **Deviation from SPEC line 153.** The demo no longer encrypts the seed with a passphrase.
+  Step 3 (account setup) shows the 24 words and keeps them in browser storage for the demo; step 7
+  restores from the 24 words alone (`core.wordsToSeed` + `restoreAccount`, balance opening from the
+  on-chain `decryptable_state`, D-080). The passphrase only protected browser storage (wallet UX,
+  not pqcb). `encryptSeed` / `decryptSeed` stay in the SDK. Saved-session format 4 discards older
+  sessions. demo-test: the wrong-passphrase refusal is replaced by two refusals: an unknown word
+  (BIP-39 word list) and another account's valid 24 words (K mismatch on-chain).
+- **Deviation from SPEC line 211.** The landing page has no roadmap section (nine sections); the
+  footer links the docs "Status and roadmap" page. landing-test checks nine sections.
+- **Also.** Displayed step numbers run 1–10 (internal ids, `?step=` and test ids stay 0–9);
+  attack counts in prose come from the SDK's `ATTACKS.length`; "With a real wallet" labels read
+  "Wallet approvals: N".

@@ -175,8 +175,8 @@ export function Race({ s, run, busy, err }: SceneProps) {
     <Step
       basis={
         <>
-          This project&apos;s proposal (implementation design, Circuits: Apply pending balance). Apply consumes a fixed prefix of the stored pending slots (D-042), so a note that arrives during
-          the upload stays pending. The demo holds Bob&apos;s last transaction with the SDK&apos;s <code>beforeSubmit</code> hook until Alice&apos;s payment has landed (D-051).
+          Implementation design, Circuits: Apply pending balance. Apply consumes a fixed prefix of the stored pending slots, so a note that arrives during
+          the upload stays pending. The demo holds Bob&apos;s last transaction with the SDK&apos;s <code>beforeSubmit</code> hook until Alice&apos;s payment has landed.
         </>
       }
       refs={[REF.designCircuits, REF.designState, REF.docsApply, REF.docsOneClick]}
@@ -237,7 +237,7 @@ export function Race({ s, run, busy, err }: SceneProps) {
                     </li>
                     <li data-testid="race-credited">
                       The Apply applied {fmt(o1.applied)} note and credited {fmt(Number(o1.credited))}
-                      {t1 ? ` (the ${fmt(Number(t1.amount))} from step 3)` : ""}. The late {fmt(Number(o1.late.amount))} stays pending.
+                      {t1 ? ` (the ${fmt(Number(t1.amount))} from step 4)` : ""}. The late {fmt(Number(o1.late.amount))} stays pending.
                     </li>
                   </ul>
                   <div className="flex flex-wrap items-baseline gap-3 font-mono text-2xl" data-testid="bob-balance">

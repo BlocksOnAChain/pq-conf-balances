@@ -9,7 +9,8 @@ import { StatePanel } from "@/components/demo/state-panel";
 import { getSession, type DemoSession } from "@/lib/demo/session";
 import { LAST_STEP, flowComplete, frontier, isExplainer, landingStep, lockReason, progressCount, stepDone } from "@/lib/demo/flow";
 import { BUILD_CLUSTER, CLUSTER_LABEL } from "@/lib/cluster";
-import { AUTHORITY_LABEL, VERIFICATION_LABEL } from "@pqcb/sdk";
+import { ATTACKS, AUTHORITY_LABEL, VERIFICATION_LABEL } from "@pqcb/sdk";
+import { NumWord, numWord } from "@/lib/results";
 
 function useSession(): DemoSession | null {
   const [s, setS] = useState<DemoSession | null>(null);
@@ -62,7 +63,7 @@ export default function Demo() {
       const why = lockReason(s, q);
       if (why) {
         const to = landingStep(s);
-        setNotice(`Step ${q}, ${sceneTitle(q)}, is locked: ${why.charAt(0).toLowerCase()}${why.slice(1)}. You are on the current step, ${sceneTitle(to)}.`);
+        setNotice(`Step ${q + 1}, ${sceneTitle(q)}, is locked: ${why.charAt(0).toLowerCase()}${why.slice(1)}. You are on the current step, ${sceneTitle(to)}.`);
         setScene(to);
       } else {
         setScene(q);
@@ -138,7 +139,7 @@ export default function Demo() {
     <div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Micro>
-          Step {cur} of {LAST_STEP}
+          Step {cur + 1} of {LAST_STEP + 1}
         </Micro>
         <Label kind={S.kind} />
       </div>
@@ -201,7 +202,7 @@ export default function Demo() {
             Send a hidden-amount transfer, then try to <span className="text-accent">break</span> it.
           </h2>
           <p className="mt-4 max-w-3xl text-base leading-7 text-muted sm:text-[17px]">
-            Ten steps, run in order: you are Alice, with a wallet the demo makes for you. Prove confidential payments in this browser with one approval each, see what each party can read, watch a payment land mid-upload, restore from a backup, send five attack transactions the program must reject, and recover the rent of an abandoned withdraw.
+            {NumWord(LAST_STEP + 1)} steps, run in order: you are Alice, with a wallet the demo makes for you. Prove confidential payments in this browser with one approval each, see what each party can read, watch a payment land mid-upload, restore from a backup, send {numWord(ATTACKS.length)} attack transactions the program must reject, and recover the rent of an abandoned withdraw.
           </p>
           <p className="mt-4 font-mono text-[12px] text-subtle">
             {CLUSTER_LABEL} · demo wallet and keys stay in this browser · proofs generated in a Web Worker
@@ -257,7 +258,7 @@ export default function Demo() {
                       data-testid={`scene-${x.id}`}
                       disabled={st === "locked" || !!busy}
                       aria-current={st === "current" ? "step" : undefined}
-                      aria-label={`Step ${x.id}: ${sceneTitle(x.id)}${why ? ` (locked: ${why})` : doneStep ? " (completed)" : ""}`}
+                      aria-label={`Step ${x.id + 1}: ${sceneTitle(x.id)}${why ? ` (locked: ${why})` : doneStep ? " (completed)" : ""}`}
                       data-state={st}
                       title={why ?? sceneTitle(x.id)}
                       className="group block w-full min-w-0 text-left disabled:cursor-not-allowed"
@@ -266,7 +267,7 @@ export default function Demo() {
                       <span
                         className={`mt-2 flex items-center gap-1.5 text-[12px] leading-4 ${st === "current" ? "text-fg" : st === "locked" ? "text-subtle/70" : "text-muted group-hover:text-fg"}`}
                       >
-                        <span className="font-mono text-[11px]">{String(x.id).padStart(2, "0")}</span>
+                        <span className="font-mono text-[11px]">{String(x.id + 1).padStart(2, "0")}</span>
                         <span className="hidden min-w-0 truncate lg:inline">{sceneTitle(x.id)}</span>
                         <span className="sr-only lg:hidden">{sceneTitle(x.id)}</span>
                         <span className="sr-only">{st === "locked" ? " (locked)" : doneStep ? " (completed)" : ""}</span>
@@ -290,7 +291,7 @@ export default function Demo() {
               Restart the demo?
             </h2>
             <p id="restart-d" className="mt-1 max-w-3xl text-sm leading-6 text-muted">
-              This forgets Alice&apos;s demo wallet, the demo key, the three demo accounts, the backup, all progress and recorded outcomes, and returns to step 0 with every other step locked.
+              This forgets Alice&apos;s demo wallet, the demo key, the three demo accounts, the backup, all progress and recorded outcomes, and returns to step 1 with every other step locked.
               {BUILD_CLUSTER === "devnet" && s?.payer && !s.done("returned") ? " Their leftover devnet SOL is returned to the faucet first." : ""}
             </p>
             <div className="mt-4 flex gap-2">

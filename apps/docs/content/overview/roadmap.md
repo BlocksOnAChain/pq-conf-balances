@@ -10,7 +10,7 @@ Confidential balances on Solana that are post-quantum on every layer:
 - **Spending rights:** proved inside the proof, not by an elliptic-curve signature.
 - **Proof checking:** done on-chain by a verifier program, with no trusted checker.
 
-Rules that hold at every stage: nothing elliptic-curve in the trust path, no trusted setup or attestor, proving only on the user's device, devnet working at every point (new versions ship side by side with the old one), every displayed number measured, and anything else labelled as an estimate with its source.
+Rules that always hold: nothing elliptic-curve in the trust path, no trusted setup or attestor, proving only on the user's device, devnet working at every point (new versions ship side by side with the old one), every displayed number measured, and anything else labelled as an estimate with its source.
 
 ## Where it stands
 
@@ -19,16 +19,16 @@ Rules that hold at every stage: nothing elliptic-curve in the trust path, no tru
 - **Done: user experience and robustness.**
   - **Apply survives incoming payments.** The account stores pending note commitments in 8 fixed slots. An Apply proof covers the oldest notes it was made for, so transfers and deposits that land while it uploads stay pending for the next Apply instead of breaking it. No entry is applied twice, skipped or reordered (see [Apply pending balance](/docs/guides/apply-pending-balance/)).
   - **X-Wing.** Channels and the auditor channel use the X-Wing hybrid KEM (ML-KEM-768 + X25519, IETF Internet-Draft `draft-connolly-cfrg-xwing-kem-11`) instead of a custom combiner (see [Cryptography](/docs/concepts/cryptography/)).
-  - **Restore.** The sender derives each sender→recipient secret from its seed, so a wallet restored from its seed and a backup of its balance opening reuses its channels. The ratchet stays.
+  - **Restore.** The sender derives each sender→recipient secret from its seed, so a wallet restored from its seed alone reuses its channels; the balance opening comes back from the account's encrypted on-chain state. The ratchet stays.
   - **Disclose one transfer.** The sender or the recipient can reveal one transfer's amount without revealing any other (see [Auditor keys](/docs/overview/auditor-keys/#disclose-one-transfer)).
-  - **One-click.** One wallet approval per apply, transfer or withdraw, including a first transfer to a new recipient (the `Transfer` opens the channel, D-082). A per-operation session key with the exact budget signs the upload, and the rent of an abandoned operation goes back to the wallet with `recoverAbandoned` (see [SDK](/docs/reference/sdk/#one-click-operations)).
+  - **One-click.** One wallet approval per apply, transfer or withdraw, including a first transfer to a new recipient (the `Transfer` opens the channel). A per-operation session key with the exact budget signs the upload, and the rent of an abandoned operation goes back to the wallet with `recoverAbandoned` (see [SDK](/docs/reference/sdk/#one-click-operations)).
   - **The live site shows all of it.** `/demo` shows all of it on Solana devnet in ten steps, signed by a wallet generated in the browser.
-- **Stage 3: fewer approvals and transactions.**
-  - **Client (3a, done).** The SDK asks each signer once per transaction, folds the first proof chunk and configure's two instructions, and plans each upload. `/demo` needs 9 wallet approvals in a full run (`demo_browser_devnet_stage3c` in `bench/results.json`).
-  - **Proofs and verifier (3b, done).** Degree-4 Poseidon2 constraints with 16 auxiliary columns, so the quotient has 8 chunks; parameters per circuit (blowup 256, 14 queries, withdraw with a final polynomial of 64); 5-element Merkle salts; a vk hash that names the AIR revision and the salt; hand-written proof decoders in the verifier; and `InitTail`, which lands the proof's last section in the first transaction. Security stays at 128 bits conjectured and 75 proven. Browser prove times are in [Proof system](/docs/concepts/proof-system/).
-  - **Proof format, demo only (3c, done).** Two changes to Plonky3's proof format, made only for this devnet demo: one salt per Merkle leaf instead of one per matrix, and the zero-knowledge randomisation polynomial committed in the trace tree instead of its own tree. They are the one exception to the no-patching rule, no cryptographer has reviewed them, and a mainnet design would use the unmodified format (see [Plonky3 changes](/docs/concepts/plonky3-changes/)). Measured on LiteSVM (`stage3c."3c.3"` in `bench/results.json`): 11–12 / 12 / 9–10 transactions for the transfer / apply / withdraw upload at 4,096 bytes (20 proofs each). On devnet a one-click apply takes 12 transactions, a first payment 14 (2 of them channel transactions), a payment to a known recipient 12 and a withdraw 10 (`oneclick_devnet_v1`).
+- **Done: fewer approvals and transactions.**
+  - **Client.** The SDK asks each signer once per transaction, folds the first proof chunk and configure's two instructions, and plans each upload. `/demo` needs 9 wallet approvals in a full run (`demo_browser_devnet_stage3c` in `bench/results.json`).
+  - **Proofs and verifier.** Degree-4 Poseidon2 constraints with 16 auxiliary columns, so the quotient has 8 chunks; parameters per circuit (blowup 256, 14 queries, withdraw with a final polynomial of 64); 5-element Merkle salts; a vk hash that names the AIR revision and the salt; hand-written proof decoders in the verifier; and `InitTail`, which lands the proof's last section in the first transaction. Security stays at 128 bits conjectured and 75 proven. Browser prove times are in [Proof system](/docs/concepts/proof-system/).
+  - **Proof format, demo only.** Two changes to Plonky3's proof format, made only for this devnet demo: one salt per Merkle leaf instead of one per matrix, and the zero-knowledge randomisation polynomial committed in the trace tree instead of its own tree. They are the one exception to the no-patching rule, no cryptographer has reviewed them, and a mainnet design would use the unmodified format (see [Plonky3 changes](/docs/concepts/plonky3-changes/)). Measured on LiteSVM (`stage3c."3c.3"` in `bench/results.json`): 11–12 / 12 / 9–10 transactions for the transfer / apply / withdraw upload at 4,096 bytes (20 proofs each). On devnet a one-click apply takes 12 transactions, a first payment 14 (2 of them channel transactions), a payment to a known recipient 12 and a withdraw 10 (`oneclick_devnet_v1`).
 
-## What we are waiting for
+## External dependencies
 
 Three things would lower the cost per operation or raise the proven security level. Proven 128-bit security needs nothing upstream: it waits because, without aggregation, it costs too many transactions. Aggregation depends on upstream Plonky3, and 12 KB transactions depend on Solana (SIMD-0784, now a discussion). None of it is done by patching or forking third-party code; the demo's two proof-format changes would not carry over (upstream aggregation expects the unmodified format).
 
@@ -43,7 +43,7 @@ Three things would lower the cost per operation or raise the proven security lev
 - **A Groth16 wrapper** for single-transaction transfers: not post-quantum.
 - **Proving on servers or in enclaves:** the server would see users' secrets.
 - **A shared note tree with nullifiers:** adds global shared state and heavier proofs; only worth it if hiding senders and recipients becomes a goal.
-- **Keys derived from an Ed25519 signature:** kept out by the spec.
+- **Keys derived from an Ed25519 signature:** a key derived from a signature falls with the signing key.
 
 ## What the research found
 
@@ -51,6 +51,6 @@ Three things would lower the cost per operation or raise the proven security lev
 - Per-account hash commitments with a client-built STARK and ML-KEM channels remain the best replacement for ElGamal found; lattice schemes are not smaller in an account model and are less mature.
 - At today's transaction size the number of transactions is set by proof bytes, not by compute.
 
-The full roadmap, the decisions (`docs/DECISIONS.md` D-056 to D-072) and the research reports with their evidence and sources (`docs/research/proof-security-and-aggregation.md`, `docs/research/aggregation-proven128-path.md`, `docs/research/tx-size-12kb.md`) are in the repository. Estimates of the transactions and transfers per block for each item are in those research reports; they are not shown here because they are not in `bench/results.json`.
+The research reports with their evidence and sources (`docs/research/proof-security-and-aggregation.md`, `docs/research/aggregation-proven128-path.md`, `docs/research/tx-size-12kb.md`) are in the repository. Estimates of the transactions and transfers per block for each item are in those research reports; they are not shown here because they are not in `bench/results.json`.
 
 See also [Status](/docs/security/status/) and [Known limitations](/docs/security/known-limitations/).

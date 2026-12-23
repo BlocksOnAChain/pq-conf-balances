@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Badge } from "@/components/Badge";
 import { FlowSteps } from "@/components/landing";
 import { SiteFooter, SiteHeader, DOCS, DESIGN_DOC, RESEARCH_PAPER, NAME } from "@/components/site";
-import { BASELINE, INS, META, TX_SIZE, fmt, projectTxCount } from "@/lib/results";
+import { ATTACKS } from "@pqcb/sdk";
+import { BASELINE, INS, META, TX_SIZE, fmt, numWord, projectTxCount } from "@/lib/results";
 import { BUILD_CLUSTER } from "@/lib/cluster";
 
 const kb = (b?: number) => (b ? `${fmt(b / 1000, 1)} KB` : "-");
@@ -30,7 +31,7 @@ const BREAKS = [
 ];
 
 const STEPS = [
-  { k: "configure", t: "Configure", proved: "Nothing yet: keys are derived from a fresh 32-byte seed, not a signature.", chain: "K = H(sk), the hash of the ML-KEM + X25519 viewing key, the auditor commitment A." },
+  { k: "configure", t: "Configure", proved: "No proof. Keys are derived from a fresh 32-byte seed, not a signature.", chain: "K = H(sk), the hash of the ML-KEM + X25519 viewing key, the auditor commitment A." },
   { k: "deposit", t: "Deposit", proved: "No proof: the amount is public because the underlying tokens move into the vault.", chain: "The amount, a note commitment, the deposit counter D." },
   { k: "transfer", t: "Transfer", proved: "Knowledge of sk; old balance − amount = new balance, both in 64-bit range; the note and auditor ciphertext carry the same amount.", chain: "Old and new balance commitments, the note commitment, the auditor ciphertext, a sealed payload." },
   { k: "apply", t: "Apply", proved: "Pending notes open to amounts that add up to the new balance.", chain: "Old and new commitments; the applied notes leave their pending slots." },
@@ -43,20 +44,13 @@ const LAYERS = [
   { t: "Manual freeze", s: "The mint's freeze authority can freeze an account, which then cannot deposit, transfer, apply or withdraw. In the demo the authority is a classical keypair." },
 ];
 
-const PHASES = [
-  { t: "Containment", s: "Cap value held in today's Confidential Transfers, rotate auditor keys, move authorities to post-quantum accounts.", gate: "Build-or-partner decision" },
-  { t: "Design", s: "Fix circuits, Poseidon2 parameters and the auditor cipher; outside cryptographic review.", gate: "Milestone 1: measured proof bytes and verification CU on devnet" },
-  { t: "Build", s: "On-chain verifier, SDK, wallet integration, auditor supply-check service, second verifier.", gate: "Verifier fits Solana's compute budget" },
-  { t: "Audit", s: "Two independent audits plus formal verification of the circuits.", gate: "Audits closed" },
-  { t: "Launch", s: "Mainnet mint with post-quantum or no program authority.", gate: "" },
-];
 
 const FAQ = [
   { q: "Why not lattices?", a: "Published lattice confidential-transaction schemes are still larger than a Solana transaction per transfer and have no Solana verifier (see the research paper). This design uses ML-KEM only for encryption, hedged with X25519, so soundness never rests on lattices." },
   { q: "Why not Groth16?", a: "Groth16 needs pairings, and pairings fall to Shor's algorithm; its usual curve, BN254, is also now treated as below target security. A STARK's soundness rests on hash functions." },
   { q: "Why a wrapper, not a Token-2022 change?", a: "The design keeps today's account model and swaps only the cryptography. A separate program holds the underlying tokens in a vault, so it works with an existing mint without changing the Token-2022 program itself, and keeps the same five-step flow." },
   { q: "Is this official?", a: "No. It is a proposal with a devnet demo. It is not audited, not endorsed by the Solana Foundation, and not official Solana documentation." },
-  { q: "Is Plonky3 used unmodified?", a: "No. The demo uses a modified Plonky3 with two demo-only changes to the proof format: one salt per Merkle leaf, and the zero-knowledge randomisation polynomial committed in the trace tree. They make proofs smaller and verification cheaper, but no cryptographer has reviewed them and upstream Plonky3 does not accept this format. A mainnet design would use the unmodified format." },
+  { q: "Is Plonky3 used unmodified?", a: "No. The demo uses a modified Plonky3 with two demo-only changes to the proof format: one salt per Merkle leaf, and the zero-knowledge randomisation polynomial committed in the trace tree. They make proofs smaller and verification cheaper. No cryptographer has reviewed them, and upstream Plonky3 does not accept this format." },
 ];
 
 const SNIPPET = `const pq = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer, verifierProgram });
@@ -92,7 +86,7 @@ const ArrowLink = ({ href, children, sub }: { href: string; children: React.Reac
 export default function Home() {
   const t = INS.transfer;
   const bTransfer = BASELINE?.transfer;
-  const notMeasured = <span className="font-sans text-xs text-warn">not measured: the spl-token CLI&apos;s confidential commands failed on localnet and devnet (demo step 9)</span>;
+  const notMeasured = <span className="font-sans text-xs text-warn">not measured: the spl-token CLI&apos;s confidential commands failed on localnet and devnet (demo step 10)</span>;
   return (
     <>
       <SiteHeader current="home" />
@@ -207,7 +201,7 @@ export default function Home() {
           </p>
           <p className="mx-auto mt-2 max-w-6xl px-5 text-xs text-subtle" data-testid="modified-plonky3">
             These numbers come from a modified Plonky3: two demo-only changes to the proof format (one salt per Merkle leaf, and the zero-knowledge
-            randomisation polynomial committed in the trace tree). No cryptographer has reviewed them; a mainnet design would use the unmodified format.
+            randomisation polynomial committed in the trace tree). No cryptographer has reviewed them.
           </p>
         </Section>
 
@@ -217,7 +211,7 @@ export default function Home() {
             <div className="text-muted">
               <p className="leading-relaxed">Each layer limits the damage if a proof or verifier is wrong.</p>
               <p className="mt-4 text-sm leading-relaxed">
-                The demo&apos;s attack lab sends five attack transactions; the program rejects each one. Not built yet: a second, independently written verifier and post-quantum (Falcon-512) authority keys.
+                The demo&apos;s attack lab sends {numWord(ATTACKS.length)} attack transactions; the program rejects each one. The demo runs one on-chain verifier, and its authority keys are classical keypairs.
               </p>
               <Link href="/demo" className="mt-6 inline-block text-sm font-semibold text-accent hover:underline">
                 Open the attack lab in the demo →
@@ -325,29 +319,6 @@ export default function Home() {
           </div>
         </Section>
 
-        {/* 9 Roadmap: a timeline */}
-        <Section id="roadmap" eyebrow="Roadmap" title="Five phases, four gates">
-          <div className="relative">
-          <div aria-hidden className="absolute left-0 right-0 top-[5px] hidden h-px bg-white/10 md:block" />
-          <ol className="relative grid gap-10 border-l border-white/10 pl-6 md:grid-cols-5 md:gap-6 md:border-l-0 md:pl-0">
-            {PHASES.map((p, i) => (
-              <li key={p.t} className="relative">
-                <span aria-hidden className="absolute -left-[29.5px] top-1 h-[11px] w-[11px] rounded-full border-2 border-accent bg-ink md:static md:block" />
-                <p className="font-mono text-xs text-subtle md:mt-5">Phase {i + 1}</p>
-                <h3 className="mt-1 text-lg font-semibold">{p.t}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{p.s}</p>
-                {p.gate && (
-                  <p className="mt-4 text-xs leading-relaxed text-fg/90">
-                    <span className="mr-1.5 rounded border border-accent/40 px-1.5 py-0.5 font-semibold uppercase tracking-wider text-accent">Gate</span>
-                    {p.gate}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ol>
-          </div>
-          <p className="mt-10 text-xs text-subtle">Planning outline from the research paper, section 8. Dates there are estimates.</p>
-        </Section>
 
         {/* 10 FAQ: accordion */}
         <Section id="faq" eyebrow="FAQ" title="Questions engineers ask first">

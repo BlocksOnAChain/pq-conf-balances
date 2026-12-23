@@ -79,7 +79,7 @@ try {
   // Showcase (D-051): the demo note names Alice's demo wallet (devnet build) and no longer the old session keypair.
   check("demo note matches the showcase wording", !text.includes("ephemeral session keypair") && (text.includes("demo wallet for Alice") || text.includes("runs on a local validator")));
   const sections = await page.$$eval("main > section", (s) => s.length);
-  check("ten sections", sections === 10, String(sections));
+  check("nine sections (no roadmap section on the landing)", sections === 9, String(sections));
 
   // Every metric shown in the live-numbers band must equal a value in results.json.
   const res = JSON.parse(readFileSync(path.join(repo, "bench/results.json"), "utf8"));

@@ -35,7 +35,7 @@ export function WhyPq({ s }: SceneProps) {
       basis={
         <>
           Deployed standard: the Token-2022 Confidential Transfer extension, read by <Mono>bench/token2022-baseline.mjs</Mono>. The toggle is a simulation: no quantum attack is run; the
-          amount is the {fmt(amount)} base units Alice sends Bob in step 3{sent ? " (your transfer)" : ""}. Threat model: the research paper&apos;s harvesting adversary (goal G1).
+          amount is the {fmt(amount)} base units Alice sends Bob in step 4{sent ? " (your transfer)" : ""}. Threat model: the research paper&apos;s harvesting adversary (goal G1).
         </>
       }
       refs={[REF.paperExposure, REF.paperThreat, REF.designEncryption, REF.docsThreat]}

@@ -77,7 +77,6 @@ try {
   await page.click("[data-testid=state-crqc]");
   await shot(2);
   await step(2, "configure", 2);
-  await page.type("[data-testid=passphrase]", "walkthrough passphrase");
   await act("backup", 1);
   await act("deposit", 1);
   await act("apply-alice", 1);
@@ -94,7 +93,7 @@ try {
   await step(5, "apply-bob", 2);
   await act("apply-bob2", 1);
   await step(6, "wipe", 1);
-  await page.type("[data-testid=restore-passphrase]", "walkthrough passphrase");
+  await page.click("[data-testid=paste-words]");
   await act("restore", 2);
   await act("send-again", 1);
   await act("disclose", 2);

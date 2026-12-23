@@ -133,8 +133,8 @@ export function WithdrawRecover({ s, run, busy, err }: SceneProps) {
     <Step
       basis={
         <>
-          This project&apos;s proposal. Verify sessions and proof buffers record the funding wallet as their refund address, and the refund key may only close them (D-050). The demo pauses the
-          withdraw with the SDK&apos;s <code>afterUpload</code> hook so the reload happens mid-upload (D-051).
+          Implementation design, Instructions. Verify sessions and proof buffers record the funding wallet as their refund address, and the refund key may only close them. The demo pauses the
+          withdraw with the SDK&apos;s <code>afterUpload</code> hook so the reload happens mid-upload.
         </>
       }
       refs={[REF.docsWithdraw, REF.docsOneClick, REF.docsLimitations, REF.designSecurity]}

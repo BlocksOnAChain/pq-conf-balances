@@ -60,3 +60,7 @@ export const fmt = (n: number | undefined | null, d = 0) => (n === undefined || 
 export const ONECLICK_DEVNET = (R as Record<string, unknown>).oneclick_devnet_v1 as
   | { abort?: Record<string, string>; abandoned?: Record<string, unknown>; generated_at?: string }
   | undefined;
+
+/** A small count in words ("six"), for prose built from a live length; digits above ten. */
+export const numWord = (n: number) => ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] ?? fmt(n);
+export const NumWord = (n: number) => numWord(n).charAt(0).toUpperCase() + numWord(n).slice(1);

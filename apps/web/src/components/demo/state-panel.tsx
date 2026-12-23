@@ -71,7 +71,7 @@ export function StatePanel({ s, step }: { s: DemoSession; step: number }) {
     { k: "Transactions", v: t ? fmt(t.txCount) : null, u: "for the transfer" },
     { k: "Compute units", v: t ? fmt(t.computeUnits) : null, u: "final instruction" },
     { k: "Attacks rejected", v: ran ? `${rejected} / ${ATTACKS.length}` : null, u: "in this session" },
-    { k: "Wallet approvals", v: approvals ? fmt(approvals) : null, u: "Alice, with a real wallet" },
+    { k: "Wallet approvals", v: approvals ? fmt(approvals) : null, u: "Alice" },
   ].filter((m) => m.v !== null);
 
   let body: ReactNode = null;

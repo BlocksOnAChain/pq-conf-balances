@@ -9,7 +9,7 @@
 | Pair secret chain_0 (per recipient) | HKDF(seed, "pqcb/pair/v2" ‖ mint_config ‖ from_account ‖ to_account ‖ to_viewing_key_hash) | Not on-chain; delivered once to the recipient in a 1,169-byte channel payload wrapped to its X-Wing viewing key |
 | Auditor key k_a (per epoch) | HKDF(seed, "pqcb/auditor" ‖ mint ‖ epoch) | A = H(k_a) |
 
-The SDK's `configureAccount` uploads the viewing public key into a buffer and the auditor channel payload (k_a wrapped to the auditor's X-Wing key, 1,169 bytes) into another, then sends `ConfigureAccount` and `OpenAuditorChannel` together in one transaction that the owner signs once (D-063). Each upload's first transaction also carries its first chunk, so with 4,096-byte transactions each payload takes one transaction (D-062): configure is 3 transactions and 1 owner approval. With 1,232-byte legacy transactions each upload needs one or two more.
+The SDK's `configureAccount` uploads the viewing public key into a buffer and the auditor channel payload (k_a wrapped to the auditor's X-Wing key, 1,169 bytes) into another, then sends `ConfigureAccount` and `OpenAuditorChannel` together in one transaction that the owner signs once. Each upload's first transaction also carries its first chunk, so with 4,096-byte transactions each payload takes one transaction: configure is 3 transactions and 1 owner approval. With 1,232-byte legacy transactions each upload needs one or two more.
 
 ## Accounts
 
@@ -36,18 +36,18 @@ The seed derives the spend key, the viewing key, the auditor key and every outgo
 
 - **Backup.** The seed is shown as 24 BIP-39 English words (an encoding of the 32 bytes, not a BIP-39 wallet phrase).
 - **Browser storage.** `encryptSeed(seed, passphrase)` encrypts it for storage (PBKDF2-SHA256, 600,000 iterations, then AES-256-GCM); `decryptSeed` reads it back.
-- **Also back up the balance opening.** The opening (b, r) of C cannot come from the seed: r is fresh randomness at every update and is never logged. Keep a backup of the latest (b, r) next to the seed and refresh it after every balance change. On `/demo`, Alice's opening is kept encrypted under an AES-256-GCM key derived from the seed with HKDF-SHA256, so it can be refreshed without asking for the passphrase again (D-054). Without it the account can still receive, read and disclose notes, but spending reports a stale opening.
+- **Balance opening.** No separate backup: every instruction that changes C writes the opening (b, r) to the account's `decryptable_state`, encrypted under a key derived from the seed (see [Accounts](/docs/reference/accounts/)). `restoreAccount` reads it back from the seed alone.
 
 ## Restore from the seed
 
 `client.restoreAccount({ owner, mint, seed, opening? })` rebuilds the wallet state of an existing account (CLI: `pqcb restore <name> <24 words>`):
 
 1. It checks the seed against the account's on-chain K and viewing-key hash.
-2. If `opening` is given, it checks H(b, r) against the on-chain C.
+2. It decrypts the balance opening from the account's `decryptable_state` with the seed-derived key. If `opening` is given instead, it checks H(b, r) against the on-chain C.
 3. It re-derives the root chain_0 of every outgoing channel from the seed. It takes the next ratchet index from the account's own `Transferred` events. A channel counts as open if its `ChannelOpened` was logged after the latest `ConfigureAccount` of both accounts; the next transfer then sends no new `OpenChannel`.
 4. Incoming channel roots are reopened from the logged channel payloads when notes are read.
 
-It returns `{ account, channels, openingRestored }`. `pnpm pqcb demo restore` runs the whole path: Alice pays Bob, her wallet is rebuilt in an empty store from the 24 words and the opening backup, and she pays Bob again without a new channel. Step 6 of `/demo` does the same in the browser: it wipes Alice's local state, restores it from the passphrase backup, and pays Bob again with no channel transaction.
+It returns `{ account, channels, openingRestored, openingSource }`. `pnpm pqcb demo restore` runs the whole path: Alice pays Bob, her wallet is rebuilt in an empty store from the 24 words alone, and she pays Bob again without a new channel. Step 7 of `/demo` does the same in the browser: it wipes Alice's local state, restores it from the 24 words, and pays Bob again with no channel transaction.
 
 ## On-chain vs private
 

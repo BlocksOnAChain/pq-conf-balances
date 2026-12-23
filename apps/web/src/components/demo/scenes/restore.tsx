@@ -1,11 +1,10 @@
 "use client";
-// ------------------------------------------------------------------ 6 Restore and disclose (SDK restoreAccount D-045, disclosure D-046; D-051)
+// ------------------------------------------------------------------ 6 (shown as 7) Restore and disclose (SDK restoreAccount D-045, disclosure D-046; D-051)
 import { useEffect, useState } from "react";
 import { verifyDisclosure, type Disclosure, type PqcbEvent } from "@pqcb/sdk";
 import { Button, Label } from "@/components/ui";
 import { Action, Addr, REF, Stages, Step, toOutcome } from "@/components/demo/kit";
 import { ApprovalsLabel, DeepDive, OneClickCard } from "@/components/demo/wallet-ui";
-import { openBackup } from "@/lib/demo/backup";
 import { toOneClickOutcome } from "@/lib/demo/session";
 import { BUILD_CLUSTER } from "@/lib/cluster";
 import { fmt } from "@/lib/results";
@@ -46,7 +45,7 @@ const FIELD_TEXT: Record<string, string> = {
 };
 
 export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
-  const [pass, setPass] = useState("");
+  const [words, setWords] = useState("");
   const [local, setLocal] = useState<"open" | "missing" | null>(null);
   const wiped = s.done("wipe");
   const restored = s.done("restore");
@@ -67,10 +66,8 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
   }, [s, s.version]);
 
   const restore = () =>
-    run("restore", "Restoring Alice from the backup", async () => {
-      const b = s.backup();
-      if (!b) throw new Error("No backup in this browser (step 2).");
-      const { seed } = await openBackup(b, pass);
+    run("restore", "Restoring Alice from her 24 words", async () => {
+      const seed = await s.seedFromWords(words);
       // Seed only: the balance opening comes from the account's on-chain decryptable_state (D-080).
       const r = await s.client!.restoreAccount({ owner: s.walletAddress!, mint: s.mint!, seed });
       s.setOutcome("restore", { account: r.account.address, channels: r.channels, openingRestored: r.openingRestored, balance: r.account.balance.toString() } satisfies RestoreOutcome);
@@ -88,7 +85,7 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
   const disclose = () =>
     run("disclose", "Exporting and verifying a disclosure", async () => {
       const c = s.client!;
-      if (!t1) throw new Error("No transfer from step 3 recorded.");
+      if (!t1) throw new Error("No transfer from step 4 recorded.");
       const d = await c.exportDisclosure({ account: s.personas.Alice!.account!, signature: t1.signature, cluster: BUILD_CLUSTER });
       // As a stranger would: only an RPC, the WASM core and the program id. No wallet, no seed.
       const v = await verifyDisclosure({ rpc: c.sender.rpc, core: c.core, programId: c.programId, disclosure: d });
@@ -101,7 +98,7 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
           negatives.push({ name, refused: true, error: e instanceof Error ? e.message : String(e) });
         }
       };
-      // The same key against Alice's second payment (step 5), built from that transfer's public on-chain fields.
+      // The same key against Alice's second payment (step 6), built from that transfer's public on-chain fields.
       if (late) {
         const batch = (await c.eventsFor(s.personas.Alice!.account!)).find((b) => b.signature === late.signature);
         const ev = batch?.events.find((e): e is Extract<PqcbEvent, { type: "Transferred" }> => e.type === "Transferred");
@@ -129,19 +126,17 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
     <Step
       basis={
         <>
-          SDK <code>restoreAccount</code> (D-045) and single-transfer disclosure (D-046), this project&apos;s proposal. The backup is the one made in step 2; it stays in this browser&apos;s
-          storage, where a real wallet would keep it in its own encrypted backup.
+          Implementation design, Encryption. SDK <code>restoreAccount</code>, <code>exportDisclosure</code> and <code>verifyDisclosure</code>.
         </>
       }
       refs={[REF.docsDisclosure, REF.docsCrypto, REF.docsIntegration, REF.docsOneClick]}
       points={[
         <>
-          <b className="font-semibold text-fg">Your 24 words rebuild everything</b>: the spend key, the viewing key and every channel to people Alice paid before, so no new channel is
-          needed.
+          <b className="font-semibold text-fg">Your 24 words rebuild everything</b>: the spend key, the viewing key, the balance opening (decrypted from the account&apos;s on-chain state) and every channel to people Alice paid before, so no new channel is needed.
         </>,
         <>Share one payment with an auditor or a counterparty without showing any other: a note key opens exactly one note.</>,
       ]}
-      lead={<>Alice loses this browser&apos;s copy of her account, restores it from her backup, pays Bob again, and proves one earlier payment to a third party.</>}
+      lead={<>Alice loses this browser&apos;s copy of her account, restores it from her 24 words, pays Bob again, and proves one earlier payment to a third party.</>}
       actions={
         <>
           <Action
@@ -151,7 +146,7 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
             error={errFor(err, "wipe")}
             busy={busy}
             title="Wipe this browser's copy of Alice"
-            description="Deletes Alice's local wallet state: seed, balance opening and channel cache. Her account on-chain and the encrypted backup stay."
+            description="Deletes this browser's copy of Alice: seed, balance opening and channel cache. Her account on-chain stays."
             control={
               <Button
                 testid="wipe"
@@ -186,24 +181,31 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
             busy={busy}
             title={
               <span className="flex flex-wrap items-center gap-2">
-                Restore from the backup <Label kind="onchain" />
+                Restore from the 24 words <Label kind="onchain" />
               </span>
             }
-            description="The passphrase decrypts the seed. restoreAccount checks it against Alice's account on-chain, decrypts her balance opening from the account's encrypted on-chain state with a key derived from the seed, checks that it opens her commitment, and re-derives her channels from the logs."
+            description="The 24 words give back the seed. restoreAccount checks it against Alice's K and viewing-key hash on-chain, decrypts her balance opening from the account's encrypted on-chain state with a key derived from the seed, checks that it opens C, and re-derives her channels from the logs."
             control={
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <input
-                  type="password"
-                  placeholder="Passphrase from step 2"
-                  data-testid="restore-passphrase"
-                  className="rounded-md border border-white/10 bg-ink px-3 py-1.5 text-fg placeholder:text-subtle"
-                  value={pass}
-                  onChange={(e) => setPass(e.target.value)}
-                  aria-label="Passphrase"
+              <div className="space-y-2 text-sm">
+                <textarea
+                  rows={3}
+                  placeholder="Alice's 24 words from step 3"
+                  data-testid="restore-words"
+                  className="w-full rounded-md border border-white/10 bg-ink px-3 py-1.5 font-mono text-[12px] text-fg placeholder:text-subtle"
+                  value={words}
+                  onChange={(e) => setWords(e.target.value)}
+                  aria-label="Alice's 24 words"
+                  spellCheck={false}
+                  autoComplete="off"
                 />
-                <Button testid="restore" disabled={!wiped || !pass || !ready || !!busy} onClick={restore}>
-                  Restore
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button testid="paste-words" variant="secondary" disabled={!s.backup() || !!busy} onClick={() => setWords(s.backup()?.words ?? "")}>
+                    Paste the words from step 3
+                  </Button>
+                  <Button testid="restore" disabled={!wiped || !words.trim() || !ready || !!busy} onClick={restore}>
+                    Restore
+                  </Button>
+                </div>
               </div>
             }
             outcome={
@@ -264,7 +266,7 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
                 Disclose transfer 1, then verify it as a stranger <Label kind="onchain" />
               </span>
             }
-            description="exportDisclosure gives the note key of the step 3 transfer. verifyDisclosure checks it with only an RPC and the WASM core: right program, the transaction succeeded with one matching event, note index, the key opens the note, H(v, r_o) = cm, and the mint."
+            description="exportDisclosure gives the note key of the step 4 transfer. verifyDisclosure checks it with only an RPC and the WASM core: right program, the transaction succeeded with one matching event, note index, the key opens the note, H(v, r_o) = cm, and the mint."
             control={
               <Button testid="disclose" disabled={!again || !ready || !!busy} onClick={disclose}>
                 Export and verify

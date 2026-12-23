@@ -6,7 +6,7 @@ pqcb uses [Plonky3](https://github.com/Plonky3/Plonky3) 0.8.0. The devnet demo b
 - **Two proof-format changes** make proofs smaller: one salt per Merkle leaf, and the randomisation polynomial committed in the trace tree. They change what a proof contains, so the prover, the browser WASM and the on-chain verifier all use them.
 
 > [!WARNING]
-> The two proof-format changes are in the **devnet demo only**. They are a recorded exception to the rule that pqcb does not patch third-party code (DECISIONS D-049, D-058, D-075). No cryptographer has reviewed them. The mainnet design basis stays the unmodified Plonky3 0.8.0 proof format.
+> The two proof-format changes are in the **devnet demo only**. The rest of pqcb uses third-party code as released. No cryptographer has reviewed them. The mainnet design basis stays the unmodified Plonky3 0.8.0 proof format.
 
 | Change | Crate (file) | Changes proofs? | Built into |
 | --- | --- | --- | --- |
@@ -20,12 +20,12 @@ pqcb uses [Plonky3](https://github.com/Plonky3/Plonky3) 0.8.0. The devnet demo b
 
 ## The five verifier patches
 
-These five predate the proof-format changes (D-033, D-039, D-049). They are equivalences: each computes exactly what the released code computes. A differential run against the crates.io releases (with only the two proof-format changes applied, so the formats match) found 0 mismatches over 4,602 corpus cases (`stage3c."3c.2".gates.refcheck` in `bench/results.json`). Three of them only act under a `--cfg` flag that `scripts/build-verifier.sh` sets for the Solana build.
+These five predate the proof-format changes. They are equivalences: each computes exactly what the released code computes. A differential run against the crates.io releases (with only the two proof-format changes applied, so the formats match) found 0 mismatches over 4,602 corpus cases (`stage3c."3c.2".gates.refcheck` in `bench/results.json`). Three of them only act under a `--cfg` flag that `scripts/build-verifier.sh` sets for the Solana build.
 
 ### Unstable call replaced (`p3-util`)
 
 - **What changed.** In `apply_to_chunks`, `<[MaybeUninit<u8>]>::assume_init_ref` becomes the equivalent pointer cast.
-- **Why.** The call is an unstable library feature on the Solana toolchain's rustc 1.89 (error E0658), so the verifier does not compile without it (D-033).
+- **Why.** The call is an unstable library feature on the Solana toolchain's rustc 1.89 (error E0658), so the verifier does not compile without it.
 - **Effect on pqcb.** None on behaviour: the same operation on the same initialised bytes.
 - **What it improves.** It makes the on-chain verifier build at all. There is nothing to measure.
 - **Downsides and risks.** Very small: a one-line equivalence that must be re-applied on every Plonky3 upgrade.
@@ -60,23 +60,23 @@ These five predate the proof-format changes (D-033, D-039, D-049). They are equi
 ### Transcript-pattern bytes without `format!` (`p3-challenger`)
 
 - **What changed.** Under `--cfg p3_fast_pattern_hash`, `pattern_hash` writes the transcript-pattern bytes directly instead of rendering them with `format!`.
-- **Why.** Formatting cost about a quarter of verifier unit T on Solana (D-039; there is no separate measurement in `bench/results.json`).
+- **Why.** Formatting cost about a quarter of verifier unit T on Solana (there is no separate measurement in `bench/results.json`).
 - **Effect on pqcb.** The same bytes, so the same Keccak-256 digest and the same transcript. `streaming/tests/pattern_render.rs` checks byte equality in CI.
 - **Downsides and risks.** Low: the byte-equality test guards it.
 
 ## One salt per Merkle leaf
 
 - **What changed.** In `p3-merkle-tree` (`src/hiding_mmcs.rs`), the hiding Merkle commitment adds the fresh random salt (5 BabyBear elements) only to the last matrix of each height, instead of to every matrix. Openings carry one salt per height group instead of one per matrix. The verifier derives the same groups from the matrix heights, requires exactly one salt per group and hashes it into the leaf before the unchanged Merkle check.
-- **Why.** Plonky3 hashes the rows of all same-height matrices into one leaf, so upstream puts one salt per matrix into each leaf. Each pqcb quotient leaf therefore carried **8 salts at the Stage 3b layout** (8 quotient chunks), and **16 before the degree-4 constraint change** (D-067). The textbook hiding construction needs **one** fresh salt per leaf, however large the leaf:
+- **Why.** Plonky3 hashes the rows of all same-height matrices into one leaf, so upstream puts one salt per matrix into each leaf. Each pqcb quotient leaf would therefore carry **8 salts**, one per quotient chunk. The textbook hiding construction needs **one** fresh salt per leaf, however large the leaf:
   - Chiesa and Yogev, *Building Cryptographic Proofs from Hash Functions* (v1.2, [PDF](https://raw.githubusercontent.com/hash-based-snargs-book/hash-based-snargs-book/main/snargs-book.pdf)), Ch. 18, build the hiding Merkle tree with one salt per leaf over an arbitrary leaf alphabet. Lemma 18.6.1 bounds an attacker's advantage against the root by ℓ·t / 2^s + ℓ·t / 2^(2σ) (ℓ leaves, t oracle queries, s-bit salt, σ-bit digest), and Lemma 18.6.3, root plus q opened leaves, by q·ℓ·t / 2^s + q·ℓ·t / 2^(2σ) (q = 14 queries here, about 3.8 bits more): the bound depends on the salt length and the number of leaves, not on the leaf size.
   - Miden VM's hiding design ([PR #4296](https://github.com/0xMiden/miden-vm/pull/4296), open) adds "four fresh salt elements to each private leaf", with a written bound. libiop also uses one salt per leaf ([merkle_tree.hpp#L63-L75](https://github.com/scipr-lab/libiop/blob/a2ed2ec2f3e85f29b6035951553b02cb737c817a/libiop/bcs/merkle_tree.hpp#L63-L75)).
   - Plonky3 gives no security reason for per-matrix salts; the layout reuses the plain Merkle code. Upstream does treat hiding as fragile ([#2438](https://github.com/Plonky3/Plonky3/pull/2438)), and an unsalted group would leak data while proofs still verify. The open issue [#2590](https://github.com/Plonky3/Plonky3/issues/2590) concerns another component: `p3-batch-stark` sends per-AIR LogUp terminals unmasked. pqcb does not use batch-stark, and the issue states "The trace, quotient and FRI masking are otherwise sound".
 
-  The sources and the full argument are in `docs/research/p1-p2-plonky3.md` and DECISIONS D-075.
+  The sources and the full argument are in `docs/research/p1-p2-plonky3.md` in the repository.
 - **Effect on pqcb.** Every tree (trace and randomisation polynomial, quotient, FRI layers) still gets exactly one fresh salt per hashed leaf, drawn from the operating system's random source. The proof format changes, so the verifying-key label gains `-lay1`, later `-lay2` (`PLONKY3_LAYOUT` in `circuits/src/params.rs`). `pqcb-circuits` checks at compile time that the patched crate is in use.
 - **What it improves.** It removes 2,058 bytes of quotient salts per proof (`stage3c."3c.1".layout.quotient_salt_bytes_per_proof`). Mean proof size drops by 1,711 / 2,082 / 1,975 bytes for transfer / apply / withdraw, and the quotient Merkle check (the most expensive Merkle unit) by about 42k–46k CU (`stage3c."3c.1".kinds` against `stage3b."3b.5".kinds.*.unit_max_cu`).
 - **Downsides and risks.**
-  - A missing or constant salt would still verify: binding does not depend on the salt. Tests can therefore only pin the shape (exactly one salt per group, each bound into its leaf), not that each salt is fresh. The guarantee rests on a written argument (D-075), checked by an independent code review, not by a cryptographer.
+  - A missing or constant salt would still verify: binding does not depend on the salt. Tests can therefore only pin the shape (exactly one salt per group, each bound into its leaf), not that each salt is fresh. The guarantee rests on a written argument, checked by an independent code review, not by a cryptographer.
   - Applying Lemma 18.6.3 with a leaf made of one height group's rows is pqcb's reading of the book; no cryptographer has confirmed it for Plonky3's leaf hash.
   - See also [What both changes cost](#what-both-changes-cost).
 
@@ -90,17 +90,17 @@ These five predate the proof-format changes (D-033, D-039, D-049). They are equi
 - **Effect on pqcb.** A proof has two input batches instead of three (trace + R, quotient), and the transcript order differs from upstream, so the verifying-key label ends in `-lay2`. R is now fixed before every challenge; upstream fixed it after the first. The streaming verifier keeps its generic batch handling; its unit cost bounds were refit.
 - **What it improves.** Mean proof size drops by a further 6,595 / 6,629 / 5,772 bytes for transfer / apply / withdraw, and the sum of the per-unit compute maxima by about 0.34M–0.38M CU per proof (`stage3c."3c.2".kinds`, `proof_bytes_mean_delta_vs_3c1` and `verifier_cu_per_proof` against `baseline_3c1`).
 - **Downsides and risks.**
-  - Moving a prover message before a challenge only removes freedom from the prover in the interactive protocol, but nobody has checked formally that the Fiat–Shamir soundness bound Plonky3's calculator assumes carries over unchanged (D-076).
-  - The hiding budget per matrix is unchanged and still met (48 / 38 / 38 required against 512 / 1,024 / 256 rows), but whether opening two matrices under one salted leaf changes the hiding bound is not proven (D-076).
+  - Moving a prover message before a challenge only removes freedom from the prover in the interactive protocol, but nobody has checked formally that the Fiat–Shamir soundness bound Plonky3's calculator assumes carries over unchanged.
+  - The hiding budget per matrix is unchanged and still met (48 / 38 / 38 required against 512 / 1,024 / 256 rows), but whether opening two matrices under one salted leaf changes the hiding bound is not proven.
   - The prover has test-only variants behind the `pqcb-negative-tests` feature, which is enabled only as a test dependency and never in the on-chain program or the WASM.
   - See also [What both changes cost](#what-both-changes-cost).
 
 ## What both changes cost
 
-- **A demo-only exception.** pqcb's rule is to use third-party code as released (D-049, D-058). These two changes are a recorded exception for the devnet demo (D-075), approved by the project owner. The mainnet design basis stays the unmodified Plonky3 0.8.0 proof format; reaching these savings on mainnet would need the changes upstream.
-- **No cryptographer review.** The security arguments are written down with code references (D-075, D-076) and passed an independent code review, but no cryptographer has reviewed them. The open items are the two above: Lemma 18.6.3 with one height group per leaf, and the Fiat–Shamir bound and hiding bound for the shared trace + R tree. A later theoretical pass found no weakening against upstream on any of them, by short arguments against the book (D-077); these too are not reviewed by a cryptographer.
+- **Devnet demo only.** The rest of pqcb uses third-party code as released. The mainnet design basis stays the unmodified Plonky3 0.8.0 proof format; reaching these savings on mainnet would need the changes upstream.
+- **No cryptographer review.** The security arguments are written down with code references and passed an independent code review, but no cryptographer has reviewed them. The open items are the two above: Lemma 18.6.3 with one height group per leaf, and the Fiat–Shamir bound and hiding bound for the shared trace + R tree. A later theoretical pass found no weakening against upstream on any of them, by short arguments against the book; these too are not reviewed by a cryptographer.
 - **Model assumptions shared with upstream.** Not introduced by these changes: one Keccak-256 instance serves every Merkle tree and the Fiat–Shamir transcript, where the book models separate random oracles; the transcript absorbs no Fiat–Shamir salt; salts come from ChaCha12 (`StdRng`) with related seeds.
 - **No longer the upstream format.** The proofs no longer match upstream Plonky3. Plonky3-recursion expects one salt per matrix ([PR #484](https://github.com/Plonky3/Plonky3-recursion/pull/484)) and R as its own commitment ([stark_layout.rs#L14](https://github.com/Plonky3/Plonky3-recursion/blob/3a69ba61f713c8400b14eb3d8f0e52caa13512c7/recursion/src/input_contract/stark_layout.rs#L14)), so these proofs would not plug into future upstream aggregation or recursion without the same changes upstream.
-- **Maintenance.** Every Plonky3 upgrade must re-apply all seven changes and, before it ships, rerun the parse, native and SBF differentials at 0 mismatches (D-072). The proof-format changes also need their negative tests (`p1_layout`, `p2_transcript`, `p2_r_batch`) and the written arguments re-checked against the new code.
+- **Maintenance.** Every Plonky3 upgrade must re-apply all seven changes and, before it ships, rerun the parse, native and SBF differentials at 0 mismatches. The proof-format changes also need their negative tests (`p1_layout`, `p2_transcript`, `p2_r_batch`) and the written arguments re-checked against the new code.
 
 Measured costs of the current proofs, with both changes in, are on [Costs and limits](/docs/concepts/costs-and-limits/) and [Proof system](/docs/concepts/proof-system/).

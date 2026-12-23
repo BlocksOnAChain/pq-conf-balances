@@ -84,6 +84,9 @@ export function SiteFooter() {
           <a className="hover:text-fg" href={RESEARCH_PAPER}>
             Research paper
           </a>
+          <a className="hover:text-fg" href={`${DOCS}/overview/roadmap/`}>
+            Status and roadmap
+          </a>
         </nav>
       </div>
     </footer>

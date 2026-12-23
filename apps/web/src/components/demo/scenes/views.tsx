@@ -57,7 +57,7 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
     <Step
         basis={
           <>
-            This project&apos;s proposal (implementation design, Encryption and Security properties). The auditor key is split into 2-of-3 demo key shares held by one service process.
+            Implementation design, Encryption and Security properties. The auditor key is split into 2-of-3 demo key shares held by one service process.
           </>
         }
         refs={[REF.designEncryption, REF.designSecurity, REF.docsAuditor]}

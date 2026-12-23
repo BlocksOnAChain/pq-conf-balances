@@ -52,7 +52,7 @@ import {
 import { getWorkerProver, type WorkerProver } from "@/lib/prover";
 import { BUILD_CLUSTER, BUILD_DEFAULTS, BUILD_TX_VERSION } from "@/lib/cluster";
 import { INS } from "@/lib/results";
-import { makeBackup, type Backup } from "@/lib/demo/backup";
+import { makeBackup, seedFromWords, type Backup } from "@/lib/demo/backup";
 
 export interface DemoConfig {
   rpcUrl: string;
@@ -146,11 +146,11 @@ const LS = `pqcb-demo:${BUILD_CLUSTER}:`;
 export const WALLET_LS = BUILD_CLUSTER === "localnet" ? "pqcb-demo-wallet:" : `pqcb-demo-wallet:${BUILD_CLUSTER}:`;
 const save = (k: string, v: unknown) => localStorage.setItem(LS + k, JSON.stringify(v));
 /**
- * Saved-session format. 3 = showcase (D-051): ten steps, Alice's demo wallet, new progress keys. A
- * session saved by an older build (format 2, Stage 2b; or none) has another step order and no wallet
- * funding, so it is discarded and the demo starts at step 0.
+ * Saved-session format. 3 = showcase (D-051): ten steps, Alice's demo wallet, new progress keys.
+ * 4 = Stage 4: account layout v3 on a new program id, and the backup holds the 24 words only. A
+ * session saved by an older build (format 2 or 3, or none) is discarded and the demo starts at step 0.
  */
-const SESSION_FORMAT = 3;
+const SESSION_FORMAT = 4;
 function dropOldSession() {
   const s = localStorage.getItem(LS + "state");
   if (!s) return;
@@ -468,18 +468,23 @@ export class DemoSession {
     this.mark("pool");
   }
 
-  // ---------------------------------------------------------------- backup and restore (steps 2, 6)
+  // ---------------------------------------------------------------- backup and restore (steps 2, 6; shown as 3, 7)
 
   backup(): Backup | null {
     return load<Backup>("backup");
   }
 
-  /** Step 2: encrypt Alice's seed with the passphrase (her balance opening lives on-chain, D-080). */
-  async makeBackup(passphrase: string): Promise<void> {
+  /** Step 2 (shown as 3): keep Alice's 24 words for the demo (her balance opening lives on-chain, D-080). */
+  async makeBackup(): Promise<void> {
     const a = await this.handle("Alice");
     if (!a) throw new Error("Configure Alice's account first.");
-    save("backup", await makeBackup(a.seed, passphrase));
+    save("backup", makeBackup(await this.core(), a.seed));
     this.mark("backup");
+  }
+
+  /** Step 6 (shown as 7): the 24 words back to the seed; a wrong word fails the BIP-39 checksum. */
+  async seedFromWords(words: string): Promise<Uint8Array> {
+    return seedFromWords(await this.core(), words);
   }
 
   /** Step 6: delete Alice's local wallet state (seed, opening, channel cache). The backup stays. */

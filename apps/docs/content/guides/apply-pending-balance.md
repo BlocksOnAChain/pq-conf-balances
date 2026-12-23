@@ -25,7 +25,7 @@ The proof shows: knowledge of sk with H(sk) = K; C_old = H(b, r); each note the 
 | 2 | verify session | ✓ | | Owned by `MintConfig.verifier`, Verified for kind APPLY and these public values; consumed (closed) here |
 | 3 | session authority | ✓ | ✓ | Must match the session's authority |
 | 4 | verifier program | | | Must equal `MintConfig.verifier` |
-| 5 | session refund address | ✓ | | Must equal the session's refund address; receives the session rent (D-050) |
+| 5 | session refund address | ✓ | | Must equal the session's refund address; receives the session rent |
 
 Data: `c_old [32] | c_new [32] | n u8 | deposit u64`. n is the number of stored notes to apply, from the front; deposit is the amount of `pending_deposits` to fold in. The program requires n ≤ `pending_count` and deposit ≤ `pending_deposits`.
 

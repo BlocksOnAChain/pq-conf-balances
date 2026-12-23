@@ -38,7 +38,7 @@ function ApprovalsTable({ s }: { s: DemoSession }) {
         <thead className="text-xs text-subtle">
           <tr className="border-b border-white/[0.08]">
             <th className={th}>Action</th>
-            <th className={th}>With a real wallet</th>
+            <th className={th}>Wallet approvals</th>
             <th className={th}>Transactions signed</th>
           </tr>
         </thead>
@@ -72,8 +72,8 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
         refs={[REF.docsCosts, REF.designInstructions]}
         lead={
           <>
-        What the proposal costs today. Each STARK proof is tens of kilobytes, so every proof-carrying instruction takes many transactions. Today&apos;s design uses far fewer bytes; this
-        proposal pays in proof size for privacy and soundness that hold once a CRQC exists.
+        What it costs. Each STARK proof is tens of kilobytes, so every proof-carrying instruction takes many transactions. Token-2022 Confidential Transfers use far fewer bytes;
+        this design pays in proof size for privacy and soundness that hold once a CRQC exists.
           </>
         }
 
@@ -170,7 +170,7 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
             </table>
           </div>
         ) : (
-          <p className="p-4 text-sm">Not measured yet (run node bench/token2022-baseline.mjs).</p>
+          <p className="p-4 text-sm">Not measured.</p>
         )}
       </div>
       <section className="rounded-2xl border border-accent/25 bg-accent/[0.03] p-5 sm:p-6" aria-labelledby="finish-h">
@@ -252,11 +252,11 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
         <p className="text-xs leading-5 text-subtle">
           The legacy columns are the localnet run ({fmt(TX_SIZE.legacy)}-byte transactions; e2e {E2E?.generated_at ?? "-"}); the devnet column is the v1 run on Solana devnet (
           {fmt(TX_SIZE.v1)}-byte transactions, bench/results.json instructions_devnet_v1). Projections divide the measured proof bytes by the payload of a {fmt(TX_SIZE.v1)}-byte (v1) or{" "}
-          {fmt(TX_SIZE.simd0784)}-byte transaction (SIMD-0784, not active on Solana: its PR was closed unmerged on 2026-12-22 and continued as a discussion).
+          {fmt(TX_SIZE.simd0784)}-byte transaction (SIMD-0784, not active on Solana).
         </p>
         <p className="text-xs leading-5 text-subtle" data-testid="modified-plonky3">
-          The demo&apos;s proofs use a modified Plonky3 (demo-only: one salt per Merkle leaf, and the zero-knowledge randomisation polynomial committed
-          in the trace tree). No cryptographer has reviewed these changes; a mainnet design would use the unmodified format.
+          The proofs use a modified Plonky3: one salt per Merkle leaf, and the zero-knowledge randomisation polynomial committed in the trace tree. No
+          cryptographer has reviewed these changes.
         </p>
         <p className="text-xs leading-5 text-subtle">{dash(BASELINE?.source)}</p>
         {BASELINE_DEVNET && (

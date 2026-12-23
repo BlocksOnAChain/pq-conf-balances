@@ -5,6 +5,7 @@ import { ATTACKS, ATTACK_EXPECTED, type AttackName } from "@pqcb/sdk";
 import { Button, LockIcon } from "@/components/ui";
 import { Addr, Micro, Panel, REF, RunStatus, Step, type ActionState } from "@/components/demo/kit";
 import type { DemoSession } from "@/lib/demo/session";
+import { NumWord, numWord } from "@/lib/results";
 import { connecting, errFor, type SceneProps } from "./common";
 
 const ATTACK_TEXT: Record<AttackName, { title: string; what: string; rule: string }> = {
@@ -63,14 +64,14 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
     <Step
         basis={
           <>
-            This project&apos;s proposal (implementation design, rules the program enforces). The tampered proof is caught by the on-chain Plonky3 verifier; the other four
-            rules are enforced by the program itself.
+            Implementation design, Security properties. The tampered proof is caught by the on-chain Plonky3 verifier; the other rules are enforced by the program
+            itself.
           </>
         }
         refs={[REF.designSecurity, REF.designCircuits, REF.docsDefence, REF.docsErrors]}
         lead={
           <>
-        Five transactions built to break the rules. Each lands on-chain as a failed transaction carrying the program&apos;s error.
+        {NumWord(ATTACKS.length)} transactions built to break the rules. Each lands on-chain as a failed transaction carrying the program&apos;s error.
           </>
         }
 
@@ -78,12 +79,12 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
         exhibit={
           <Panel testid="scoreboard">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
-              <p className="text-sm text-muted">Run the six in a row, or one at a time.</p>
+              <p className="text-sm text-muted">Run the {numWord(ATTACKS.length)} in a row, or one at a time.</p>
               <Button
                 testid="attack-all"
                 disabled={!ready || returned || !!busy}
                 onClick={() =>
-                  run("attack:all", "Running all six attacks", async (p) => {
+                  run("attack:all", `Running all ${numWord(ATTACKS.length)} attacks`, async (p) => {
                     try {
                       for (const [i, a] of ATTACKS.entries()) {
                         setCurrent(a);
@@ -96,7 +97,7 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
                   })
                 }
               >
-                Run all six
+                Run all {numWord(ATTACKS.length)}
               </Button>
             </div>
             {runningAll && busy && (
@@ -110,7 +111,7 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
               </div>
             )}
             <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.06] px-5 py-5">
-              <h2 className="min-w-0 text-base font-semibold text-fg">Six rules, six attack transactions</h2>
+              <h2 className="min-w-0 text-base font-semibold text-fg">{NumWord(ATTACKS.length)} rules, {numWord(ATTACKS.length)} attack transactions</h2>
               <div className="text-right">
                 <div className="font-mono text-4xl leading-none text-fg" data-testid="attack-count">
                   {rejected}

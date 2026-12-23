@@ -1,6 +1,6 @@
 # Post-quantum confidential balances on Solana: implementation design
 
-Dec 14, 2026 · @Gagi · updated 2026-12-21 for the design as built through Stage 2 (D-043); proof system updated 2026-12-22 for Stage 3b (D-067 to D-072)
+Dec 14, 2026 · @Gagi · updated 2026-12-23
 
 ## Summary
 
@@ -10,7 +10,7 @@ Dec 14, 2026 · @Gagi · updated 2026-12-21 for the design as built through Stag
 - **Same user flow as Confidential Transfers:** configure, deposit, transfer, apply pending balance, withdraw.
 - **No global Merkle tree.** Transfers to different recipients touch different accounts, so they run in parallel.
 - **Post-quantum throughout.** Soundness and spend authorisation rest on hash functions. Confidentiality rests on X-Wing (ML-KEM-768 + X25519) and AES-256.
-- **Plonky3 is the proof system**, because its field, hash and proof parameters can be configured: BabyBear, Poseidon2 inside the circuit, and Keccak-256 through the syscall for verification. A STARK has been verified on Solana at about 1.1M CU \[2\] for a small 4,437-byte statement. Our proofs are larger, so a streaming verifier checks them across the upload transactions, using at most 1,168,872 CU in any one transaction (measured on program `Anrhe…` with verifier `6n9q…`, `instructions_devnet_v1` `verify_cu`; D-034, D-035, D-073).
+- **Plonky3 is the proof system**, because its field, hash and proof parameters can be configured: BabyBear, Poseidon2 inside the circuit, and Keccak-256 through the syscall for verification. A STARK has been verified on Solana at about 1.1M CU \[2\] for a small 4,437-byte statement. Our proofs are larger, so a streaming verifier checks them across the upload transactions, using at most 1,168,872 CU in any one transaction (measured on program `Anrhe…` with verifier `6n9q…`, `instructions_devnet_v1` `verify_cu`).
 
 ## Goals and non-goals
 
@@ -52,7 +52,7 @@ A confidential account is 502 bytes and the mint config 339 bytes (`Confidential
 | Proof buffer (temporary) | A viewing key or channel payload on its way to the log, plus its refund address; closed by the instruction that uses it | 81-byte header + data |
 | Vault | Token account of the underlying asset, owned by the program | Standard |
 
-The **pending slots** hold up to 8 incoming note commitments in arrival order, so the account never grows and can't be filled with dust; a ninth transfer is refused (`PendingFull`) until the owner applies. "Apply" proves the openings of the oldest n notes, folds them and an amount of pending deposits (at most the stored total) into C, and advances the applied count. The program reads those n commitments from the account itself and builds the proof's public inputs from them, so an Apply can't apply an entry twice, skip one or change their order, and notes and deposits that land while an Apply proof uploads stay pending for the next Apply. This replaced an earlier hash chain P' = H(P ‖ cm), which broke an Apply whenever a note or deposit arrived mid-upload (D-042).
+The **pending slots** hold up to 8 incoming note commitments in arrival order, so the account never grows and can't be filled with dust; a ninth transfer is refused (`PendingFull`) until the owner applies. "Apply" proves the openings of the oldest n notes, folds them and an amount of pending deposits (at most the stored total) into C, and advances the applied count. The program reads those n commitments from the account itself and builds the proof's public inputs from them, so an Apply can't apply an entry twice, skip one or change their order, and notes and deposits that land while an Apply proof uploads stay pending for the next Apply. This replaced an earlier hash chain P' = H(P ‖ cm), which broke an Apply whenever a note or deposit arrived mid-upload.
 
 ## Instructions
 
@@ -67,9 +67,9 @@ Three instructions need a proof. Configure and Open channel need no proof but ta
 | Apply pending balance | Plonky3 STARK | 52,868–53,668 | 14–16 | 1,167,259–1,167,977 |
 | Withdraw | Plonky3 STARK | 42,002 | 12 | 977,450 |
 
-Proof chunks are written to a verify session of the streaming verifier program over as many transactions as needed; each chunk transaction also runs the verification steps that are ready, within the 1.4M CU limit, and the state change rides in the last one when it fits. Since Stage 3b the verifier also has `InitTail` (D-071): Init plus a tail chunk, the proof's last section, that lands in Init's transaction so the first verification unit can run there; the SDK uses it only when it saves a transaction. The SDK reads the transaction size from the cluster (D-040), so larger transactions lower these counts without a code change; 12,288-byte transactions were proposed in SIMD-0784, whose PR was closed unmerged on 2026-12-22 and continued as a discussion; they are not active on Solana \[3\], so they are not measured on a cluster.
+Proof chunks are written to a verify session of the streaming verifier program over as many transactions as needed; each chunk transaction also runs the verification steps that are ready, within the 1.4M CU limit, and the state change rides in the last one when it fits. Since Stage 3b the verifier also has `InitTail`: Init plus a tail chunk, the proof's last section, that lands in Init's transaction so the first verification unit can run there; the SDK uses it only when it saves a transaction. The SDK reads the transaction size from the cluster, so larger transactions lower these counts without a code change; 12,288-byte transactions were proposed in SIMD-0784, whose PR was closed unmerged on 2026-12-22 and continued as a discussion; they are not active on Solana \[3\], so they are not measured on a cluster.
 
-Anyone can pay the fee for the upload, because authorisation is proved inside the STARK. The SDK uses this for one-click operations (D-048): for each apply, transfer or withdraw the wallet approves one request, which funds a freshly generated session key with the operation's exact budget; the session key signs every upload transaction and the final instruction, and sends its leftover back at the end. A first transfer to a new recipient opens the channel inside the `Transfer` itself: the session key uploads the channel payload to a buffer, the proof binds it through ctx, and no owner signature is needed (D-082). The verify session and the channel buffer record the wallet as their refund address, so their rent goes back to the wallet, and if the page closes mid-operation the wallet closes them itself (`recoverAbandoned`, D-050). No key is derived from an Ed25519 signature. Configure, `OpenAuditorChannel` and Deposit are not one-click: each is an owner-signed transaction.
+Anyone can pay the fee for the upload, because authorisation is proved inside the STARK. The SDK uses this for one-click operations: for each apply, transfer or withdraw the wallet approves one request, which funds a freshly generated session key with the operation's exact budget; the session key signs every upload transaction and the final instruction, and sends its leftover back at the end. A first transfer to a new recipient opens the channel inside the `Transfer` itself: the session key uploads the channel payload to a buffer, the proof binds it through ctx, and no owner signature is needed. The verify session and the channel buffer record the wallet as their refund address, so their rent goes back to the wallet, and if the page closes mid-operation the wallet closes them itself (`recoverAbandoned`). No key is derived from an Ed25519 signature. Configure, `OpenAuditorChannel` and Deposit are not one-click: each is an owner-signed transaction.
 
 **Per-transfer bytes (devnet, `e2e_devnet_v1` and `instructions_devnet_v1`)**
 
@@ -82,7 +82,7 @@ Anyone can pay the fee for the upload, because authorisation is proved inside th
 | **All 14 transactions of a transfer over an open channel** | **54,872** | `instructions_devnet_v1` transfer `total_tx_bytes` |
 | The 2 channel-open transactions of a first transfer to a new recipient (1,169-byte payload) | 1,968 | `e2e_devnet_v1` `transfer_channel_tx_bytes` |
 
-**What sets the proof size.** The published 4,437-byte proof \[2\] covered a very small statement. Our circuits open the value of every trace column at each query, and Merkle authentication paths dominate (D-010). The parameters, blowup 256 with 14 queries and proof-of-work grinding since Stage 3b (blowup 128 with 16 queries up to Stage 3a), keep the query count low (see Proof system). The table above is the Stage 3b devnet run; with the same proofs the verifier upload takes 14 / 14–15 / 12 transactions for transfer / apply / withdraw on LiteSVM at 4,096 bytes, proofs of 47,876–51,236 / 51,268–54,148 / 41,874–42,770 bytes (`bench/results.json` `stage3b."3b.2"` and `"3b.4"`); the devnet counts in the table include the pqcb instruction, which rides in the last upload transaction when it fits and takes its own transaction otherwise (`instructions_devnet_v1` `folded`).
+**What sets the proof size.** The published 4,437-byte proof \[2\] covered a very small statement. Our circuits open the value of every trace column at each query, and Merkle authentication paths dominate. The parameters, blowup 256 with 14 queries and proof-of-work grinding since Stage 3b (blowup 128 with 16 queries up to Stage 3a), keep the query count low (see Proof system). The table above is the Stage 3b devnet run; with the same proofs the verifier upload takes 14 / 14–15 / 12 transactions for transfer / apply / withdraw on LiteSVM at 4,096 bytes, proofs of 47,876–51,236 / 51,268–54,148 / 41,874–42,770 bytes (`bench/results.json` `stage3b."3b.2"` and `"3b.4"`); the devnet counts in the table include the pqcb instruction, which rides in the last upload transaction when it fits and takes its own transaction otherwise (`instructions_devnet_v1` `folded`).
 
 ## Circuits
 
@@ -114,25 +114,25 @@ The program rejects any proof whose C\_old is not the account's current commitme
 | Setting | Choice | Why |
 | --- | --- | --- |
 | Library | Plonky3: AIR circuits with a FRI polynomial commitment | Configurable field, hash and FRI; audited; actively used |
-| Field | BabyBear (31-bit), with a degree-5 extension for challenges (was degree 4; D-038). KoalaBear was not swept (D-011) | Products fit in 64-bit registers on Solana, so no 128-bit emulation is needed |
+| Field | BabyBear (31-bit), with a degree-5 extension for challenges (was degree 4). KoalaBear was not swept | Products fit in 64-bit registers on Solana, so no 128-bit emulation is needed |
 | Hash inside the circuit | Poseidon2 over the field | Standard arithmetic-friendly hash for small fields |
-| Constraint degree | 4: one auxiliary column per Poseidon2 lane holds the cube of the S-box input, so x⁷ is written y²·x; 8 quotient chunks; trace widths 95 / 95 / 71 (D-067, Stage 3b; degree 8 and 16 chunks before) | Fewer quotient chunks, so a smaller proof and less verifier compute |
+| Constraint degree | 4: one auxiliary column per Poseidon2 lane holds the cube of the S-box input, so x⁷ is written y²·x; 8 quotient chunks; trace widths 95 / 95 / 71 (degree 8 and 16 chunks before) | Fewer quotient chunks, so a smaller proof and less verifier compute |
 | Hash for the verifier's Merkle checks and Fiat-Shamir | Keccak-256 through `sol_keccak256` | Priced the same as SHA-256 today: 85 CU, plus the larger of 10 CU or 1 CU per 2 bytes per input slice \[9\]. The proposed Keccak-p1600 syscall (SIMD-0579) should lower it further \[4\]. Switching to SHA-256 is a configuration change |
-| FRI settings | Per circuit (`circuits/src/params.rs` `params_for`; D-068): blowup 256, 14 queries, folding arity 8, final polynomial 32 for transfer and apply and 64 for withdraw; 20 bits of proof-of-work grinding before the queries and 8 bits each before the batch-combination, FRI-commit and out-of-domain challenges. Merkle-leaf salts of 5 BabyBear elements. Up to Stage 3a: one set for all circuits, blowup 128, 16 queries, 4-element salts (D-038, D-039) | Fewer queries, which means a smaller proof and fewer hashes |
-| Circuit identifier | `vk_hash = keccak256("pqcb/vk/v2/{kind}/{label}")`, the label naming every parameter, the salt size, the random codewords, the challenge degree and the AIR revision (D-068; v1 named the parameters only) | Two configurations that can give different proofs never share an identifier |
-| Security target | 128-bit conjectured, checked with Plonky3's own calculator in CI (`circuits/tests/security.rs`); proven level recorded separately (75 bits for every circuit at its own parameters; D-038, D-068) | Stated up front so auditors can check it |
+| FRI settings | Per circuit (`circuits/src/params.rs` `params_for`): blowup 256, 14 queries, folding arity 8, final polynomial 32 for transfer and apply and 64 for withdraw; 20 bits of proof-of-work grinding before the queries and 8 bits each before the batch-combination, FRI-commit and out-of-domain challenges. Merkle-leaf salts of 5 BabyBear elements. Up to Stage 3a: one set for all circuits, blowup 128, 16 queries, 4-element salts | Fewer queries, which means a smaller proof and fewer hashes |
+| Circuit identifier | `vk_hash = keccak256("pqcb/vk/v2/{kind}/{label}")`, the label naming every parameter, the salt size, the random codewords, the challenge degree and the AIR revision (v1 named the parameters only) | Two configurations that can give different proofs never share an identifier |
+| Security target | 128-bit conjectured, checked with Plonky3's own calculator in CI (`circuits/tests/security.rs`); proven level recorded separately (75 bits for every circuit at its own parameters) | Stated up front so auditors can check it |
 | Fiat-Shamir transcript | Plonky3's own challenger, never hand-written | Both ZK ElGamal bugs were omissions from the Fiat-Shamir transcript \[5\] |
-| On-chain verifier | A port of the Plonky3 verifier to a Solana program that streams verification across the proof-upload transactions (D-034, D-035) | Keeps verification within today's compute limits |
+| On-chain verifier | A port of the Plonky3 verifier to a Solana program that streams verification across the proof-upload transactions | Keeps verification within today's compute limits |
 
 **Not chosen.** Winterfell has the only published Solana measurement \[2\]; we did not benchmark it. Its main user, Miden, has moved to Plonky3, which makes it a long-term maintenance risk. Stwo supports only BLAKE2s and Poseidon252 Merkle hashes \[10\]. Neither has a Solana syscall, so every verifier hash would run in program code.
 
 **Levers for proof size**, roughly in order of effect:
 
-1. Keep the trace narrow. Every query opens the value of every trace column, so fewer columns mean fewer bytes per query; Merkle authentication paths still dominate proof size (D-010).
+1. Keep the trace narrow. Every query opens the value of every trace column, so fewer columns mean fewer bytes per query; Merkle authentication paths still dominate proof size.
 2. Use a higher blowup (256 since Stage 3b, 128 before), so fewer queries are needed.
 3. Grind proof-of-work bits (20 before the queries is deployed), which cuts queries further.
 4. Batch Merkle openings so that query paths share nodes.
-5. Keep the constraint degree low: degree 4 instead of 8 halves the quotient chunks, at the cost of 16 auxiliary columns (D-067).
+5. Keep the constraint degree low: degree 4 instead of 8 halves the quotient chunks, at the cost of 16 auxiliary columns.
 
 ## Encryption
 
@@ -183,14 +183,14 @@ Lattice proofs, FHE and pairing-based SNARKs are out of scope: they don't fit So
 Built:
 
 - **Milestone 1:** the transfer, apply and withdraw circuits in Plonky3, with proof bytes and verification CU measured on localnet and devnet (`bench/results.json`). Winterfell was not benchmarked
-- Configuration sweep: blowup 16 vs 32, grinding 16–24 bits, Keccak-256 vs SHA-256 syscall, FRI arity (D-011); then the 128-bit conjectured parameters (D-038, D-039), and the Stage 3b per-circuit parameters (D-068)
-- The Plonky3 verifier compiled for Solana programs (`no_std`, SBF target) and ported (D-034); since Stage 3b it reads proof sections with hand-written decoders checked against the generic ones (D-069), and any Plonky3 version change reruns those checks (D-072)
-- Verification exceeds 1.4M CU, so it streams across the proof-upload transactions (D-035)
+- Configuration sweep: blowup 16 vs 32, grinding 16–24 bits, Keccak-256 vs SHA-256 syscall, FRI arity; then the 128-bit conjectured parameters, and the Stage 3b per-circuit parameters
+- The Plonky3 verifier compiled for Solana programs (`no_std`, SBF target) and ported; since Stage 3b it reads proof sections with hand-written decoders checked against the generic ones, and any Plonky3 version change reruns those checks
+- Verification exceeds 1.4M CU, so it streams across the proof-upload transactions
 - The auditor's supply-check service (`services/auditor`)
 
 Not built or not reviewed (known limitations of the built system):
 
-- KoalaBear and a 12-element Poseidon2 output were not swept (D-011)
+- KoalaBear and a 12-element Poseidon2 output were not swept
 - Upgrade and freeze authorities are classical keypairs, with no timelock; the program is upgradeable
 - The Poseidon2 parameters (output size, round counts) have had no external review
 - There is no freeze runbook, and a flagged supply-check mismatch does not freeze anything automatically

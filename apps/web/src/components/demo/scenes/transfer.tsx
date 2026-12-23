@@ -34,8 +34,8 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
     <Step
       basis={
         <>
-          This project&apos;s proposal (implementation design, Circuits). The proof is verified on-chain by the streaming Plonky3 verifier program, split across transactions; the program then
-          checks that C_old is current, binds the recipient and mint, and consumes the verified session. One-click: SDK D-048, refund address D-050.
+          Implementation design, Circuits. The proof is verified on-chain by the streaming Plonky3 verifier program, split across transactions; the program then
+          checks that C_old is current, binds the recipient and mint, and consumes the verified session. One approval: the wallet funds a per-operation session key, and leftover rent can only go back to the wallet.
         </>
       }
       refs={[REF.designFlow, REF.designCircuits, REF.docsTransfer, REF.docsOneClick, REF.docsStatus]}
@@ -100,7 +100,7 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
                   Sent <span className="font-mono text-fg">{fmt(Number(out.amount))}</span> base units. On-chain it exists only inside a commitment and two ciphertexts. Opening Bob&apos;s channel took{" "}
                   {fmt(out.channelTxCount)} of the transactions.
                 </p>
-                <ApprovalsLabel a={out.approvals} testid="approvals-transfer" note={out.approvals.transactions > 1 ? "The funding transfer and the owner-signed OpenChannel, in one request." : undefined} />
+                <ApprovalsLabel a={out.approvals} testid="approvals-transfer" />
                 <OneClickCard r={out.oneClick} s={s} testid="oneclick-transfer" />
                 <WriteMetrics r={out} s={s} />
               </div>
@@ -116,7 +116,7 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
             rows={[
               ["Note commitment cm", out?.cm ? <Hex key="cm">{out.cm}</Hex> : "-"],
               ["Transaction size", BUILD_TX_VERSION === 1 ? `v1, up to ${fmt(TX_SIZE.v1)} bytes` : `legacy, up to ${fmt(TX_SIZE.legacy)} bytes`],
-              ["Per-transfer payloads", "Recipient payload 61 B (sealed note, D-045); auditor ciphertext from the proof"],
+              ["Per-transfer payloads", "Recipient payload 61 B (sealed note); auditor ciphertext from the proof"],
             ]}
           />
           {out?.signatures && out.signatures.length > 0 && (

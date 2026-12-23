@@ -46,7 +46,7 @@ sequenceDiagram
   Au->>Au: decrypt ct_aud with k_a, check it opens cm
 ```
 
-No owner signature is needed for the upload or for `Transfer`: the proof of knowledge of sk is the authorisation, so the session key only pays fees and rent. The session key is generated fresh on the device for this one operation; no key is derived from an Ed25519 signature. At the end the verify session's rent goes back to the wallet (its refund address) and the session key sends its leftover back, ending at 0 (D-048, D-050).
+No owner signature is needed for the upload or for `Transfer`: the proof of knowledge of sk is the authorisation, so the session key only pays fees and rent. The session key is generated fresh on the device for this one operation; no key is derived from an Ed25519 signature. At the end the verify session's rent goes back to the wallet (its refund address) and the session key sends its leftover back, ending at 0.
 
 The program builds the public inputs from its own accounts (the sender's C, K and A, the mint's epoch, and a context digest of program, mint, recipient and epoch), so a proof made for one recipient or one state cannot be used for another.
 

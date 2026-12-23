@@ -798,3 +798,12 @@ AIR, prover-parameter or verifier change: ctx is a public value absorbed into th
   `.so`, clippy `-D warnings`, SDK 73 / 0, site and docs tests; localnet e2e, attacks (6), forge,
   one-click, disclosure, reconcile and docs examples pass. Restore first failed on a demo check that
   read the opening after the next transfer; fixed in the check, rerun passes.
+
+### Stage 4 copy pass (P2, D-083)
+
+Site copy is now current-state only (demo, landing, docs): decision IDs, stage labels and plans
+removed from user-facing text; landing roadmap section removed (footer links the docs roadmap).
+Demo restore uses the 24 words only (no passphrase); displayed steps 1–10; attack counts from
+`ATTACKS.length`. Main hotfix 7c0c3b5 merged; Stage 4 decisions renumbered D-079–D-082.
+Tests: web typecheck, build:site, docs site test, docs typecheck (incl. examples), test:landing
+pass. test:demo not run (needs a validator or devnet; agent C).

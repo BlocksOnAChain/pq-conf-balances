@@ -1,5 +1,5 @@
 // Phase 5 acceptance, showcase (D-051): drive every /demo step in a browser. On-chain steps must
-// produce transactions; each of Alice's actions must show "With a real wallet: N approval(s)" with
+// produce transactions; each of Alice's actions must show "Wallet approvals: N" with
 // the SDK's count (one-click: exactly 1); the three views must agree on the amount; a payment must
 // land during Bob's Apply and stay pending; the restore must re-derive the channel; a disclosure
 // must verify and its forgeries be refused; every attack must be rejected with a landed, failed
@@ -61,7 +61,6 @@ const ATTACKS = ["tamperedProof", "replay", "redirect", "drain", "tooFast", "pay
 const LAST = 9;
 const TITLES = ["Demo setup", "Why post-quantum", "Account setup", "Private transfer", "Three views", "Apply, with a payment mid-upload", "Restore and disclose", "Attack lab", "Withdraw and recover", "Cost summary"];
 const ALL_BUT_0 = JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-const PASSPHRASE = "correct horse battery staple";
 class Stop extends Error {}
 let devnet = false;
 let page;
@@ -157,14 +156,14 @@ try {
     check(`${await heading()}: ${testid}`, !err, err ?? `${((Date.now() - t0) / 1000).toFixed(1)} s`);
     if (err) throw new Error(err);
   };
-  /** "With a real wallet: N approval(s) (T transaction(s) signed)". */
+  /** "Wallet approvals: N (T transaction(s) signed)". */
   const approvals = async (testid, name, want) => {
     const t = (await textOf(`[data-testid=${testid}]`)) ?? "";
-    const m = /With a real wallet:\s*([\d,]+) approvals?\s*\(([\d,]+) transactions? signed\)/.exec(t);
+    const m = /Wallet approvals:\s*([\d,]+)\s*\(([\d,]+) transactions? signed\)/.exec(t);
     const n = m ? Number(m[1].replace(/,/g, "")) : NaN;
     const tx = m ? Number(m[2].replace(/,/g, "")) : NaN;
     const ok = !!m && (want.requests === undefined || n === want.requests) && (want.minRequests === undefined || n >= want.minRequests) && (want.transactions === undefined || tx === want.transactions);
-    check(`${name}: label "With a real wallet: N approval(s)"`, ok, m ? `${n} approval(s), ${tx} transaction(s)` : t.slice(0, 120));
+    check(`${name}: label "Wallet approvals: N"`, ok, m ? `${n} approval(s), ${tx} transaction(s)` : t.slice(0, 120));
     return { n, tx };
   };
   /** The one-click card: the session key ends at 0 lamports, and the budget was funded. */
@@ -180,6 +179,7 @@ try {
 
   // ---------------------------------------------------------------- fresh session: everything locked
   check("fresh: opens on step 0", (await heading()) === TITLES[0], await heading());
+  check("fresh: header reads \"Step 1 of 10\" (displayed steps start at 1)", ((await textOf("main")) ?? "").includes("Step 1 of 10"), ((await textOf("main")) ?? "").slice(0, 80));
   check("fresh: steps 1-9 locked, explainers included", JSON.stringify(await lockedSteps()) === ALL_BUT_0, JSON.stringify(await lockedSteps()));
   if (!TIMED) {
     // A session saved by an older build (format 2, Stage 2b; other step order, no wallet) is
@@ -257,7 +257,7 @@ try {
   // the simulation (D-061): 1 request, 1 transaction, and the label's note says the same.
   const conf = await approvals("approvals-configure", "configure (not one-click)", { requests: 1, transactions: 1 });
   check("configure: one transaction per signing request", conf.n === conf.tx);
-  check("configure: note says 1 owner transaction", /sends 1 transaction that the owner signs/.test((await textOf("[data-testid=approvals-configure]")) ?? ""));
+  check("configure: note says 1 owner transaction", /The owner signs 1 transaction directly/.test((await textOf("[data-testid=approvals-configure]")) ?? ""));
   const words = await page.$$eval("[data-testid=words] li", (l) => l.length);
   check("24-word backup shown", words === 24, String(words));
   // Every seed in this browser's wallet store, to check the page never shows one in hex.
@@ -269,7 +269,6 @@ try {
   };
   await noSeed("after configure");
   check("set up: backup next, deposit still locked", (await disabled("[data-testid=deposit]")) === true);
-  await page.type("[data-testid=passphrase]", PASSPHRASE);
   await act("backup", 60_000);
   check("set up: deposit enabled after the backup", (await disabled("[data-testid=deposit]")) === false && (await disabled("[data-testid=apply-alice]")) === true);
   await act("deposit");
@@ -339,17 +338,42 @@ try {
   await page.waitForFunction(() => document.querySelector("[data-testid=alice-local]")?.textContent?.includes("cannot open"), { timeout: 10_000 }).catch(() => undefined);
   check("wipe: Alice cannot be opened in this browser", ((await textOf("[data-testid=alice-local]")) ?? "").includes("cannot open (no local state)"), await textOf("[data-testid=alice-local]"));
   if (!TIMED) {
-    await page.type("[data-testid=restore-passphrase]", "wrong passphrase");
-    await page.click("[data-testid=restore]");
-    await page.waitForFunction(() => !document.querySelector("[data-testid=busy]") && document.querySelector("[data-testid=error]"), { timeout: 120_000 }).catch(() => undefined);
-    check("restore with a wrong passphrase is refused", ((await textOf("[data-testid=error]")) ?? "").includes("Wrong passphrase"), await textOf("[data-testid=error]"));
-    await page.$eval("[data-testid=restore-passphrase]", (e) => {
-      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-      set.call(e, "");
+    // The backup is the 24 words only (seed-only restore, D-080). A wrong backup must be refused
+    // and leave Alice unopened: an unknown word, then another account's valid words (K mismatch).
+    const saved = await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.endsWith(":backup")) return JSON.parse(localStorage.getItem(k)).words; return ""; });
+    check("restore: the backup holds exactly 24 words", saved.trim().split(/\s+/).length === 24, String(saved.trim().split(/\s+/).length));
+    const setWords = (v) => page.$eval("[data-testid=restore-words]", (e, v) => {
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+      set.call(e, v);
       e.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    }, v);
+    const refused = async (words, name, re) => {
+      await setWords(words);
+      await page.click("[data-testid=restore]");
+      await page.waitForFunction((re) => !document.querySelector("[data-testid=busy]") && new RegExp(re).test(document.querySelector("[data-testid=error]")?.textContent ?? ""), { timeout: 120_000 }, re.source).catch(() => undefined);
+      const e = (await textOf("[data-testid=error]")) ?? "";
+      check(`restore with ${name} is refused`, re.test(e) && !((await textOf("main")) ?? "").includes("Opening decrypted from the on-chain state"), e.slice(0, 160));
+    };
+    const w = saved.trim().split(/\s+/);
+    // 1. A word outside the BIP-39 list: refused before any RPC (word-list / checksum check).
+    await refused([...w.slice(0, 23), "notaword"].join(" "), "an unknown word", /Not a valid backup/);
+    // 2. A valid 24-word backup of another account (Bob's seed): passes the checksum, refused against Alice's K on-chain.
+    const other = await page.evaluate(async (hexes, mine) => {
+      const m = await import("/wasm/pqcb_prover.js");
+      await m.default({ module_or_path: "/wasm/pqcb_prover_bg.wasm" });
+      for (const h of hexes) {
+        const ws = m.seedToWords(Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16))));
+        if (ws !== mine) return ws;
+      }
+      return "";
+    }, seeds, saved.trim());
+    check("restore: another account's 24 words available for the negative check", other.split(" ").length === 24);
+    await refused(other, "another account's valid 24 words", /does not match the account's spend key commitment K/);
+    check("restore refused: Alice still cannot be opened", ((await textOf("[data-testid=alice-local]")) ?? "").includes("cannot open"), await textOf("[data-testid=alice-local]"));
+    await setWords("");
   }
-  await page.type("[data-testid=restore-passphrase]", PASSPHRASE);
+  await page.click("[data-testid=paste-words]");
+  check("restore: the words from step 3 are pasted", ((await page.$eval("[data-testid=restore-words]", (e) => e.value)) ?? "").trim().split(/\s+/).length === 24);
   await act("restore", 180_000);
   const restoreText = ((await textOf("[data-testid=outcome-restore]")) ?? "").replace(/\s+/g, " ");
   check("restore: K, viewing key and opening checked; 1 channel re-derived", restoreText.includes("spend-key commitment K") && restoreText.includes("viewing-key hash") && restoreText.includes("balance commitment C") && /re-derived from the seed and the logs: 1\b/.test(restoreText), restoreText.slice(0, 200));
