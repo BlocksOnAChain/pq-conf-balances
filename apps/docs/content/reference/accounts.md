@@ -1,6 +1,6 @@
 # Accounts
 
-Layouts are in `programs/pqcb/src/state.rs`; the SDK decoders are `decodeMintConfig` and `decodeConfidentialAccount` in `sdk/src/accounts.ts`. Every account starts with an 8-byte discriminator.
+The SDK decoders are `decodeMintConfig` and `decodeConfidentialAccount`. Every account starts with an 8-byte discriminator.
 
 ## MintConfig (`"pqcbMINT"`)
 
@@ -55,4 +55,4 @@ Transfer writes each incoming cm into `pending[pending_count]`. Apply consumes a
 
 ## Proof buffer (`"pqcbPBF2"`)
 
-Header (81 bytes): discriminator · payer Pubkey · kind u8 · expected_len u32 · written_len u32 · refund Pubkey (offset 49), followed by the data. Used for viewing keys and channel payloads; proofs go into verify sessions owned by the verifier program (`"PQCBVS02"`, refund address at byte 8800, layout in `bench/verifier-cu/streaming/src/state.rs`).
+Header (81 bytes): discriminator · payer Pubkey · kind u8 · expected_len u32 · written_len u32 · refund Pubkey (offset 49), followed by the data. Used for viewing keys and channel payloads; proofs go into verify sessions owned by the verifier program (`"PQCBVS02"`, refund address at byte 8800).

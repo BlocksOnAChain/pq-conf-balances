@@ -8,7 +8,9 @@ The **transfer proof** shows:
 - C_old = H(b, r) and C_new = H(b − v, r'), with b − v ≥ 0 and all amounts in 64-bit range;
 - cm = H(v, r_o);
 - ct_aud encrypts (v, r_o) under k_a, and H(k_a) = A (the auditor sees the true amount);
-- the context digest binds program, mint, recipient and auditor epoch.
+- the context digest binds program, mint, recipient, auditor epoch, the recipient payload, the new encrypted balance and, on a first transfer, the channel payload.
+
+The recipient's inbox policy must admit the sender: `Open` admits anyone, `AllowList` up to four sender wallets, `Closed` nobody (`InboxClosed`, `SenderNotAllowed`).
 
 The first transfer to a recipient also opens a **channel** (once per sender–recipient pair). The sender derives the channel root chain_0 from its seed and wraps it to the recipient's X-Wing viewing key; the SDK uploads this 1,169-byte channel payload to a buffer, and the `Transfer` logs it as `ChannelOpened` before `Transferred`. The proof binds the payload through ctx, so no owner signature is needed and the bytes cannot be swapped. If a usable channel is already on-chain, for example after a restore, no payload is uploaded. Each note is sealed with its own key from a SHA3 ratchet over that channel (see [Cryptography](/docs/concepts/cryptography/#channels-and-the-ratchet)).
 

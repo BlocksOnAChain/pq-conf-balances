@@ -20,12 +20,12 @@
 | `pqcb restore <name> <24 words>` | Rebuild a named account's keys and outgoing channels from its seed; keeps the balance opening already in the wallet file if it still matches C, otherwise the account can only receive and disclose |
 | `pqcb disclose <name> <transfer signature> [--out file]` | Export the single-transfer disclosure (JSON) of one transfer the account sent or received |
 | `pqcb verify-disclosure <file>` | Check a disclosure against the chain; needs no wallet. Prints `VALID` or `INVALID` |
-| `pqcb demo e2e` | Scripted end-to-end flow; writes measured numbers to `bench/results.json` |
-| `pqcb demo attacks` | The five attack-lab cases; each must be rejected |
+| `pqcb demo e2e` | Scripted end-to-end flow; writes the measured numbers to the results file |
+| `pqcb demo attacks` | The six attack-lab cases; each must be rejected |
 | `pqcb demo forge` | Test-only build: a forged balance must be flagged by the auditor (localnet only: the test build is not deployed to devnet) |
 | `pqcb demo race` | An Apply survives a transfer and a deposit that land during its upload |
-| `pqcb demo restore` | Alice pays Bob, her wallet is rebuilt from the seed in an empty store, she pays Bob again without a new channel, and one transfer is disclosed and verified; writes the disclosure to `.pqcb/disclosure-<cluster>.json` and, when it passes, measured numbers to `bench/results.json` |
-| `pqcb demo oneclick` | One-click apply, transfer (new and existing recipient) and withdraw with a keypair-backed test wallet that counts wallet requests; then an aborted operation (cleaned up and swept), then an abandoned one (page closed after 3 upload transactions) that the wallet recovers with `recoverAbandoned`; writes budget, spend, refunds and the abandoned-operation loss to `bench/results.json`. The other CLI commands sign everything with one keypair, so they need no one-click mode |
+| `pqcb demo restore` | Alice pays Bob, her wallet is rebuilt from the seed in an empty store, she pays Bob again without a new channel, and one transfer is disclosed and verified; writes the disclosure to `.pqcb/disclosure-<cluster>.json` and, when it passes, the measured numbers to the results file |
+| `pqcb demo oneclick` | One-click apply, transfer (new and existing recipient) and withdraw with a keypair-backed test wallet that counts wallet requests; then an aborted operation (cleaned up and swept), then an abandoned one (page closed after 3 upload transactions) that the wallet recovers with `recoverAbandoned`; writes budget, spend, refunds and the abandoned-operation loss to the results file. The other CLI commands sign everything with one keypair, so they need no one-click mode |
 | `pqcb recover [<name>] [--keypair <file>] [--dry-run]` | Find and close abandoned one-click verify sessions and proof buffers whose refund address is the wallet, in one request; the wallet is `--keypair`, the named account's owner, or the CLI payer. `--dry-run` only lists them |
 | `pqcb reconcile` | Supply check for the pool in `.pqcb/localnet.json` / `.pqcb/devnet.json` (written by `pqcb demo e2e`) |
 

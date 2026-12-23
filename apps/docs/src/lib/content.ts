@@ -109,13 +109,30 @@ function tabs(name: string): Segment {
 }
 
 /**
+ * Byline and changelog lines are repository metadata, not page content: a date/author byline
+ * ("Dec 14, 2026 · @name · updated …"), "Written/Updated YYYY-MM-DD …" lines, an italic status line
+ * right under the title, and "Since then: …" asides. Removed wherever they appear on their own line.
+ */
+export function stripMeta(src: string): string {
+  return src
+    .split("\n")
+    .filter((l) => {
+      const t = l.trim().replace(/^[*_]+|[*_]+$/g, "");
+      if (/^(?:[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}|\d{4}-\d{2}-\d{2})\b.*(?:·|@)/.test(t)) return false;
+      if (/^(?:written|updated|last updated|status updated|revised)\b[^.]*\d{4}/i.test(t)) return false;
+      if (/^since then:/i.test(t)) return false;
+      return true;
+    })
+    .join("\n");
+}
+
+/**
  * Presentation-only normalisation of every rendered page (D-026, D-028): no em or en dashes in
- * visible text, no date/author byline under the title (the design docs carry one in the repo),
+ * visible text, no byline or changelog line (stripMeta),
  * and no "Q-day" (the research paper's defined term, CRQC, instead).
  */
 export function normalize(src: string): string {
-  return src
-    .replace(/^[A-Z][a-z]{2} \d{1,2}, \d{4} · @\S+[ \t]*\n+/m, "")
+  return stripMeta(src)
     .replace(/ — /g, " - ")
     .replace(/—/g, "-")
     .replace(/–/g, "-")

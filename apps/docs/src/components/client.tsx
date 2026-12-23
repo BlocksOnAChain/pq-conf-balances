@@ -16,9 +16,7 @@ export function CodeTabs({ tabs }: { tabs: { lang: string; label: string; file: 
       <pre className="code" role="tabpanel">
         <code data-lang={t.lang}>{t.code}</code>
       </pre>
-      <p className="tabfile">
-        Tested in CI: <code>{t.file}</code>
-      </p>
+      <p className="tabfile">Compiled and run by the test suite.</p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 # Events
 
-The program logs events with `sol_log_data(["pqcb", [tag], fields…])`. They appear in transaction logs as `Program data: <base64> <base64> …`. `parseEvents(logs, programId)` in `sdk/src/events.ts` decodes them; `txEvents(tx, programId)` does the same for a fetched transaction and returns no events if the transaction failed.
+The program logs events with `sol_log_data(["pqcb", [tag], fields…])`. They appear in transaction logs as `Program data: <base64> <base64> …`. The SDK's `parseEvents(logs, programId)` decodes them; `txEvents(tx, programId)` does the same for a fetched transaction and returns no events if the transaction failed.
 
 ## Attribution
 

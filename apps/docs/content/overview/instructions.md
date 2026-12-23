@@ -7,7 +7,6 @@ Every Token-2022 Confidential Transfer step has a counterpart in Post-Quantum Co
 | 0 | InitializeMint | InitializeMint (confidential transfer extension) | - |
 | 1 | UpdateMint | UpdateMint | - |
 | 2 | ConfigureAccount | ConfigureAccount | - |
-| 3 | OpenChannel | (none: the recipient key is in the account) | - |
 | 4 | OpenAuditorChannel | (none) | - |
 | 5 | ApproveAccount | ApproveAccount | - |
 | 6 | CloseAccount | EmptyAccount + close | - |
@@ -22,6 +21,9 @@ Every Token-2022 Confidential Transfer step has a counterpart in Post-Quantum Co
 | 15 | CloseProofBuffer | (context state accounts) | - |
 | 16 | Freeze | FreezeAccount | - |
 | 17 | Thaw | ThawAccount | - |
+| 18 | SetInboxPolicy | (none) | - |
+
+Tag 3 is unused: there is no separate channel instruction. The first `Transfer` to a recipient opens the channel.
 
 ## Measured cost
 

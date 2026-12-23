@@ -2,9 +2,9 @@
 
 Post-quantum confidential token balances on Solana, running on devnet. The SDK, the CLI and the service refuse mainnet RPCs.
 
-**Live on Solana devnet: <https://pqcb-demo.vercel.app>** — landing page, `/demo` (a ten-step walkthrough with real devnet transactions; Alice's wallet is generated in the browser and funded by a small devnet faucet) and `/docs`.
+**Live on Solana devnet: <https://pqcb-demo.vercel.app>** — landing page, `/demo` (a ten-step walkthrough with real devnet transactions; Alice's wallet is generated in the browser and funded by a small devnet faucet), `/research` and `/docs`.
 
-**New to pqcb? Start with [pqcb at Stage 3c: system and costs](docs/pqcb-stage3c.md).**
+**New to pqcb? Start with [pqcb at Stage 4: system and costs](docs/pqcb-stage4.md).** Earlier stages: [Stage 3c](docs/pqcb-stage3c.md).
 
 ![Walkthrough: landing page, the interactive walkthrough on localnet, the attack lab, the bill and the docs](docs/walkthrough.gif)
 
@@ -20,7 +20,7 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
 - **Proof parameters, per circuit (D-068):** degree-5 extension field, blowup 256, 14 queries, 20 grinding bits plus 8 at the batch-combination, FRI-commit and out-of-domain points, final FRI polynomial 32 (64 for withdraw), 5-element Merkle salts and a vk hash that names the AIR revision. Every circuit reaches 128 bits *conjectured* and 75 bits *proven* in Plonky3 0.8.0's own soundness calculator, checked in CI (`security` in `bench/results.json`; D-038).
 - **Circuits and verifier:** degree-4 Poseidon2 constraints with 16 auxiliary columns and 8 quotient chunks (D-067); hand-written proof decoders and one AIR build per verify step (D-069); the verifier's `Machine::eval` split to fit the SBF stack frame (D-070); `InitTail`, which lands the proof's tail in the first transaction (D-071); an SDK that reads the transaction size from the cluster (D-040).
 - **Modified Plonky3, demo only.** The devnet demo uses two changes to Plonky3's proof format: one salt per Merkle leaf instead of one per matrix (D-075), and the zero-knowledge randomisation polynomial committed in the trace tree instead of its own tree (D-076). They make proofs smaller and verification cheaper, but no cryptographer has reviewed them and upstream Plonky3 does not accept this format, so a mainnet design would use the unmodified format. What each change does, its measured effect and its risks: `/docs/concepts/plonky3-changes/`.
-- **Transactions per operation.** On devnet a one-click apply takes 12 transactions (also 12 for an apply of incoming notes), a first payment to a new recipient 14 including 2 channel opens, a payment to a known recipient 12 and a withdraw 10, each one wallet approval (`oneclick_devnet_v1`; D-077). On LiteSVM the verifier upload takes 11–12 / 12 / 9–10 transactions for transfer / apply / withdraw at 4,096 bytes over 20 proofs each, the pqcb instruction not counted (`stage3c."3c.3".kinds.*.flows_4k`).
+- **Transactions per operation.** On devnet a one-click apply takes 12 transactions (also 12 for an apply of incoming notes), a first payment to a new recipient 14 including 2 channel-payload transactions, a payment to a known recipient 12 and a withdraw 10, each one wallet approval (`oneclick_devnet_v1`; D-077). On LiteSVM the verifier upload takes 11–12 / 12 / 9–10 transactions for transfer / apply / withdraw at 4,096 bytes over 20 proofs each, the pqcb instruction not counted (`stage3c."3c.3".kinds.*.flows_4k`).
 - **Fewer approvals, client only.** The SDK signs each transaction once, folds the first proof chunk and configure's two instructions, and plans each upload: 9 wallet approvals for the whole `/demo` (`demo_browser_devnet_stage3c.wallet_approvals`; D-061 to D-066).
 - **User experience and robustness:**
   - Apply survives incoming transfers: the account stores pending note commitments in 8 fixed slots, an Apply proof covers the oldest notes it was made for, and transfers or deposits that land during its upload stay pending for the next Apply (D-042).

@@ -1,7 +1,5 @@
 # pqcb roadmap
 
-*Written 2026-12-18, status updated 2026-12-22 (decisions D-056 to D-072)*
-
 This page keeps every stage pointed at the same goal. Read it before starting a stage, and check
 against it before merging one. The research behind each item is in [`docs/research/`](research/README.md).
 
@@ -30,6 +28,12 @@ against it before merging one. The research behind each item is in [`docs/resear
   stays the unmodified format. On devnet a first payment takes 14 transactions and a withdraw 10
   (`oneclick_devnet_v1`). Proven 128-bit security, proof aggregation and 12 KB transactions still wait on upstream
   work: see [What we are waiting for](#what-we-are-waiting-for).
+- **Stage 4 is done** (no circuit or verifier change, D-079 to D-084): every non-proof byte
+  (recipient payload, on-chain encrypted balance, channel payload) is bound into the proof's
+  context; the account stores its balance opening encrypted under a seed-derived key, so the 24
+  words alone restore it; an owner-set inbox policy (open, allow-list, closed); the first transfer
+  opens the channel and the `OpenChannel` instruction is removed; six attack-lab cases. Summary in
+  [`pqcb-stage4.md`](pqcb-stage4.md); devnet counts in `stage4` of `bench/results.json`.
 - Everything runs on devnet or localnet.
 
 ## The goal

@@ -1,7 +1,5 @@
 # Post-Quantum Confidential Transfers for Solana: A Design-Space Analysis
 
-Dec 14, 2026 · @Gagi
-
 > **Reading guide.** Each design is labelled by what can run on Solana today or in the near future: **Chosen**, **Use now**, **Stopgap** or **Explore only** (see Table 2 and Section 5). "Explore only" designs don't fit Solana's 4 KB transactions and 1.4M CU budget, or lack an on-chain verifier; they are kept here as research context. The chosen design, D8, is specified in implementation-design.md.
 
 ## Abstract

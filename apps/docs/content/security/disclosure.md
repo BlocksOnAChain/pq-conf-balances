@@ -7,6 +7,6 @@ Post-Quantum Confidential Balances runs on Solana devnet and on a local validato
 - ways to learn hidden amounts from public data;
 - problems in the key derivation, channel or auditor encryption.
 
-Send the report privately to the repository maintainers, with steps to reproduce (a failing test in `circuits/tests` or `programs/pqcb/tests` is ideal). Please do not open a public issue until a fix or a written decision exists.
+Send the report privately to the repository maintainers, with steps to reproduce (a failing circuit or program test is ideal). Please do not open a public issue until a fix or a written decision exists.
 
 Out of scope: the documented limitations, such as key shares held by one process and classical authorities, and anything else in [Known limitations](/docs/security/known-limitations/).
