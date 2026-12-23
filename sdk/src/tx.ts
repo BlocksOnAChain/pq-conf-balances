@@ -119,6 +119,10 @@ export const HEAVY_HEAP = 256 * 1024;
 /** Simulations retried with a fresh blockhash when the RPC node reports BlockhashNotFound (D-037). */
 export const BLOCKHASH_TRIES = 5;
 
+/** Polled confirmation (D-088): time between polls, and polls between resends of an unseen transaction. */
+const POLL_MS = 600;
+const RESEND_POLLS = 5;
+
 export interface SendOpts {
   readCu?: boolean;
   landFailures?: boolean;
@@ -135,10 +139,11 @@ export interface SendOpts {
 export const describeTxError = describe;
 
 export class Sender {
-  private sendAndConfirm: ReturnType<typeof sendAndConfirmTransactionFactory>;
+  private sendAndConfirm: (tx: never, cfg: { commitment: "confirmed"; skipPreflight: boolean }) => Promise<void>;
   constructor(
     public rpc: SolanaRpc,
-    rpcSubscriptions: SolanaRpcSubscriptions,
+    /** Undefined: confirm by polling over HTTP (D-088). */
+    rpcSubscriptions: SolanaRpcSubscriptions | undefined,
     public payer: TransactionSigner,
     public programId: Address,
     public version: TxVersion = "legacy",
@@ -150,7 +155,56 @@ export class Sender {
      */
     public refund: Address = payer.address,
   ) {
-    this.sendAndConfirm = sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions } as never);
+    this.sendAndConfirm = rpcSubscriptions ? (sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions } as never) as never) : (tx) => this.sendAndPoll(tx);
+  }
+
+  // Signatures being confirmed by polling: one getSignatureStatuses call asks for all of them.
+  private waiting = new Map<Signature, { done: () => void; fail: (e: unknown) => void; wire: string; lastValid: bigint; polls: number }>();
+  private polling = false;
+
+  /** Send a signed transaction and resolve once it is confirmed, without a WebSocket. */
+  private async sendAndPoll(tx: never): Promise<void> {
+    const signature = getSignatureFromTransaction(tx);
+    const wire = getBase64EncodedWireTransaction(tx);
+    const lastValid = (tx as { lifetimeConstraint: { lastValidBlockHeight: bigint } }).lifetimeConstraint.lastValidBlockHeight;
+    await this.rpc.sendTransaction(wire, { encoding: "base64", skipPreflight: true }).send();
+    await new Promise<void>((done, fail) => {
+      this.waiting.set(signature, { done, fail, wire, lastValid, polls: 0 });
+      if (!this.polling) void this.poll();
+    });
+  }
+
+  private async poll(): Promise<void> {
+    this.polling = true;
+    while (this.waiting.size > 0) {
+      await sleep(POLL_MS);
+      const batch = [...this.waiting].slice(0, 256);
+      try {
+        // Read the height first: a transaction still unknown after its last valid block is lost.
+        const height = batch.some(([, w]) => w.polls % RESEND_POLLS === RESEND_POLLS - 1) ? BigInt(await this.rpc.getBlockHeight({ commitment: "confirmed" }).send()) : null;
+        const { value } = await this.rpc.getSignatureStatuses(batch.map(([s]) => s)).send();
+        batch.forEach(([signature, w], i) => {
+          const st = value[i];
+          w.polls++;
+          if (st && (st.err || st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized")) {
+            this.waiting.delete(signature);
+            if (st.err) w.fail(describe(st.err, this.programId, [], this.verifierId));
+            else w.done();
+          } else if (!st && height !== null && height > w.lastValid) {
+            this.waiting.delete(signature);
+            w.fail(new Error(`pqcb: transaction ${signature} expired before it was confirmed`));
+          } else if (!st && w.polls % RESEND_POLLS === 0) {
+            this.rpc.sendTransaction(w.wire as never, { encoding: "base64", skipPreflight: true }).send().catch(() => undefined);
+          }
+        });
+      } catch (e) {
+        for (const [signature, w] of batch) {
+          this.waiting.delete(signature);
+          w.fail(e);
+        }
+      }
+    }
+    this.polling = false;
   }
 
   private blockhash?: { value: { blockhash: string; lastValidBlockHeight: bigint }; at: number };

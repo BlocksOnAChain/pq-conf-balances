@@ -13,6 +13,7 @@ export * from "./events.js";
 export * from "./wallet.js";
 export * from "./stream.js";
 export * from "./tx.js";
+export * from "./rpc.js";
 export * from "./txsize.js";
 export * from "./client.js";
 export * from "./auditor.js";

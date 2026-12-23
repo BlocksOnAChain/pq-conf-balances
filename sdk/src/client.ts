@@ -97,7 +97,8 @@ export function inThreadProver(core: PqcbCore): Prover {
 
 export interface PqcbClientConfig {
   rpc: SolanaRpc;
-  rpcSubscriptions: SolanaRpcSubscriptions;
+  /** WebSocket confirmations. Leave out to confirm by polling over HTTP (D-088). */
+  rpcSubscriptions?: SolanaRpcSubscriptions;
   programId: Address;
   core: PqcbCore;
   /** Fee payer for every transaction (and buffer / verify-session rent). */

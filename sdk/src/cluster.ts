@@ -7,7 +7,8 @@
  *
  * Proposal · devnet demo · not audited.
  */
-import { createSolanaRpc, type Address } from "@solana/kit";
+import type { Address } from "@solana/kit";
+import { createRateLimitedRpc } from "./rpc.js";
 
 export type Cluster = "localnet" | "devnet";
 
@@ -56,7 +57,7 @@ export function redactUrl(url: string): string {
  */
 export async function detectCluster(rpcUrl: string): Promise<Cluster> {
   if (isLoopbackUrl(rpcUrl)) return "localnet";
-  const genesis = await createSolanaRpc(rpcUrl).getGenesisHash().send();
+  const genesis = await createRateLimitedRpc(rpcUrl).getGenesisHash().send();
   if (genesis === DEVNET_GENESIS_HASH) return "devnet";
   if (genesis === MAINNET_GENESIS_HASH) throw new Error(`pqcb: refusing mainnet RPC ${redactUrl(rpcUrl)} (devnet and localnet only)`);
   throw new Error(`pqcb: refusing RPC ${redactUrl(rpcUrl)} with unknown genesis hash ${genesis} (devnet and localnet only)`);

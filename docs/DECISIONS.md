@@ -2649,3 +2649,18 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Docs and research** quote the Stage 4 devnet figures: a first payment to a new recipient takes
   13 transactions (1 channel transaction, 1 wallet transaction signed; Stage 3c: 14, 2, 2), wallet
   fees 85,000 lamports (Stage 3c: 90,000).
+
+## D-088 — Wait out RPC rate limits; no WebSocket in the devnet demo (2026-12-23)
+
+- **Problem.** On the public devnet RPC, account setup failed on the hosted demo. The upload sends up
+  to 8 transactions at once, each confirmed over a WebSocket; the endpoint answered 429 to HTTP
+  requests and to the WebSocket handshake, nothing retried, and one refusal ended the upload.
+- **Decision.** `sdk/src/rpc.ts` retries 429 answers (7 tries, exponential backoff, `Retry-After`
+  honoured, all requests to that endpoint pause together) and paces requests to `api.devnet.solana.com` below its
+  published limits. The web demo and the auditor service use it. `rpcSubscriptions` is now
+  optional: without it, `Sender` confirms by polling, with one status call for all pending
+  transactions. The devnet demo leaves it out; localnet and the CLI keep the WebSocket.
+- **Helius.** Requests to `devnet.helius-rpc.com` are paced to the free plan (10 per second, 1
+  transaction send per second). Sends that do not fit go to the public endpoint, within its own
+  limits. Reads and simulations stay on Helius, so they come from one provider.
+- **Cost.** On the public endpoint alone, uploads are slower when the pace applies.
