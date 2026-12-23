@@ -281,7 +281,7 @@ export function WithdrawRecover({ s, run, busy, err }: SceneProps) {
           </p>
           {abort ? (
             <p data-testid="abort-measured">
-              Measured on devnet (bench/results.json oneclick_devnet_v1.abort): funded {fmt(Number(abort.funded_lamports))}, rent returned {fmt(Number(abort.rent_returned_lamports))}, swept back{" "}
+              Measured on devnet: funded {fmt(Number(abort.funded_lamports))}, rent returned {fmt(Number(abort.rent_returned_lamports))}, swept back{" "}
               {fmt(Number(abort.refunded_lamports))}, wallet net cost {fmt(Number(abort.wallet_net_cost_lamports))} lamports; session key at {fmt(Number(abort.session_key_final_lamports))}.
             </p>
           ) : null}

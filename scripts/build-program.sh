@@ -12,7 +12,7 @@ cd "$ROOT"
 export RUSTFLAGS="$(bash scripts/remap-flags.sh) ${RUSTFLAGS:-}"
 case "${1:-localnet}" in
   localnet)
-    cargo build-sbf --manifest-path programs/pqcb/Cargo.toml
+    cargo build-sbf --manifest-path programs/pqcb/Cargo.toml --sbf-out-dir target/deploy
     cargo build-sbf --manifest-path programs/pqcb/Cargo.toml --features test-forge --sbf-out-dir target/deploy-forge
     cargo build-sbf --manifest-path programs/test-log-spoof/Cargo.toml --sbf-out-dir target/deploy-spoof
     env -u RUSTFLAGS bash scripts/build-verifier.sh

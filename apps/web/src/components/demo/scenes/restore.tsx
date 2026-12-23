@@ -146,7 +146,7 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
             error={errFor(err, "wipe")}
             busy={busy}
             title="Wipe this browser's copy of Alice"
-            description="Deletes this browser's copy of Alice: seed, balance opening and channel cache. Her account on-chain stays."
+            description="Deletes this browser's copy of Alice: seed, balance opening, channel cache and the stored 24 words. Her account on-chain stays. Until a reload, the paste button below still has the words."
             control={
               <Button
                 testid="wipe"
@@ -199,7 +199,7 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
                   autoComplete="off"
                 />
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button testid="paste-words" variant="secondary" disabled={!s.backup() || !!busy} onClick={() => setWords(s.backup()?.words ?? "")}>
+                  <Button testid="paste-words" variant="secondary" disabled={!s.pasteableWords() || !!busy} onClick={() => setWords(s.pasteableWords() ?? "")}>
                     Paste the words from step 3
                   </Button>
                   <Button testid="restore" disabled={!wiped || !words.trim() || !ready || !!busy} onClick={restore}>

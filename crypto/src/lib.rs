@@ -28,7 +28,7 @@ pub const VIEW_PK_LEN: usize = x_wing::ENCAPSULATION_KEY_SIZE;
 pub const KEM_CT_LEN: usize = x_wing::CIPHERTEXT_SIZE;
 /// Wrapped 32-byte secret: version ‖ X-Wing ciphertext ‖ AES-256-GCM(secret ‖ tag).
 pub const WRAP_LEN: usize = 1 + KEM_CT_LEN + 32 + 16;
-/// Pair channel payload (logged by OpenChannel): the wrapped chain_0.
+/// Pair channel payload (logged as ChannelOpened by a Transfer): the wrapped chain_0.
 pub const CHANNEL_PAYLOAD_LEN: usize = WRAP_LEN;
 /// Auditor channel payload (logged by OpenAuditorChannel): the wrapped k_a.
 pub const AUDITOR_CHANNEL_LEN: usize = WRAP_LEN;
@@ -221,13 +221,13 @@ pub fn pair_secret(seed: &[u8; SEED_LEN], mint: &[u8; 32], from: &[u8; 32], to: 
     c
 }
 
-/// The OpenChannel payload that delivers chain_0 to the recipient (CHANNEL_PAYLOAD_LEN bytes).
+/// The channel payload that delivers chain_0 to the recipient (CHANNEL_PAYLOAD_LEN bytes).
 /// The AAD binds it to (mint, from, to), so it cannot be replayed for another pair.
 pub fn seal_pair_channel(recipient_pk: &[u8], chain0: &[u8; 32], mint: &[u8; 32], from: &[u8; 32], to: &[u8; 32]) -> Result<Vec<u8>> {
     wrap(recipient_pk, chain0, KIND_PAIR, &[&mint[..], from, to].concat())
 }
 
-/// Recover chain_0 from an OpenChannel payload addressed to `vk`. Fails (Decrypt) for a payload
+/// Recover chain_0 from a channel payload addressed to `vk`. Fails (Decrypt) for a payload
 /// that is not for this key or this (mint, from, to), or that was modified.
 pub fn open_pair_channel(vk: &ViewKeys, payload: &[u8], mint: &[u8; 32], from: &[u8; 32], to: &[u8; 32]) -> Result<[u8; 32]> {
     unwrap(vk, payload, KIND_PAIR, &[&mint[..], from, to].concat())

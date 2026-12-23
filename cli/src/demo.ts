@@ -305,7 +305,6 @@ export async function race(): Promise<boolean> {
     await s.client.applyPending({ account: alice.handle });
     await s.client.deposit({ account: carol.handle, owner: carol.owner, amount: 500_000n, source: carol.token });
     await s.client.applyPending({ account: carol.handle });
-    await s.client.ensureChannel(carol.handle, carol.owner, bob.handle.address);
     const t1 = await s.client.transfer({ from: alice.handle, owner: alice.owner, to: bob.handle.address, amount: 100_000n });
     log(`  Alice → Bob 100,000 (pending note 0)  ${explorerTx(t1.signature)}`);
     const before = await s.client.getBalance({ account: bob.handle });
@@ -386,7 +385,7 @@ export async function race(): Promise<boolean> {
 /**
  * Stage 2b (D-045, D-046), Stage 4 (D-080): Alice pays Bob (opens the channel), then her wallet is
  * rebuilt in an EMPTY store from her seed alone (the balance opening comes from the account's
- * on-chain decryptable_state), and she pays Bob again: no OpenChannel may be sent. Bob opens both notes. Alice discloses the
+ * on-chain decryptable_state), and she pays Bob again: no new channel may be opened. Bob opens both notes. Alice discloses the
  * second transfer; the disclosure is verified here and written to .pqcb/disclosure-<cluster>.json
  * for `pqcb verify-disclosure` in a separate process.
  */
@@ -489,7 +488,9 @@ async function attacksBody(s: Setup): Promise<boolean> {
   const carol = await persona(s, "Carol", 0n);
   await s.client.deposit({ account: alice.handle, owner: alice.owner, amount: 1_000_000n, source: alice.token });
   await s.client.applyPending({ account: alice.handle });
-  await s.client.ensureChannel(alice.handle, alice.owner, bob.handle.address);
+  // The attacks transfer to Bob over an existing channel: an honest first payment opens it inside
+  // the transfer (D-082; there is no separate OpenChannel instruction).
+  await s.client.transfer({ from: alice.handle, to: bob.handle.address, amount: 10_000n });
   await s.client.withdraw({ account: alice.handle, amount: 40_000n, destination: alice.token });
   log();
   let all = true;
@@ -775,7 +776,6 @@ export async function oneclick(): Promise<boolean> {
             wallet_fees_lamports: n(r.walletFees),
             wallet_net_cost_lamports: n(o.walletNetCost),
             funding_signature: r.fundingSignature,
-            open_channel_signature: r.openChannelSignature ?? null,
             sweep_signature: r.sweepSignature,
             signature: o.r.signature,
           };

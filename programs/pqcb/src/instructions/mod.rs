@@ -10,7 +10,6 @@ pub mod deposit;
 pub mod freeze;
 pub mod initialize_mint;
 pub mod open_auditor_channel;
-pub mod open_channel;
 pub mod proof_buffer;
 pub mod set_inbox_policy;
 #[cfg(feature = "test-forge")]
@@ -23,7 +22,10 @@ pub mod tag {
     pub const INITIALIZE_MINT: u8 = 0;
     pub const UPDATE_MINT: u8 = 1;
     pub const CONFIGURE_ACCOUNT: u8 = 2;
-    pub const OPEN_CHANNEL: u8 = 3;
+    // 3 was OpenChannel (removed, D-082): a channel opens only inside a Transfer, through its
+    // proof. The tag stays unused so the other tags keep their numbers; it is rejected as
+    // InvalidInstruction.
+    pub const REMOVED_OPEN_CHANNEL: u8 = 3;
     pub const OPEN_AUDITOR_CHANNEL: u8 = 4;
     pub const APPROVE_ACCOUNT: u8 = 5;
     pub const CLOSE_ACCOUNT: u8 = 6;

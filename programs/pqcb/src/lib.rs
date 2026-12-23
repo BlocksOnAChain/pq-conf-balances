@@ -57,7 +57,6 @@ pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], data: 
         tag::INITIALIZE_MINT => initialize_mint::process(program_id, accounts, rest),
         tag::UPDATE_MINT => update_mint::process(program_id, accounts, rest),
         tag::CONFIGURE_ACCOUNT => configure_account::process(program_id, accounts, rest),
-        tag::OPEN_CHANNEL => open_channel::process(program_id, accounts, rest),
         tag::OPEN_AUDITOR_CHANNEL => open_auditor_channel::process(program_id, accounts, rest),
         tag::APPROVE_ACCOUNT => approve_account::process(program_id, accounts, rest),
         tag::CLOSE_ACCOUNT => close_account::process(program_id, accounts, rest),

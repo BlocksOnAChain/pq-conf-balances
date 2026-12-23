@@ -22,7 +22,7 @@ export const TAG = {
   InitializeMint: 0,
   UpdateMint: 1,
   ConfigureAccount: 2,
-  OpenChannel: 3,
+  // 3: OpenChannel, removed (D-082): a transfer opens the channel; the program rejects tag 3.
   OpenAuditorChannel: 4,
   ApproveAccount: 5,
   CloseAccount: 6,

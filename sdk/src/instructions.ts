@@ -71,11 +71,6 @@ export function configureAccountIx(programId: Address, payer: TransactionSigner,
 }
 
 /** `refund`: the channel buffer's recorded refund address, which receives its rent (D-050). */
-export function openChannelIx(programId: Address, owner: TransactionSigner, from: Address, to: Address, buffer: Address, refund: Address): Instruction {
-  return ix(programId, u8(TAG.OpenChannel), [s(owner), ro(from), ro(to), w(buffer), w(refund)]);
-}
-
-/** `refund`: the channel buffer's recorded refund address, which receives its rent (D-050). */
 export function openAuditorChannelIx(programId: Address, owner: TransactionSigner, mintConfig: Address, account: Address, buffer: Address, refund: Address, a: Uint8Array, epoch: number): Instruction {
   return ix(programId, concat(u8(TAG.OpenAuditorChannel), a, u32(epoch)), [s(owner), ro(mintConfig), w(account), w(buffer), w(refund)]);
 }

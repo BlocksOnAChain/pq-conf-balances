@@ -6,7 +6,8 @@
 //! This is a classical-authorisation limitation: a quantum attacker on the owner key could change
 //! the policy (a liveness effect only: it cannot move value or read amounts). A proof-authorised
 //! variant (folded into the next spend's ctx) is listed as proposed, not built.
-//! The list is used only with AllowList; Open and Closed require count = 0.
+//! The list is used only with AllowList; Open and Closed require count = 0. Trailing bytes after
+//! the list and duplicate entries are rejected (InvalidInstruction).
 
 use solana_program::{account_info::AccountInfo, entrypoint::ProgramResult, pubkey::Pubkey};
 
@@ -22,8 +23,15 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
         return Err(PqcbError::InvalidInstruction.into());
     }
     let mut list = [Pubkey::default(); ALLOWLIST_LEN];
-    for e in list.iter_mut().take(count) {
-        *e = Pubkey::new_from_array(r.b32()?);
+    for i in 0..count {
+        let k = Pubkey::new_from_array(r.b32()?);
+        if list[..i].contains(&k) {
+            return Err(PqcbError::InvalidInstruction.into());
+        }
+        list[i] = k;
+    }
+    if !r.rest().is_empty() {
+        return Err(PqcbError::InvalidInstruction.into());
     }
     let it = &mut accounts.iter();
     let owner = next(it)?;

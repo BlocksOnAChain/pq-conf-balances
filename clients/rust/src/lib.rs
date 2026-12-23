@@ -119,19 +119,14 @@ pub mod ix {
         )
     }
 
-    /// `payer`: the buffer's refund address (D-050); [`init_proof_buffer`] records the payer.
-    pub fn open_channel(program: &Pubkey, owner: &Pubkey, from: &Pubkey, to: &Pubkey, buffer: &Pubkey, payer: &Pubkey) -> Instruction {
-        new(
-            program,
-            vec![tag::OPEN_CHANNEL],
-            vec![
-                AccountMeta::new_readonly(*owner, true),
-                AccountMeta::new_readonly(*from, false),
-                AccountMeta::new_readonly(*to, false),
-                AccountMeta::new(*buffer, false),
-                AccountMeta::new(*payer, false),
-            ],
-        )
+    /// Make a [`transfer`] open the sender → recipient channel itself (D-082): append the CHANNEL
+    /// buffer and its refund address (the payer recorded by [`init_proof_buffer`], D-050). The
+    /// buffer bytes must be the `channel` the proof's ctx was made over. There is no separate
+    /// OpenChannel instruction; tag 3 is rejected.
+    pub fn with_channel(mut transfer_ix: Instruction, buffer: &Pubkey, refund: &Pubkey) -> Instruction {
+        transfer_ix.accounts.push(AccountMeta::new(*buffer, false));
+        transfer_ix.accounts.push(AccountMeta::new(*refund, false));
+        transfer_ix
     }
 
     #[allow(clippy::too_many_arguments)]

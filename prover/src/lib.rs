@@ -124,13 +124,13 @@ pub fn pair_secret(seed: &[u8], mint: &[u8], from: &[u8], to: &[u8], to_vk_hash:
     Ok(pc::pair_secret(&arr32(seed)?, &arr32(mint)?, &arr32(from)?, &arr32(to)?, &arr32(to_vk_hash)?).to_vec())
 }
 
-/// OpenChannel payload (1,169 bytes): version ‖ X-Wing ct ‖ AES-256-GCM(chain_0), bound to (mint, from, to).
+/// Channel payload (1,169 bytes): version ‖ X-Wing ct ‖ AES-256-GCM(chain_0), bound to (mint, from, to).
 #[wasm_bindgen(js_name = sealChannel)]
 pub fn seal_channel(recipient_pk: &[u8], chain0: &[u8], mint: &[u8], from: &[u8], to: &[u8]) -> Result<Vec<u8>, JsError> {
     pc::seal_pair_channel(recipient_pk, &arr32(chain0)?, &arr32(mint)?, &arr32(from)?, &arr32(to)?).map_err(err)
 }
 
-/// chain_0 from an OpenChannel payload addressed to the holder of `seed`. Throws if the payload is
+/// chain_0 from a channel payload addressed to the holder of `seed`. Throws if the payload is
 /// not for this key or this (mint, from, to), was modified, or has another format version.
 #[wasm_bindgen(js_name = openChannel)]
 pub fn open_channel(seed: &[u8], payload: &[u8], mint: &[u8], from: &[u8], to: &[u8]) -> Result<Vec<u8>, JsError> {

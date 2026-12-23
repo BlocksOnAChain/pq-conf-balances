@@ -551,10 +551,24 @@ export class DemoSession {
     return seedFromWords(await this.core(), words);
   }
 
-  /** Step 6: delete Alice's local wallet state (seed, opening, channel cache). The backup stays. */
+  /**
+   * Step 6 (shown as 7): delete Alice's local wallet state (seed, opening, channel cache) and the
+   * stored 24 words from this browser's storage. The words stay in this page's memory only, for the
+   * paste button, and are gone on reload.
+   */
   wipeAlice(): void {
     const a = this.personas.Alice?.account;
     if (a) localStorage.removeItem(`${WALLET_LS}account:${a}`);
+    this.wordsInMemory = this.backup()?.words ?? this.wordsInMemory;
+    localStorage.removeItem(LS + "backup");
+  }
+
+  /** The 24 words kept in memory by the wipe (never stored). */
+  wordsInMemory: string | null = null;
+
+  /** The words for the restore step's paste button: stored backup, else the in-memory copy. */
+  pasteableWords(): string | null {
+    return this.backup()?.words ?? this.wordsInMemory;
   }
 
   // ---------------------------------------------------------------- leftovers

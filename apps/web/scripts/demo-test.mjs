@@ -423,10 +423,15 @@ try {
   await act("wipe", 30_000);
   await page.waitForFunction(() => document.querySelector("[data-testid=alice-local]")?.textContent?.includes("cannot open"), { timeout: 10_000 }).catch(() => undefined);
   check("wipe: Alice cannot be opened in this browser", ((await textOf("[data-testid=alice-local]")) ?? "").includes("cannot open (no local state)"), await textOf("[data-testid=alice-local]"));
+  // The wipe also clears the stored 24 words (4.R N3): no backup key is left in this browser's storage.
+  const storedWords = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.endsWith(":backup") || localStorage.getItem(k)?.includes('"words"')).length);
+  check("wipe: the stored 24 words are cleared from this browser's storage", storedWords === 0, String(storedWords));
   if (!TIMED) {
     // The backup is the 24 words only (seed-only restore, D-080). A wrong backup must be refused
     // and leave Alice unopened: an unknown word, then another account's valid words (K mismatch).
-    const saved = await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.endsWith(":backup")) return JSON.parse(localStorage.getItem(k)).words; return ""; });
+    // After the wipe the words exist only in the page's memory, behind the paste button.
+    await page.click("[data-testid=paste-words]");
+    const saved = (await page.$eval("[data-testid=restore-words]", (e) => e.value)) ?? "";
     check("restore: the backup holds exactly 24 words", saved.trim().split(/\s+/).length === 24, String(saved.trim().split(/\s+/).length));
     const setWords = (v) => page.$eval("[data-testid=restore-words]", (e, v) => {
       const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;

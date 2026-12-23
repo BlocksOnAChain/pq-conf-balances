@@ -6,9 +6,9 @@
  *   `crypto.subtle.generateKey`, non-extractable). It is never derived from a wallet signature or
  *   the seed, lives in memory for one operation and is never stored.
  * - The wallet funds it with an exact budget (`oneClickBudget`) in one signing request, together with
- *   any owner-signed transaction the operation needs (OpenChannel for a first transfer to a new
- *   recipient). When the operation ends, the session key closes what it opened and sends every
- *   remaining lamport back to the wallet (`sweep`), signing that itself.
+ *   nothing else: a first transfer to a new recipient opens the channel inside the transfer (D-082).
+ *   When the operation ends, the session key closes what it opened and sends every remaining
+ *   lamport back to the wallet (`sweep`), signing that itself.
  * - Every account the session key creates (verify session, channel buffer) records the wallet as
  *   its refund address (D-050): its rent goes to the wallet when it is consumed or closed, and the
  *   wallet can close it itself after the page closed (`client.recoverAbandoned`). What is lost with
@@ -385,10 +385,9 @@ export interface OneClickReport {
   spent: bigint;
   /** Transactions the session key signed and paid for, including the sweep. */
   sessionTransactions: number;
-  /** Fees of the transactions the wallet paid for (funding, OpenChannel). */
+  /** Fees of the transactions the wallet paid for (the funding transaction). */
   walletFees: bigint;
   fundingSignature: Signature;
-  openChannelSignature?: Signature;
   sweepSignature: Signature | null;
   /** The session key's balance after the sweep (0 when everything was returned). */
   finalSessionLamports: bigint;

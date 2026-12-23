@@ -47,7 +47,6 @@ type AttackOutcome = { got: string; rejected: boolean; rejectedSignature?: strin
 async function runOne(s: DemoSession, a: AttackName) {
   await s.checkFeePayer(); // every run: the demo key must be able to pay rent and fees
   const alice = await s.handle("Alice");
-  if (a !== "tamperedProof" && a !== "drain") await s.client!.ensureChannel(alice!, s.personas.Alice!.owner, s.personas.Bob!.account!);
   const res = await (await import("@pqcb/sdk")).runAttack({ client: s.client!, alice: alice!, bob: s.personas.Bob!.account!, carol: s.personas.Carol!.account!, destination: s.personas.Alice!.token! }, a);
   if (res.rejectedSignature) s.record(`Attack ${a}: rejected with ${res.got}`, res.rejectedSignature);
   s.setOutcome(`attack:${a}`, { got: res.got, rejected: res.rejected, rejectedSignature: res.rejectedSignature, expected: res.expected } satisfies AttackOutcome);

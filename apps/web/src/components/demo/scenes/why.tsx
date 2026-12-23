@@ -34,7 +34,7 @@ export function WhyPq({ s }: SceneProps) {
     <Step
       basis={
         <>
-          Deployed standard: the Token-2022 Confidential Transfer extension, read by <Mono>bench/token2022-baseline.mjs</Mono>. The toggle is a simulation: no quantum attack is run; the
+          Deployed standard: the Token-2022 Confidential Transfer extension, read from a freshly configured account. The toggle is a simulation: no quantum attack is run; the
           amount is the {fmt(amount)} base units Alice sends Bob in step 4{sent ? " (your transfer)" : ""}. Threat model: the research paper&apos;s harvesting adversary (goal G1).
         </>
       }
@@ -117,7 +117,7 @@ export function WhyPq({ s }: SceneProps) {
             rows={[
               ["Account", <Addr key="a" s={s} value={T22.account} explorer={false} />],
               ["Mint", <Addr key="m" s={s} value={T22.mint} explorer={false} />],
-              ["How it was read", <span key="h">getAccountInfo with jsonParsed encoding, right after spl-token configure-confidential-transfer-account (bench/token2022-baseline.mjs)</span>],
+              ["How it was read", <span key="h">getAccountInfo with jsonParsed encoding, right after spl-token configure-confidential-transfer-account</span>],
               ...T22_FIELDS.map((f) => [<span key={f.key} className="font-mono">{f.key}</span>, <Hex key={`${f.key}-v`}>{String(st[f.key] ?? "-")}</Hex>] as [ReactNode, ReactNode]),
             ]}
           />

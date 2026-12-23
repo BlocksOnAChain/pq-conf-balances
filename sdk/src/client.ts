@@ -30,7 +30,6 @@ import {
   freezeIx,
   initializeMintIx,
   openAuditorChannelIx,
-  openChannelIx,
   setInboxPolicyIx,
   transferIx,
   withdrawIx,
@@ -249,9 +248,10 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
 
   /**
    * Whether a channel (from → to) that the recipient can use is already on-chain: a ChannelOpened
-   * written after the latest ConfigureAccount of both accounts. Only the owner of `from` can open
-   * it (open_channel.rs), and every channel the current seed opens for the current recipient key
-   * carries the same chain_0 (D-045), so the newest such payload is the one to read.
+   * written after the latest ConfigureAccount of both accounts. Only a transfer from `from`, whose
+   * proof binds the payload through ctx, can open it (transfer.rs, D-082), and every channel the
+   * current seed opens for the current recipient key carries the same chain_0 (D-045), so the
+   * newest such payload is the one to read.
    */
   async function channelOnChain(from: Address, to: Address): Promise<{ next: number } | null> {
     const mine = (await eventsFor(from)).flatMap((x) => x.events);
@@ -644,7 +644,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     return out;
   }
 
-  /** Where a transfer to `to` gets its channel root: cached, already on-chain, or a new OpenChannel (payload). */
+  /** Where a transfer to `to` gets its channel root: cached, already on-chain, or a new channel payload the transfer carries (D-082). */
   async function channelPlan(h: AccountHandle, to: Address): Promise<{ chain0: string; next: number; payload: Uint8Array | null }> {
     const cached = h.state.out[to];
     if (cached) return { chain0: cached.chain0, next: cached.next, payload: null };
@@ -1067,26 +1067,14 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     },
 
     /**
-     * Make sure a channel to `to` exists. chain_0 is re-derived from the seed (D-045); if a usable
-     * ChannelOpened is already on-chain (e.g. after `restoreAccount`), nothing is sent. Otherwise
-     * one OpenChannel delivers chain_0 wrapped to the recipient's X-Wing key (1,169 bytes).
+     * The usable channel from `account` to `to`, without sending anything: the cached root, or a
+     * ChannelOpened already on-chain (e.g. after `restoreAccount`), which is then cached. null when
+     * none exists yet; the first `transfer` to `to` opens it inside the transfer (D-082).
      */
-    async ensureChannel(h: AccountHandle, owner: TransactionSigner, to: Address) {
-      if (h.state.out[to]) return { signatures: [] as Signature[], txBytes: 0, payloadBytes: 0 };
-      const chain0 = await outgoingRoot(h, to);
-      const existing = await channelOnChain(h.address, to);
-      if (existing) {
-        h.state.out[to] = { chain0: toHex(chain0), next: existing.next };
-        await saveAccount(store, h);
-        return { signatures: [] as Signature[], txBytes: 0, payloadBytes: 0 };
-      }
-      const pk = await client.recipientViewKey(to);
-      const payload = core.sealChannel(pk, chain0, addrBytes(h.state.mintConfig), addrBytes(h.address), addrBytes(to));
-      const up = await tx.upload(BUFFER_KIND.channel, payload, await uploadChunk(), cfg.concurrency);
-      const r = await tx.sendAfter([openChannelIx(programId, owner, h.address, to, up.buffer, cfg.payer.address)], up.lastSlot);
-      h.state.out[to] = { chain0: toHex(chain0), next: 0 };
-      await saveAccount(store, h);
-      return { signatures: [...up.signatures, r.signature], txBytes: up.txBytes + r.bytes, payloadBytes: payload.length };
+    async findChannel(account: Address | AccountHandle, to: Address): Promise<{ chain0: string; next: number } | null> {
+      const h = await handle(account);
+      const p = await planChannel(h, to);
+      return p.payload ? null : { chain0: p.chain0, next: p.next };
     },
 
     /**
@@ -1173,8 +1161,10 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     async prepareTransfer(a: { from: Address | AccountHandle; to: Address; amount: bigint; channel?: { chain0: string; next: number }; channelPayload?: Uint8Array }) {
       const h = await handle(a.from);
       const m = await getMint(h.state.mintConfig);
-      const ch = a.channel ?? h.state.out[a.to];
-      if (!ch) throw new Error("pqcb: open a channel first (ensureChannel)");
+      // Not cached: use a channel that is already on-chain. A new channel is opened only by a
+      // transfer that carries its payload (D-082): `transfer` does that.
+      const ch = a.channel ?? h.state.out[a.to] ?? (await client.findChannel(h, a.to));
+      if (!ch) throw new Error("pqcb: no channel to this recipient yet; the first transfer() to it opens one");
       if (a.amount > h.balance) throw new Error("pqcb: amount above balance");
       const rNew = core.randomElems();
       const rO = core.randomElems();
@@ -1206,7 +1196,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
      * Confidential transfer: proves v ≤ b in-circuit, stores the note commitment in the recipient's
      * next pending slot (D-042). A first transfer to `to` also opens the channel (D-082): the sealed
      * chain_0 is uploaded to a CHANNEL buffer and the transfer itself logs ChannelOpened (no owner
-     * signature, no separate OpenChannel). `owner` is no longer needed and is ignored.
+     * signature). `owner` is no longer needed and is ignored.
      */
     async transfer(a: { from: Address | AccountHandle; owner?: TransactionSigner; to: Address; amount: bigint; onProgress?: Progress; oneClick?: OneClickOptions; beforeSubmit?: () => Promise<void> }): Promise<WriteResult & { cm: Uint8Array; channelTxCount: number; channelTxBytes: number; channelPayloadBytes: number }> {
       if (a.oneClick) return transferOneClick({ ...a, oneClick: a.oneClick });

@@ -1,6 +1,6 @@
 // Stage 2b offline (mocked RPC serving a crafted pqcb history built with the real WASM core):
 //  - restore from the seed: outgoing chain_0 re-derived, next index from the logs, and a later
-//    transfer to the same recipient sends no OpenChannel;
+//    transfer to the same recipient opens no new channel;
 //  - the recipient reopens the channel from the logged payload and opens every note;
 //  - single-transfer disclosure (D-046): verifies; the key opens no other note; negatives.
 import { test } from "node:test";
@@ -84,10 +84,11 @@ test("restore from the seed alone re-derives the channel; the next transfer open
   assert.equal(r.channels, 1);
   assert.equal(r.account.state.out[w.bob.acct].chain0, toHex(w.chain0));
   assert.equal(r.account.state.out[w.bob.acct].next, 3);
-  // The wallet has out[bob]; and even with that cache wiped, ensureChannel finds the on-chain channel.
+  // The wallet has out[bob]; and even with that cache wiped, findChannel finds the on-chain channel
+  // (no transaction) and caches it again.
   delete r.account.state.out[w.bob.acct];
-  const ch = await c.ensureChannel(r.account, payer(), w.bob.acct);
-  assert.deepEqual(ch.signatures, []);
+  const ch = await c.findChannel(r.account, w.bob.acct);
+  assert.deepEqual(ch, { chain0: toHex(w.chain0), next: 3 });
   assert.equal(r.account.state.out[w.bob.acct].next, 3);
   assert.deepEqual(w.sent, []);
   // Wrong seed or wrong opening are refused.
@@ -114,10 +115,6 @@ test("seed-only restore reads the balance opening from the on-chain decryptable_
   d.fill(0, off, off + 68);
   await assert.rejects(w.client().restoreAccount({ owner: w.alice.owner, mint: w.underlying, seed: w.alice.seed }), /no decryptable state/);
 });
-
-function payer() {
-  return { address: "11111111111111111111111111111111" };
-}
 
 test("after the recipient re-keys, the old channel is not reused", async () => {
   const w = await world();

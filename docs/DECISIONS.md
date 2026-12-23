@@ -2488,6 +2488,9 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   InvalidInstruction; Closed rejects a transfer that has a valid Verified session; AllowList
   without the sender rejects it; AllowList with the sender admits it and consumes the same session.
   SDK: encoding, limits, event parsing.
+- **Stricter parsing (Stage 4.C1, 4.R N2, 2026-12-23).** SetInboxPolicy rejects trailing bytes after
+  the list and duplicate allowlist entries (InvalidInstruction); a refused call changes nothing.
+  LiteSVM negatives in `stage4_ctx_binding_decryptable_state_inbox`.
 
 ## D-082 — The first transfer opens the channel itself; no OpenChannel step (Stage 4.A4, 2026-12-23)
 
@@ -2506,7 +2509,26 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   Transfer; `owner` is no longer needed (ignored if given). One-click: the wallet signs only the
   funding (1 transaction instead of 2) and any wallet can fund a first payment; the session key
   uploads the buffer with the wallet as refund address, and the landed Transfer returns its rent.
-  `ensureChannel` and the `OpenChannel` instruction stay for compatibility (attack lab, race demo).
+  ~~`ensureChannel` and the `OpenChannel` instruction stay for compatibility (attack lab, race demo).~~
+  Superseded by the removal below (4.R S1).
+- **OpenChannel removed (Stage 4.C1, 4.R S1, 2026-12-23).** The review found the owner-signed
+  `OpenChannel` (tag 3) still routed, so the forgery path named under "Why" stayed open on-chain
+  (griefing only: extra ChannelOpened events, also to Closed inboxes, since it skipped `admits`).
+  Stage 4 deploys a new program ID anyway, so the instruction is gone: route, handler
+  (`open_channel.rs`) and the tag constant (renamed `REMOVED_OPEN_CHANNEL`, kept at 3 so every
+  other tag keeps its number; tag 3 falls through to InvalidInstruction). A channel now opens only
+  inside a Transfer, through its proof, after the recipient's inbox check. Removed from the SDK
+  (`openChannelIx`, `TAG.OpenChannel`, `ensureChannel`, the unused `openChannelSignature` field),
+  the CLI (race: Carol's mid-upload transfer opens its channel itself; attacks: an honest 10,000
+  transfer Alice → Bob opens the channel first), the Rust client (`open_channel` replaced by
+  `with_channel`, which appends the buffer and refund accounts to a Transfer) and the demo's attack
+  lab and one-click card. New SDK `findChannel(account, to)`: the cached or on-chain channel without
+  sending anything; `prepareTransfer` uses it when the channel is not cached. The WASM export
+  `openChannel` (decrypts a logged channel payload; prover/src/lib.rs) keeps its name, so the prover
+  WASM is unchanged. Tests: LiteSVM `removed_open_channel_tag_rejected` (tag 3 with any data or
+  accounts → InvalidInstruction, buffer untouched; tags 2 and 4 still dispatch), and the old
+  OpenChannel cases in `session_key_powers`, `one_click_refund_recovery` and `folded_uploads_and_configure` now
+  expect InvalidInstruction.
 - **Tests.** LiteSVM `stage4_channel_opened_inside_transfer`: buffer with other bytes → ProofInvalid;
   proof bound to a channel but no buffer → ProofInvalid; missing refund account → error; wrong
   refund → Unauthorized; a KEYS buffer → InvalidAccount; honest path logs ChannelOpened then
@@ -2535,6 +2557,16 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Also.** Displayed step numbers run 1–10 (internal ids, `?step=` and test ids stay 0–9);
   attack counts in prose come from the SDK's `ATTACKS.length`; "With a real wallet" labels read
   "Wallet approvals: N".
+- **Wipe clears the stored words (Stage 4.C1, 4.R N3, 2026-12-23).** Step 7's "Wipe" now also
+  removes the stored 24 words from browser storage; until a reload they stay only in the page's
+  memory, behind the "Paste the words from step 3" button. demo-test checks that no backup is left
+  in storage after the wipe and reads the words for its negatives from the paste button.
+- **Demo copy audit (Stage 4.C1b, 2026-12-23).** Demo scenes carry no repo paths, commit hashes,
+  raw timestamps or provenance blocks: the cost step reads "Measured on Solana devnet and
+  localnet, <month year>" (month from `generated_at`), the Token-2022 baseline source lines and the
+  devnet re-run date are gone, the abort numbers read "Measured on devnet", and the
+  modified-Plonky3 note is "Proofs use modified Plonky3." (supersedes the no-cryptographer
+  sentence kept above).
 
 ## D-084 — Demo recovers stranded rent on load and on Restart; readable errors; checked amounts; path-free WASM; privacy scan (Stage 4 fix pass, 2026-12-23)
 

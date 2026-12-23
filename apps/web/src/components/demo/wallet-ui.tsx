@@ -64,7 +64,6 @@ export function OneClickCard({ r, s, testid }: { r: OneClickOutcome; s: DemoSess
             </span>,
           ],
           ["Funding", <Addr key="f" s={s} value={r.fundingSignature} kind="tx" />],
-          ...(r.openChannelSignature ? [["OpenChannel", <Addr key="o" s={s} value={r.openChannelSignature} kind="tx" />] as [ReactNode, ReactNode]] : []),
           ["Sweep", <Addr key="w" s={s} value={r.sweepSignature} kind="tx" />],
         ]}
       />

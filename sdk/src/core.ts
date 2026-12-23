@@ -20,9 +20,9 @@ export interface PqcbCore {
   randomElems(): Uint32Array;
   /** Stateless pair secret chain_0 = HKDF(seed, "pqcb/pair/v2" ‖ mint ‖ from ‖ to ‖ toViewingKeyHash) (D-045). */
   pairSecret(seed: Uint8Array, mint: Uint8Array, from: Uint8Array, to: Uint8Array, toVkHash: Uint8Array): Uint8Array;
-  /** OpenChannel payload (1,169 bytes): version ‖ X-Wing ct ‖ AES-256-GCM(chain_0), bound to (mint, from, to). */
+  /** Channel payload (1,169 bytes, logged as ChannelOpened by a transfer): version ‖ X-Wing ct ‖ AES-256-GCM(chain_0), bound to (mint, from, to). */
   sealChannel(recipientPk: Uint8Array, chain0: Uint8Array, mint: Uint8Array, from: Uint8Array, to: Uint8Array): Uint8Array;
-  /** chain_0 from an OpenChannel payload addressed to `seed`'s viewing key; throws otherwise. */
+  /** chain_0 from a channel payload addressed to `seed`'s viewing key; throws otherwise. */
   openChannel(seed: Uint8Array, payload: Uint8Array, mint: Uint8Array, from: Uint8Array, to: Uint8Array): Uint8Array;
   chainAt(chain0: Uint8Array, n: number): Uint8Array;
   sealNote(chain0: Uint8Array, n: number, v: bigint, rO: Uint32Array, cm: Uint8Array): Uint8Array;

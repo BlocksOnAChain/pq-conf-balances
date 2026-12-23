@@ -1,10 +1,13 @@
 "use client";
 // ------------------------------------------------------------------ 9 Cost summary (plus the run's wallet approvals, D-051)
 import type { ReactNode } from "react";
-import { Button, Label, Mono } from "@/components/ui";
+import { Button, Label } from "@/components/ui";
 import { Addr, Metrics, Micro, REF, RunStatus, Step } from "@/components/demo/kit";
 import type { Approvals, DemoSession } from "@/lib/demo/session";
-import { BASELINE, BASELINE_DEVNET, E2E, INS, INS_DEVNET_V1, META, TX_SIZE, dash, fmt, projectTxCount } from "@/lib/results";
+import { BASELINE, BASELINE_DEVNET, INS, INS_DEVNET_V1, META, TX_SIZE, fmt, projectTxCount } from "@/lib/results";
+
+/** Month of the measurements, e.g. "December 2026" (from the results file's timestamp). */
+const MEASURED_MONTH = new Date(META.generatedAt).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 import { BUILD_CLUSTER } from "@/lib/cluster";
 import type { SceneProps } from "./common";
 
@@ -65,8 +68,8 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
     <Step
         basis={
           <>
-            Measured: <Mono>bench/results.json</Mono> (generated {META.generatedAt}, commit {META.commit}). Compute units are the largest single transaction of the on-chain Plonky3
-            verifier (split across transactions). Columns marked Projection are not measured.
+            Measured on Solana devnet and localnet, {MEASURED_MONTH}. Compute units are the largest single transaction of the on-chain verifier. Columns marked Projection are not
+            measured.
           </>
         }
         refs={[REF.docsCosts, REF.designInstructions]}
@@ -250,22 +253,16 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
           </table>
         </div>
         <p className="text-xs leading-5 text-subtle">
-          The legacy columns are the localnet run ({fmt(TX_SIZE.legacy)}-byte transactions; e2e {E2E?.generated_at ?? "-"}); the devnet column is the v1 run on Solana devnet (
-          {fmt(TX_SIZE.v1)}-byte transactions, bench/results.json instructions_devnet_v1). Projections divide the measured proof bytes by the payload of a {fmt(TX_SIZE.v1)}-byte (v1) or{" "}
-          {fmt(TX_SIZE.simd0784)}-byte transaction (SIMD-0784, not active on Solana).
+          Legacy columns: localnet, {fmt(TX_SIZE.legacy)}-byte transactions. Devnet column: {fmt(TX_SIZE.v1)}-byte (v1) transactions. Projections divide the measured proof bytes by the
+          payload of a {fmt(TX_SIZE.v1)}-byte or {fmt(TX_SIZE.simd0784)}-byte transaction (SIMD-0784, not active on Solana).
         </p>
         <p className="text-xs leading-5 text-subtle" data-testid="modified-plonky3">
-          The proofs use a modified Plonky3: one salt per Merkle leaf, and the zero-knowledge randomisation polynomial committed in the trace tree. No
-          cryptographer has reviewed these changes.
+          Proofs use modified Plonky3.
         </p>
-        <p className="text-xs leading-5 text-subtle">{dash(BASELINE?.source)}</p>
         {BASELINE_DEVNET && (
           <p className="text-xs leading-5 text-subtle" data-testid="t22-devnet">
-            Re-run on Solana devnet ({BASELINE_DEVNET.measured_at?.slice(0, 10)}):{" "}
-            {BASELINE_DEVNET.configure?.error
-              ? `not measured; configure failed: ${dash((BASELINE_DEVNET.configure.program_logs ?? []).join("; ") || "the spl-token CLI command failed")}`
-              : `configure ${fmt(BASELINE_DEVNET.configure?.tx_count)} txs`}
-            . {dash(BASELINE_DEVNET.source)}
+            On Solana devnet:{" "}
+            {BASELINE_DEVNET.configure?.error ? "not measured (the configure step failed)" : `configure ${fmt(BASELINE_DEVNET.configure?.tx_count)} txs`}.
           </p>
         )}
         {s.txs.length > 0 && (

@@ -868,6 +868,20 @@ fn stage4_ctx_binding_decryptable_state_inbox() {
     expect_err(set_inbox(&mut env, &bob_kp, bob.acct, 3, &[]), PqcbError::InvalidInstruction);
     expect_err(set_inbox(&mut env, &bob_kp, bob.acct, 1, &[carol.kp.pubkey(); 5]), PqcbError::InvalidInstruction);
     expect_err(set_inbox(&mut env, &bob_kp, bob.acct, 0, &[carol.kp.pubkey()]), PqcbError::InvalidInstruction);
+    // Duplicate allowlist entries and trailing bytes after the list are refused (4.R N2).
+    expect_err(set_inbox(&mut env, &bob_kp, bob.acct, 1, &[carol.kp.pubkey(), alice.kp.pubkey(), carol.kp.pubkey()]), PqcbError::InvalidInstruction);
+    for tail in [&[0u8][..], &[0u8; 32][..]] {
+        let mut d = vec![tag::SET_INBOX_POLICY, 1, 1];
+        d.extend_from_slice(carol.kp.pubkey().as_ref());
+        d.extend_from_slice(tail);
+        let ix = env.ix(d, vec![AccountMeta::new_readonly(bob_kp.pubkey(), true), AccountMeta::new(bob.acct, false)]);
+        expect_err(env.send(&[ix], &[&bob_kp]), PqcbError::InvalidInstruction);
+        let mut d = vec![tag::SET_INBOX_POLICY, 2, 0];
+        d.extend_from_slice(tail);
+        let ix = env.ix(d, vec![AccountMeta::new_readonly(bob_kp.pubkey(), true), AccountMeta::new(bob.acct, false)]);
+        expect_err(env.send(&[ix], &[&bob_kp]), PqcbError::InvalidInstruction);
+    }
+    assert_eq!(env.account(&bob).inbox_policy, pqcb_program::state::inbox::OPEN, "refused policies change nothing");
     // Closed rejects every sender.
     let cu_policy = set_inbox(&mut env, &bob_kp, bob.acct, 2, &[]).expect("set Closed");
     env.cu.insert("SetInboxPolicy".into(), cu_policy);
@@ -1258,8 +1272,7 @@ fn expect_missing_signature(r: Result<u64, (Option<u32>, Vec<String>)>) {
 /// the verify-session authority. It runs apply / transfer / withdraw without the owner's signature
 /// (spend authority is the proof), and can do nothing else: owner-only instructions, another key's
 /// verify session and another payer's proof buffer are refused; it cannot redirect a transfer or a
-/// withdraw. The one-click OpenChannel (owner signs and pays, the session key's buffer, its rent back
-/// to the session key) works.
+/// withdraw. The removed OpenChannel tag (3, D-082) is rejected whoever signs.
 #[test]
 fn session_key_powers() {
     let mut env = Env::new();
@@ -1289,19 +1302,23 @@ fn session_key_powers() {
     dep.accounts[0] = AccountMeta::new_readonly(sa, true);
     expect_err(env.send(&[dep], &[]), PqcbError::Unauthorized);
     let (buf, _) = env.upload(buffer_kind::CHANNEL, &[5u8; 1169]);
+    let prog = env.program;
     let open = |owner: Address, signer: bool, payer: Address| {
         Instruction {
-            program_id: env.program,
+            program_id: prog,
             accounts: vec![AccountMeta::new_readonly(owner, signer), AccountMeta::new_readonly(alice.acct, false), AccountMeta::new_readonly(bob.acct, false), AccountMeta::new(buf, false), AccountMeta::new(payer, false)],
-            data: vec![tag::OPEN_CHANNEL],
+            data: vec![tag::REMOVED_OPEN_CHANNEL],
         }
     };
-    let (o_sess, o_unsigned, o_wrong_payer, o_ok) = (open(sa, true, sa), open(alice.kp.pubkey(), false, sa), open(alice.kp.pubkey(), true, main.pubkey()), open(alice.kp.pubkey(), true, sa));
-    expect_err(env.send(&[o_sess], &[]), PqcbError::Unauthorized);
-    expect_missing_signature(env.send(&[o_unsigned], &[]));
+    // Tag 3 (OpenChannel) no longer exists: refused as InvalidInstruction with the session key, the
+    // owner or the owner paying; the buffer is untouched.
     let alice_kp = alice.kp.insecure_clone();
-    // The buffer's rent may only go to its recorded refund address, here the payer (util.rs close_buffer, D-050).
-    expect_err(env.send_as(&alice_kp, &[o_wrong_payer], &[]), PqcbError::Unauthorized);
+    let buf_rent = env.svm.get_account(&buf).unwrap().lamports;
+    let (o_sess, o_owner, o_owner_pays) = (open(sa, true, sa), open(alice.kp.pubkey(), true, sa), open(alice.kp.pubkey(), true, main.pubkey()));
+    expect_err(env.send(&[o_sess], &[]), PqcbError::InvalidInstruction);
+    expect_err(env.send(&[o_owner], &[&alice_kp]), PqcbError::InvalidInstruction);
+    expect_err(env.send_as(&alice_kp, &[o_owner_pays], &[]), PqcbError::InvalidInstruction);
+    assert_eq!(env.svm.get_account(&buf).unwrap().lamports, buf_rent, "buffer untouched");
     let mut aud = vec![tag::OPEN_AUDITOR_CHANNEL];
     aud.extend_from_slice(&elems_to_bytes(&auditor_key_commitment(&alice.ka)));
     aud.extend_from_slice(&1u32.to_le_bytes());
@@ -1309,14 +1326,11 @@ fn session_key_powers() {
     expect_err(env.send(&[aud_ix], &[]), PqcbError::Unauthorized);
     let close = env.ix(vec![tag::CLOSE_ACCOUNT], vec![AccountMeta::new_readonly(sa, true), AccountMeta::new(alice.acct, false), AccountMeta::new(sa, false)]);
     expect_err(env.send(&[close], &[]), PqcbError::Unauthorized);
+    // The owner named but not signing: MissingRequiredSignature.
+    let close_unsigned = env.ix(vec![tag::CLOSE_ACCOUNT], vec![AccountMeta::new_readonly(alice.kp.pubkey(), false), AccountMeta::new(alice.acct, false), AccountMeta::new(sa, false)]);
+    expect_missing_signature(env.send(&[close_unsigned], &[]));
     let credits = env.ix(vec![tag::DISABLE_CONFIDENTIAL_CREDITS], vec![AccountMeta::new_readonly(sa, true), AccountMeta::new(alice.acct, false)]);
     expect_err(env.send(&[credits], &[]), PqcbError::Unauthorized);
-    // One-click OpenChannel: Alice (the wallet) signs and pays; the buffer's rent returns to the session key.
-    let before = env.svm.get_balance(&sa).unwrap();
-    let buf_rent = env.svm.get_account(&buf).unwrap().lamports;
-    env.send_as(&alice_kp, &[o_ok], &[]).expect("one-click OpenChannel");
-    assert_eq!(env.svm.get_balance(&sa).unwrap(), before + buf_rent, "buffer rent back to the session key");
-    assert!(env.svm.get_account(&buf).map(|a| a.lamports == 0).unwrap_or(true), "buffer closed");
 
     // 3. Another key's verify session: Bob's session key verifies Bob's Apply proof.
     env.payer = s_b.insecure_clone();
@@ -1459,16 +1473,18 @@ fn one_click_refund_recovery() {
     assert_eq!(bal(&env, &w), wb + rent2);
     assert!(env.svm.get_account(&buf2).map(|a| a.lamports == 0).unwrap_or(true));
 
-    // OpenChannel (one-click): the buffer rent goes to the refund address; naming the session key fails.
+    // Removed OpenChannel tag (D-082): refused whatever the refund address; the buffer stays
+    // recoverable by the wallet.
     let (buf3, _) = env.upload(buffer_kind::CHANNEL, &[7u8; 1169]);
     let open = |dest: Address| Instruction {
         program_id: prog,
         accounts: vec![AccountMeta::new_readonly(w, true), AccountMeta::new_readonly(alice.acct, false), AccountMeta::new_readonly(bob.acct, false), AccountMeta::new(buf3, false), AccountMeta::new(dest, false)],
-        data: vec![tag::OPEN_CHANNEL],
+        data: vec![tag::REMOVED_OPEN_CHANNEL],
     };
-    expect_err(as_main(&mut env, &[open(sa)], &[&wallet]), PqcbError::Unauthorized);
+    expect_err(as_main(&mut env, &[open(sa)], &[&wallet]), PqcbError::InvalidInstruction);
+    expect_err(as_main(&mut env, &[open(w)], &[&wallet]), PqcbError::InvalidInstruction);
     let (rent3, wb) = (bal(&env, &buf3), bal(&env, &w));
-    as_main(&mut env, &[open(w)], &[&wallet]).expect("OpenChannel pays the refund address");
+    as_main(&mut env, &[close_buf(w, w, buf3)], &[&wallet]).expect("wallet recovers the channel buffer");
     assert_eq!(bal(&env, &w), wb + rent3);
 
     // ConfigureAccount: the KEYS buffer's rent goes to its refund address, which must be the payer.
@@ -1697,8 +1713,8 @@ fn folded_uploads_and_configure() {
     expect_err(r, PqcbError::Unauthorized);
     assert!(env.svm.get_account(&nbuf).is_none_or(|x| x.lamports == 0), "nothing created");
 
-    // 6. Channel open: folded upload of the 1,169-byte payload, then OpenChannel (separate,
-    //    owner-signed, as in the D-048 one-click flow).
+    // 6. Folded upload of the 1,169-byte channel payload (a transfer then carries it, D-082). The
+    //    removed owner-signed OpenChannel tag is refused and leaves the buffer open.
     let bob = env.new_user(503, 0);
     let (cbuf, r, clen) = env.upload_folded(buffer_kind::CHANNEL, &[5u8; 1169], None);
     r.expect("folded channel upload");
@@ -1706,10 +1722,44 @@ fn folded_uploads_and_configure() {
     assert!(clen <= 4096);
     let payer = env.payer.pubkey();
     let open = env.ix(
-        vec![tag::OPEN_CHANNEL],
+        vec![tag::REMOVED_OPEN_CHANNEL],
         vec![AccountMeta::new_readonly(owner.pubkey(), true), AccountMeta::new_readonly(acct, false), AccountMeta::new_readonly(bob.acct, false), AccountMeta::new(cbuf, false), AccountMeta::new(payer, false)],
     );
-    let logs = env.send_logs(&[open], &[&owner]);
-    assert!(logs.iter().any(|l| l.starts_with("Program data: ")), "ChannelOpened logged");
-    assert!(env.svm.get_account(&cbuf).map(|x| x.lamports == 0).unwrap_or(true), "channel buffer closed");
+    expect_err(env.send(&[open], &[&owner]), PqcbError::InvalidInstruction);
+    assert!(env.svm.get_account(&cbuf).is_some_and(|x| x.lamports > 0), "channel buffer still open");
+}
+
+/// 4.R S1 (D-082): the OpenChannel instruction is removed. Its tag (3) is rejected as
+/// InvalidInstruction with any data and accounts, nothing is logged, and the neighbouring tags keep
+/// their numbers (2 = ConfigureAccount, 4 = OpenAuditorChannel still dispatch: they fail on their
+/// own checks, not as InvalidInstruction).
+#[test]
+fn removed_open_channel_tag_rejected() {
+    let mut env = Env::new();
+    env.init_mint(10_000);
+    let alice = env.new_user(1, 0);
+    let bob = env.new_user(2, 0);
+    let (buf, _) = env.upload(buffer_kind::CHANNEL, &[5u8; 1169]);
+    let rent = env.svm.get_account(&buf).unwrap().lamports;
+    let owner = alice.kp.insecure_clone();
+    let payer = env.payer.pubkey();
+    assert_eq!(tag::REMOVED_OPEN_CHANNEL, 3);
+    let accts = vec![AccountMeta::new_readonly(owner.pubkey(), true), AccountMeta::new_readonly(alice.acct, false), AccountMeta::new_readonly(bob.acct, false), AccountMeta::new(buf, false), AccountMeta::new(payer, false)];
+    for data in [vec![3u8], vec![3u8, 0], vec![3u8; 64]] {
+        let ix = env.ix(data, accts.clone());
+        expect_err(env.send(&[ix], &[&owner]), PqcbError::InvalidInstruction);
+    }
+    let ix = env.ix(vec![3u8], vec![]);
+    expect_err(env.send(&[ix], &[]), PqcbError::InvalidInstruction);
+    assert_eq!(env.svm.get_account(&buf).unwrap().lamports, rent, "buffer untouched");
+    // Neighbouring tags still route to their handlers: with well-formed data they fail on their own
+    // account checks, not as InvalidInstruction.
+    for (t, len) in [(tag::CONFIGURE_ACCOUNT, 32), (tag::OPEN_AUDITOR_CHANNEL, 36)] {
+        let mut d = vec![t];
+        d.resize(1 + len, 0);
+        let ix = env.ix(d, accts.clone());
+        let r = env.send(&[ix], &[&owner]);
+        let code = r.as_ref().err().and_then(|e| e.0);
+        assert!(r.is_err() && code != Some(PqcbError::InvalidInstruction as u32), "tag {t} still dispatches: {:?}", r.err());
+    }
 }
