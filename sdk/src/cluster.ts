@@ -16,14 +16,15 @@ export const DEVNET_GENESIS_HASH = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG
 /** Genesis hash of mainnet-beta. Listed only so the refusal message can name it. */
 export const MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 
-/** The pqcb program deployed on devnet (Stage 3b). */
+/** The pqcb program deployed on devnet (Stage 3b; unchanged in 3c, D-077). */
 export const DEVNET_PROGRAM_ID = "AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb" as Address;
 /**
- * The streaming Plonky3 verifier deployed on devnet (SBPF v3) for Stage 3b: per-kind parameters
- * (blowup 256, 14 queries, 128 bits conjectured), hand-written proof decoders and the InitTail
- * instruction (D-067..D-073). Each MintConfig names its verifier.
+ * The streaming Plonky3 verifier deployed on devnet (SBPF v3) for Stage 3c: per-kind parameters
+ * (blowup 256, 14 queries, 128 bits conjectured), hand-written proof decoders, InitTail, and the
+ * demo-only Plonky3 format changes (one salt per Merkle leaf, R in the trace tree; D-075..D-077).
+ * Each MintConfig names its verifier.
  */
-export const DEVNET_VERIFIER_ID = "6n9qrRy7XyEbqaMVMBDBquNssaabNuPfEyf2dTGNDL7H" as Address;
+export const DEVNET_VERIFIER_ID = "2UwaFCm4uoBGmrQNUGj2tPDKpZvkmCqEDGk6Fc14fnw9" as Address;
 
 const LOOPBACK = ["127.0.0.1", "localhost", "::1", "[::1]"];
 

@@ -254,6 +254,10 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
           {fmt(TX_SIZE.v1)}-byte transactions, bench/results.json instructions_devnet_v1). Projections divide the measured proof bytes by the payload of a {fmt(TX_SIZE.v1)}-byte (v1) or{" "}
           {fmt(TX_SIZE.simd0784)}-byte transaction (SIMD-0784, not active on Solana: its PR was closed unmerged on 2026-12-22 and continued as a discussion).
         </p>
+        <p className="text-xs leading-5 text-subtle" data-testid="modified-plonky3">
+          The demo&apos;s proofs use a modified Plonky3 (demo-only: one salt per Merkle leaf, and the zero-knowledge randomisation polynomial committed
+          in the trace tree). No cryptographer has reviewed these changes; a mainnet design would use the unmodified format.
+        </p>
         <p className="text-xs leading-5 text-subtle">{dash(BASELINE?.source)}</p>
         {BASELINE_DEVNET && (
           <p className="text-xs leading-5 text-subtle" data-testid="t22-devnet">

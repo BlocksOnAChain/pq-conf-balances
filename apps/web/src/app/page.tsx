@@ -56,6 +56,7 @@ const FAQ = [
   { q: "Why not Groth16?", a: "Groth16 needs pairings, and pairings fall to Shor's algorithm; its usual curve, BN254, is also now treated as below target security. A STARK's soundness rests on hash functions." },
   { q: "Why a wrapper, not a Token-2022 change?", a: "The design keeps today's account model and swaps only the cryptography. A separate program holds the underlying tokens in a vault, so it works with an existing mint without changing the Token-2022 program itself, and keeps the same five-step flow." },
   { q: "Is this official?", a: "No. It is a proposal with a devnet demo. It is not audited, not endorsed by the Solana Foundation, and not official Solana documentation." },
+  { q: "Is Plonky3 used unmodified?", a: "No. The demo uses a modified Plonky3 with two demo-only changes to the proof format: one salt per Merkle leaf, and the zero-knowledge randomisation polynomial committed in the trace tree. They make proofs smaller and verification cheaper, but no cryptographer has reviewed them and upstream Plonky3 does not accept this format. A mainnet design would use the unmodified format." },
 ];
 
 const SNIPPET = `const pq = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer, verifierProgram });
@@ -203,6 +204,10 @@ export default function Home() {
           <p className="mx-auto mt-4 max-w-6xl px-5 text-xs text-subtle">
             From <span className="font-mono">bench/results.json</span> · generated {META.generatedAt} · commit <span className="font-mono">{META.commit}</span> · cluster {META.cluster}. Verification:
             on-chain Plonky3 verifier, split across transactions.
+          </p>
+          <p className="mx-auto mt-2 max-w-6xl px-5 text-xs text-subtle" data-testid="modified-plonky3">
+            These numbers come from a modified Plonky3: two demo-only changes to the proof format (one salt per Merkle leaf, and the zero-knowledge
+            randomisation polynomial committed in the trace tree). No cryptographer has reviewed them; a mainnet design would use the unmodified format.
           </p>
         </Section>
 
