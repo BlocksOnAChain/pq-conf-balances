@@ -14,7 +14,7 @@ Plonky3 crates pinned to `=0.8.0`, the latest stable on crates.io at build time
 (`cargo search` shows 0.9.0-rc.2 as the only newer version, a release candidate).
 
 ## D-003 — Overnight run is localnet only
-The overnight instructions (OVERNIGHT.md) restrict the run to `solana-test-validator`.
+The first build was restricted to `solana-test-validator`.
 Every "devnet" acceptance item is run on localnet instead; the devnet deploy in Phase 8 is a TODO.
 UI explorer links point at the Solana Explorer with `?cluster=custom&customUrl=http://127.0.0.1:8899`.
 
@@ -195,7 +195,7 @@ the proof.
   own knowledge, not by breaking anything.
 - **Scene 8** reads only bench/results.json. The 4 KB / 8 KB tx counts are labelled
   "Projection": 1 + ceil(proof_bytes / (size − 232)) + 1.
-- **Token-2022 baseline** is partly unmeasured (see PROGRESS Blockers); unmeasured cells are
+- **Token-2022 baseline** is partly unmeasured (see D-024); unmeasured cells are
   shown as "not measured", never estimated.
 
 ## D-019 — Docs site (Phase 7)
@@ -228,9 +228,9 @@ the proof.
   contact will be listed in the README before publication.
 
 ## D-020 — Release prep (Phase 8)
-- **Devnet deploy skipped** per the overnight instructions (localnet only). The README, site
-  and docs say "devnet demo" in the badge as the SPEC requires, but nothing is deployed;
-  PROGRESS TODO tracks the deploy.
+- **Devnet deploy skipped** (first build was localnet only). The README, site
+  and docs say "devnet demo" in the badge as the SPEC requires, but nothing is deployed.
+  Deployed later, see D-037.
 - **Bench refresh:** `circuits/benches/sweep.rs` accepts `default` (only the default config)
   and `reps=N`, so results.json can be re-stamped with the current commit in about a minute
   instead of running the full sweep.
@@ -258,7 +258,7 @@ the proof.
   results.json values, and page.tsx may not contain unit-suffixed numeric literals. Protocol
   transaction sizes (1,232 / 4,096 / 8,192 bytes) are named parameters in `lib/results.ts`.
 - **Comparison table**: Token-2022 transfer bytes/CU show "not measured on this localnet"
-  (see PROGRESS Blockers). The "today's design uses fewer bytes" sentence is from SPEC §8.7.
+  (see D-024). The "today's design uses fewer bytes" sentence is from SPEC §8.7.
 - **Repository link**: there is no public remote, so the page points to the README quick start
   instead of a URL.
 - Lighthouse runs through its Node API against the static export, with the official mobile
@@ -360,8 +360,7 @@ program, but that is **unverified**. Scene 1 keeps the localnet sample (labelled
 ## D-025 — Commit author for Vercel deployments
 Vercel blocked the first production deployment because the commit author
 (`…@Dragans-Mac-mini.local`) matched no Git account. On the user's decision, this repository's
-local git config now authors commits as `BlocksOnAChain <45310805+BlocksOnAChain@users.noreply.github.com>`;
-pushed history was not rewritten. The next commit deployed normally.
+local git config now authors commits with a GitHub no-reply address. The next commit deployed normally.
 
 ## D-026 — Design and copy polish (landing, docs, demo)
 On the user's design feedback (2026-12-15). Style, layout and wording only: no fact, number, flow,
@@ -2400,7 +2399,7 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   no longer renders raw baseline error text: a row with an error shows the fixed "not measured: the
   spl-token CLI command failed", and the devnet line falls back to the same text when it has no
   program logs (the on-chain program logs are still shown).
-- **Check.** The built site (`pnpm build:site`) has no `/Users/`, user name or `local_folder` string.
+- **Check.** The built site (`pnpm build:site`) has no `/Users/`, user name or local directory name.
 
 ## D-079 — ctx v2: every non-proof byte of a proof-bearing instruction is bound (Stage 4.A1, 2026-12-23)
 

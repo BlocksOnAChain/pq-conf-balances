@@ -1,6 +1,6 @@
-# pqcb at Stage 3c: system and costs
+# pqcb: system and costs
 
-*Proposal · devnet demo · not audited · 2026-12-23 · Every figure comes from [`bench/results.json`](../bench/results.json) (key named) unless it is marked [E], an estimate from a named research note · Plonky3 0.8.0 with two local proof-format changes (devnet demo only) · 4 KB = v1 transactions (4,096 B), live today · T / A / W = transfer / apply / withdraw*
+*Proposal · devnet demo · not audited · Every figure comes from [`bench/results.json`](../bench/results.json) (key named) unless it is marked [E], an estimate from a named research note · Plonky3 0.8.0 with two local proof-format changes (devnet demo only) · 4 KB = v1 transactions (4,096 B), live today · T / A / W = transfer / apply / withdraw*
 
 pqcb is a devnet proof of concept, intended as the design basis for a mainnet product. Neither the programs nor the cryptography have been audited. The devnet demo runs two changes to Plonky3's proof format that no cryptographer has reviewed; the mainnet design basis stays the unmodified Plonky3 0.8.0 format ([Plonky3 changes](#plonky3-what-is-changed-and-what-is-built-around-it)).
 
@@ -8,7 +8,7 @@ pqcb is a devnet proof of concept, intended as the design basis for a mainnet pr
 
 - **Problem.** Token-2022 Confidential Transfers rest entirely on discrete log. A quantum computer breaks their confidentiality and their soundness at once, and ciphertexts published today can be decrypted later.
 - **Design.** Balances are Poseidon2 hash commitments. Each change carries a zero-knowledge Plonky3 STARK, proved in the browser and verified on-chain across the upload transactions. Amounts travel over X-Wing (ML-KEM-768 + X25519) channels. Same flow as Token-2022.
-- **Cost on devnet (4 KB).** Transfer 12 transactions (14 to a new recipient), apply 12, withdraw 10. Proofs are 34–45 KB, verification takes 3.3–4.8M CU per proof, and each operation is one wallet approval. Security is 128 bits conjectured and 75 proven.
+- **Cost on devnet (4 KB).** Transfer 12 transactions (13 to a new recipient), apply 12, withdraw 10. Proofs are 33–45 KB, verification takes 3.3–4.8M CU per proof, and each operation is one wallet approval. Security is 128 bits conjectured and 75 proven.
 - **At 12 KB (projection).** The verifier needs 4 / 5 / 4 transactions on LiteSVM. SIMD-0784 is not active.
 
 ## The problem
@@ -50,7 +50,7 @@ Goals ([design](design/implementation-design.md)): amounts hidden from a harvest
 | Account | Contents |
 |---|---|
 | `MintConfig` (339 B) | Underlying mint, vault, counters D / W, rate limit, auditor epoch and key hash, three vk hashes, and the verifier program ID |
-| `ConfidentialAccount` (502 B) | C, K, viewing-key hash, A = H(k_a) and epoch, 8 fixed pending-note slots, applied count, pending deposits |
+| `ConfidentialAccount` (700 B) | C, K, viewing-key hash, A = H(k_a) and epoch, 8 fixed pending-note slots, applied count, pending deposits, `decryptable_state` (68 B), inbox policy and up to 4 allowed sender owners. Rent-exempt minimum 5,762,880 lamports (computed with the default rent) |
 | Temporary accounts | The verify session (owned by the verifier) and the proof buffer (holds a key or channel payload on its way to the log). Both record a refund address and are closed when used |
 
 **Statements.**
@@ -58,7 +58,18 @@ Goals ([design](design/implementation-design.md)): amounts hidden from a harvest
 - *Apply:* opens the oldest n pending notes, which the program reads from the slots, and folds them plus deposits into C.
 - *Withdraw:* proves the balance change for a public v.
 
-Amounts are four 16-bit limbs with a borrow chain, so b − v cannot wrap. `ctx`, a digest of the program ID, mint, bound account and auditor epoch, is computed by the program and is a public input. A proof therefore cannot be redirected, replayed against a stale C, or consumed by another program. The devnet attack lab rejects tamperedProof, replay, redirect, drain and tooFast with the expected errors (`attacks_devnet_v1`, 5 / 5).
+Amounts are four 16-bit limbs with a borrow chain, so b − v cannot wrap. `ctx` is computed by the program and is a public input, so a proof cannot be redirected, replayed against a stale C, or consumed by another program. It also binds every non-proof byte the instruction logs or stores (D-079):
+
+```
+ctx = keccak("pqcb/ctx/v2" ‖ program ‖ mint ‖ kind ‖ bound ‖ epoch ‖ aux)
+aux = keccak("pqcb/ctx-aux/v2" ‖ len ‖ decryptable_state ‖ len ‖ payload ‖ len ‖ channel)
+```
+
+A relayer or front-runner that swaps the recipient payload, the stored encrypted balance or the channel payload of a valid proof gets `ProofInvalid`. The devnet attack lab rejects tamperedProof, replay, redirect, drain, tooFast and payloadSwap with the expected errors (`attacks_devnet_v1`, 6 / 6).
+
+**Balance restore** (D-080). `decryptable_state` is nonce ‖ AES-256-GCM(b ‖ r) ‖ tag under HKDF-SHA256(seed, "pqcb/balance/v1" ‖ account). Apply, transfer and withdraw write it, so the 24 words alone restore a wallet. The wallet refuses a tampered, copied or stale state.
+
+**Inbox policy** (D-081). `SetInboxPolicy` sets Open, AllowList (up to 4 sender owners) or Closed, checked on every transfer before the proof. It is authorised by the owner's Ed25519 signature, so it rests on a classical key.
 
 **Streaming verification.**
 1. The client creates a verify session. `Init` (or `InitTail`) binds the circuit kind, the Keccak hash of the proof, its section table and the public values.
@@ -67,9 +78,9 @@ Amounts are four 16-bit limbs with a borrow chain, so b − v cannot wrap. `ctx`
 
 The SDK reads the transaction size from the cluster's feature accounts, so a larger limit lowers the counts with no code change.
 
-**Encryption** (`crypto/`, RustCrypto `x-wing` 0.1.1 as released, `draft-connolly-cfrg-xwing-kem-11`). Configure logs a 1,216 B X-Wing key. A first payment opens a channel: a seed-derived root wrapped under X-Wing and AES-256-GCM (1,169 B). Note keys ratchet as k_n = KDF(chain_n, cm). Each transfer then carries a 61 B sealed note for the recipient and a 48 B `ct_aud`, proved in-circuit to encrypt the true amount, for the auditor, who holds one channel per account per epoch. One k_n can be disclosed alone. No key is derived from an Ed25519 signature.
+**Encryption** (`crypto/`, RustCrypto `x-wing` 0.1.1 as released, `draft-connolly-cfrg-xwing-kem-11`). Configure logs a 1,216 B X-Wing key. The first `Transfer` to a recipient opens the channel (D-082): a seed-derived root wrapped under X-Wing and AES-256-GCM (1,169 B), bound into the proof. Note keys ratchet as k_n = KDF(chain_n, cm). Each transfer then carries a 61 B sealed note for the recipient and a 48 B `ct_aud`, proved in-circuit to encrypt the true amount, for the auditor, who holds one channel per account per epoch. One k_n can be disclosed alone. No key is derived from an Ed25519 signature.
 
-**One-click** (D-048, D-050). Per apply, transfer or withdraw, one wallet request funds a fresh Ed25519 session key with the exact budget (mostly session rent) and, on a first payment, pre-signs `OpenChannel`. The session key signs every upload and the final instruction, then sweeps the remainder back. Rent returns to the wallet as recorded refund address; `recoverAbandoned` closes abandoned accounts. The session key can only pay fees and rent; spend authority stays in the STARK.
+**One-click** (D-048, D-050). Per apply, transfer or withdraw, one wallet request funds a fresh Ed25519 session key with the exact budget (mostly session rent). The session key signs every upload and the final instruction, then sweeps the remainder back. Rent returns to the wallet as recorded refund address; `recoverAbandoned` closes abandoned accounts. The session key can only pay fees and rent; spend authority stays in the STARK.
 
 ## Plonky3: what is changed and what is built around it
 
@@ -101,25 +112,25 @@ The following changes are in pqcb's own code:
 
 ## Cost today (devnet, 4 KB)
 
-Programs: pqcb `AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb`, verifier `2UwaFCm4uoBGmrQNUGj2tPDKpZvkmCqEDGk6Fc14fnw9`.
+Programs: pqcb `DZRv2dVheYaZRjbReTAouwVeJ54XqaDUqqpE6NbgV6qd`, verifier `2UwaFCm4uoBGmrQNUGj2tPDKpZvkmCqEDGk6Fc14fnw9`.
 
 | Operation | Txs | Max CU in one tx | Verify CU per proof | Proof bytes | Wallet net cost (lamports) | Approvals | Browser prove (ms) |
 |---|---|---|---|---|---|---|---|
 | Configure (once per account) | 3 | — | — | — | — | 1 | — |
 | Deposit (public amount) | 1 | — | — | — | — | 1 | — |
-| Apply deposit | 12 | 1,160,961 | 4.72–4.76M | 44,978 | 75,000 | 1 | 3,290 |
-| Transfer, known recipient | 12 | 1,150,858 | 4.05–4.12M | 41,362 | 75,000 | 1 | 1,675 |
-| Transfer, new recipient | 14 (2 channel) | 1,150,858 | 4.05–4.12M | 41,362 | 90,000 | 1 (2 txs signed) | 1,675 |
-| Apply notes | 12 | 1,161,030 | 4.72–4.76M | 44,210 | 75,000 | 1 | 3,290 |
-| Withdraw | 10 | 1,195,302 | 3.32–3.35M | 33,535 | 65,000 | 1 | 911 |
+| Apply deposit | 12 | 1,160,981 | 4.72–4.76M | 44,722 | 75,000 | 1 | 3,290 |
+| Transfer, known recipient | 12 | 1,167,757 | 4.05–4.12M | 42,514 | 75,000 | 1 | 1,675 |
+| Transfer, new recipient | 13 (1 channel) | 1,167,757 | 4.05–4.12M | 42,514 | 85,000 | 1 (1 tx signed) | 1,675 |
+| Apply notes | 12 | 1,161,427 | 4.72–4.76M | 43,954 | 75,000 | 1 | 3,290 |
+| Withdraw | 10 | 1,194,665 | 3.32–3.35M | 33,151 | 65,000 | 1 | 911 |
 
 Sources:
-- **Txs, wallet cost, approvals:** `oneclick_devnet_v1`. Counts include the pqcb instruction and channel transactions, not the wallet's funding transaction or the session's sweep. Wallet cost is fees only: the 121–148M lamports of session rent come back (`budget_lamports.peak_rent`).
-- **Max CU, proof bytes, configure and deposit:** `e2e_devnet_v1`; their approvals: `demo_browser_devnet_stage3c`.
-- **Verify CU per proof:** LiteSVM planned 4 KB flows, all transactions of one flow, 20 proofs per kind (`stage3c."3c.3".kinds.*.verifier_cu_per_proof`).
-- **Prove time:** median of 5 runs, headless Chrome, one Web Worker, Apple M4 (`stage3c."3c.3".browser_clean`); slower devices and phones are not measured.
+- **Txs, wallet cost, approvals:** `oneclick_devnet_v1`. Counts include the pqcb instruction and channel transactions, not the wallet's funding transaction or the session's sweep. Wallet cost is fees only: the session rent comes back (`budget_lamports.peak_rent`).
+- **Max CU, proof bytes, configure and deposit:** `e2e_devnet_v1`; its transfer is the first one, to a new recipient.
+- **Verify CU per proof, prove time** (LiteSVM, 20 proofs per kind; median of 5 runs in headless Chrome on an Apple M4, slower devices not measured): `stage3c."3c.3".kinds.*.verifier_cu_per_proof`, `stage3c."3c.3".browser_clean`.
+- **Full `/demo` run:** 9 approvals, 13,356,675 lamports, 6.56 min, 212 checks passed (`demo_browser_devnet_stage4`).
 
-Counts move by ±1 with proof size and with whether the pqcb instruction folds. Over 20 proofs per kind the verifier upload alone takes 11–12 / 12 / 9–10 transactions; all 540 flows Verified, at most 1,289,977 CU per transaction (`stage3c."3c.3".kinds.*.flows_4k`). A v1 transaction carries about 3.9 KB of proof (`chunk_bytes`), so bytes set the count at 4 KB. The full ten-step `/demo` costs 9 approvals and 11,277,525 lamports (`demo_browser_devnet_stage3c`).
+Counts move by ±1 with proof size and with whether the pqcb instruction folds. Over 20 proofs per kind the verifier upload alone takes 11–12 / 12 / 9–10 transactions; all 540 flows Verified, at most 1,289,977 CU per transaction (`stage3c."3c.3".kinds.*.flows_4k`). A v1 transaction carries about 3.9 KB of proof (`chunk_bytes`), so bytes set the count at 4 KB.
 
 **Security.** Plonky3 0.8.0's own calculator (`ConjecturedSecurity` / `ProvenSecurity`, gated in CI by `circuits/tests/security.rs`) gives each circuit **128 bits conjectured and 75 bits proven** at its own parameters (`stage3c."3c.2".security_calculator`). The conjectured figure rests on the Reed–Solomon proximity-gap conjecture. Keccak-256's collision input of 128 caps it, with no claimed margin. The calculator models the FRI parameters and the batched-function count, which the two format changes leave unchanged; whether its Fiat–Shamir bound carries over unchanged to the moved R commitment is an open item for a cryptographer (D-076). Proven 128 is deferred until aggregation makes its larger proofs affordable (D-056).
 

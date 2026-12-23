@@ -94,5 +94,5 @@ public plan, docs and code at the cited commits. Helius has not published a PQ d
 ## Not included
 
 - The Stage 0 build reports (streaming-verifier prototype and on-chain verification in the flow):
-  their results are recorded in `docs/DECISIONS.md` D-034 to D-037 and in `PROGRESS.md`.
+  their results are recorded in `docs/DECISIONS.md` D-034 to D-037.
 - The draft of the corrected security wording: Stage 1 applies it directly to the docs.
