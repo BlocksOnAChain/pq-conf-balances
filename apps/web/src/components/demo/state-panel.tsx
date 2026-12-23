@@ -7,7 +7,7 @@ import { ATTACKS } from "@pqcb/sdk";
 import { Micro } from "@/components/demo/kit";
 import { type DemoSession } from "@/lib/demo/session";
 import { CLUSTER_SHORT } from "@/lib/cluster";
-import { fmt } from "@/lib/results";
+import { fmt, fmtAmount } from "@/lib/results";
 
 type View = "public" | "alice" | "bob" | "auditor";
 const VIEWS: { k: View; label: string }[] = [
@@ -105,14 +105,14 @@ export function StatePanel({ s, step }: { s: DemoSession; step: number }) {
   } else if (view === "bob") {
     body = (
       <>
-        {v && <Row k="Received" v={v.recipient} sub="Opened locally, checked against cm" />}
+        {v && <Row k="Received" v={fmtAmount(v.recipient)} sub="Opened locally, checked against cm" />}
         {b && <Row k="Balance" v={fmt(Number(b.after))} sub={`${fmt(Number(b.before))} before apply, +${fmt(Number(b.credited))} credited`} />}
       </>
     );
   } else if (view === "auditor" && v) {
     body = (
       <>
-        <Row k="Transfer amount" v={v.auditor.amount ?? "-"} sub="Decrypted with 2-of-3 demo key shares" />
+        <Row k="Transfer amount" v={fmtAmount(v.auditor.amount)} sub="Decrypted with 2-of-3 demo key shares" />
         <div className={`my-3 rounded-md px-2.5 py-1.5 text-xs ${v.auditor.ok ? "bg-ok/10 text-ok" : "bg-bad/10 text-bad"}`}>
           {v.auditor.ok ? "✓" : "✗"} Supply check: vault {fmt(Number(v.auditor.vault))} = rebuilt {fmt(Number(v.auditor.rebuilt))}
         </div>

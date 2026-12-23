@@ -7,7 +7,10 @@
 // withdraw must move tokens. D-028 flow checks: every step is locked until the previous one is
 // done, only the next action is enabled, a direct link to a locked step lands on the current step,
 // completed steps show their recorded outcome on return, one-shot actions are not clickable once
-// done, restart resets and locks, and every reference link returns 200.
+// done, restart resets and locks, and every reference link returns 200. Interrupted actions: a
+// reload during the step 3 transfer closes what it left open on load and the transfer then runs;
+// a restart after a failed upload closes the stranded accounts before forgetting the keys
+// (localnet, or PQCB_DEMO_RESTART_RECOVERY=1 on devnet: it needs a second funded session).
 //
 // Localnet: pnpm build:site && pnpm --filter @pqcb/web test:demo
 //   (against pnpm validator + pnpm auditor, serving apps/web/out locally)
@@ -26,6 +29,8 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { serve } from "./serve.mjs";
+import { BUF_DISC, BUF_REFUND_OFFSET, SESSION } from "@pqcb/sdk";
+import { createKeyPairSignerFromPrivateKeyBytes } from "@solana/kit";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "../../..");
@@ -63,6 +68,27 @@ const TITLES = ["Demo setup", "Why post-quantum", "Account setup", "Private tran
 const ALL_BUT_0 = JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8, 9]);
 class Stop extends Error {}
 let devnet = false;
+// Read-only RPC for on-chain checks (devnet: PQCB_RPC or the public endpoint).
+const RPC = SITE ? (process.env.PQCB_RPC ?? "https://api.devnet.solana.com") : "http://127.0.0.1:8899";
+const rpcCall = async (method, params) => {
+  const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const j = await r.json();
+  if (j.error) throw new Error(`${method}: ${JSON.stringify(j.error)}`);
+  return j.result;
+};
+const serviceConfig = async () => (await fetch(SITE ? `${SITE}/api/config` : "http://127.0.0.1:8787/config")).json();
+const lamportsOf = async (a) => (await rpcCall("getBalance", [a, { commitment: "confirmed" }])).value;
+/** Verify sessions and proof buffers whose refund address is `wallet` (what the SDK's findRecoverable lists). */
+const strandedFor = async (wallet) => {
+  const cfg = await serviceConfig();
+  const q = (program, magic, offset) =>
+    rpcCall("getProgramAccounts", [
+      program,
+      { encoding: "base64", commitment: "confirmed", dataSlice: { offset: 0, length: 0 }, filters: [{ memcmp: { offset: 0, bytes: Buffer.from(magic).toString("base64"), encoding: "base64" } }, { memcmp: { offset, bytes: wallet, encoding: "base58" } }] },
+    ]);
+  const all = [...(await q(cfg.verifier, SESSION.MAGIC, SESSION.O_REFUND)), ...(await q(cfg.programId, BUF_DISC, BUF_REFUND_OFFSET))];
+  return all.map((x) => ({ address: x.pubkey, lamports: Number(x.account.lamports) }));
+};
 let page;
 let tRun0 = null;
 let tRunEnd = null;
@@ -173,13 +199,28 @@ try {
     const budget = /Budget\s*([\d,]+)/.exec(t)?.[1];
     check(`${name}: one-click card (budget, session key swept to 0)`, after === "0" && Number(budget?.replace(/,/g, "")) > 0, `budget ${budget}, session key after ${after}`);
   };
+  /** Alice's demo-wallet address, from the session this browser saved. */
+  const aliceWallet = async () => {
+    const st = await page.evaluate((cl) => JSON.parse(localStorage.getItem(`pqcb-demo:${cl}:state`) ?? "null"), devnet ? "devnet" : "localnet");
+    return (await createKeyPairSignerFromPrivateKeyBytes(Uint8Array.from(Buffer.from(st.personas.Alice.ownerHex, "hex")))).address;
+  };
+  /** Wait until the running action has landed at least `n` upload transactions. */
+  const uploadsAtLeast = (n) =>
+    page.waitForFunction(
+      (n) => {
+        const m = /(\d+)\/(\d+) transactions/.exec(document.querySelector("[data-testid=busy]")?.textContent ?? "");
+        return !!m && Number(m[1]) >= n;
+      },
+      { timeout: 600_000, polling: 100 },
+      n,
+    );
   const stopAfter = (k) => {
     if (k >= STOP_AFTER) throw new Stop(`stopped after step ${k}`);
   };
 
   // ---------------------------------------------------------------- fresh session: everything locked
   check("fresh: opens on step 0", (await heading()) === TITLES[0], await heading());
-  check("fresh: header reads \"Step 1 of 10\" (displayed steps start at 1)", ((await textOf("main")) ?? "").includes("Step 1 of 10"), ((await textOf("main")) ?? "").slice(0, 80));
+  check("fresh: header reads \"Step 1 of 10\" (displayed steps start at 1; CSS uppercases it)", ((await textOf("main")) ?? "").toLowerCase().includes("step 1 of 10"), ((await textOf("main")) ?? "").slice(0, 80));
   check("fresh: steps 1-9 locked, explainers included", JSON.stringify(await lockedSteps()) === ALL_BUT_0, JSON.stringify(await lockedSteps()));
   if (!TIMED) {
     // A session saved by an older build (format 2, Stage 2b; other step order, no wallet) is
@@ -284,6 +325,51 @@ try {
   // ---------------------------------------------------------------- 3 Private transfer
   if (!TIMED) check("step 4 locked before the transfer", (await disabled("[data-testid=scene-4]")) === true);
   await cont(3);
+  if (!TIMED) {
+    // F4/F5: the amount is checked as typed (nothing stripped) and a disabled button says why.
+    const amountCase = async (v) => {
+      await page.$eval("[data-testid=transfer-amount]", (e) => (e.focus(), e.select()));
+      await page.keyboard.press("Backspace");
+      if (v) await page.type("[data-testid=transfer-amount]", v);
+      return { value: await page.$eval("[data-testid=transfer-amount]", (e) => e.value), disabled: await disabled("[data-testid=transfer]"), problem: await textOf("[data-testid=transfer-amount-problem]") };
+    };
+    for (const [v, why] of [
+      ["1.5", /digits only/],
+      ["-5", /digits only/],
+      ["1e5", /digits only/],
+      [" 12 34", /digits only/],
+      ["0", /at least 1/],
+      ["", /Enter an amount/],
+      ["800001", /limit of 800,000/],
+      ["99999999999999999999999", /limit of 800,000/],
+    ]) {
+      const r = await amountCase(v);
+      check(`transfer amount "${v}": kept as typed, refused with a visible reason`, r.value === v && r.disabled === true && why.test(r.problem ?? ""), JSON.stringify(r));
+    }
+    const okAmount = await amountCase("250000");
+    check("transfer amount 250000: accepted, no reason shown", okAmount.disabled === false && okAmount.problem === null, JSON.stringify(okAmount));
+
+    // F1: reload while the one-click transfer uploads. On load the page closes what the interrupted
+    // transfer left open (refund address: Alice's wallet), so the transfer can simply run again.
+    const wallet = await aliceWallet();
+    const walletBefore = await lamportsOf(wallet);
+    await page.click("[data-testid=transfer]");
+    await uploadsAtLeast(3);
+    const stranded = await strandedFor(wallet);
+    const strandedLamports = stranded.reduce((t, x) => t + x.lamports, 0);
+    check("reload mid-transfer: the interrupted transfer holds rent under Alice's wallet", stranded.length > 0 && strandedLamports > 0, `${stranded.length} account(s), ${strandedLamports} lamports`);
+    await page.reload({ waitUntil: "networkidle0" });
+    await page.waitForSelector("[data-testid=resume-note]", { timeout: 180_000 });
+    const note = ((await textOf("[data-testid=resume-note]")) ?? "").replace(/\s+/g, " ");
+    const noted = Number(/([\d,]+) lamports of rent/.exec(note)?.[1]?.replace(/,/g, "") ?? NaN);
+    const gone = (await rpcCall("getMultipleAccounts", [stranded.map((x) => x.address), { encoding: "base64", commitment: "confirmed" }])).value;
+    const left = await strandedFor(wallet);
+    check("reload mid-transfer: every stranded account closed on load", gone.every((v) => v === null) && left.length === 0, `${left.length} left; ${gone.filter((v) => v !== null).length} of the ${stranded.length} snapshot accounts still open`);
+    check("reload mid-transfer: the note reports the rent returned to Alice's wallet", noted >= strandedLamports && /Alice's wallet/.test(note), note.slice(0, 240));
+    const walletAfter = await lamportsOf(wallet);
+    console.log(`RELOAD RECOVERY stranded ${strandedLamports} noted ${noted} wallet ${walletBefore} -> ${walletAfter} (net ${walletBefore - walletAfter})`);
+    check("reload mid-transfer: back on the transfer step, transfer not marked done", (await heading()) === TITLES[3] && !(await exists("[data-testid=outcome-transfer]")), await heading());
+  }
   await act("transfer");
   await approvals("approvals-transfer", "transfer to a new recipient (one-click: funding only, channel opened by the transfer, D-082)", { requests: 1, transactions: 1 });
   await oneClickCard("oneclick-transfer", "transfer");
@@ -299,8 +385,8 @@ try {
   await act("views");
   const recipient = await textOf("[data-testid=view-recipient]");
   const auditor = await textOf("[data-testid=view-auditor]");
-  check("recipient view = 250000", recipient === "250000", recipient);
-  check("auditor view = 250000", auditor === "250000", auditor);
+  check("recipient view = 250,000 (same number format as elsewhere)", recipient === "250,000", recipient);
+  check("auditor view = 250,000 (same number format as elsewhere)", auditor === "250,000", auditor);
   check("auditor supply check ticks", ((await textOf("[data-testid=supply-check]")) ?? "").includes("✓ Supply check"));
   await shot("4-done");
   if (!TIMED) {
@@ -586,6 +672,50 @@ try {
     check("restart returns to step 0", (await heading()) === TITLES[0], await heading());
     check("restart locks every other step", JSON.stringify(await lockedSteps()) === ALL_BUT_0, JSON.stringify(await lockedSteps()));
     check("restart: step 0 action available again", (await disabled("[data-testid=connect]")) === false);
+
+    if (!devnet || process.env.PQCB_DEMO_RESTART_RECOVERY) {
+      // F2: an upload fails part-way (RPC unreachable, so the SDK cannot close what it opened),
+      // then Restart: the stranded verify session / buffer must be closed and its rent returned to
+      // Alice's wallet before the keys are forgotten.
+      const rpcOrigin = new URL(RPC).origin;
+      let blockRpc = false;
+      await page.setRequestInterception(true);
+      page.on("request", (r) => {
+        if (blockRpc && r.url().startsWith(rpcOrigin)) r.abort("internetdisconnected").catch(() => undefined);
+        else r.continue().catch(() => undefined);
+      });
+      await act("connect", 240_000);
+      await act("pool");
+      await cont(1);
+      await page.click("[data-testid=state-crqc]");
+      await cont(2);
+      await act("configure");
+      await act("backup", 60_000);
+      await act("deposit");
+      const wallet = await aliceWallet();
+      await page.waitForSelector("[data-testid=apply-alice]:not([disabled])", { timeout: 90_000 });
+      await page.click("[data-testid=apply-alice]");
+      await uploadsAtLeast(3);
+      blockRpc = true;
+      await page.waitForFunction(() => !document.querySelector("[data-testid=busy]"), { timeout: 600_000, polling: 250 });
+      blockRpc = false;
+      const shown = ((await textOf("[data-testid=error]")) ?? "").trim();
+      check("failed upload: the error shown is readable (no raw JSON)", shown.length > 0 && !/^[{[]/.test(shown) && !/InstructionError/.test(shown), shown.slice(0, 200));
+      const stranded = await strandedFor(wallet);
+      const strandedLamports = stranded.reduce((t, x) => t + x.lamports, 0);
+      check("failed upload: rent stranded under Alice's wallet", stranded.length > 0, `${stranded.length} account(s), ${strandedLamports} lamports`);
+      const before = await lamportsOf(wallet);
+      await settle();
+      await page.click("[data-testid=restart]");
+      await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0", timeout: 180_000 }), page.click("[data-testid=restart-confirm]")]);
+      const gone = (await rpcCall("getMultipleAccounts", [stranded.map((x) => x.address), { encoding: "base64", commitment: "confirmed" }])).value;
+      const after = await lamportsOf(wallet);
+      check("restart after a stranded session: every stranded account closed", gone.every((v) => v === null) && (await strandedFor(wallet)).length === 0, `${gone.filter((v) => v !== null).length} still open`);
+      // Localnet keeps the wallet's SOL (no faucet return), so the rent shows up in its balance; devnet returns it to the faucet.
+      if (!devnet) check("restart after a stranded session: the rent came back to Alice's wallet", after - before >= strandedLamports - 50_000, `wallet ${before} -> ${after}, stranded ${strandedLamports}`);
+      console.log(`RESTART RECOVERY stranded ${strandedLamports} wallet ${before} -> ${after}`);
+      check("restart after a stranded session: back at step 0", (await heading()) === TITLES[0], await heading());
+    }
   }
 } catch (e) {
   if (e instanceof Stop) console.log(`STOP ${e.message}`);

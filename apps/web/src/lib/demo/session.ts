@@ -295,7 +295,21 @@ export class DemoSession {
     return mod;
   }
 
-  async restore(): Promise<boolean> {
+  private restoring?: Promise<boolean>;
+  /**
+   * Resume a saved session (once per page): keys, personas and client, then the recovery of rent an
+   * interrupted action left behind (`resumeInterrupted`). Actions wait for it (`whenReady`).
+   */
+  restore(): Promise<boolean> {
+    this.restoring ??= this.restoreSession();
+    return this.restoring;
+  }
+  /** Resolves when the saved session is resumed and any stranded rent recovered (never rejects). */
+  async whenReady(): Promise<void> {
+    await this.restoring?.catch(() => undefined);
+  }
+
+  private async restoreSession(): Promise<boolean> {
     const st = load<{ payer: string; personas: Record<string, { ownerHex: string; token?: Address; account?: Address }>; mint?: Address; mintConfig?: Address }>("state");
     this.txs = load<TxRecord[]>("txs") ?? [];
     if (!st) return false;
@@ -309,7 +323,57 @@ export class DemoSession {
     await this.fetchService().catch(() => undefined);
     if (this.service) await this.checkCluster().then(() => this.makeClient()).catch(() => undefined);
     this.emit();
+    if (this.client) await this.resumeInterrupted().catch((e) => console.error("pqcb demo: recovery of stranded rent failed", e));
     return true;
+  }
+
+  /** Shown once after a reload that recovered the rent of an interrupted action (UI only). */
+  resumeNote: string | null = null;
+
+  /**
+   * An action that was running when the page reloaded or closed leaves its verify session and proof
+   * buffers open: their rent is stranded, and only the key they name as refund address can close
+   * them. On load, close every one whose refund address is Alice's wallet or the demo key (the
+   * SDK's findRecoverable / recoverAbandoned, D-050), before anything else runs, so the interrupted
+   * action can simply run again. Step 8's abandoned withdraw is left for step 8 to recover.
+   */
+  private async resumeInterrupted(): Promise<void> {
+    const abandonPending = !!this.outcomes.abandon && !this.progress.recover;
+    const r = await this.recoverStranded({ alice: !abandonPending });
+    if (r.accounts === 0 && r.failed === 0) return;
+    const parts = [] as string[];
+    if (r.accounts > 0)
+      parts.push(
+        `The page was reloaded while an action was running. ${r.accounts} account${r.accounts === 1 ? "" : "s"} it had opened (verify session or proof buffer) ${r.accounts === 1 ? "was" : "were"} closed, and ${r.lamports.toLocaleString("en-US")} lamports of rent went back to ${r.to.join(" and ")}. Run the action again to continue.`,
+      );
+    if (r.failed > 0) parts.push(`${r.failed} account${r.failed === 1 ? "" : "s"} could not be closed now; Restart demo closes them before it returns the SOL.`);
+    this.resumeNote = parts.join(" ");
+    this.emit();
+  }
+
+  /**
+   * Close the verify sessions and proof buffers whose refund address is Alice's wallet (`alice`) or
+   * the demo key, and take their rent back (SDK `recoverAbandoned`; each key pays its own close
+   * fees). Nothing else may be running: an open session of a running action would be closed too.
+   */
+  async recoverStranded(o: { alice?: boolean } = {}): Promise<{ accounts: number; lamports: bigint; failed: number; to: string[]; signatures: string[] }> {
+    const out = { accounts: 0, lamports: 0n, failed: 0, to: [] as string[], signatures: [] as string[] };
+    const c = this.client;
+    if (!c || !this.payer) return out;
+    const keys: { label: string; signer: KeyPairSigner }[] = [];
+    if (o.alice !== false && this.personas.Alice) keys.push({ label: "Alice's wallet", signer: this.personas.Alice.owner });
+    keys.push({ label: "the demo key", signer: this.payer });
+    for (const k of keys) {
+      const r = await c.recoverAbandoned({ wallet: keypairWalletStandard(k.signer, WALLET_CHAIN).wallet });
+      for (const sig of r.signatures) this.record(`Recover ${r.lamports.toLocaleString("en-US")} lamports of stranded rent to ${k.label}`, sig);
+      out.accounts += r.recovered.length;
+      out.lamports += r.lamports;
+      out.failed += r.failed.reduce((t, f) => t + f.accounts.length, 0);
+      out.signatures.push(...r.signatures);
+      if (r.recovered.length > 0) out.to.push(k.label);
+      if (r.failed.length > 0) console.error(`pqcb demo: closing stranded accounts of ${k.label} failed`, r.failed);
+    }
+    return out;
   }
 
   persist() {
@@ -580,8 +644,15 @@ export class DemoSession {
     location.reload();
   }
 
-  /** Restart (D-028): on devnet, return leftover SOL to the faucet first (best effort), then reset. */
+  /**
+   * Restart (D-028): close any verify session or proof buffer still holding rent for Alice's wallet
+   * or the demo key, then on devnet return the leftover SOL to the faucet (best effort), then reset.
+   */
   async restart(): Promise<void> {
+    await this.whenReady();
+    // Rent stranded by an interrupted action goes back to its refund key first: once the keys are
+    // forgotten no one can close those accounts (best effort).
+    if (this.payer && this.client) await this.recoverStranded().catch((e) => console.error("pqcb demo: recovery of stranded rent failed", e));
     if (BUILD_CLUSTER === "devnet" && this.payer && this.client && !this.done("returned")) await this.returnLeftover().catch(() => undefined);
     this.reset();
   }

@@ -2535,3 +2535,27 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Also.** Displayed step numbers run 1–10 (internal ids, `?step=` and test ids stay 0–9);
   attack counts in prose come from the SDK's `ATTACKS.length`; "With a real wallet" labels read
   "Wallet approvals: N".
+
+## D-084 — Demo recovers stranded rent on load and on Restart; readable errors; checked amounts; path-free WASM; privacy scan (Stage 4 fix pass, 2026-12-23)
+
+- **Context.** Exploratory test of the live demo (`.localenv/reports/demo-exploratory-test.md`):
+  a reload during a one-click action left its verify session and channel buffer holding the
+  budget's rent, the retry failed with a raw `{"InstructionError":[0,{"Custom":1}]}`, and Restart
+  forgot the only key that could close them (F1–F3). The amount box stripped non-digits (`1.5` → 15,
+  F4) and a disabled button gave no reason (F5). The served prover WASM held 54 absolute local
+  paths (dependency panic locations).
+- **Decision.**
+  - On load of a resumed session, and on Restart before the keys are forgotten, the demo closes
+    every verify session and proof buffer whose refund address is Alice's wallet or the demo key
+    (SDK `recoverAbandoned`, D-050) and says how much rent came back. Actions wait for it. Step 8's
+    deliberately abandoned withdraw is left for step 8 while it is pending. Limitation: with the
+    demo open in two tabs, loading the second closes the first tab's running action.
+  - Errors: known pqcb, verifier and System-program errors get a sentence; raw transaction errors
+    stay in the console.
+  - Amounts are checked as typed, with an inline reason (empty, not digits, zero, over the demo's
+    800,000 cap, over Alice's balance).
+  - `scripts/remap-flags.sh` remaps local prefixes in `build:wasm` and `build:program[:devnet]`
+    (`scripts/build-program.sh`). The verifier build is unchanged so it keeps reproducing the
+    deployed verifier; its `.so` holds no local path (only the public `/Users/runner/work/platform-tools/`
+    of the prebuilt SBF std).
+  - `scripts/privacy-scan.mjs` runs in `build:site` and the docs `test:site`.

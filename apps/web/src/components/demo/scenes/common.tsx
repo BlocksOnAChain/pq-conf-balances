@@ -36,3 +36,21 @@ export const LATE_DEPOSIT = 20_000n;
 export const AGAIN_AMOUNT = 10_000n;
 /** Each withdraw of step 8. */
 export const WITHDRAW_AMOUNT = 10_000n;
+
+/** The most Alice can send in step 3: the tooFast attack needs her to keep more than the pool's rate limit afterwards. */
+export const TRANSFER_CAP = 800_000n;
+
+/**
+ * Why an amount box's value cannot be sent, or null when it can. The value is checked as typed:
+ * nothing is stripped, so "1.5" is refused instead of becoming 15.
+ */
+export function amountProblem(raw: string, cap: bigint, balance?: bigint | null): string | null {
+  const v = raw.trim();
+  if (v === "") return "Enter an amount.";
+  if (!/^\d+$/.test(v)) return "Use whole base units: digits only, no decimal point, sign, spaces or exponent.";
+  const n = BigInt(v);
+  if (n === 0n) return "The amount must be at least 1.";
+  if (n > cap) return `Over the demo's limit of ${cap.toLocaleString("en-US")} per transfer: Alice keeps the rest for the later steps.`;
+  if (balance !== undefined && balance !== null && n > balance) return `More than Alice's confidential balance of ${balance.toLocaleString("en-US")}.`;
+  return null;
+}

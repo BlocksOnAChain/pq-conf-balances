@@ -31,6 +31,8 @@ export interface Apply2Outcome extends WriteOutcome {
   credited: string;
   applied: number;
   pendingAfter: number;
+  /** Pending deposits at the start of this Apply; all of them are credited with the notes. */
+  deposits?: string;
 }
 
 /** Bob's 8 pending-note slots, read from his account on-chain (pendingCount). */
@@ -167,7 +169,15 @@ export function Race({ s, run, busy, err }: SceneProps) {
       const r = await c.applyPending({ account: bob, onProgress: p });
       const after = await c.getBalance({ account: bob });
       s.record(`Bob: ApplyPendingBalance again (${r.txCount} txs)`, r.signature, r.computeUnits);
-      s.setOutcome("applyBob2", { ...toOutcome(r), before: before.balance.toString(), after: after.balance.toString(), credited: r.credited.toString(), applied: r.applied, pendingAfter: after.pendingNotes } satisfies Apply2Outcome);
+      s.setOutcome("applyBob2", {
+        ...toOutcome(r),
+        before: before.balance.toString(),
+        after: after.balance.toString(),
+        credited: r.credited.toString(),
+        applied: r.applied,
+        pendingAfter: after.pendingNotes,
+        deposits: before.pendingDeposits.toString(),
+      } satisfies Apply2Outcome);
       s.mark("applyBob2");
     });
 
@@ -236,8 +246,9 @@ export function Race({ s, run, busy, err }: SceneProps) {
                       {o1.deposit ? ` (and ${fmt(Number(o1.pendingDepositsMid))} in pending deposits)` : ""} → {fmt(o1.pendingAfter)} after the Apply.
                     </li>
                     <li data-testid="race-credited">
-                      The Apply applied {fmt(o1.applied)} note and credited {fmt(Number(o1.credited))}
-                      {t1 ? ` (the ${fmt(Number(t1.amount))} from step 4)` : ""}. The late {fmt(Number(o1.late.amount))} stays pending.
+                      The Apply applied {fmt(o1.applied)} {o1.applied === 1 ? "note" : "notes"} and credited {fmt(Number(o1.credited))}
+                      {t1 ? ` (the ${fmt(Number(t1.amount))} from step 4)` : ""}. The late {fmt(Number(o1.late.amount))} stays pending
+                      {BigInt(o1.pendingDepositsAfter || "0") > 0n ? `, and so does Bob's ${fmt(Number(o1.pendingDepositsAfter))} deposit: both arrived after his proof was made` : ""}.
                     </li>
                   </ul>
                   <div className="flex flex-wrap items-baseline gap-3 font-mono text-2xl" data-testid="bob-balance">
@@ -248,6 +259,11 @@ export function Race({ s, run, busy, err }: SceneProps) {
                       Alice&apos;s payment, {fmt(Number(o1.late.amount))}: <Addr s={s} value={o1.late.signature} kind="tx" />
                     </p>
                     <ApprovalsLabel a={o1.late.approvals} testid="approvals-late" />
+                    {o1.lateDeposit && (
+                      <p className="text-sm text-muted" data-testid="late-deposit">
+                        Bob&apos;s deposit, {fmt(Number(LATE_DEPOSIT))}: <Addr s={s} value={o1.lateDeposit} kind="tx" />
+                      </p>
+                    )}
                     <DeepDive title="One-click details of Alice's payment" testid="deep-late">
                       <OneClickCard r={o1.late.oneClick} s={s} testid="oneclick-late" />
                     </DeepDive>
@@ -268,7 +284,7 @@ export function Race({ s, run, busy, err }: SceneProps) {
                 Bob applies again <Label kind="onchain" />
               </span>
             }
-            description="Credits the note that arrived during the first Apply."
+            description={o1?.deposit ? "Credits the note and the deposit that arrived during the first Apply." : "Credits the note that arrived during the first Apply."}
             control={
               <Button testid="apply-bob2" disabled={!one || !ready || !!busy} onClick={apply2}>
                 Apply again
@@ -280,7 +296,10 @@ export function Race({ s, run, busy, err }: SceneProps) {
               ) : two && o2 ? (
                 <div className="space-y-3" data-testid="outcome-apply-bob2">
                   <p className="text-sm text-muted" data-testid="race-credited2">
-                    Applied {fmt(o2.applied)} note and credited {fmt(Number(o2.credited))}. Pending notes left: {fmt(o2.pendingAfter)}.
+                    Applied {fmt(o2.applied)} {o2.applied === 1 ? "note" : "notes"} and credited {fmt(Number(o2.credited))}. Pending notes left: {fmt(o2.pendingAfter)}.
+                    {BigInt(o2.deposits ?? "0") > 0n
+                      ? ` The ${fmt(Number(o2.credited))} is ${fmt(Number(BigInt(o2.credited) - BigInt(o2.deposits!)))} from the pending ${o2.applied === 1 ? "note" : "notes"} plus Bob's ${fmt(Number(o2.deposits))} pending deposit.`
+                      : ""}
                   </p>
                   <div className="flex flex-wrap items-baseline gap-3 font-mono text-2xl" data-testid="bob-balance2">
                     {fmt(Number(o2.before))} <span className="text-subtle">→</span> <span className="text-ok">{fmt(Number(o2.after))}</span>

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { toHex, type PqcbEvent } from "@pqcb/sdk";
 import { Button, Label } from "@/components/ui";
 import { Action, Addr, Hex, KV, REF, Step } from "@/components/demo/kit";
-import { fmt } from "@/lib/results";
+import { fmt, fmtAmount } from "@/lib/results";
 import { connecting, errFor, stateOf, type SceneProps } from "./common";
 
 type Transferred = Extract<PqcbEvent, { type: "Transferred" }>;
@@ -122,7 +122,7 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
             </div>
             <p className="mt-3 text-xs leading-5 text-muted">Opened locally from the logged payload; checked against cm.</p>
             <div className="mt-4 font-mono text-3xl text-fg" data-testid="view-recipient">
-              {v.recipient}
+              {fmtAmount(v.recipient)}
             </div>
           </div>
           <div className="rounded-xl border border-white/[0.08] bg-ink/30 p-5">
@@ -132,7 +132,7 @@ export function ThreeViews({ s, run, busy, err }: SceneProps) {
             </div>
             <p className="mt-3 text-xs leading-5 text-muted">Key: 2-of-3 demo key shares. Channel key k_a checked against A.</p>
             <div className="mt-4 font-mono text-3xl text-fg" data-testid="view-auditor">
-              {v.auditor.amount ?? "-"}
+              {fmtAmount(v.auditor.amount)}
             </div>
             <div className={`mt-3 rounded-md px-2.5 py-1.5 text-xs ${v.auditor.ok ? "bg-ok/10 text-ok" : "bg-bad/10 text-bad"}`} data-testid="supply-check">
               {v.auditor.ok ? "✓ Supply check" : "✗ Supply check"}: vault {fmt(Number(v.auditor.vault))} = rebuilt {fmt(Number(v.auditor.rebuilt))}

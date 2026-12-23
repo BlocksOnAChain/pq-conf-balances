@@ -57,7 +57,12 @@ export function OneClickCard({ r, s, testid }: { r: OneClickOutcome; s: DemoSess
           ["Rent returned", `${sol(r.rentReturned)}: the verify session and channel buffer record Alice's wallet as refund address`],
           ["Swept back", `${sol(r.refunded)} by the session key's last transaction`],
           ["Fees spent", `${sol(r.spent)} by the session key, plus ${sol(r.walletFees)} for the wallet's own transactions`],
-          ["Session key", <Addr key="k" s={s} value={r.sessionKey} />],
+          [
+            "Session key",
+            <span key="k">
+              <Addr s={s} value={r.sessionKey} /> <span className="text-subtle">swept to 0 lamports, so the account no longer exists; its transactions stay in the history</span>
+            </span>,
+          ],
           ["Funding", <Addr key="f" s={s} value={r.fundingSignature} kind="tx" />],
           ...(r.openChannelSignature ? [["OpenChannel", <Addr key="o" s={s} value={r.openChannelSignature} kind="tx" />] as [ReactNode, ReactNode]] : []),
           ["Sweep", <Addr key="w" s={s} value={r.sweepSignature} kind="tx" />],

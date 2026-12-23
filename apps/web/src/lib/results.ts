@@ -62,5 +62,7 @@ export const ONECLICK_DEVNET = (R as Record<string, unknown>).oneclick_devnet_v1
   | undefined;
 
 /** A small count in words ("six"), for prose built from a live length; digits above ten. */
+/** A decimal amount string with thousands separators; any other text (e.g. "already applied") as is. */
+export const fmtAmount = (v: string | null | undefined) => (v == null ? "-" : /^\d+$/.test(v) ? BigInt(v).toLocaleString("en-US") : v);
 export const numWord = (n: number) => ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] ?? fmt(n);
 export const NumWord = (n: number) => numWord(n).charAt(0).toUpperCase() + numWord(n).slice(1);

@@ -102,9 +102,11 @@ export default function Demo() {
     setErr(null);
     setNotice(null);
     try {
+      // A resumed session first closes what an interrupted action left open (DemoSession.restore).
+      await s?.whenReady();
       await fn((stage, _pct, info) => setBusy((b) => (b && b.id === id ? { ...b, stage, done: info?.done ?? b.done, total: info?.total ?? b.total, sub: info?.label ?? b.sub } : b)));
     } catch (e) {
-      setErr({ id, message: explainError(e instanceof Error ? e.message : String(e)) });
+      setErr({ id, message: explainError(e) });
       console.error(e);
     } finally {
       setBusy(null);
@@ -151,6 +153,20 @@ export default function Demo() {
 
   const banners = (
     <>
+      {s?.resumeNote && (
+        <div role="status" className="flex items-start justify-between gap-3 rounded-lg border border-accent/30 bg-accent/[0.05] px-4 py-3 text-sm text-fg" data-testid="resume-note">
+          <span>{s.resumeNote}</span>
+          <button
+            className="shrink-0 text-xs text-muted hover:text-fg"
+            onClick={() => {
+              s.resumeNote = null;
+              s.emit();
+            }}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {notice && (
         <div role="status" className="flex items-start justify-between gap-3 rounded-lg border border-accent/30 bg-accent/[0.05] px-4 py-3 text-sm text-fg" data-testid="notice">
           <span>{notice}</span>
@@ -292,6 +308,7 @@ export default function Demo() {
             </h2>
             <p id="restart-d" className="mt-1 max-w-3xl text-sm leading-6 text-muted">
               This forgets Alice&apos;s demo wallet, the demo key, the three demo accounts, the backup, all progress and recorded outcomes, and returns to step 1 with every other step locked.
+              {s?.payer ? " Rent still held by an interrupted action is recovered first." : ""}
               {BUILD_CLUSTER === "devnet" && s?.payer && !s.done("returned") ? " Their leftover devnet SOL is returned to the faucet first." : ""}
             </p>
             <div className="mt-4 flex gap-2">

@@ -807,3 +807,12 @@ Demo restore uses the 24 words only (no passphrase); displayed steps 1–10; att
 `ATTACKS.length`. Main hotfix 7c0c3b5 merged; Stage 4 decisions renumbered D-079–D-082.
 Tests: web typecheck, build:site, docs site test, docs typecheck (incl. examples), test:landing
 pass. test:demo not run (needs a validator or devnet; agent C).
+
+### Stage 4 fix pass (D-084)
+
+Demo: stranded rent of an interrupted action is recovered on reload and on Restart (F1, F2), readable
+errors (F3), amounts checked as typed with an inline reason (F4, F5), step 5 explains the deposit and
+links its transaction (F6, F7), amounts formatted (F9), session-key note (F10). Prover WASM rebuilt
+with path remapping (0 local paths; sha 5f0b0f53…, was edf8f962…). `scripts/privacy-scan.mjs` in
+`build:site` and `test:site`. Results: `.localenv/reports/4.FIX.md`.
+
