@@ -121,7 +121,6 @@ export function WithdrawRecover({ s, run, busy, err }: SceneProps) {
       const before = await s.tokenBalance(a.token!);
       const r = await s.client!.withdraw({ account: a.account!, amount: WITHDRAW_AMOUNT, destination: a.token!, onProgress: p, oneClick: { wallet: s.wallet() } });
       s.record(`Alice: Withdraw ${fmt(Number(WITHDRAW_AMOUNT))}, one-click (${r.txCount} txs)`, r.signature, r.computeUnits);
-      await s.refreshBackup();
       const after = await s.tokenBalance(a.token!);
       s.setOutcome("withdraw", { ...toOutcome(r), tokensBefore: before.toString(), tokensAfter: after.toString(), approvals: oneClickApprovals(r.oneClick!), oneClick: toOneClickOutcome(r.oneClick!) } satisfies WithdrawOutcome);
       s.mark("withdraw");

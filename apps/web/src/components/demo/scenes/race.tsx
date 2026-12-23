@@ -137,7 +137,6 @@ export function Race({ s, run, busy, err }: SceneProps) {
       });
       const t2 = await late!;
       const dep = withDeposit ? await lateDeposit! : null;
-      await s.refreshBackup();
       s.record(`Alice → Bob transfer mid-upload, one-click (${t2.txCount} txs)`, t2.signature, t2.computeUnits);
       if (dep) s.record(`Bob: Deposit ${fmt(Number(LATE_DEPOSIT))} mid-upload`, dep.signature as never);
       s.record(`Bob: ApplyPendingBalance (${r.txCount} txs)`, r.signature, r.computeUnits);

@@ -14,8 +14,8 @@
 #![allow(clippy::too_many_arguments)]
 
 pub use pqcb_program::instructions::tag;
-pub use pqcb_program::state::{buffer_kind, ConfidentialAccount, MintConfig, BUF_HDR};
-pub use pqcb_program::verifier::{ctx_digest, session};
+pub use pqcb_program::state::{buffer_kind, inbox, ConfidentialAccount, MintConfig, ALLOWLIST_LEN, BUF_HDR, DECRYPTABLE_STATE_LEN};
+pub use pqcb_program::verifier::{ctx_aux, ctx_digest, session};
 use solana_program::instruction::{AccountMeta, Instruction};
 use solana_program::pubkey::Pubkey;
 
@@ -220,6 +220,16 @@ pub mod ix {
         )
     }
 
+    /// SetInboxPolicy (D-080): `policy` = `inbox::OPEN | ALLOW_LIST | CLOSED`; `allow` = owner
+    /// wallets admitted under ALLOW_LIST (at most `ALLOWLIST_LEN`, empty otherwise). Owner signs.
+    pub fn set_inbox_policy(program: &Pubkey, owner: &Pubkey, account: &Pubkey, policy: u8, allow: &[Pubkey]) -> Instruction {
+        let mut d = vec![tag::SET_INBOX_POLICY, policy, allow.len() as u8];
+        for k in allow {
+            d.extend_from_slice(k.as_ref());
+        }
+        new(program, d, vec![AccountMeta::new_readonly(*owner, true), AccountMeta::new(*account, false)])
+    }
+
     pub fn close_account(program: &Pubkey, owner: &Pubkey, account: &Pubkey, destination: &Pubkey) -> Instruction {
         new(program, vec![tag::CLOSE_ACCOUNT], vec![AccountMeta::new_readonly(*owner, true), AccountMeta::new(*account, false), AccountMeta::new(*destination, false)])
     }
@@ -339,16 +349,46 @@ pub mod prove {
     fn pubs_bytes(p: &[F]) -> Vec<u8> {
         p.iter().flat_map(|x| (x.as_canonical_u64() as u32).to_le_bytes()).collect()
     }
-    fn ctx(program: &Pubkey, underlying: &Pubkey, kind: u8, bound: &Pubkey, epoch: u32) -> Digest {
-        bytes_to_digest(&ctx_digest(program, underlying, kind, bound, epoch)).expect("canonical ctx")
+    fn ctx(program: &Pubkey, underlying: &Pubkey, kind: u8, bound: &Pubkey, epoch: u32, aux: &[u8; 32]) -> Digest {
+        bytes_to_digest(&ctx_digest(program, underlying, kind, bound, epoch, aux)).expect("canonical ctx")
+    }
+    fn u32s(r: &Rand) -> [u32; 8] {
+        r.map(|x| x.as_canonical_u64() as u32)
     }
 
-    /// Transfer `v` from the sender (spend key `sk`, opening `from`, auditor key `k_a`) to
-    /// `recipient`. `payload` is the sealed note for the recipient (see pqcb-crypto `seal_note`).
+    /// The account's new `decryptable_state` (D-079): the opening (b, r) of C_new sealed under the
+    /// seed-derived key of `account`.
+    pub fn decryptable_state(seed: &[u8; 32], account: &Pubkey, next: &Opening) -> [u8; 68] {
+        let c = elems_to_bytes(&commit_balance(next.b, &next.r));
+        pqcb_crypto::seal_balance(&pqcb_crypto::balance_key(seed, &account.to_bytes()), &account.to_bytes(), &c, next.b, &u32s(&next.r))
+    }
+
+    /// Read the opening of an account's commitment `c` from its on-chain `decryptable_state`
+    /// (seed-only restore, D-079). Fails if the state does not decrypt or does not open `c`.
+    pub fn open_decryptable_state(seed: &[u8; 32], account: &Pubkey, c: &[u8; 32], state: &[u8]) -> Result<Opening, String> {
+        if state.iter().all(|&x| x == 0) {
+            return if *c == pqcb_circuits::common::ZERO_COMMITMENT_BYTES { Ok(zero_opening()) } else { Err("no decryptable state".into()) };
+        }
+        let (b, r) = pqcb_crypto::open_balance(&pqcb_crypto::balance_key(seed, &account.to_bytes()), &account.to_bytes(), c, state).map_err(|e| format!("{e:?}"))?;
+        let o = Opening { b, r: elems(r) };
+        if elems_to_bytes(&commit_balance(o.b, &o.r)) != *c {
+            return Err("decryptable state does not open C".into());
+        }
+        Ok(o)
+    }
+
+    /// Transfer `v` from the sender (`seed`, its `account`, spend key `sk`, opening `from`, auditor
+    /// key `k_a`) to `recipient`. The recipient's note is sealed under the channel root `chain0`
+    /// at index `n` BEFORE proving, and the proof binds it and the sender's new decryptable_state
+    /// through ctx (D-078).
     #[allow(clippy::too_many_arguments)]
-    pub fn prepare_transfer(program: &Pubkey, underlying: &Pubkey, recipient: &Pubkey, auditor_epoch: u32, sk: Rand, k_a: Rand, from: Opening, v: u64, payload: &[u8]) -> (Prepared, Opening, Note) {
+    pub fn prepare_transfer(program: &Pubkey, underlying: &Pubkey, seed: &[u8; 32], account: &Pubkey, recipient: &Pubkey, auditor_epoch: u32, sk: Rand, k_a: Rand, from: Opening, v: u64, chain0: &[u8; 32], n: u32) -> (Prepared, Opening, Note) {
         let w = TransferWitness { sk, b: from.b, r: from.r, v, r_new: rand_elems(), r_o: rand_elems(), k_a };
-        let c = ctx(program, underlying, buffer_kind::TRANSFER, recipient, auditor_epoch);
+        let next = Opening { b: w.new_balance(), r: w.r_new };
+        let cm = elems_to_bytes(&commit_note(v, &w.r_o));
+        let payload = pqcb_crypto::seal_note(&pqcb_crypto::chain_at(chain0, n), n, v, &u32s(&w.r_o), &cm);
+        let dstate = decryptable_state(seed, account, &next);
+        let c = ctx(program, underlying, buffer_kind::TRANSFER, recipient, auditor_epoch, &ctx_aux(&dstate, &payload, &[]));
         let (t, p) = transfer::honest_trace(&transfer::machine(), &w, c);
         let proof = prove_kind(Kind::Transfer, &params_for(Kind::Transfer), t, &p, pqcb_circuits::config::os_seed());
         let pubv = w.public(c);
@@ -360,40 +400,44 @@ pub mod prove {
             d.extend_from_slice(&(x.as_canonical_u64() as u32).to_le_bytes());
         }
         d.extend_from_slice(recipient.as_ref());
+        d.extend_from_slice(&dstate);
         d.extend_from_slice(&(payload.len() as u16).to_le_bytes());
-        d.extend_from_slice(payload);
-        (Prepared { proof, pubs: pubs_bytes(&p), data: d }, Opening { b: w.new_balance(), r: w.r_new }, Note { v, r: w.r_o })
+        d.extend_from_slice(&payload);
+        (Prepared { proof, pubs: pubs_bytes(&p), data: d }, next, Note { v, r: w.r_o })
     }
 
     /// Fold pending notes (and the pending deposit total) into the balance of `account`.
-    pub fn prepare_apply(program: &Pubkey, underlying: &Pubkey, account: &Pubkey, sk: Rand, from: Opening, notes: &[(Digest, Option<Note>)], pending_deposits: u64) -> (Prepared, Opening) {
+    pub fn prepare_apply(program: &Pubkey, underlying: &Pubkey, seed: &[u8; 32], account: &Pubkey, sk: Rand, from: Opening, notes: &[(Digest, Option<Note>)], pending_deposits: u64) -> (Prepared, Opening) {
         let w = ApplyWitness { sk, b: from.b, r: from.r, r_new: rand_elems(), notes: notes.to_vec(), deposit: pending_deposits };
-        let c = ctx(program, underlying, buffer_kind::APPLY, account, 0);
+        let next = Opening { b: w.new_balance(), r: w.r_new };
+        let dstate = decryptable_state(seed, account, &next);
+        let c = ctx(program, underlying, buffer_kind::APPLY, account, 0, &ctx_aux(&dstate, &[], &[]));
         let (t, p) = apply::honest_trace(&apply::machine(), &w, c);
         let proof = prove_kind(Kind::Apply, &params_for(Kind::Apply), t, &p, pqcb_circuits::config::os_seed());
         let mut d = vec![tag::APPLY_PENDING_BALANCE];
         d.extend_from_slice(&elems_to_bytes(&commit_balance(from.b, &from.r)));
         d.extend_from_slice(&elems_to_bytes(&w.public(c).c_new));
         d.push(notes.len() as u8);
-        for (cm, _) in notes {
-            d.extend_from_slice(&elems_to_bytes(cm));
-        }
-        (Prepared { proof, pubs: pubs_bytes(&p), data: d }, Opening { b: w.new_balance(), r: w.r_new })
+        d.extend_from_slice(&pending_deposits.to_le_bytes());
+        d.extend_from_slice(&dstate);
+        (Prepared { proof, pubs: pubs_bytes(&p), data: d }, next)
     }
 
-    /// Withdraw `v` to the token account `destination`.
-    pub fn prepare_withdraw(program: &Pubkey, underlying: &Pubkey, destination: &Pubkey, sk: Rand, from: Opening, v: u64) -> (Prepared, Opening) {
-        withdraw_with(program, underlying, destination, sk, from, v, rand_elems())
+    /// Withdraw `v` from `account` to the token account `destination`.
+    pub fn prepare_withdraw(program: &Pubkey, underlying: &Pubkey, seed: &[u8; 32], account: &Pubkey, destination: &Pubkey, sk: Rand, from: Opening, v: u64) -> (Prepared, Opening) {
+        withdraw_with(program, underlying, seed, account, destination, sk, from, v, rand_elems())
     }
 
     /// Withdraw the whole balance with r' = 0, leaving C = H(0, 0) so the account can be closed.
-    pub fn prepare_withdraw_all(program: &Pubkey, underlying: &Pubkey, destination: &Pubkey, sk: Rand, from: Opening) -> (Prepared, Opening) {
-        withdraw_with(program, underlying, destination, sk, from, from.b, [F::ZERO; 8])
+    pub fn prepare_withdraw_all(program: &Pubkey, underlying: &Pubkey, seed: &[u8; 32], account: &Pubkey, destination: &Pubkey, sk: Rand, from: Opening) -> (Prepared, Opening) {
+        withdraw_with(program, underlying, seed, account, destination, sk, from, from.b, [F::ZERO; 8])
     }
 
-    fn withdraw_with(program: &Pubkey, underlying: &Pubkey, destination: &Pubkey, sk: Rand, from: Opening, v: u64, r_new: Rand) -> (Prepared, Opening) {
+    fn withdraw_with(program: &Pubkey, underlying: &Pubkey, seed: &[u8; 32], account: &Pubkey, destination: &Pubkey, sk: Rand, from: Opening, v: u64, r_new: Rand) -> (Prepared, Opening) {
         let w = WithdrawWitness { sk, b: from.b, r: from.r, v, r_new };
-        let c = ctx(program, underlying, buffer_kind::WITHDRAW, destination, 0);
+        let next = Opening { b: from.b - v, r: r_new };
+        let dstate = decryptable_state(seed, account, &next);
+        let c = ctx(program, underlying, buffer_kind::WITHDRAW, destination, 0, &ctx_aux(&dstate, &[], &[]));
         let (t, p) = withdraw::honest_trace(&withdraw::machine(), &w, c);
         let proof = prove_kind(Kind::Withdraw, &params_for(Kind::Withdraw), t, &p, pqcb_circuits::config::os_seed());
         let pubv = w.public(c);
@@ -401,7 +445,8 @@ pub mod prove {
         d.extend_from_slice(&elems_to_bytes(&pubv.c_old));
         d.extend_from_slice(&elems_to_bytes(&pubv.c_new));
         d.extend_from_slice(&v.to_le_bytes());
-        (Prepared { proof, pubs: pubs_bytes(&p), data: d }, Opening { b: from.b - v, r: r_new })
+        d.extend_from_slice(&dstate);
+        (Prepared { proof, pubs: pubs_bytes(&p), data: d }, next)
     }
 
     /// Verify a proof locally (a client-side pre-check; the program accepts only on-chain verification).

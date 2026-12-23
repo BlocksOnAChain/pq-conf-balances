@@ -70,8 +70,9 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
     run("restore", "Restoring Alice from the backup", async () => {
       const b = s.backup();
       if (!b) throw new Error("No backup in this browser (step 2).");
-      const { seed, opening } = await openBackup(b, pass);
-      const r = await s.client!.restoreAccount({ owner: s.walletAddress!, mint: s.mint!, seed, opening });
+      const { seed } = await openBackup(b, pass);
+      // Seed only: the balance opening comes from the account's on-chain decryptable_state (D-079).
+      const r = await s.client!.restoreAccount({ owner: s.walletAddress!, mint: s.mint!, seed });
       s.setOutcome("restore", { account: r.account.address, channels: r.channels, openingRestored: r.openingRestored, balance: r.account.balance.toString() } satisfies RestoreOutcome);
       s.mark("restore");
     });
@@ -80,7 +81,6 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
     run("sendAgain", "Sending Bob a payment from the restored account", async (p) => {
       const r = await s.client!.transfer({ from: s.personas.Alice!.account!, to: s.personas.Bob!.account!, amount: AGAIN_AMOUNT, onProgress: p, oneClick: { wallet: s.wallet() } });
       s.record(`Alice → Bob after restore, one-click (${r.txCount} txs)`, r.signature, r.computeUnits);
-      await s.refreshBackup();
       s.setOutcome("sendAgain", { ...toOutcome(r), amount: AGAIN_AMOUNT.toString(), channelTxCount: r.channelTxCount, approvals: oneClickApprovals(r.oneClick!), oneClick: toOneClickOutcome(r.oneClick!) } satisfies AgainOutcome);
       s.mark("sendAgain");
     });
@@ -189,7 +189,7 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
                 Restore from the backup <Label kind="onchain" />
               </span>
             }
-            description="The passphrase decrypts the seed; the seed decrypts the backed-up balance opening. restoreAccount then checks them against Alice's account on-chain and re-derives her channels from the logs."
+            description="The passphrase decrypts the seed. restoreAccount checks it against Alice's account on-chain, decrypts her balance opening from the account's encrypted on-chain state with a key derived from the seed, checks that it opens her commitment, and re-derives her channels from the logs."
             control={
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <input
@@ -212,7 +212,7 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
                 <ul className="space-y-1 text-sm text-muted" data-testid="outcome-restore">
                   <li className="text-ok">✓ Seed matches the spend-key commitment K on-chain</li>
                   <li className="text-ok">✓ Seed matches the viewing-key hash on-chain</li>
-                  <li className="text-ok">✓ Backed-up opening matches the balance commitment C ({fmt(Number(ro.balance))})</li>
+                  <li className="text-ok">✓ Opening decrypted from the on-chain state matches the balance commitment C ({fmt(Number(ro.balance))})</li>
                   <li className="text-ok" data-testid="restore-channels">
                     ✓ Channels re-derived from the seed and the logs: {fmt(ro.channels)} (to Bob)
                   </li>

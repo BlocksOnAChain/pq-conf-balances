@@ -31,7 +31,8 @@ export type PqcbEvent =
     }
   | { type: "Applied"; account: Address; cOld: Uint8Array; cNew: Uint8Array; n: number; deposit: bigint }
   | { type: "Withdrawn"; account: Address; amount: bigint; destination: Address; cOld: Uint8Array; cNew: Uint8Array }
-  | { type: "Frozen"; account: Address; frozen: boolean };
+  | { type: "Frozen"; account: Address; frozen: boolean }
+  | { type: "InboxPolicySet"; account: Address; policy: number; allowlist: Address[] };
 
 const le64 = (b: Uint8Array) => new Reader(b).u64();
 const le32 = (b: Uint8Array) => new Reader(b).u32();
@@ -97,6 +98,11 @@ export function parseEvents(logs: readonly string[] | null | undefined, programI
       case EVENT.Frozen:
         out.push({ type: "Frozen", account: bytesAddr(g[0]!), frozen: g[1]![0] === 1 });
         break;
+      case EVENT.InboxPolicySet: {
+        const list = g[2] ?? new Uint8Array(); // an empty list is an empty (trimmed) field
+        out.push({ type: "InboxPolicySet", account: bytesAddr(g[0]!), policy: g[1]![0]!, allowlist: Array.from({ length: list.length / 32 }, (_, i) => bytesAddr(list.subarray(32 * i, 32 * i + 32))) });
+        break;
+      }
     }
   }
   return out;

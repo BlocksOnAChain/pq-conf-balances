@@ -1,5 +1,5 @@
 //! Withdraw: replace C and release tokens from the vault.
-//! data: c_old [32] | c_new [32] | amount u64
+//! data: c_old [32] | c_new [32] | amount u64 | decryptable_state [68] (D-079, bound through ctx, D-078)
 //! accounts: 0 mint_config (w) | 1 account (w) | 2 verify session (w, owner = mint verifier) | 3 session authority (s,w)
 //!           | 4 verifier program | 5 vault (w) | 6 vault authority PDA | 7 destination token (w)
 //!           | 8 underlying mint | 9 token program | 10 session refund address (w): receives the session rent (D-050)
@@ -21,6 +21,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     let c_old = r.b32()?;
     let c_new = r.b32()?;
     let amount = r.u64()?;
+    let dstate: [u8; DECRYPTABLE_STATE_LEN] = r.take(DECRYPTABLE_STATE_LEN)?.try_into().unwrap();
     let it = &mut accounts.iter();
     let mint_cfg = next(it)?;
     let acct = next(it)?;
@@ -69,7 +70,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     if !canonical(&c_new) {
         return Err(PqcbError::InvalidCommitment.into());
     }
-    let ctx = ctx_digest(program_id, &m.underlying_mint, buffer_kind::WITHDRAW, dest.key, 0);
+    let ctx = ctx_digest(program_id, &m.underlying_mint, buffer_kind::WITHDRAW, dest.key, 0, &ctx_aux(&dstate, &[], &[]));
     // Public values: C_old, C_new, K, v limbs, ctx.
     let mut pubs = Vec::with_capacity(36 * 4);
     pubs.extend_from_slice(&a.c);
@@ -80,6 +81,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     consume_session(sess, authority, refund, verifier_prog, &m.verifier, buffer_kind::WITHDRAW, &pubs)?;
 
     a.c = c_new;
+    a.decryptable_state = dstate;
     m.withdrawals_total = new_w;
     m.withdrawn_in_window = in_window;
     save_acct(acct, &a)?;

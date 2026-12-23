@@ -54,14 +54,20 @@ async function runLab(amount: bigint, measureAll: boolean): Promise<LabResult> {
   const rNew = await c<Uint32Array>("randomElems");
   const rO = await c<Uint32Array>("randomElems");
   const sk = await c<Uint32Array>("spendKey", alice);
-  const ctx = await c<Uint8Array>("ctxDigest", program, mint, 0, bobAccount, epoch);
+  // Stage 4 (D-078, D-079): seal Bob's note and Alice's new decryptable_state first; ctx binds both.
+  const cmPre = await c<Uint8Array>("commitNote", amount, rO);
+  const sealedPre = await c<Uint8Array>("sealNote", chain0, 0, amount, rO, cmPre);
+  const cNew = await c<Uint8Array>("commitBalance", b - amount, rNew);
+  const state = await c<Uint8Array>("sealBalance", alice, aliceAccount, cNew, b - amount, rNew);
+  const none = new Uint8Array();
+  const ctx = await c<Uint8Array>("ctxDigest", program, mint, 0, bobAccount, epoch, await c<Uint8Array>("ctxAux", state, sealedPre, none));
   const t0 = performance.now();
   const out = await p.transfer({ sk, b, r, v: amount, rNew, rO, ka, ctx });
   const proveMs = performance.now() - t0;
   const verified = await c<boolean>("verify", "transfer", out.proof, out.pubs);
   const pubs = out.pubs;
   const cm = pubs.slice(96, 128);
-  const sealed = await c<Uint8Array>("sealNote", chain0, 0, amount, rO, cm);
+  const sealed = eq(cm, cmPre) ? sealedPre : await c<Uint8Array>("sealNote", chain0, 0, amount, rO, cm);
 
   // Recipient: open the channel payload with Bob's own keys, open the note.
   const bobChain0 = await c<Uint8Array>("openChannel", bob, channel, mint, aliceAccount, bobAccount);
@@ -86,11 +92,11 @@ async function runLab(amount: bigint, measureAll: boolean): Promise<LabResult> {
 
   if (measureAll) {
     const timings: Record<string, number> = { transfer: proveMs };
-    const actx = await c<Uint8Array>("ctxDigest", program, mint, 1, aliceAccount, 0);
+    const actx = await c<Uint8Array>("ctxDigest", program, mint, 1, aliceAccount, 0, await c<Uint8Array>("ctxAux", new Uint8Array(68), none, none));
     let t = performance.now();
     await p.apply({ sk, b: 0n, r: new Uint32Array(8), rNew, cms: new Uint8Array(), vs: new BigUint64Array(), rs: new Uint32Array(), known: new Uint8Array(), deposit: b, ctx: actx });
     timings.apply = performance.now() - t;
-    const wctx = await c<Uint8Array>("ctxDigest", program, mint, 2, bobAccount, 0);
+    const wctx = await c<Uint8Array>("ctxDigest", program, mint, 2, bobAccount, 0, await c<Uint8Array>("ctxAux", new Uint8Array(68), none, none));
     t = performance.now();
     await p.withdraw({ sk, b, r, v: 40_000n, rNew, ctx: wctx });
     timings.withdraw = performance.now() - t;

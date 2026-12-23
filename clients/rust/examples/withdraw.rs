@@ -9,10 +9,11 @@ fn main() {
     let (sv_program, sess) = (Pubkey::new_unique(), Pubkey::new_unique()); // verifier program, Verified session
     let sk = rand_elems();
     let opening = Opening { b: 750_000, r: rand_elems() };
+    let seed = [7u8; 32]; // the owner's wallet seed
     // docs:start
     let (mint_config, vault_authority, account) = pda::all(&program, &underlying_mint, &owner);
     // The proof is bound to `destination`: it cannot be redirected to another token account.
-    let (prepared, next) = prove::prepare_withdraw(&program, &underlying_mint, &destination, sk, opening, 40_000);
+    let (prepared, next) = prove::prepare_withdraw(&program, &underlying_mint, &seed, &account, &destination, sk, opening, 40_000);
     let withdraw = ix::withdraw(
         &program,
         &ix::Withdraw { mint_config, account, session: sess, authority: payer, verifier: sv_program, vault, vault_authority, destination, underlying_mint },

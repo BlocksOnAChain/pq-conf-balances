@@ -7,13 +7,14 @@ fn main() {
     let program = Pubkey::new_unique();
     let (payer, owner, underlying_mint, sv_program, sess) = (Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique());
     let sk = rand_elems();
+    let seed = [7u8; 32]; // the owner's wallet seed
     // One incoming note of 250,000 (opened from its sealed payload) plus a 1,000,000 deposit.
     let note = Note { v: 250_000, r: rand_elems() };
     let cm = prove::commit_note(note.v, &note.r);
     // docs:start
     let (mint_config, _, account) = pda::all(&program, &underlying_mint, &owner);
     let opening = zero_opening(); // the wallet's current (b, r) for C
-    let (prepared, next) = prove::prepare_apply(&program, &underlying_mint, &account, sk, opening, &[(cm, Some(note))], 1_000_000);
+    let (prepared, next) = prove::prepare_apply(&program, &underlying_mint, &seed, &account, sk, opening, &[(cm, Some(note))], 1_000_000);
     prove::verify(buffer_kind::APPLY, &prepared.proof, &prepared.pubs).expect("proof verifies");
     // Create a verify session (owner = the verifier program, session::DATA_OFF + proof bytes),
     // Init it, then send the WriteSteps (1.4M CU, 256 KiB heap each) until it is Verified.

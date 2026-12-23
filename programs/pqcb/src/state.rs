@@ -5,8 +5,9 @@ use solana_program::{program_error::ProgramError, pubkey::Pubkey};
 use crate::error::PqcbError;
 
 pub const MINT_DISC: [u8; 8] = *b"pqcbMINT";
-/// Layout v2 (D-042): pending note commitments stored in slots. v1 was `pqcbACCT`.
-pub const ACCT_DISC: [u8; 8] = *b"pqcbACC2";
+/// Layout v3 (Stage 4, D-079/D-080): v2 plus the encrypted balance opening and the inbox policy.
+/// v2 (`pqcbACC2`, D-042) stored pending note commitments in slots; v1 was `pqcbACCT`.
+pub const ACCT_DISC: [u8; 8] = *b"pqcbACC3";
 /// Buffer header v2 (D-050): refund address added. v1 was `pqcbPBUF`.
 pub const BUF_DISC: [u8; 8] = *b"pqcbPBF2";
 
@@ -19,6 +20,18 @@ pub const PENDING_SLOTS: usize = MAX_PENDING as usize;
 pub const ACCT_RESERVED: usize = 15;
 /// Largest proof / payload a buffer accepts (DECISIONS D-010).
 pub const MAX_BUFFER_DATA: usize = 96 * 1024;
+/// Encrypted balance opening (D-079): nonce [12] ‖ AES-256-GCM(b u64 ‖ r 8×u32, tag 16). The
+/// program stores it opaquely; only the owner's seed-derived key opens it.
+pub const DECRYPTABLE_STATE_LEN: usize = 12 + 8 + 32 + 16;
+/// Allowlist entries of the inbox policy (D-080).
+pub const ALLOWLIST_LEN: usize = 4;
+
+/// Inbox policy (D-080): who may send notes to an account.
+pub mod inbox {
+    pub const OPEN: u8 = 0;
+    pub const ALLOW_LIST: u8 = 1;
+    pub const CLOSED: u8 = 2;
+}
 
 /// H(0, 0): the opening of a fresh or emptied account (balance 0, randomness 0).
 /// Equals `pqcb_circuits::common::ZERO_COMMITMENT_BYTES` (checked by a test).
@@ -175,10 +188,19 @@ pub struct ConfidentialAccount {
     /// Always 0 until lanes exist (D-042).
     pub lane: u8,
     pub pending: [[u8; 32]; PENDING_SLOTS],
+    /// Encrypted opening of `c` (D-079), written by every instruction that replaces `c`. All
+    /// zeros until the first such instruction (then `c` is ZERO_COMMITMENT, opening (0, 0)).
+    pub decryptable_state: [u8; DECRYPTABLE_STATE_LEN],
+    /// `inbox::OPEN | ALLOW_LIST | CLOSED` (D-080).
+    pub inbox_policy: u8,
+    /// Number of used entries of `allowlist` (0..=ALLOWLIST_LEN); the rest are zero.
+    pub allow_count: u8,
+    /// Owner wallets whose accounts may send when the policy is ALLOW_LIST.
+    pub allowlist: [Pubkey; ALLOWLIST_LEN],
 }
 
 impl ConfidentialAccount {
-    pub const LEN: usize = 8 + 32 + 32 + 32 + 32 + 32 + 32 + 4 + 8 + 8 + 8 + 1 + 1 + 1 + ACCT_RESERVED + 32 * PENDING_SLOTS;
+    pub const LEN: usize = 8 + 32 + 32 + 32 + 32 + 32 + 32 + 4 + 8 + 8 + 8 + 1 + 1 + 1 + ACCT_RESERVED + 32 * PENDING_SLOTS + DECRYPTABLE_STATE_LEN + 1 + 1 + 32 * ALLOWLIST_LEN;
 
     pub fn load(data: &[u8]) -> Result<Self, ProgramError> {
         if data.len() < Self::LEN || data[..8] != ACCT_DISC {
@@ -200,12 +222,22 @@ impl ConfidentialAccount {
             bump: r.u8()?,
             lane: r.u8()?,
             pending: [[0u8; 32]; PENDING_SLOTS],
+            decryptable_state: [0u8; DECRYPTABLE_STATE_LEN],
+            inbox_policy: inbox::OPEN,
+            allow_count: 0,
+            allowlist: [Pubkey::default(); ALLOWLIST_LEN],
         };
         r.take(ACCT_RESERVED)?;
         for slot in a.pending.iter_mut() {
             *slot = r.b32()?;
         }
-        if a.pending_count > MAX_PENDING {
+        a.decryptable_state = r.take(DECRYPTABLE_STATE_LEN)?.try_into().unwrap();
+        a.inbox_policy = r.u8()?;
+        a.allow_count = r.u8()?;
+        for e in a.allowlist.iter_mut() {
+            *e = r.pk()?;
+        }
+        if a.pending_count > MAX_PENDING || a.inbox_policy > inbox::CLOSED || a.allow_count as usize > ALLOWLIST_LEN {
             return Err(PqcbError::InvalidAccount.into());
         }
         Ok(a)
@@ -228,6 +260,21 @@ impl ConfidentialAccount {
         w.put(&[0u8; ACCT_RESERVED]);
         for slot in &self.pending {
             w.put(slot);
+        }
+        w.put(&self.decryptable_state);
+        w.put(&[self.inbox_policy, self.allow_count]);
+        for e in &self.allowlist {
+            w.put(e.as_ref());
+        }
+    }
+
+    /// Inbox policy check for a transfer from an account owned by `sender_owner` (D-080).
+    pub fn admits(&self, sender_owner: &Pubkey) -> Result<(), ProgramError> {
+        match self.inbox_policy {
+            inbox::OPEN => Ok(()),
+            inbox::ALLOW_LIST if self.allowlist[..self.allow_count as usize].contains(sender_owner) => Ok(()),
+            inbox::ALLOW_LIST => Err(PqcbError::SenderNotAllowed.into()),
+            _ => Err(PqcbError::InboxClosed.into()),
         }
     }
 

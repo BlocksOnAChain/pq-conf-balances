@@ -18,13 +18,14 @@ const le64 = (x) => {
 };
 const line = (fields) => `Program data: ${fields.map(b64).join(" ")}`;
 
-function accountData({ mint, owner, c, k, vkh, epoch = 1, pending = [], applied = 0n }) {
+function accountData({ mint, owner, c, k, vkh, epoch = 1, pending = [], applied = 0n, state = new Uint8Array(68) }) {
   const te = new TextEncoder();
   const u32 = new Uint8Array(4);
   new DataView(u32.buffer).setUint32(0, epoch, true);
   const slots = new Uint8Array(8 * 32);
   pending.forEach((cm, i) => slots.set(cm, 32 * i));
-  return concat(te.encode("pqcbACC2"), addrBytes(mint), addrBytes(owner), c, k, vkh, new Uint8Array(32), u32, le64(pending.length), le64(applied), le64(0), Uint8Array.of(0, 255, 0), new Uint8Array(15), slots);
+  // Layout v3 (Stage 4): decryptable_state (D-079), inbox policy Open with an empty allowlist (D-080).
+  return concat(te.encode("pqcbACC3"), addrBytes(mint), addrBytes(owner), c, k, vkh, new Uint8Array(32), u32, le64(pending.length), le64(applied), le64(0), Uint8Array.of(0, 255, 0), new Uint8Array(15), slots, state, Uint8Array.of(0, 0), new Uint8Array(128));
 }
 
 async function world() {
@@ -58,7 +59,7 @@ async function world() {
     notes.push({ n, v, rO, cm, sealed, sig });
   }
   const accounts = new Map([
-    [alice.acct, accountData({ mint, owner: alice.owner, c: core.commitBalance(alice.b, alice.r), k: core.spendKeyCommitment(core.spendKey(alice.seed)), vkh: core.keccak(alice.vk) })],
+    [alice.acct, accountData({ mint, owner: alice.owner, c: core.commitBalance(alice.b, alice.r), k: core.spendKeyCommitment(core.spendKey(alice.seed)), vkh: core.keccak(alice.vk), state: core.sealBalance(alice.seed, addrBytes(alice.acct), core.commitBalance(alice.b, alice.r), alice.b, alice.r) })],
     [bob.acct, accountData({ mint, owner: bob.owner, c: core.commitBalance(0n, new Uint32Array(8)), k: core.spendKeyCommitment(core.spendKey(bob.seed)), vkh: core.keccak(bob.vk), pending: notes.map((x) => x.cm) })],
   ]);
   const sent = [];
@@ -92,6 +93,26 @@ test("restore from the seed alone re-derives the channel; the next transfer open
   // Wrong seed or wrong opening are refused.
   await assert.rejects(c.restoreAccount({ owner: w.alice.owner, mint: w.underlying, seed: w.bob.seed }), /seed does not match/);
   await assert.rejects(c.restoreAccount({ owner: w.alice.owner, mint: w.underlying, seed: w.alice.seed, opening: { b: w.alice.b + 1n, r: w.alice.r } }), /opening does not match/);
+});
+
+test("seed-only restore reads the balance opening from the on-chain decryptable_state (D-079)", async () => {
+  const w = await world();
+  const r = await w.client().restoreAccount({ owner: w.alice.owner, mint: w.underlying, seed: w.alice.seed });
+  assert.equal(r.openingSource, "chain");
+  assert.equal(r.account.balance, w.alice.b);
+  assert.deepEqual(Array.from(r.account.r), Array.from(w.alice.r));
+  const bal = await w.client().getBalance({ account: r.account });
+  assert.ok(bal.inSync && bal.decryptableStateOk);
+  // A tampered decryptable_state is detected by the wallet and refused.
+  const d = w.accounts.get(w.alice.acct);
+  const off = d.length - 68 - 2 - 128;
+  d[off + 30] ^= 1;
+  await assert.rejects(w.client().restoreAccount({ owner: w.alice.owner, mint: w.underlying, seed: w.alice.seed }), /tampered or foreign/);
+  // A state sealed for another opening (stale), or never written for a non-zero C, is refused too.
+  d.set(core.sealBalance(w.alice.seed, addrBytes(w.alice.acct), core.commitBalance(7n, w.alice.r), 7n, w.alice.r), off);
+  await assert.rejects(w.client().restoreAccount({ owner: w.alice.owner, mint: w.underlying, seed: w.alice.seed }));
+  d.fill(0, off, off + 68);
+  await assert.rejects(w.client().restoreAccount({ owner: w.alice.owner, mint: w.underlying, seed: w.alice.seed }), /no decryptable state/);
 });
 
 function payer() {

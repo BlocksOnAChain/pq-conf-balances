@@ -34,9 +34,16 @@ export function commitBalance(b: bigint, r: Uint32Array | number[]): Uint8Array;
 export function commitNote(v: bigint, r: Uint32Array | number[]): Uint8Array;
 
 /**
- * Same as the program's `verifier::ctx_digest`.
+ * Same as the program's `verifier::ctx_aux`: keccak256("pqcb/ctx-aux/v2" ‖ len‖decryptable_state
+ * ‖ len‖payload ‖ len‖channel), lengths u32 LE (D-078).
  */
-export function ctxDigest(program: Uint8Array | number[], underlying_mint: Uint8Array | number[], kind: number, bound: Uint8Array | number[], epoch: number): Uint8Array;
+export function ctxAux(decryptable_state: Uint8Array | number[], payload: Uint8Array | number[], channel: Uint8Array | number[]): Uint8Array;
+
+/**
+ * Same as the program's `verifier::ctx_digest` (label `pqcb/ctx/v2`, D-078). `aux` is
+ * `ctxAux(...)` of the instruction's other non-proof bytes.
+ */
+export function ctxDigest(program: Uint8Array | number[], underlying_mint: Uint8Array | number[], kind: number, bound: Uint8Array | number[], epoch: number, aux: Uint8Array | number[]): Uint8Array;
 
 export function keccak(data: Uint8Array | number[]): Uint8Array;
 
@@ -48,6 +55,14 @@ export function newSeed(): Uint8Array;
 export function noteKey(chain0: Uint8Array | number[], n: number, cm: Uint8Array | number[]): Uint8Array;
 
 export function openAuditorChannel(auditor_seed: Uint8Array | number[], payload: Uint8Array | number[], aad: Uint8Array | number[]): Uint32Array;
+
+/**
+ * Opening `[b_lo, b_hi, r × 8]` of the on-chain commitment `c` from the account's
+ * decryptable_state. An all-zero state (never written) opens only C = H(0, 0). Fails unless the
+ * state decrypts under this seed and the opening commits to `c` (a tampered or stale state is
+ * detected here, by the wallet; the program does not check it).
+ */
+export function openBalance(seed: Uint8Array | number[], account: Uint8Array | number[], c: Uint8Array | number[], state: Uint8Array | number[]): Uint32Array;
 
 /**
  * chain_0 from an OpenChannel payload addressed to the holder of `seed`. Throws if the payload is
@@ -93,6 +108,13 @@ export function proveWithdraw(sk: Uint32Array | number[], b: bigint, r: Uint32Ar
 export function randomElems(): Uint32Array;
 
 export function sealAuditorChannel(auditor_pk: Uint8Array | number[], ka: Uint32Array | number[], aad: Uint8Array | number[]): Uint8Array;
+
+/**
+ * ConfidentialAccount.decryptable_state for the opening (b, r) of `c` (68 bytes): AES-256-GCM
+ * under HKDF(seed, "pqcb/balance/v1" ‖ account), random nonce, aad binds account and c.
+ * Refuses an opening that does not commit to `c`.
+ */
+export function sealBalance(seed: Uint8Array | number[], account: Uint8Array | number[], c: Uint8Array | number[], b: bigint, r: Uint32Array | number[]): Uint8Array;
 
 /**
  * OpenChannel payload (1,169 bytes): version ‖ X-Wing ct ‖ AES-256-GCM(chain_0), bound to (mint, from, to).
@@ -153,11 +175,13 @@ export interface InitOutput {
     readonly combineShares: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly commitBalance: (a: bigint, b: number, c: number) => [number, number, number, number];
     readonly commitNote: (a: bigint, b: number, c: number) => [number, number, number, number];
-    readonly ctxDigest: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
+    readonly ctxAux: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
+    readonly ctxDigest: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly keccak: (a: number, b: number) => [number, number];
     readonly newSeed: () => [number, number];
     readonly noteKey: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly openAuditorChannel: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly openBalance: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly openChannel: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly openNote: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly openNoteWithKey: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
@@ -170,6 +194,7 @@ export interface InitOutput {
     readonly proveWithdraw: (a: number, b: number, c: bigint, d: number, e: number, f: bigint, g: number, h: number, i: number, j: number) => [number, number, number];
     readonly randomElems: () => [number, number];
     readonly sealAuditorChannel: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly sealBalance: (a: number, b: number, c: number, d: number, e: number, f: number, g: bigint, h: number, i: number) => [number, number, number, number];
     readonly sealChannel: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly sealNote: (a: number, b: number, c: number, d: bigint, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly sealedIndex: (a: number, b: number) => [number, number, number];

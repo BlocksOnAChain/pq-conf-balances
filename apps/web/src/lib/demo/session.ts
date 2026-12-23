@@ -52,7 +52,7 @@ import {
 import { getWorkerProver, type WorkerProver } from "@/lib/prover";
 import { BUILD_CLUSTER, BUILD_DEFAULTS, BUILD_TX_VERSION } from "@/lib/cluster";
 import { INS } from "@/lib/results";
-import { encryptOpening, makeBackup, type Backup } from "@/lib/demo/backup";
+import { makeBackup, type Backup } from "@/lib/demo/backup";
 
 export interface DemoConfig {
   rpcUrl: string;
@@ -474,20 +474,12 @@ export class DemoSession {
     return load<Backup>("backup");
   }
 
-  /** Step 2: encrypt Alice's seed with the passphrase and her current opening with a key from the seed. */
+  /** Step 2: encrypt Alice's seed with the passphrase (her balance opening lives on-chain, D-079). */
   async makeBackup(passphrase: string): Promise<void> {
     const a = await this.handle("Alice");
     if (!a) throw new Error("Configure Alice's account first.");
-    save("backup", await makeBackup(a.seed, passphrase, { b: a.balance, r: a.r }));
+    save("backup", await makeBackup(a.seed, passphrase));
     this.mark("backup");
-  }
-
-  /** After each change of Alice's balance: re-encrypt her opening in the backup (the seed part never changes). */
-  async refreshBackup(): Promise<void> {
-    const b = this.backup();
-    const a = await this.handle("Alice");
-    if (!b || !a) return;
-    save("backup", { ...b, opening: await encryptOpening(a.seed, { b: a.balance, r: a.r }) });
   }
 
   /** Step 6: delete Alice's local wallet state (seed, opening, channel cache). The backup stays. */

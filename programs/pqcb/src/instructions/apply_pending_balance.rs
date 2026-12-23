@@ -1,5 +1,5 @@
 //! ApplyPendingBalance: fold the first `n` pending notes and `deposit` of the pending deposits into C.
-//! data: c_old [32] | c_new [32] | n u8 | deposit u64
+//! data: c_old [32] | c_new [32] | n u8 | deposit u64 | decryptable_state [68] (D-079, bound through ctx, D-078)
 //! accounts: 0 mint_config | 1 account (w) | 2 verify session (w, owner = mint verifier) | 3 session authority (s,w) | 4 verifier program
 //!           | 5 session refund address (w): receives the session rent (D-050)
 //!
@@ -20,6 +20,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     let c_new = r.b32()?;
     let n = r.u8()? as usize;
     let deposit = r.u64()?;
+    let dstate: [u8; DECRYPTABLE_STATE_LEN] = r.take(DECRYPTABLE_STATE_LEN)?.try_into().unwrap();
     let it = &mut accounts.iter();
     let mint_cfg = next(it)?;
     let acct = next(it)?;
@@ -41,7 +42,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     if !canonical(&c_new) {
         return Err(PqcbError::InvalidCommitment.into());
     }
-    let ctx = ctx_digest(program_id, &m.underlying_mint, buffer_kind::APPLY, acct.key, 0);
+    let ctx = ctx_digest(program_id, &m.underlying_mint, buffer_kind::APPLY, acct.key, 0, &ctx_aux(&dstate, &[], &[]));
     // Public values: C_old, C_new, K, cm_1..cm_8 (stored pending[0..n], then zeros), deposit limbs, ctx.
     let mut pubs = Vec::with_capacity(100 * 4);
     pubs.extend_from_slice(&a.c);
@@ -55,6 +56,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     consume_session(sess, authority, refund, verifier_prog, &m.verifier, buffer_kind::APPLY, &pubs)?;
 
     a.c = c_new;
+    a.decryptable_state = dstate;
     a.consume_pending(n)?;
     a.pending_deposits -= deposit;
     save_acct(acct, &a)?;

@@ -237,23 +237,104 @@ pub fn keccak(data: &[u8]) -> Vec<u8> {
     Keccak256::digest(data).to_vec()
 }
 
-/// Same as the program's `verifier::ctx_digest`.
+/// Same as the program's `verifier::ctx_digest` (label `pqcb/ctx/v2`, D-078). `aux` is
+/// `ctxAux(...)` of the instruction's other non-proof bytes.
 #[wasm_bindgen(js_name = ctxDigest)]
-pub fn ctx_digest(program: &[u8], underlying_mint: &[u8], kind: u8, bound: &[u8], epoch: u32) -> Vec<u8> {
+pub fn ctx_digest(program: &[u8], underlying_mint: &[u8], kind: u8, bound: &[u8], epoch: u32, aux: &[u8]) -> Result<Vec<u8>, JsError> {
+    let aux = arr32(aux)?;
     let h = Keccak256::new()
-        .chain_update(b"pqcb/ctx/v1")
+        .chain_update(b"pqcb/ctx/v2")
         .chain_update(program)
         .chain_update(underlying_mint)
         .chain_update([kind])
         .chain_update(bound)
         .chain_update(epoch.to_le_bytes())
+        .chain_update(aux)
         .finalize();
     let mut out = [0u8; 32];
     for i in 0..8 {
         let w = u32::from_le_bytes(h[4 * i..4 * i + 4].try_into().unwrap()) % P;
         out[4 * i..4 * i + 4].copy_from_slice(&w.to_le_bytes());
     }
-    out.to_vec()
+    Ok(out.to_vec())
+}
+
+/// Same as the program's `verifier::ctx_aux`: keccak256("pqcb/ctx-aux/v2" ‖ len‖decryptable_state
+/// ‖ len‖payload ‖ len‖channel), lengths u32 LE (D-078).
+#[wasm_bindgen(js_name = ctxAux)]
+pub fn ctx_aux(decryptable_state: &[u8], payload: &[u8], channel: &[u8]) -> Vec<u8> {
+    let mut h = Keccak256::new().chain_update(b"pqcb/ctx-aux/v2");
+    for part in [decryptable_state, payload, channel] {
+        h = h.chain_update((part.len() as u32).to_le_bytes()).chain_update(part);
+    }
+    h.finalize().to_vec()
+}
+
+// ------------------------------------------------------------------ encrypted balance opening (D-079)
+
+/// ConfidentialAccount.decryptable_state for the opening (b, r) of `c` (68 bytes): AES-256-GCM
+/// under HKDF(seed, "pqcb/balance/v1" ‖ account), random nonce, aad binds account and c.
+/// Refuses an opening that does not commit to `c`.
+#[wasm_bindgen(js_name = sealBalance)]
+pub fn seal_balance(seed: &[u8], account: &[u8], c: &[u8], b: u64, r: &[u32]) -> Result<Vec<u8>, JsError> {
+    balance::seal(seed, account, c, b, r).map_err(JsError::new)
+}
+
+/// Opening `[b_lo, b_hi, r × 8]` of the on-chain commitment `c` from the account's
+/// decryptable_state. An all-zero state (never written) opens only C = H(0, 0). Fails unless the
+/// state decrypts under this seed and the opening commits to `c` (a tampered or stale state is
+/// detected here, by the wallet; the program does not check it).
+#[wasm_bindgen(js_name = openBalance)]
+pub fn open_balance(seed: &[u8], account: &[u8], c: &[u8], state: &[u8]) -> Result<Vec<u32>, JsError> {
+    balance::open(seed, account, c, state).map_err(JsError::new)
+}
+
+/// Native core of sealBalance / openBalance (JsError cannot be built outside wasm, so tests call these).
+mod balance {
+    use super::*;
+    type R<T> = core::result::Result<T, &'static str>;
+
+    fn a32(b: &[u8]) -> R<[u8; 32]> {
+        b.try_into().map_err(|_| "expected 32 bytes")
+    }
+    fn rand(x: &[u32]) -> R<Rand> {
+        if x.len() != 8 || x.iter().any(|&v| v >= P) {
+            return Err("expected 8 canonical field elements");
+        }
+        Ok(core::array::from_fn(|i| F::from_u32(x[i])))
+    }
+
+    pub fn seal(seed: &[u8], account: &[u8], c: &[u8], b: u64, r: &[u32]) -> R<Vec<u8>> {
+        let (account, c) = (a32(account)?, a32(c)?);
+        let rr = rand(r)?;
+        if cc::elems_to_bytes(&cc::commit_balance(b, &rr)) != c {
+            return Err("pqcb: the opening does not commit to c");
+        }
+        let mut k = pc::balance_key(&a32(seed)?, &account);
+        let out = pc::seal_balance(&k, &account, &c, b, &r.try_into().unwrap());
+        k.fill(0);
+        Ok(out.to_vec())
+    }
+
+    pub fn open(seed: &[u8], account: &[u8], c: &[u8], state: &[u8]) -> R<Vec<u32>> {
+        let (account, c) = (a32(account)?, a32(c)?);
+        if state.len() == pc::DECRYPTABLE_STATE_LEN && state.iter().all(|&x| x == 0) {
+            if c != cc::ZERO_COMMITMENT_BYTES {
+                return Err("pqcb: no decryptable state for a non-zero commitment");
+            }
+            return Ok(vec![0; 10]);
+        }
+        let mut k = pc::balance_key(&a32(seed)?, &account);
+        let got = pc::open_balance(&k, &account, &c, state);
+        k.fill(0);
+        let (b, r) = got.map_err(|_| "pqcb: decryptable state does not decrypt under this seed (tampered or foreign)")?;
+        if cc::elems_to_bytes(&cc::commit_balance(b, &rand(&r)?)) != c {
+            return Err("pqcb: decryptable state does not open the on-chain commitment");
+        }
+        let mut out = vec![b as u32, (b >> 32) as u32];
+        out.extend_from_slice(&r);
+        Ok(out)
+    }
 }
 
 /// Section table of a proof for the on-chain streaming verifier (D-035): `[nb, nr, offsets...]`
@@ -370,7 +451,7 @@ mod tests {
         let ka = auditor_key(&seed, &[1u8; 32], 1).unwrap();
         let r = random_elems();
         let (rn, ro) = (random_elems(), random_elems());
-        let ctx = ctx_digest(&[1; 32], &[2; 32], 0, &[3; 32], 1);
+        let ctx = ctx_digest(&[1; 32], &[2; 32], 0, &[3; 32], 1, &ctx_aux(&[0; 68], &[7; 61], &[])).ok().unwrap();
         let out = prove_transfer(&sk, 1000, &r, 300, &rn, &ro, &ka, &ctx).ok().unwrap();
         assert!(verify("transfer", &out.proof, &out.pubs).ok().unwrap());
         // Auditor decrypts the amount from the public ciphertext.
@@ -381,5 +462,32 @@ mod tests {
         assert_eq!(d[0] as u64 | ((d[1] as u64) << 32), 300);
         assert_eq!(&d[2..], &ro[..]);
         let _ = F::ZERO;
+    }
+
+    #[test]
+    fn balance_state_opens_only_its_commitment() {
+        let seed = [5u8; 32];
+        let acct = [9u8; 32];
+        let r = random_elems();
+        let c = commit_balance(700, &r).ok().unwrap();
+        let st = balance::seal(&seed, &acct, &c, 700, &r).unwrap();
+        assert_eq!(st.len(), 68);
+        let got = balance::open(&seed, &acct, &c, &st).unwrap();
+        assert_eq!((got[0] as u64 | ((got[1] as u64) << 32), &got[2..]), (700, &r[..]));
+        // A wrong opening is refused at sealing time.
+        assert!(balance::seal(&seed, &acct, &c, 701, &r).is_err());
+        // Tampered state, another seed, another account, another commitment: refused.
+        for i in [0usize, 11, 12, 30, 51, 52, 67] {
+            let mut t = st.clone();
+            t[i] ^= 1;
+            assert!(balance::open(&seed, &acct, &c, &t).is_err(), "byte {i}");
+        }
+        assert!(balance::open(&[6u8; 32], &acct, &c, &st).is_err());
+        assert!(balance::open(&seed, &[8u8; 32], &c, &st).is_err());
+        let c2 = commit_balance(700, &random_elems()).ok().unwrap();
+        assert!(balance::open(&seed, &acct, &c2, &st).is_err());
+        // All-zero state opens H(0, 0) only.
+        assert_eq!(balance::open(&seed, &acct, &cc::ZERO_COMMITMENT_BYTES, &[0; 68]).unwrap(), vec![0; 10]);
+        assert!(balance::open(&seed, &acct, &c, &[0; 68]).is_err());
     }
 }

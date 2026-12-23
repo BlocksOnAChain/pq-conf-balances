@@ -1,6 +1,6 @@
 /** Account layouts and PDAs. Mirrors programs/pqcb/src/state.rs and util.rs. */
 import { getProgramDerivedAddress, type Address } from "@solana/kit";
-import { ACCT_RESERVED, ATA_PROGRAM, FLAG, MAX_PENDING, TOKEN_PROGRAM } from "./constants.js";
+import { ACCT_DISC, ACCT_RESERVED, ALLOWLIST_LEN, ATA_PROGRAM, DECRYPTABLE_STATE_LEN, FLAG, INBOX_POLICY, MAX_PENDING, TOKEN_PROGRAM, type InboxPolicy } from "./constants.js";
 import { addrBytes, Reader } from "./bytes.js";
 
 const te = new TextEncoder();
@@ -47,6 +47,12 @@ export interface ConfidentialAccount {
   lane: number;
   /** Stored pending note commitments in arrival order; entry i has pending index appliedCount + i (D-042). */
   pending: Uint8Array[];
+  /** Encrypted opening (b, r) of `c`, written with every change of `c`; all zeros before the first (D-079). */
+  decryptableState: Uint8Array;
+  /** Who may send notes to this account (D-080). */
+  inboxPolicy: InboxPolicy;
+  /** Owner wallets admitted under the AllowList policy (D-080). */
+  allowlist: Address[];
 }
 
 function disc(d: Uint8Array, s: string) {
@@ -80,7 +86,7 @@ export function decodeMintConfig(data: Uint8Array): MintConfig {
 }
 
 export function decodeConfidentialAccount(data: Uint8Array): ConfidentialAccount {
-  disc(data, "pqcbACC2"); // layout v2 (D-042); v1 accounts ("pqcbACCT") belong to older program ids
+  disc(data, ACCT_DISC); // layout v3 (Stage 4); v2 ("pqcbACC2") and v1 ("pqcbACCT") accounts belong to older program ids
   const r = new Reader(data.subarray(8));
   const a = {
     mint: r.addr(),
@@ -100,7 +106,13 @@ export function decodeConfidentialAccount(data: Uint8Array): ConfidentialAccount
   r.take(ACCT_RESERVED);
   const slots = Array.from({ length: MAX_PENDING }, () => r.b32());
   if (a.pendingCount > BigInt(MAX_PENDING)) throw new Error("pqcb: invalid pending count");
-  return { ...a, pending: slots.slice(0, Number(a.pendingCount)), frozen: (a.flags & FLAG.frozen) !== 0, approved: (a.flags & FLAG.approved) !== 0, creditsDisabled: (a.flags & FLAG.creditsDisabled) !== 0 };
+  const decryptableState = r.take(DECRYPTABLE_STATE_LEN).slice();
+  const policy = r.u8();
+  const allowCount = r.u8();
+  const list = Array.from({ length: ALLOWLIST_LEN }, () => r.addr());
+  const inboxPolicy = (Object.keys(INBOX_POLICY) as InboxPolicy[]).find((k) => INBOX_POLICY[k] === policy);
+  if (!inboxPolicy || allowCount > ALLOWLIST_LEN) throw new Error("pqcb: invalid inbox policy");
+  return { ...a, pending: slots.slice(0, Number(a.pendingCount)), decryptableState, inboxPolicy, allowlist: list.slice(0, allowCount), frozen: (a.flags & FLAG.frozen) !== 0, approved: (a.flags & FLAG.approved) !== 0, creditsDisabled: (a.flags & FLAG.creditsDisabled) !== 0 };
 }
 
 export async function mintConfigAddress(programId: Address, underlyingMint: Address): Promise<Address> {

@@ -12,6 +12,7 @@ pub mod initialize_mint;
 pub mod open_auditor_channel;
 pub mod open_channel;
 pub mod proof_buffer;
+pub mod set_inbox_policy;
 #[cfg(feature = "test-forge")]
 pub mod test_forge;
 pub mod transfer;
@@ -37,6 +38,8 @@ pub mod tag {
     pub const CLOSE_PROOF_BUFFER: u8 = 15;
     pub const FREEZE: u8 = 16;
     pub const THAW: u8 = 17;
+    /// D-080.
+    pub const SET_INBOX_POLICY: u8 = 18;
     /// Test-only build (feature "test-forge").
     pub const TEST_FORGE_COMMITMENT: u8 = 200;
 }

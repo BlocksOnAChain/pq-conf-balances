@@ -1,5 +1,5 @@
 /**
- * Attack lab: five real attacks that the program must reject (SPEC scene 7). Each one sends a
+ * Attack lab: six real attacks that the program must reject (SPEC scene 7). Each one sends a
  * real transaction and returns the program's error, so callers can show the rejection.
  *
  *   tampered proof  -> ProofInvalid      (one flipped byte; the on-chain verifier rejects the
@@ -8,6 +8,8 @@
  *   redirect        -> WrongRecipient    (proof for Bob, sent to Carol's account)
  *   drain           -> CapExceeded       (withdraw more than deposits − withdrawals)
  *   too fast        -> RateLimited       (withdraw more than this window's share)
+ *   payload swap    -> ProofInvalid      (valid proof, recipient's sealed note replaced after
+ *                                         proving: the note is bound through ctx, D-078)
  */
 import type { Address, Signature } from "@solana/kit";
 import type { PqcbClient } from "./client.js";
@@ -17,13 +19,14 @@ import { transferIx, withdrawIx } from "./instructions.js";
 import { PqcbTxError } from "./tx.js";
 import type { AccountHandle } from "./wallet.js";
 
-export type AttackName = "tamperedProof" | "replay" | "redirect" | "drain" | "tooFast";
+export type AttackName = "tamperedProof" | "replay" | "redirect" | "drain" | "tooFast" | "payloadSwap";
 export const ATTACK_EXPECTED: Record<AttackName, string> = {
   tamperedProof: "ProofInvalid",
   replay: "StaleCommitment",
   redirect: "WrongRecipient",
   drain: "CapExceeded",
   tooFast: "RateLimited",
+  payloadSwap: "ProofInvalid",
 };
 
 export interface AttackResult {
@@ -110,12 +113,12 @@ async function preflight(ctx: AttackContext, attack: AttackName): Promise<void> 
   const a = await client.getAccount(alice.address);
   if (!eq(client.core.commitBalance(alice.balance, alice.r), a.c))
     throw new AttackSetupError(attack, new Error("Alice's saved balance opening does not match her on-chain commitment (stale wallet state). Restart the demo for a fresh session."));
-  if (attack === "replay" || attack === "tamperedProof") {
+  if (attack === "replay" || attack === "tamperedProof" || attack === "payloadSwap") {
     // transfer.rs checks PendingFull before the proof session, so a full queue would also turn the
     // tampered proof's ProofInvalid into PendingFull. Replays therefore stop one note short.
     const bob = await client.getAccount(ctx.bob);
     const room = BigInt(MAX_PENDING) - bob.pendingCount;
-    if (attack === "tamperedProof" && room < 1n)
+    if ((attack === "tamperedProof" || attack === "payloadSwap") && room < 1n)
       throw new AttackSetupError(attack, new Error(`Bob's pending queue is full (${bob.pendingCount}/${MAX_PENDING} notes); the program would answer PendingFull before checking the proof. Restart the demo to run it again.`));
     if (attack === "replay" && room < 2n)
       throw new AttackSetupError(
@@ -160,6 +163,16 @@ async function runAttackInner(ctx: AttackContext, attack: AttackName): Promise<A
         const r = await final(() => client.verifyAndSubmit("transfer", prep.out.proof, prep.out.pubs, (v) => transferIx(pid, { ...prep.args, recipient: ctx.carol, claimedRecipient: ctx.bob, ...v }), land));
         return { signatures: r.signatures, detail: "redirect accepted" };
       });
+    case "payloadSwap":
+      return expectReject(attack, async (final) => {
+        // The proof is valid and verifies on-chain for the honest statement; only the recipient's
+        // sealed note is replaced afterwards (what a holder of the Ed25519 session key could do).
+        const prep = await client.prepareTransfer({ from: alice, to: ctx.bob, amount: 1n });
+        const swapped = prep.args.payload.slice();
+        swapped[swapped.length - 1]! ^= 1;
+        const r = await final(() => client.verifyAndSubmit("transfer", prep.out.proof, prep.out.pubs, (v) => transferIx(pid, { ...prep.args, payload: swapped, ...v }), land));
+        return { signatures: r.signatures, detail: "swapped payload accepted" };
+      });
     case "drain":
       return expectReject(attack, async (final) => {
         const m = await client.getMint(alice.state.mintConfig);
@@ -186,4 +199,4 @@ async function runAttackInner(ctx: AttackContext, attack: AttackName): Promise<A
   }
 }
 
-export const ATTACKS: AttackName[] = ["tamperedProof", "replay", "redirect", "drain", "tooFast"];
+export const ATTACKS: AttackName[] = ["tamperedProof", "replay", "redirect", "drain", "tooFast", "payloadSwap"];

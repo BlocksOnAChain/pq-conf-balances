@@ -303,6 +303,64 @@ pub fn open_note_with_key(kn: &[u8; 32], sealed: &[u8], cm: &[u8; 32]) -> Result
     Ok((v, r))
 }
 
+// ---------------------------------------------------------------- encrypted balance opening (D-079)
+
+/// Stored in ConfidentialAccount.decryptable_state: nonce [12] ‖ AES-256-GCM(b u64 ‖ r 8×u32 ‖ tag).
+pub const BALANCE_PT_LEN: usize = 8 + 32;
+pub const DECRYPTABLE_STATE_LEN: usize = 12 + BALANCE_PT_LEN + 16;
+const BALANCE_LABEL: &[u8] = b"pqcb/balance/v1";
+
+/// Per-account key of the encrypted balance opening: HKDF(seed, "pqcb/balance/v1" ‖ account).
+/// From the seed only (never from an Ed25519 signature).
+pub fn balance_key(seed: &[u8; SEED_LEN], account: &[u8; 32]) -> [u8; 32] {
+    let mut k = [0u8; 32];
+    hkdf(seed, &[BALANCE_LABEL, account], &mut k);
+    k
+}
+
+fn balance_aad(account: &[u8; 32], c: &[u8; 32]) -> Vec<u8> {
+    [BALANCE_LABEL, account, c].concat()
+}
+
+/// Seal the opening (b, r) of the commitment `c` of `account`. The key is reused for every update
+/// of the account, so the nonce is random (96 bits; NIST SP 800-38D §8.2.2 random construction,
+/// far below 2^32 invocations per key). The aad binds the account and `c`, so a state copied
+/// from another account or another commitment fails to open.
+pub fn seal_balance(key: &[u8; 32], account: &[u8; 32], c: &[u8; 32], b: u64, r: &[u32; 8]) -> [u8; DECRYPTABLE_STATE_LEN] {
+    let mut pt = [0u8; BALANCE_PT_LEN];
+    pt[..8].copy_from_slice(&b.to_le_bytes());
+    for (i, x) in r.iter().enumerate() {
+        pt[8 + 4 * i..12 + 4 * i].copy_from_slice(&x.to_le_bytes());
+    }
+    let nonce: [u8; 12] = random_bytes();
+    let ct = Aes256Gcm::new_from_slice(key).unwrap().encrypt(Nonce::from_slice(&nonce), Payload { msg: &pt, aad: &balance_aad(account, c) }).expect("encrypt");
+    pt.zeroize();
+    let mut out = [0u8; DECRYPTABLE_STATE_LEN];
+    out[..12].copy_from_slice(&nonce);
+    out[12..].copy_from_slice(&ct);
+    out
+}
+
+/// Open a decryptable state for (`account`, `c`). The caller must still check H(b, r) = c: AES-GCM
+/// authenticates the bytes, not that the sealed opening is the right one (a wallet bug could
+/// seal a wrong opening under the right key).
+pub fn open_balance(key: &[u8; 32], account: &[u8; 32], c: &[u8; 32], state: &[u8]) -> Result<(u64, [u32; 8])> {
+    if state.len() != DECRYPTABLE_STATE_LEN {
+        return Err(CryptoError::BadLength);
+    }
+    let mut pt = Aes256Gcm::new_from_slice(key)
+        .unwrap()
+        .decrypt(Nonce::from_slice(&state[..12]), Payload { msg: &state[12..], aad: &balance_aad(account, c) })
+        .map_err(|_| CryptoError::Decrypt)?;
+    let b = u64::from_le_bytes(pt[..8].try_into().unwrap());
+    let r: [u32; 8] = core::array::from_fn(|i| u32::from_le_bytes(pt[8 + 4 * i..12 + 4 * i].try_into().unwrap()));
+    pt.zeroize();
+    if r.iter().any(|&x| x >= P) {
+        return Err(CryptoError::Decrypt);
+    }
+    Ok((b, r))
+}
+
 // ---------------------------------------------------------------- auditor channel
 
 /// Wrap k_a to the auditor's X-Wing key (AUDITOR_CHANNEL_LEN bytes). `aad` binds account address
@@ -394,6 +452,30 @@ mod tests {
         let mut q = p.to_vec();
         q[i] ^= 1;
         q
+    }
+
+    #[test]
+    fn balance_state_roundtrip_and_tamper() {
+        let seed = [3u8; 32];
+        let (acct, other) = ([1u8; 32], [2u8; 32]);
+        let c = [9u8; 32];
+        let k = balance_key(&seed, &acct);
+        assert_ne!(k, balance_key(&seed, &other));
+        assert_ne!(k, balance_key(&[4u8; 32], &acct));
+        let r = [5u32, 6, 7, 8, 9, 10, 11, 12];
+        let st = seal_balance(&k, &acct, &c, 1234, &r);
+        assert_eq!(st.len(), 68);
+        assert_eq!(open_balance(&k, &acct, &c, &st).unwrap(), (1234, r));
+        // Fresh nonce per seal.
+        assert_ne!(st, seal_balance(&k, &acct, &c, 1234, &r));
+        // Any flipped byte, another account, another commitment or another seed's key fail.
+        for i in 0..st.len() {
+            assert_eq!(open_balance(&k, &acct, &c, &flip(&st, i)), Err(CryptoError::Decrypt), "byte {i}");
+        }
+        assert!(open_balance(&k, &other, &c, &st).is_err());
+        assert!(open_balance(&k, &acct, &[8u8; 32], &st).is_err());
+        assert!(open_balance(&balance_key(&[4u8; 32], &acct), &acct, &c, &st).is_err());
+        assert_eq!(open_balance(&k, &acct, &c, &st[..67]), Err(CryptoError::BadLength));
     }
 
     #[test]

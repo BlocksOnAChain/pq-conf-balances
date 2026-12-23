@@ -26,6 +26,8 @@ pub mod event {
     pub const APPLIED: u8 = 6;
     pub const WITHDRAWN: u8 = 7;
     pub const FROZEN: u8 = 8;
+    /// account [32] | policy u8 | allow_count u8 | allowlist (allow_count × 32) (D-080).
+    pub const INBOX_POLICY_SET: u8 = 9;
 }
 
 pub fn emit(tag: u8, fields: &[&[u8]]) {

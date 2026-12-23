@@ -40,7 +40,14 @@ export interface PqcbCore {
   commitNote(v: bigint, r: Uint32Array): Uint8Array;
   zeroCommitment(): Uint8Array;
   keccak(data: Uint8Array): Uint8Array;
-  ctxDigest(program: Uint8Array, underlyingMint: Uint8Array, kind: number, bound: Uint8Array, epoch: number): Uint8Array;
+  /** ctx public value, label "pqcb/ctx/v2" (D-078); `aux` = ctxAux(...) of the instruction's other non-proof bytes. */
+  ctxDigest(program: Uint8Array, underlyingMint: Uint8Array, kind: number, bound: Uint8Array, epoch: number, aux: Uint8Array): Uint8Array;
+  /** keccak256("pqcb/ctx-aux/v2" ‖ len‖decryptableState ‖ len‖payload ‖ len‖channel) (D-078). */
+  ctxAux(decryptableState: Uint8Array, payload: Uint8Array, channel: Uint8Array): Uint8Array;
+  /** 68-byte decryptable_state for the opening (b, r) of `c`, under HKDF(seed, "pqcb/balance/v1" ‖ account) (D-079). */
+  sealBalance(seed: Uint8Array, account: Uint8Array, c: Uint8Array, b: bigint, r: Uint32Array): Uint8Array;
+  /** [b_lo, b_hi, r × 8] from a decryptable_state; throws unless it decrypts under `seed` and opens `c` (D-079). */
+  openBalance(seed: Uint8Array, account: Uint8Array, c: Uint8Array, state: Uint8Array): Uint32Array;
   /** `[nb, nr, section offsets...]` of a proof, for the on-chain streaming verifier (D-035). */
   proofSections(proof: Uint8Array): Uint32Array;
   proveTransfer(sk: Uint32Array, b: bigint, r: Uint32Array, v: bigint, rNew: Uint32Array, rO: Uint32Array, ka: Uint32Array, ctx: Uint8Array): ProofOut;

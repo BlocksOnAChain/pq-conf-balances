@@ -8,12 +8,14 @@ fn main() {
     let (payer, alice, bob, underlying_mint, sv_program, sess) = (Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique());
     let (sk, k_a) = (rand_elems(), rand_elems());
     let alice_opening = Opening { b: 1_000_000, r: rand_elems() };
-    let sealed_note = vec![0u8; 60]; // pqcb-crypto seal_note(...) for Bob's channel
+    let seed = [7u8; 32]; // Alice's wallet seed
+    let chain0 = [9u8; 32]; // channel root to Bob (pqcb-crypto pair_secret), next index 0
     // docs:start
     let (mint_config, _, from) = pda::all(&program, &underlying_mint, &alice);
     let (_, _, to) = pda::all(&program, &underlying_mint, &bob);
     let epoch = 1; // the mint's current auditor epoch
-    let (prepared, next, note) = prove::prepare_transfer(&program, &underlying_mint, &to, epoch, sk, k_a, alice_opening, 250_000, &sealed_note);
+    // Seals Bob's note and Alice's new decryptable_state first; the proof binds both (ctx).
+    let (prepared, next, note) = prove::prepare_transfer(&program, &underlying_mint, &seed, &from, &to, epoch, sk, k_a, alice_opening, 250_000, &chain0, 0);
 
     // Upload the proof into a verify session; the verifier program checks it on-chain as the
     // chunks land (one transaction each on 1,232-byte transactions).

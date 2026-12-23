@@ -175,8 +175,8 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
                 <div className="space-y-3" data-testid="outcome-backup">
                   {words24 && <Words words={words24} />}
                   <p className="text-xs leading-5 text-ok">
-                    Encrypted in this browser. The words never change; the balance opening changes with every payment, so the demo keeps it next to the words, encrypted under a key derived
-                    from the seed, and refreshes it after each of Alice&apos;s balance changes.
+                    Encrypted in this browser. The words never change. The balance opening needs no backup: every balance change writes it to Alice&apos;s account on-chain, encrypted under
+                    a key derived from the seed.
                   </p>
                 </div>
               )
@@ -246,7 +246,6 @@ export function AccountSetup({ s, run, busy, err }: SceneProps) {
                   run("applyAlice", "Applying", async (p) => {
                     const r = await s.client!.applyPending({ account: s.personas.Alice!.account!, onProgress: p, oneClick: { wallet: s.wallet() } });
                     s.record(`Alice: ApplyPendingBalance, one-click (${r.txCount} txs)`, r.signature, r.computeUnits);
-                    await s.refreshBackup();
                     s.setOutcome("applyAlice", { ...toOutcome(r), approvals: oneClickApprovals(r.oneClick!), oneClick: toOneClickOutcome(r.oneClick!) } satisfies OneClickWriteOutcome);
                     s.mark("applyAlice");
                   })

@@ -1537,6 +1537,8 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 
 ## D-054 — Restore backup: passphrase-encrypted seed plus a seed-keyed opening (showcase, 2026-12-21)
 
+*Superseded by D-079 (Stage 4): the opening is stored on-chain encrypted under a seed-derived key; the demo backup is the seed only.*
+
 - `restoreAccount` needs the balance opening (b, r) when the balance is not zero, and r is never on
   chain. The demo keeps two blobs in local storage (`apps/web/src/lib/demo/backup.ts`): the seed under
   the visitor's passphrase (SDK `encryptSeed`, PBKDF2-SHA256 600,000 → AES-256-GCM) and the opening
@@ -2387,3 +2389,90 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   COSTS bounds; the CLI e2e run in the devnet round (so the top-level e2e keys are fresh);
   `prove_ms_wasm` from the clean medians; a README table fix in `bench/verifier-cu/patches`; a sweep
   run for `config` and the proof fields of `instructions`; the deployer as faucet in the round.
+
+## D-078 — ctx v2: every non-proof byte of a proof-bearing instruction is bound (Stage 4.A1, 2026-12-23)
+
+- **Gap closed.** Up to Stage 3c, `ctx = keccak("pqcb/ctx/v1" ‖ program ‖ mint ‖ kind ‖ bound ‖
+  epoch)` did not cover the recipient's sealed note: transfer logged `payload` without any check
+  (`transfer.rs` before this change). Only the session key's Ed25519 signature covered it, so a
+  quantum attacker on that key could swap the note after proving; the proof still verified and the
+  recipient could only skip the note (value burned). v1 kit C-S9 binds every non-proof byte.
+- **No circuit change (A0).** `ctx` is a public value that no constraint reads: the transfer,
+  apply and withdraw machines reference public values only through `Check::eq_pub` and
+  `Src::Pub` at the offsets of C_old, C_new, K, cm, A, ct_aud and the cm slots
+  (`circuits/src/transfer.rs:47,72,77`, `apply.rs:58,64`, `withdraw.rs:37`); `P_CTX` is only
+  written into the public vector (`transfer.rs:293`, `apply.rs:256`, `withdraw.rs:156`). The
+  verifier absorbs all public values into the Fiat–Shamir transcript before `alpha`
+  (`bench/verifier-cu/patches/p3-uni-stark/src/verifier.rs:715-719`, `constraint_phase(…,
+  public_values)`). So adding bytes to the ctx hash input changes no AIR, prover parameter, vk or
+  verifier; the deployed verifier `2UwaFCm4…` is reused.
+- **Definition** (`programs/pqcb/src/verifier/mod.rs`, mirrored in `prover/src/lib.rs` for the WASM):
+  `ctx = reduce_p(keccak("pqcb/ctx/v2" ‖ program ‖ mint ‖ kind ‖ bound ‖ epoch ‖ aux))`,
+  `aux = keccak("pqcb/ctx-aux/v2" ‖ u32 len ‖ decryptable_state ‖ u32 len ‖ payload ‖ u32 len ‖ channel)`.
+  Transfer: aux over the sender's new decryptable_state (D-079) and the sealed note (channel empty
+  until A4). Apply and withdraw: aux over the new decryptable_state. Every other data byte was
+  already a public value (C_old, C_new, cm, ct_aud, amount / deposit limbs, the applied cm prefix)
+  or bound as `bound` (recipient, withdraw destination, apply account). The new label means no
+  proof made under v1 can satisfy a v2 statement.
+- **Client order.** The SDK (and the Rust client) now compute cm = H(v, r_o), seal the note and the
+  new decryptable_state, then prove; after proving they check that the proof's cm and C_new match
+  what was sealed.
+- **Tests.** `programs/pqcb/tests/flow.rs::stage4_ctx_binding_decryptable_state_inbox` (LiteSVM,
+  real proofs verified on-chain): payload swapped after proving (same and other length),
+  decryptable_state swapped (transfer, withdraw, apply), and a proof made under the v1 label are
+  rejected with ProofInvalid; the honest instruction then consumes the same Verified session.
+  Pinned vectors shared by the program (`verifier::tests::ctx_v2_vectors`) and the SDK against the
+  WASM (`sdk/test/stage4.test.mjs`). Attack lab: sixth attack `payloadSwap` (expects ProofInvalid).
+- **Not covered.** Accounts are not hashed into ctx beyond `bound`; the session refund address
+  only receives rent. Instructions without a proof (ConfigureAccount, OpenChannel,
+  OpenAuditorChannel, SetInboxPolicy) stay Ed25519-authorised.
+- **Account and format break.** New program ID required (agent C). SDK `DEVNET_PROGRAM_ID` unchanged
+  until then.
+
+## D-079 — On-chain encrypted balance opening (`decryptable_state`); seed-only restore (Stage 4.A2, 2026-12-23)
+
+- **Field.** ConfidentialAccount layout v3 (`pqcbACC3`, 700 bytes, was 502) appends
+  `decryptable_state [68]` = nonce [12] ‖ AES-256-GCM(b u64 ‖ r 8×u32) ‖ tag [16], written by every
+  instruction that replaces C (apply, transfer for the sender, withdraw; deposit does not change C)
+  and bound through ctx (D-078). Configure writes zeros; the all-zero state opens only H(0, 0).
+- **Key.** `HKDF-SHA256(salt "pqcb/v1", IKM = seed, info = "pqcb/balance/v1" ‖ account)`, from the
+  seed only, never from an Ed25519 signature (`crypto/src/lib.rs` `balance_key`). The key is reused
+  across updates, so the nonce is random (96-bit random IV construction, NIST SP 800-38D §8.2.2).
+  aad = label ‖ account ‖ C, so a state copied from another account or for another commitment fails.
+- **Checks.** The program stores the bytes opaquely and cannot check them (it has no key). The
+  wallet checks twice: `sealBalance` refuses an opening that does not commit to C before anything
+  is sent, and `openBalance` / `restoreAccount` decrypt and require H(b, r) = on-chain C. A
+  tampered, foreign or stale state is refused with an error; because it is in ctx, it cannot be
+  swapped after proving.
+- **Effect.** `restoreAccount` needs only the seed (the `opening` argument remains for old
+  backups). Known limitation 11 and D-054 are superseded: the demo backup is the passphrase-encrypted
+  seed only; the restore scene, `pqcb demo restore` and `pqcb restore` read the opening from chain.
+- **Cost.** +68 bytes of instruction data per spend and +198 bytes of account (with D-080); rent and
+  CU figures are in `bench/results.json` `stage4."4.A"`.
+- **Tests.** crypto `balance_state_roundtrip_and_tamper` (every flipped byte, other account, other
+  C, other seed); prover `balance_state_opens_only_its_commitment`; LiteSVM: the state written by
+  apply, transfer and withdraw restores (b, r) from the seed; a flipped byte or another account's
+  state does not; SDK `restore-disclosure.test.mjs` seed-only restore and tampered / stale / missing
+  state refused.
+
+## D-080 — Inbox policy Open / AllowList / Closed (Stage 4.A3, 2026-12-23)
+
+- **Field.** ConfidentialAccount v3 appends `inbox_policy u8 | allow_count u8 | allowlist [4 × 32]`
+  (owner wallets). Transfer calls `admits(sender.owner)` before the proof is examined: Closed →
+  `InboxClosed` (19); AllowList without the sender → `SenderNotAllowed` (20).
+- **Instruction.** `SetInboxPolicy` (tag 18): `policy u8 | count u8 | count × 32`, accounts
+  `owner (s) | account (w)`; count must be 0 unless AllowList, at most 4. Logs `InboxPolicySet` (event 9).
+- **Allowlist size 4.** Fixed-size keeps the account fixed-length and the check a bounded scan
+  (4 × 32-byte compares). v1 points to a separate list account (`AllowList {list: Pubkey}`, v1 SPEC
+  §InboxPolicy), which allows any length at the cost of another account per transfer; that variant
+  is listed as proposed, not built. 4 covers the "known counterparties only" case.
+- **Classical-auth limitation.** Like ConfigureAccount and the credit switches, the owner authorises
+  with Ed25519. A quantum attacker on the owner key could change the policy: a liveness effect
+  only (no value moves, no amount is revealed). v1 authorises `set_inbox_policy` by a proof; folding
+  it into the next spend's ctx is listed as proposed, not built.
+- **What it does not fix.** An Open account still accepts 8 zero-value notes until an apply
+  (`min_transfer` in-circuit needs a circuit change; proposed, not built).
+- **Tests.** LiteSVM: non-owner → Unauthorized; policy 3, 5 entries, Open with an entry →
+  InvalidInstruction; Closed rejects a transfer that has a valid Verified session; AllowList
+  without the sender rejects it; AllowList with the sender admits it and consumes the same session.
+  SDK: encoding, limits, event parsing.

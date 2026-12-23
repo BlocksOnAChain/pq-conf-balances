@@ -9,10 +9,11 @@ fn main() {
     let (owner, underlying_mint, destination) = (Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique());
     let sk = rand_elems();
     let opening = Opening { b: 710_000, r: rand_elems() };
+    let seed = [7u8; 32]; // the owner's wallet seed
     // docs:start
     let (_, _, account) = pda::all(&program, &underlying_mint, &owner);
     // 1. Withdraw everything with r' = 0, so C becomes the public commitment H(0, 0).
-    let (withdraw_all, after) = prove::prepare_withdraw_all(&program, &underlying_mint, &destination, sk, opening);
+    let (withdraw_all, after) = prove::prepare_withdraw_all(&program, &underlying_mint, &seed, &account, &destination, sk, opening);
     // 2. With nothing pending, close the account; rent goes back to `owner`.
     let close = ix::close_account(&program, &owner, &account, &owner);
     // docs:end

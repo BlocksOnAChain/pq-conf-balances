@@ -75,6 +75,16 @@ struct User {
     // Local wallet state: current opening of C.
     b: u64,
     r: Rand,
+    /// Wallet seed: keys the account's decryptable_state (D-079).
+    seed: [u8; 32],
+}
+
+/// The decryptable_state a wallet writes for the opening (b, r) of `u`'s new commitment (D-079).
+fn dstate(u: &User, b: u64, r: &Rand) -> [u8; 68] {
+    let c = elems_to_bytes(&commit_balance(b, r));
+    let r32 = r.map(|x| p3_field::PrimeField64::as_canonical_u64(&x) as u32);
+    let acct = u.acct.to_bytes();
+    pqcb_crypto::seal_balance(&pqcb_crypto::balance_key(&u.seed, &acct), &acct, &c, b, &r32)
 }
 
 fn rand_elems(seed: u64) -> Rand {
@@ -400,7 +410,7 @@ impl Env {
         );
         let cu = self.send(&[ix], &[&k2]).expect("auditor channel");
         self.cu.insert("OpenAuditorChannel".into(), cu);
-        User { kp, acct: a(&acct), token, sk, ka, b: 0, r: [F::ZERO; 8] }
+        User { kp, acct: a(&acct), token, sk, ka, b: 0, r: [F::ZERO; 8], seed: [seed as u8; 32] }
     }
 
     fn account(&self, u: &User) -> ConfidentialAccount {
@@ -410,8 +420,8 @@ impl Env {
         MintConfig::load(&self.svm.get_account(&self.mint_cfg).unwrap().data).unwrap()
     }
 
-    fn ctx(&self, kind: u8, bound: &Address, epoch: u32) -> Digest {
-        bytes_to_digest(&verifier::ctx_digest(&p3(&self.program), &p3(&self.underlying), kind, &p3(bound), epoch)).unwrap()
+    fn ctx(&self, kind: u8, bound: &Address, epoch: u32, aux: &[u8; 32]) -> Digest {
+        bytes_to_digest(&verifier::ctx_digest(&p3(&self.program), &p3(&self.underlying), kind, &p3(bound), epoch, aux)).unwrap()
     }
 
     fn deposit(&mut self, u: &User, amount: u64) -> u64 {
@@ -475,10 +485,12 @@ fn prepare_apply(env: &Env, u: &User, notes: &[(Digest, Option<Note>)], r_new: R
     prepare_apply_dep(env, u, notes, r_new, dep)
 }
 
-/// Apply proof over `notes` (in this order) and `deposit`; data `c_old | c_new | n | deposit` (D-042).
+/// Apply proof over `notes` (in this order) and `deposit`; data `c_old | c_new | n | deposit |
+/// decryptable_state` (D-042, D-079).
 fn prepare_apply_dep(env: &Env, u: &User, notes: &[(Digest, Option<Note>)], r_new: Rand, deposit: u64) -> (Prepared, u64) {
     let w = ApplyWitness { sk: u.sk, b: u.b, r: u.r, r_new, notes: notes.to_vec(), deposit };
-    let ctx = env.ctx(buffer_kind::APPLY, &u.acct, 0);
+    let ds = dstate(u, w.new_balance(), &r_new);
+    let ctx = env.ctx(buffer_kind::APPLY, &u.acct, 0, &verifier::ctx_aux(&ds, &[], &[]));
     let (t, p) = apply::honest_trace(&apply::machine(), &w, ctx);
     let proof = prove_kind(Kind::Apply, &params_for(Kind::Apply), t, &p, pqcb_circuits::config::os_seed());
     let pubs = pubs_bytes(&p);
@@ -487,6 +499,7 @@ fn prepare_apply_dep(env: &Env, u: &User, notes: &[(Digest, Option<Note>)], r_ne
     d.extend_from_slice(&elems_to_bytes(&w.public(ctx).c_new));
     d.push(notes.len() as u8);
     d.extend_from_slice(&deposit.to_le_bytes());
+    d.extend_from_slice(&ds);
     (Prepared { proof, pubs, data: d }, w.new_balance())
 }
 
@@ -524,8 +537,20 @@ struct TransferOut {
 }
 
 fn prepare_transfer(env: &Env, from: &User, to: &User, v: u64, seed: u64) -> TransferOut {
+    prepare_transfer_payload(env, from, to, v, seed, &[0xABu8; 70]) // recipient AES-GCM payload (real one built by the SDK)
+}
+
+/// Transfer data `c_old | c_new | cm | ct_aud | recipient | decryptable_state | len | payload`;
+/// the decryptable_state and the payload are bound through ctx (D-078).
+fn prepare_transfer_payload(env: &Env, from: &User, to: &User, v: u64, seed: u64, payload: &[u8]) -> TransferOut {
+    prepare_transfer_ctx(env, from, to, v, seed, payload, None)
+}
+
+/// As `prepare_transfer_payload`; `ctx_override` replaces the program's ctx (attack tests only).
+fn prepare_transfer_ctx(env: &Env, from: &User, to: &User, v: u64, seed: u64, payload: &[u8], ctx_override: Option<Digest>) -> TransferOut {
     let w = TransferWitness { sk: from.sk, b: from.b, r: from.r, v, r_new: rand_elems(seed), r_o: rand_elems(seed + 1), k_a: from.ka };
-    let ctx = env.ctx(buffer_kind::TRANSFER, &to.acct, 1);
+    let ds = dstate(from, w.new_balance(), &w.r_new);
+    let ctx = ctx_override.unwrap_or_else(|| env.ctx(buffer_kind::TRANSFER, &to.acct, 1, &verifier::ctx_aux(&ds, payload, &[])));
     let (t, p) = transfer::honest_trace(&transfer::machine(), &w, ctx);
     let proof = prove_kind(Kind::Transfer, &params_for(Kind::Transfer), t, &p, pqcb_circuits::config::os_seed());
     let pubv = w.public(ctx);
@@ -537,9 +562,9 @@ fn prepare_transfer(env: &Env, from: &User, to: &User, v: u64, seed: u64) -> Tra
         d.extend_from_slice(&(p3_field::PrimeField64::as_canonical_u64(&x) as u32).to_le_bytes());
     }
     d.extend_from_slice(to.acct.as_ref());
-    let payload = [0xABu8; 70]; // recipient AES-GCM payload (real one built by the SDK)
+    d.extend_from_slice(&ds);
     d.extend_from_slice(&(payload.len() as u16).to_le_bytes());
-    d.extend_from_slice(&payload);
+    d.extend_from_slice(payload);
     TransferOut { pr: Prepared { proof, pubs: pubs_bytes(&p), data: d }, note: Note { v, r: w.r_o }, cm: pubv.cm, new_b: w.new_balance(), r_new: w.r_new }
 }
 
@@ -567,7 +592,8 @@ fn submit_transfer(env: &mut Env, from: &User, to_acct: Address, pr: &Prepared, 
 
 fn prepare_withdraw(env: &Env, u: &User, v: u64, r_new: Rand, dest: &Address) -> Prepared {
     let w = WithdrawWitness { sk: u.sk, b: u.b, r: u.r, v, r_new };
-    let ctx = env.ctx(buffer_kind::WITHDRAW, dest, 0);
+    let ds = dstate(u, u.b - v, &r_new);
+    let ctx = env.ctx(buffer_kind::WITHDRAW, dest, 0, &verifier::ctx_aux(&ds, &[], &[]));
     let (t, p) = withdraw::honest_trace(&withdraw::machine(), &w, ctx);
     let proof = prove_kind(Kind::Withdraw, &params_for(Kind::Withdraw), t, &p, pqcb_circuits::config::os_seed());
     let pubv = w.public(ctx);
@@ -575,6 +601,7 @@ fn prepare_withdraw(env: &Env, u: &User, v: u64, r_new: Rand, dest: &Address) ->
     d.extend_from_slice(&elems_to_bytes(&pubv.c_old));
     d.extend_from_slice(&elems_to_bytes(&pubv.c_new));
     d.extend_from_slice(&v.to_le_bytes());
+    d.extend_from_slice(&ds);
     Prepared { proof, pubs: pubs_bytes(&p), data: d }
 }
 
@@ -765,6 +792,152 @@ fn full_flow_and_attack_lab() {
         "chunk_bytes": SV_CHUNK,
     });
     std::fs::write(path, serde_json::to_string_pretty(&root).unwrap() + "\n").unwrap();
+}
+
+/// Opening of `u`'s on-chain commitment read from its decryptable_state with the seed alone
+/// (what `restoreAccount` does, D-079). Err if it does not decrypt or does not open C.
+fn restore_opening(env: &Env, u: &User) -> Result<(u64, Rand), String> {
+    let acc = env.account(u);
+    let key = pqcb_crypto::balance_key(&u.seed, &u.acct.to_bytes());
+    let (b, r) = pqcb_crypto::open_balance(&key, &u.acct.to_bytes(), &acc.c, &acc.decryptable_state).map_err(|e| format!("{e:?}"))?;
+    let r = r.map(F::from_u32);
+    if elems_to_bytes(&commit_balance(b, &r)) != acc.c {
+        return Err("does not open C".into());
+    }
+    Ok((b, r))
+}
+
+fn set_inbox(env: &mut Env, signer: &Keypair, acct: Address, policy: u8, allow: &[Address]) -> Result<u64, (Option<u32>, Vec<String>)> {
+    let mut d = vec![tag::SET_INBOX_POLICY, policy, allow.len() as u8];
+    for k in allow {
+        d.extend_from_slice(k.as_ref());
+    }
+    let ix = env.ix(d, vec![AccountMeta::new_readonly(signer.pubkey(), true), AccountMeta::new(acct, false)]);
+    let k = signer.insecure_clone();
+    env.send(&[ix], &[&k])
+}
+
+/// Stage 4 (D-078, D-079, D-080). Every non-proof byte of a proof-bearing instruction is bound
+/// through ctx: a payload or decryptable_state swapped after proving is rejected, and a proof
+/// made under the v1 ctx label cannot be consumed. The decryptable_state written by apply,
+/// transfer and withdraw restores the opening from the seed alone; a tampered one is detected.
+/// The inbox policy rejects blocked senders even with a valid Verified session.
+#[test]
+fn stage4_ctx_binding_decryptable_state_inbox() {
+    let mut env = Env::new();
+    env.init_mint(10_000);
+    let mut alice = env.new_user(1, 5_000_000);
+    let mut bob = env.new_user(2, 0);
+    let carol = env.new_user(3, 0);
+
+    // Fresh account: all-zero decryptable_state, C = H(0, 0).
+    let acc = env.account(&alice);
+    assert_eq!(acc.decryptable_state, [0u8; 68]);
+    assert_eq!((acc.inbox_policy, acc.allow_count), (pqcb_program::state::inbox::OPEN, 0));
+    assert_eq!(ConfidentialAccount::LEN, 700);
+
+    deposit_and_apply(&mut env, &mut alice, 1_000_000, 11);
+    assert_eq!(restore_opening(&env, &alice).unwrap(), (alice.b, alice.r), "apply writes the decryptable_state");
+
+    // ---------- A1: payload and decryptable_state bound through ctx ----------
+    let payload = [0x11u8; 61];
+    let t1 = prepare_transfer_payload(&env, &alice, &bob, 250_000, 100, &payload);
+    let (s1, _) = env.verified(buffer_kind::TRANSFER, &t1.pr.proof, &t1.pr.pubs, &t1.pr.proof);
+    let ds_off = 1 + 32 * 3 + 48 + 32;
+    let pl_off = ds_off + 68 + 2;
+    // Payload swapped after proving (same length) -> ProofInvalid.
+    let mut swapped = Prepared { proof: t1.pr.proof.clone(), pubs: t1.pr.pubs.clone(), data: t1.pr.data.clone() };
+    swapped.data[pl_off..pl_off + 61].copy_from_slice(&[0x22u8; 61]);
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &swapped, Sess::Given(s1)), PqcbError::ProofInvalid);
+    // Payload of another length -> ProofInvalid.
+    let mut longer = Prepared { proof: t1.pr.proof.clone(), pubs: t1.pr.pubs.clone(), data: t1.pr.data[..pl_off - 2].to_vec() };
+    longer.data.extend_from_slice(&62u16.to_le_bytes());
+    longer.data.extend_from_slice(&[0x11u8; 62]);
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &longer, Sess::Given(s1)), PqcbError::ProofInvalid);
+    // Sender's decryptable_state swapped after proving (a valid seal of another opening) -> ProofInvalid.
+    let mut ds_swap = Prepared { proof: t1.pr.proof.clone(), pubs: t1.pr.pubs.clone(), data: t1.pr.data.clone() };
+    ds_swap.data[ds_off..ds_off + 68].copy_from_slice(&dstate(&alice, 999, &rand_elems(7)));
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &ds_swap, Sess::Given(s1)), PqcbError::ProofInvalid);
+
+    // ---------- A3: inbox policy, checked before the (valid) proof ----------
+    // Only the owner can set it; malformed policies are refused.
+    expect_err(set_inbox(&mut env, &carol.kp, bob.acct, 2, &[]), PqcbError::Unauthorized);
+    let bob_kp = bob.kp.insecure_clone();
+    expect_err(set_inbox(&mut env, &bob_kp, bob.acct, 3, &[]), PqcbError::InvalidInstruction);
+    expect_err(set_inbox(&mut env, &bob_kp, bob.acct, 1, &[carol.kp.pubkey(); 5]), PqcbError::InvalidInstruction);
+    expect_err(set_inbox(&mut env, &bob_kp, bob.acct, 0, &[carol.kp.pubkey()]), PqcbError::InvalidInstruction);
+    // Closed rejects every sender.
+    let cu_policy = set_inbox(&mut env, &bob_kp, bob.acct, 2, &[]).expect("set Closed");
+    env.cu.insert("SetInboxPolicy".into(), cu_policy);
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &t1.pr, Sess::Given(s1)), PqcbError::InboxClosed);
+    // AllowList without Alice rejects her.
+    set_inbox(&mut env, &bob_kp, bob.acct, 1, &[carol.kp.pubkey()]).expect("set AllowList [carol]");
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &t1.pr, Sess::Given(s1)), PqcbError::SenderNotAllowed);
+    // AllowList with Alice admits her: the same Verified session is consumed.
+    set_inbox(&mut env, &bob_kp, bob.acct, 1, &[carol.kp.pubkey(), alice.kp.pubkey()]).expect("set AllowList [carol, alice]");
+    let acc = env.account(&bob);
+    assert_eq!((acc.inbox_policy, acc.allow_count, acc.allowlist[1]), (1, 2, p3(&alice.kp.pubkey())));
+    let cu = submit_transfer(&mut env, &alice, bob.acct, &t1.pr, Sess::Given(s1)).expect("allowed transfer");
+    env.cu.insert("Transfer (stage4)".into(), cu);
+    alice.b = t1.new_b;
+    alice.r = t1.r_new;
+    assert_eq!(env.account(&bob).pending_count, 1);
+
+    // ---------- A2: seed-only restore after a transfer; tampered state detected ----------
+    assert_eq!(restore_opening(&env, &alice).unwrap(), (750_000, t1.r_new), "transfer writes the sender's decryptable_state");
+    let mut tampered = env.svm.get_account(&alice.acct).unwrap();
+    let ds_at = ConfidentialAccount::LEN - 68 - 2 - 32 * 4;
+    tampered.data[ds_at + 20] ^= 1;
+    let alice_view = env.svm.get_account(&alice.acct).unwrap();
+    env.svm.set_account(alice.acct, tampered).unwrap();
+    assert!(restore_opening(&env, &alice).is_err(), "a tampered decryptable_state must not restore");
+    // A decryptable_state copied from another account does not open this one either.
+    let bob_state = env.account(&bob).decryptable_state;
+    let mut copied = alice_view.clone();
+    copied.data[ds_at..ds_at + 68].copy_from_slice(&bob_state);
+    env.svm.set_account(alice.acct, copied).unwrap();
+    assert!(restore_opening(&env, &alice).is_err());
+    env.svm.set_account(alice.acct, alice_view).unwrap();
+    assert!(restore_opening(&env, &alice).is_ok());
+
+    // ---------- A1: a proof made under the v1 ctx label is refused ----------
+    let v1 = solana_program::keccak::hashv(&[b"pqcb/ctx/v1", env.program.as_ref(), env.underlying.as_ref(), &[buffer_kind::TRANSFER], bob.acct.as_ref(), &1u32.to_le_bytes()]).to_bytes();
+    let mut v1c = [0u8; 32];
+    for i in 0..8 {
+        let w = u32::from_le_bytes(v1[4 * i..4 * i + 4].try_into().unwrap()) % verifier::P;
+        v1c[4 * i..4 * i + 4].copy_from_slice(&w.to_le_bytes());
+    }
+    let old = prepare_transfer_ctx(&env, &alice, &bob, 1_000, 200, &payload, Some(bytes_to_digest(&v1c).unwrap()));
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &old.pr, Sess::Verify), PqcbError::ProofInvalid);
+
+    // ---------- withdraw and apply: decryptable_state bound and written ----------
+    let rw = rand_elems(33);
+    let w1 = prepare_withdraw(&env, &alice, 40_000, rw, &alice.token);
+    let (ws, _) = env.verified(buffer_kind::WITHDRAW, &w1.proof, &w1.pubs, &w1.proof);
+    let mut w_swap = Prepared { proof: w1.proof.clone(), pubs: w1.pubs.clone(), data: w1.data.clone() };
+    let n = w_swap.data.len();
+    w_swap.data[n - 68..].copy_from_slice(&dstate(&alice, 1, &rand_elems(8)));
+    expect_err(submit_withdraw(&mut env, &alice, &w_swap, &alice.token.clone(), Sess::Given(ws)), PqcbError::ProofInvalid);
+    submit_withdraw(&mut env, &alice, &w1, &alice.token.clone(), Sess::Given(ws)).expect("withdraw");
+    alice.b -= 40_000;
+    alice.r = rw;
+    assert_eq!(restore_opening(&env, &alice).unwrap(), (710_000, rw), "withdraw writes the decryptable_state");
+
+    let rb = rand_elems(22);
+    let (pr, nb) = prepare_apply(&env, &bob, &[(t1.cm, Some(t1.note.clone()))], rb);
+    let (as_, _) = env.verified(buffer_kind::APPLY, &pr.proof, &pr.pubs, &pr.proof);
+    let mut a_swap = Prepared { proof: pr.proof.clone(), pubs: pr.pubs.clone(), data: pr.data.clone() };
+    let n = a_swap.data.len();
+    a_swap.data[n - 68] ^= 1;
+    expect_err(submit_apply(&mut env, &bob, &a_swap, Sess::Given(as_)), PqcbError::ProofInvalid);
+    submit_apply(&mut env, &bob, &pr, Sess::Given(as_)).expect("bob apply");
+    bob.b = nb;
+    bob.r = rb;
+    assert_eq!(restore_opening(&env, &bob).unwrap(), (250_000, rb));
+
+    // Report (merged by A5 into stage4."4.A").
+    let report = serde_json::json!({ "cu_litesvm": env.cu, "confidential_account_len": ConfidentialAccount::LEN });
+    println!("PQCB_STAGE4_REPORT {}", report);
 }
 
 /// Send a transfer `from -> to` with its own verified session and update the sender's wallet state.

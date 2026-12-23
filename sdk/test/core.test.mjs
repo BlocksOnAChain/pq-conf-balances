@@ -52,7 +52,7 @@ test("transfer proof in WASM: verifies; recipient and auditor decrypt the amount
   const r = core.randomElems();
   const rNew = core.randomElems();
   const rO = core.randomElems();
-  const ctx = core.ctxDigest(new Uint8Array(32), mint, 0, new Uint8Array(32).fill(2), 1);
+  const ctx = core.ctxDigest(new Uint8Array(32), mint, 0, new Uint8Array(32).fill(2), 1, core.ctxAux(new Uint8Array(68), new Uint8Array(61), new Uint8Array()));
   const t0 = performance.now();
   const out = core.proveTransfer(sk, 1_000_000n, r, 250_000n, rNew, rO, ka, ctx);
   const ms = performance.now() - t0;

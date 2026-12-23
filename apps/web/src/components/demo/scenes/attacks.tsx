@@ -1,5 +1,5 @@
 "use client";
-// ------------------------------------------------------------------ 7 Attack lab (D-031; "Run all five", D-051)
+// ------------------------------------------------------------------ 7 Attack lab (D-031; "Run all", D-051; six since Stage 4)
 import { useState } from "react";
 import { ATTACKS, ATTACK_EXPECTED, type AttackName } from "@pqcb/sdk";
 import { Button, LockIcon } from "@/components/ui";
@@ -32,6 +32,11 @@ const ATTACK_TEXT: Record<AttackName, { title: string; what: string; rule: strin
     title: "Withdraw too fast",
     what: "A valid proof for more than this hour's 5% share of the pool.",
     rule: "The per-window rate limit is checked before any token leaves the vault.",
+  },
+  payloadSwap: {
+    title: "Swap the recipient's note",
+    what: "Replace Bob's sealed note in a transfer whose proof verified for the original note.",
+    rule: "Every non-proof byte, the sealed note included, is hashed into the proof's public input ctx.",
   },
 };
 
@@ -73,12 +78,12 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
         exhibit={
           <Panel testid="scoreboard">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
-              <p className="text-sm text-muted">Run the five in a row, or one at a time.</p>
+              <p className="text-sm text-muted">Run the six in a row, or one at a time.</p>
               <Button
                 testid="attack-all"
                 disabled={!ready || returned || !!busy}
                 onClick={() =>
-                  run("attack:all", "Running all five attacks", async (p) => {
+                  run("attack:all", "Running all six attacks", async (p) => {
                     try {
                       for (const [i, a] of ATTACKS.entries()) {
                         setCurrent(a);
@@ -91,7 +96,7 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
                   })
                 }
               >
-                Run all five
+                Run all six
               </Button>
             </div>
             {runningAll && busy && (
@@ -105,7 +110,7 @@ export function AttackLab({ s, run, busy, err }: SceneProps) {
               </div>
             )}
             <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.06] px-5 py-5">
-              <h2 className="min-w-0 text-base font-semibold text-fg">Five rules, five attack transactions</h2>
+              <h2 className="min-w-0 text-base font-semibold text-fg">Six rules, six attack transactions</h2>
               <div className="text-right">
                 <div className="font-mono text-4xl leading-none text-fg" data-testid="attack-count">
                   {rejected}

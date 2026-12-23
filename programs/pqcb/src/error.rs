@@ -24,11 +24,15 @@ pub enum PqcbError {
     Overflow = 17,
     /// Apply asked for more pending notes or deposits than the account holds (D-042).
     PendingMismatch = 18,
+    /// The recipient's inbox policy is Closed (D-080).
+    InboxClosed = 19,
+    /// The recipient's inbox policy is AllowList and the sender's owner is not on it (D-080).
+    SenderNotAllowed = 20,
 }
 
 impl PqcbError {
     pub fn name(code: u32) -> &'static str {
-        const NAMES: [&str; 19] = [
+        const NAMES: [&str; 21] = [
             "StaleCommitment",
             "ProofInvalid",
             "BufferIncomplete",
@@ -48,6 +52,8 @@ impl PqcbError {
             "InvalidCommitment",
             "Overflow",
             "PendingMismatch",
+            "InboxClosed",
+            "SenderNotAllowed",
         ];
         NAMES.get(code as usize).copied().unwrap_or("Unknown")
     }

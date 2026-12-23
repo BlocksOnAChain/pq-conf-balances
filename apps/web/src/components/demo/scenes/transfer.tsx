@@ -27,7 +27,6 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
       const a = s.personas.Alice!;
       const r = await s.client!.transfer({ from: a.account!, to: s.personas.Bob!.account!, amount: BigInt(amount), onProgress: p, oneClick: { wallet: s.wallet() } });
       s.record(`Alice → Bob transfer, one-click (${r.txCount} txs)`, r.signature, r.computeUnits);
-      await s.refreshBackup();
       s.setOutcome("transfer", { ...toOutcome(r), amount, cm: toHex(r.cm), channelTxCount: r.channelTxCount, approvals: oneClickApprovals(r.oneClick!), oneClick: toOneClickOutcome(r.oneClick!) } satisfies TransferOutcome);
       s.mark("transfer");
     });

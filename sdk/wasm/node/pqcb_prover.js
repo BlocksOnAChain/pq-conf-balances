@@ -207,24 +207,21 @@ function commitNote(v, r) {
 exports.commitNote = commitNote;
 
 /**
- * Same as the program's `verifier::ctx_digest`.
- * @param {Uint8Array | number[]} program
- * @param {Uint8Array | number[]} underlying_mint
- * @param {number} kind
- * @param {Uint8Array | number[]} bound
- * @param {number} epoch
+ * Same as the program's `verifier::ctx_aux`: keccak256("pqcb/ctx-aux/v2" ‖ len‖decryptable_state
+ * ‖ len‖payload ‖ len‖channel), lengths u32 LE (D-078).
+ * @param {Uint8Array | number[]} decryptable_state
+ * @param {Uint8Array | number[]} payload
+ * @param {Uint8Array | number[]} channel
  * @returns {Uint8Array}
  */
-function ctxDigest(program, underlying_mint, kind, bound, epoch) {
-    const val4 = +kind;
-    const val5 = +epoch;
+function ctxAux(decryptable_state, payload, channel) {
     let ptr0, len0, ptr1, len1, ptr2, len2;
     try {
-        ptr0 = passArray8ToWasm0(program, wasm.__wbindgen_malloc);
+        ptr0 = passArray8ToWasm0(decryptable_state, wasm.__wbindgen_malloc);
         len0 = WASM_VECTOR_LEN;
-        ptr1 = passArray8ToWasm0(underlying_mint, wasm.__wbindgen_malloc);
+        ptr1 = passArray8ToWasm0(payload, wasm.__wbindgen_malloc);
         len1 = WASM_VECTOR_LEN;
-        ptr2 = passArray8ToWasm0(bound, wasm.__wbindgen_malloc);
+        ptr2 = passArray8ToWasm0(channel, wasm.__wbindgen_malloc);
         len2 = WASM_VECTOR_LEN;
     } catch (e) {
         if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
@@ -232,10 +229,51 @@ function ctxDigest(program, underlying_mint, kind, bound, epoch) {
         if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
         throw e;
     }
-    const ret = wasm.ctxDigest(ptr0, len0, ptr1, len1, val4, ptr2, len2, val5);
-    var v6 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    const ret = wasm.ctxAux(ptr0, len0, ptr1, len1, ptr2, len2);
+    var v4 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-    return v6;
+    return v4;
+}
+exports.ctxAux = ctxAux;
+
+/**
+ * Same as the program's `verifier::ctx_digest` (label `pqcb/ctx/v2`, D-078). `aux` is
+ * `ctxAux(...)` of the instruction's other non-proof bytes.
+ * @param {Uint8Array | number[]} program
+ * @param {Uint8Array | number[]} underlying_mint
+ * @param {number} kind
+ * @param {Uint8Array | number[]} bound
+ * @param {number} epoch
+ * @param {Uint8Array | number[]} aux
+ * @returns {Uint8Array}
+ */
+function ctxDigest(program, underlying_mint, kind, bound, epoch, aux) {
+    const val5 = +kind;
+    const val6 = +epoch;
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+    try {
+        ptr0 = passArray8ToWasm0(program, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(underlying_mint, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray8ToWasm0(bound, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passArray8ToWasm0(aux, wasm.__wbindgen_malloc);
+        len3 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.ctxDigest(ptr0, len0, ptr1, len1, val5, ptr2, len2, val6, ptr3, len3);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v7 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v7;
 }
 exports.ctxDigest = ctxDigest;
 
@@ -324,6 +362,45 @@ function openAuditorChannel(auditor_seed, payload, aad) {
     return v4;
 }
 exports.openAuditorChannel = openAuditorChannel;
+
+/**
+ * Opening `[b_lo, b_hi, r × 8]` of the on-chain commitment `c` from the account's
+ * decryptable_state. An all-zero state (never written) opens only C = H(0, 0). Fails unless the
+ * state decrypts under this seed and the opening commits to `c` (a tampered or stale state is
+ * detected here, by the wallet; the program does not check it).
+ * @param {Uint8Array | number[]} seed
+ * @param {Uint8Array | number[]} account
+ * @param {Uint8Array | number[]} c
+ * @param {Uint8Array | number[]} state
+ * @returns {Uint32Array}
+ */
+function openBalance(seed, account, c, state) {
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+    try {
+        ptr0 = passArray8ToWasm0(seed, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(account, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray8ToWasm0(c, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passArray8ToWasm0(state, wasm.__wbindgen_malloc);
+        len3 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.openBalance(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v5 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v5;
+}
+exports.openBalance = openBalance;
 
 /**
  * chain_0 from an OpenChannel payload addressed to the holder of `seed`. Throws if the payload is
@@ -669,6 +746,46 @@ function sealAuditorChannel(auditor_pk, ka, aad) {
     return v4;
 }
 exports.sealAuditorChannel = sealAuditorChannel;
+
+/**
+ * ConfidentialAccount.decryptable_state for the opening (b, r) of `c` (68 bytes): AES-256-GCM
+ * under HKDF(seed, "pqcb/balance/v1" ‖ account), random nonce, aad binds account and c.
+ * Refuses an opening that does not commit to `c`.
+ * @param {Uint8Array | number[]} seed
+ * @param {Uint8Array | number[]} account
+ * @param {Uint8Array | number[]} c
+ * @param {bigint} b
+ * @param {Uint32Array | number[]} r
+ * @returns {Uint8Array}
+ */
+function sealBalance(seed, account, c, b, r) {
+    const val5 = BigInt.asIntN(64, b);
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+    try {
+        ptr0 = passArray8ToWasm0(seed, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(account, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray8ToWasm0(c, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passArray32ToWasm0(r, wasm.__wbindgen_malloc);
+        len3 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 4, 4); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.sealBalance(ptr0, len0, ptr1, len1, ptr2, len2, val5, ptr3, len3);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v6 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v6;
+}
+exports.sealBalance = sealBalance;
 
 /**
  * OpenChannel payload (1,169 bytes): version ‖ X-Wing ct ‖ AES-256-GCM(chain_0), bound to (mint, from, to).

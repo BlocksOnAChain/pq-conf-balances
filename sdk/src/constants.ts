@@ -37,6 +37,8 @@ export const TAG = {
   CloseProofBuffer: 15,
   Freeze: 16,
   Thaw: 17,
+  /** D-080. */
+  SetInboxPolicy: 18,
 } as const;
 
 export const BUFFER_KIND = { transfer: 0, apply: 1, withdraw: 2, keys: 3, channel: 4 } as const;
@@ -51,6 +53,8 @@ export const EVENT = {
   Applied: 6,
   Withdrawn: 7,
   Frozen: 8,
+  /** D-080. */
+  InboxPolicySet: 9,
 } as const;
 
 /** PqcbError codes (custom program error N). */
@@ -74,6 +78,8 @@ export const ERRORS = [
   "InvalidCommitment",
   "Overflow",
   "PendingMismatch",
+  "InboxClosed",
+  "SenderNotAllowed",
 ] as const;
 export type PqcbErrorName = (typeof ERRORS)[number];
 
@@ -85,8 +91,19 @@ export const BUF_DISC = "pqcbPBF2";
 /** Offset of a buffer's refund address (getProgramAccounts memcmp, D-050). */
 export const BUF_REFUND_OFFSET = 49;
 export const MAX_PENDING = 8;
-/** Reserved zero bytes in a ConfidentialAccount (layout v2, D-042). */
+/** Reserved zero bytes in a ConfidentialAccount (D-042). */
 export const ACCT_RESERVED = 15;
+/** ConfidentialAccount layout v3 discriminator (Stage 4: decryptable_state D-079, inbox policy D-080). */
+export const ACCT_DISC = "pqcbACC3";
+/** ConfidentialAccount bytes (layout v3). */
+export const ACCT_LEN = 700;
+/** Encrypted balance opening: nonce 12 ‖ AES-256-GCM(b u64 ‖ r 8×u32) ‖ tag 16 (D-079). */
+export const DECRYPTABLE_STATE_LEN = 68;
+/** Inbox policies (D-080). */
+export const INBOX_POLICY = { open: 0, allowList: 1, closed: 2 } as const;
+export type InboxPolicy = keyof typeof INBOX_POLICY;
+/** Allowlist entries per account (D-080). */
+export const ALLOWLIST_LEN = 4;
 export const VIEW_PK_LEN = 1216;
 // Chunk sizes are no longer constants: Sender.room measures the most that fits the cluster's
 // transaction size from a real serialization (D-040; was 1,000 legacy / 3,800 v1, D-012, D-021).

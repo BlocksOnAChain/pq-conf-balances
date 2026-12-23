@@ -1,11 +1,15 @@
 //! Transfer: replace the sender's C, store cm in the recipient's next pending slot (D-042), log payloads.
-//! data: c_old [32] | c_new [32] | cm [32] | ct_aud [48] | recipient [32] | payload_len u16 | payload
+//! data: c_old [32] | c_new [32] | cm [32] | ct_aud [48] | recipient [32]
+//!       | decryptable_state [68] (sender's new encrypted opening, D-079) | payload_len u16 | payload
 //! accounts: 0 mint_config | 1 sender account (w) | 2 recipient account (w) | 3 verify session (w, owner = mint verifier)
 //!           | 4 session authority (s,w)
 //!           | 5 verifier program | 6 session refund address (w): receives the session rent (D-050)
 //!
 //! `c_old` and `recipient` are the values the proof was made for; they are checked against the
 //! accounts first so a replay reports StaleCommitment and a redirect reports WrongRecipient.
+//! Every other non-proof byte (decryptable_state, payload) is bound through ctx (D-078): the proof
+//! is valid only for exactly these bytes, so they cannot be swapped after proving.
+//! The recipient's inbox policy is checked before the proof is examined (D-080).
 
 use solana_program::{account_info::AccountInfo, entrypoint::ProgramResult, pubkey::Pubkey};
 
@@ -21,6 +25,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     let cm = r.b32()?;
     let ct: [u8; 48] = r.take(48)?.try_into().unwrap();
     let claimed_recipient = Pubkey::new_from_array(r.b32()?);
+    let dstate: [u8; DECRYPTABLE_STATE_LEN] = r.take(DECRYPTABLE_STATE_LEN)?.try_into().unwrap();
     let plen = r.u16()? as usize;
     let payload = r.take(plen)?;
 
@@ -56,6 +61,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     if claimed_recipient != *recipient.key {
         return Err(PqcbError::WrongRecipient.into());
     }
+    t.admits(&s.owner)?;
     if t.pending_count >= MAX_PENDING {
         return Err(PqcbError::PendingFull.into());
     }
@@ -64,7 +70,8 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     }
 
     // Public values in circuit order: C_old, C_new, K, cm, A, ct_aud, ctx.
-    let ctx = ctx_digest(program_id, &m.underlying_mint, buffer_kind::TRANSFER, recipient.key, m.auditor_epoch);
+    let aux = ctx_aux(&dstate, payload, &[]);
+    let ctx = ctx_digest(program_id, &m.underlying_mint, buffer_kind::TRANSFER, recipient.key, m.auditor_epoch, &aux);
     let mut pubs = Vec::with_capacity(60 * 4);
     pubs.extend_from_slice(&s.c);
     pubs.extend_from_slice(&c_new);
@@ -77,6 +84,7 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
 
     let pending_index = t.applied_count + t.pending_count;
     s.c = c_new;
+    s.decryptable_state = dstate;
     t.push_pending(cm)?;
     save_acct(sender, &s)?;
     save_acct(recipient, &t)?;

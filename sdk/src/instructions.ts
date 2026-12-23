@@ -3,7 +3,7 @@
  * order matches the doc comment at the top of each programs/pqcb/src/instructions/*.rs file.
  */
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
-import { BUF_HDR, SYSTEM_PROGRAM, TAG, TOKEN_PROGRAM } from "./constants.js";
+import { ALLOWLIST_LEN, BUF_HDR, DECRYPTABLE_STATE_LEN, INBOX_POLICY, SYSTEM_PROGRAM, TAG, TOKEN_PROGRAM, type InboxPolicy } from "./constants.js";
 import { addrBytes, concat, u16, u32, u64, u8 } from "./bytes.js";
 
 type Meta = Instruction["accounts"] extends readonly (infer M)[] | undefined ? M : never;
@@ -12,6 +12,11 @@ const ro = (address: Address): Meta => ({ address, role: AccountRole.READONLY })
 const w = (address: Address): Meta => ({ address, role: AccountRole.WRITABLE });
 const s = (signer: TransactionSigner): Meta => ({ address: signer.address, role: AccountRole.READONLY_SIGNER, signer }) as Meta;
 const ws = (signer: TransactionSigner): Meta => ({ address: signer.address, role: AccountRole.WRITABLE_SIGNER, signer }) as Meta;
+
+function checkState(d: Uint8Array): Uint8Array {
+  if (d.length !== DECRYPTABLE_STATE_LEN) throw new Error(`pqcb: decryptable state must be ${DECRYPTABLE_STATE_LEN} bytes`);
+  return d;
+}
 
 function ix(programId: Address, data: Uint8Array, accounts: Meta[]): Instruction {
   return { programAddress: programId, accounts, data };
@@ -101,9 +106,12 @@ export interface SessionArgs {
 
 const refundOf = (v: SessionArgs) => v.refund ?? v.authority.address;
 
-/** Apply the oldest `n` stored pending notes and `deposit` of the pending deposits (D-042). */
-export function applyPendingBalanceIx(programId: Address, mintConfig: Address, account: Address, v: SessionArgs, cOld: Uint8Array, cNew: Uint8Array, n: number, deposit: bigint): Instruction {
-  return ix(programId, concat(u8(TAG.ApplyPendingBalance), cOld, cNew, u8(n), u64(deposit)), [ro(mintConfig), w(account), w(v.session), ws(v.authority), ro(v.verifier), w(refundOf(v))]);
+/**
+ * Apply the oldest `n` stored pending notes and `deposit` of the pending deposits (D-042).
+ * `decryptableState`: the account's new encrypted opening (D-079), bound through ctx (D-078).
+ */
+export function applyPendingBalanceIx(programId: Address, mintConfig: Address, account: Address, v: SessionArgs, cOld: Uint8Array, cNew: Uint8Array, n: number, deposit: bigint, decryptableState: Uint8Array): Instruction {
+  return ix(programId, concat(u8(TAG.ApplyPendingBalance), cOld, cNew, u8(n), u64(deposit), checkState(decryptableState)), [ro(mintConfig), w(account), w(v.session), ws(v.authority), ro(v.verifier), w(refundOf(v))]);
 }
 
 export interface TransferIxArgs extends SessionArgs {
@@ -116,11 +124,14 @@ export interface TransferIxArgs extends SessionArgs {
   cNew: Uint8Array;
   cm: Uint8Array;
   ctAud: Uint8Array; // 48 bytes
+  /** The sender's new encrypted opening (D-079), bound through ctx (D-078). */
+  decryptableState: Uint8Array;
+  /** The recipient's sealed note, bound through ctx (D-078). */
   payload: Uint8Array;
 }
 
 export function transferIx(programId: Address, a: TransferIxArgs): Instruction {
-  const data = concat(u8(TAG.Transfer), a.cOld, a.cNew, a.cm, a.ctAud, addrBytes(a.claimedRecipient ?? a.recipient), u16(a.payload.length), a.payload);
+  const data = concat(u8(TAG.Transfer), a.cOld, a.cNew, a.cm, a.ctAud, addrBytes(a.claimedRecipient ?? a.recipient), checkState(a.decryptableState), u16(a.payload.length), a.payload);
   return ix(programId, data, [ro(a.mintConfig), w(a.sender), w(a.recipient), w(a.session), ws(a.authority), ro(a.verifier), w(refundOf(a))]);
 }
 
@@ -135,10 +146,12 @@ export interface WithdrawIxArgs extends SessionArgs {
   cOld: Uint8Array;
   cNew: Uint8Array;
   amount: bigint;
+  /** The account's new encrypted opening (D-079), bound through ctx (D-078). */
+  decryptableState: Uint8Array;
 }
 
 export function withdrawIx(programId: Address, a: WithdrawIxArgs): Instruction {
-  return ix(programId, concat(u8(TAG.Withdraw), a.cOld, a.cNew, u64(a.amount)), [
+  return ix(programId, concat(u8(TAG.Withdraw), a.cOld, a.cNew, u64(a.amount), checkState(a.decryptableState)), [
     w(a.mintConfig),
     w(a.account),
     w(a.session),
@@ -151,6 +164,15 @@ export function withdrawIx(programId: Address, a: WithdrawIxArgs): Instruction {
     ro(a.tokenProgram ?? TOKEN_PROGRAM),
     w(refundOf(a)),
   ]);
+}
+
+/**
+ * SetInboxPolicy (D-080): `allow` = owner wallets admitted under "allowList" (at most
+ * ALLOWLIST_LEN; empty for "open" and "closed"). Authorised by the owner's Ed25519 signature.
+ */
+export function setInboxPolicyIx(programId: Address, owner: TransactionSigner, account: Address, policy: InboxPolicy, allow: readonly Address[] = []): Instruction {
+  if (allow.length > ALLOWLIST_LEN || (policy !== "allowList" && allow.length > 0)) throw new Error(`pqcb: an allowlist holds at most ${ALLOWLIST_LEN} entries, and only with the "allowList" policy`);
+  return ix(programId, concat(u8(TAG.SetInboxPolicy), u8(INBOX_POLICY[policy]), u8(allow.length), ...allow.map(addrBytes)), [s(owner), w(account)]);
 }
 
 export function setCreditsIx(programId: Address, owner: TransactionSigner, account: Address, enable: boolean): Instruction {

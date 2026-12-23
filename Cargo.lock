@@ -2508,6 +2508,7 @@ dependencies = [
  "litesvm",
  "p3-field",
  "pqcb-circuits",
+ "pqcb-crypto",
  "serde_json",
  "solana-account",
  "solana-address 2.8.0",

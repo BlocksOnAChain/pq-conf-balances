@@ -18,7 +18,7 @@ import {
   type MintConfig,
 } from "./accounts.js";
 import { addrBytes, concat, eq, fromB64, fromHex, toB64, toHex, u32, words } from "./bytes.js";
-import { ATA_PROGRAM, BUF_DISC, BUF_REFUND_OFFSET, BUFFER_KIND, MAX_PENDING, SYSTEM_PROGRAM, TOKEN_PROGRAM, type ProofKind } from "./constants.js";
+import { ATA_PROGRAM, BUF_DISC, BUF_REFUND_OFFSET, BUFFER_KIND, MAX_PENDING, SYSTEM_PROGRAM, TOKEN_PROGRAM, type InboxPolicy, type ProofKind } from "./constants.js";
 import { decodeAmountAndRand, type PqcbCore, type ProofOut } from "./core.js";
 import { txEvents, type PqcbEvent } from "./events.js";
 import {
@@ -31,6 +31,7 @@ import {
   initializeMintIx,
   openAuditorChannelIx,
   openChannelIx,
+  setInboxPolicyIx,
   transferIx,
   withdrawIx,
   createAccountIx,
@@ -814,6 +815,23 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     return { res, report, channel: chOut };
   }
 
+  /**
+   * The account's new decryptable_state for the opening (b, r) (D-079) and the ctx that binds it,
+   * the payload and the bound account (D-078). sealBalance refuses an opening that does not
+   * commit, so a wrong state is caught before anything is sent.
+   */
+  function sealedCtx(h: AccountHandle, b: bigint, r: Uint32Array, kind: number, bound: Address, epoch: number, underlyingMint: Address, payload: Uint8Array) {
+    const state = core.sealBalance(h.seed, addrBytes(h.address), core.commitBalance(b, r), b, r);
+    const ctx = core.ctxDigest(addrBytes(programId), addrBytes(underlyingMint), kind, addrBytes(bound), epoch, core.ctxAux(state, payload, new Uint8Array()));
+    return { state, ctx };
+  }
+
+  /** Opening of the on-chain C from the account's decryptable_state (throws if tampered, foreign or stale; D-079). */
+  function openOnChain(seed: Uint8Array, account: Address, acct: ConfidentialAccount): { b: bigint; r: Uint32Array } {
+    const { v, r } = decodeAmountAndRand(core.openBalance(seed, addrBytes(account), acct.c, acct.decryptableState));
+    return { b: v, r };
+  }
+
   /** One-click transfer (D-048). OpenChannel, when needed, rides in the same wallet request as the funding. */
   async function transferOneClick(a: { from: Address | AccountHandle; to: Address; amount: bigint; onProgress?: Progress; oneClick: OneClickOptions; beforeSubmit?: () => Promise<void> }) {
     const h = await handle(a.from);
@@ -1032,16 +1050,18 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const rs = new Uint32Array(8 * notes.length);
       notes.forEach((n, i) => n.opening && rs.set(n.opening.r, 8 * i));
       const known = Uint8Array.from(notes.map((n) => (n.opening ? 1 : 0)));
-      const ctx = core.ctxDigest(addrBytes(programId), addrBytes(m.underlyingMint), BUFFER_KIND.apply, addrBytes(h.address), 0);
+      const credited = notes.reduce((s, n) => s + (n.opening?.v ?? 0n), 0n) + pendingDeposits;
+      // The new decryptable_state is sealed first and bound through ctx (D-078, D-079).
+      const { state: decryptableState, ctx } = sealedCtx(h, h.balance + credited, rNew, BUFFER_KIND.apply, h.address, 0, m.underlyingMint, new Uint8Array());
       a.onProgress?.("prove", 0);
       const t0 = performance.now();
       const out = await prover.apply({ sk: core.spendKey(h.seed), b: h.balance, r: h.r, rNew, cms, vs, rs, known, deposit: pendingDeposits, ctx });
       const proveMs = performance.now() - t0;
       const cNew = out.pubs.slice(32, 64);
-      const mainIx = (v: SessionArgs) => applyPendingBalanceIx(programId, h.state.mintConfig, h.address, v, account.c, cNew, notes.length, pendingDeposits);
+      if (!eq(cNew, core.commitBalance(h.balance + credited, rNew))) throw new Error("pqcb: apply proof does not commit to the sealed opening");
+      const mainIx = (v: SessionArgs) => applyPendingBalanceIx(programId, h.state.mintConfig, h.address, v, account.c, cNew, notes.length, pendingDeposits, decryptableState);
       const vopts = { onProgress: a.onProgress, beforeSubmit: a.beforeSubmit };
       const res = a.oneClick ? await oneClickRun(a.oneClick, "apply", out.proof, out.pubs, mainIx, null, vopts).then((r) => ({ ...r.res, oneClick: r.report })) : await verifyAndSubmit("apply", out.proof, out.pubs, mainIx, vopts);
-      const credited = notes.reduce((s, n) => s + (n.opening?.v ?? 0n), 0n) + pendingDeposits;
       h.setOpening(h.balance + credited, rNew);
       await saveAccount(store, h);
       return { ...res, proveMs, credited, skipped: notes.filter((n) => !n.opening).length, applied: notes.length };
@@ -1080,12 +1100,12 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     },
 
     /**
-     * Rebuild an account's wallet state from its seed: checks the seed against the on-chain K and
-     * viewing-key hash, then re-derives every outgoing channel root and its next index from the
-     * logs (incoming roots reopen lazily from the logged payloads). The balance opening (b, r) is
-     * fresh randomness at every update and is not logged, so it cannot come from the seed: pass
-     * the backed-up `opening` (checked against the on-chain C). Without it the account can receive,
-     * read and disclose notes, but spending reports a stale opening.
+     * Rebuild an account's wallet state from its seed alone: checks the seed against the on-chain K
+     * and viewing-key hash, reads the balance opening (b, r) from the account's decryptable_state
+     * (D-079: decrypted with the seed-derived key and checked to open the on-chain C, so a
+     * tampered or stale state is refused), then re-derives every outgoing channel root and its next
+     * index from the logs (incoming roots reopen lazily from the logged payloads). An `opening`
+     * passed explicitly (an older backup) is used instead, after the same check against C.
      */
     async restoreAccount(a: { owner: Address; mint: Address; seed: Uint8Array; opening?: { b: bigint; r: Uint32Array } }) {
       const mintConfig = await mintConfigAddress(programId, a.mint);
@@ -1094,14 +1114,15 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       if (!eq(core.spendKeyCommitment(core.spendKey(a.seed)), acct.k)) throw new Error("pqcb: this seed does not match the account's spend key commitment K");
       if (!eq(core.keccak(core.viewPublicKey(a.seed)), acct.viewingKeyHash)) throw new Error("pqcb: this seed does not match the account's viewing key");
       if (a.opening && !eq(core.commitBalance(a.opening.b, a.opening.r), acct.c)) throw new Error("pqcb: the balance opening does not match the on-chain C");
+      const opening = a.opening ?? openOnChain(a.seed, account, acct);
       const h = new AccountHandle({
         address: account,
         owner: a.owner,
         mintConfig,
         underlyingMint: a.mint,
         seed: toHex(a.seed),
-        b: (a.opening?.b ?? 0n).toString(),
-        r: Array.from(a.opening?.r ?? zeros8()),
+        b: opening.b.toString(),
+        r: Array.from(opening.r),
         epoch: acct.auditorEpoch,
         out: {},
         in: {},
@@ -1117,7 +1138,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         }
       }
       await saveAccount(store, h);
-      return { account: h, channels: Object.keys(h.state.out).length, openingRestored: a.opening !== undefined };
+      return { account: h, channels: Object.keys(h.state.out).length, openingRestored: true, openingSource: a.opening ? ("backup" as const) : ("chain" as const) };
     },
 
     /**
@@ -1163,14 +1184,17 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const rNew = core.randomElems();
       const rO = core.randomElems();
       const ka = core.auditorKey(h.seed, addrBytes(h.state.mintConfig), m.auditorEpoch);
-      const ctx = core.ctxDigest(addrBytes(programId), addrBytes(m.underlyingMint), BUFFER_KIND.transfer, addrBytes(a.to), m.auditorEpoch);
+      // Seal the recipient's note and the sender's new decryptable_state BEFORE proving: the proof
+      // binds both through ctx, so neither can be swapped afterwards (D-078, D-079).
+      const n = ch.next;
+      const cm = core.commitNote(a.amount, rO);
+      const payload = core.sealNote(fromHex(ch.chain0), n, a.amount, rO, cm);
+      const { state: decryptableState, ctx } = sealedCtx(h, h.balance - a.amount, rNew, BUFFER_KIND.transfer, a.to, m.auditorEpoch, m.underlyingMint, payload);
       const t0 = performance.now();
       const out = await prover.transfer({ sk: core.spendKey(h.seed), b: h.balance, r: h.r, v: a.amount, rNew, rO, ka, ctx });
       const proveMs = performance.now() - t0;
       const p = out.pubs;
-      const n = ch.next;
-      const cm = p.slice(96, 128);
-      const payload = core.sealNote(fromHex(ch.chain0), n, a.amount, rO, cm);
+      if (!eq(p.slice(96, 128), cm) || !eq(p.slice(32, 64), core.commitBalance(h.balance - a.amount, rNew))) throw new Error("pqcb: transfer proof does not match the sealed note or opening");
       return {
         handle: h,
         out,
@@ -1178,7 +1202,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         n,
         rNew,
         amount: a.amount,
-        args: { mintConfig: h.state.mintConfig, sender: h.address, recipient: a.to, cOld: p.slice(0, 32), cNew: p.slice(32, 64), cm, ctAud: p.slice(160, 208), payload },
+        args: { mintConfig: h.state.mintConfig, sender: h.address, recipient: a.to, cOld: p.slice(0, 32), cNew: p.slice(32, 64), cm, ctAud: p.slice(160, 208), decryptableState, payload },
       };
     },
 
@@ -1205,7 +1229,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       if (a.amount > h.balance) throw new Error("pqcb: amount above balance");
       // r' = 0 only when emptying the account for CloseAccount (C becomes the public H(0, 0)).
       const rNew = a.zeroRandomness ? new Uint32Array(8) : core.randomElems();
-      const ctx = core.ctxDigest(addrBytes(programId), addrBytes(m.underlyingMint), BUFFER_KIND.withdraw, addrBytes(a.destination), 0);
+      const { state: decryptableState, ctx } = sealedCtx(h, h.balance - a.amount, rNew, BUFFER_KIND.withdraw, a.destination, 0, m.underlyingMint, new Uint8Array());
       const t0 = performance.now();
       const out = await prover.withdraw({ sk: core.spendKey(h.seed), b: h.balance, r: h.r, v: a.amount, rNew, ctx });
       const proveMs = performance.now() - t0;
@@ -1220,7 +1244,9 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         cOld: out.pubs.slice(0, 32),
         cNew: out.pubs.slice(32, 64),
         amount: a.amount,
+        decryptableState,
       };
+      if (!eq(args.cNew, core.commitBalance(h.balance - a.amount, rNew))) throw new Error("pqcb: withdraw proof does not commit to the sealed opening");
       return { handle: h, out, proveMs, rNew, args };
     },
 
@@ -1262,8 +1288,28 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         pendingDeposits: acct.pendingDeposits,
         pendingNotes: Number(acct.pendingCount),
         inSync: eq(core.commitBalance(h.balance, h.r), acct.c),
+        /** The on-chain decryptable_state opens C under this wallet's seed (D-079). */
+        decryptableStateOk: (() => {
+          try {
+            openOnChain(h.seed, h.address, acct);
+            return true;
+          } catch {
+            return false;
+          }
+        })(),
+        inboxPolicy: acct.inboxPolicy,
         frozen: acct.frozen,
       };
+    },
+
+    /**
+     * Set who may send notes to `account` (D-080): "open", "allowList" (at most ALLOWLIST_LEN owner
+     * wallets) or "closed". One owner-signed transaction (Ed25519, like ConfigureAccount).
+     */
+    async setInboxPolicy(a: { account: Address | AccountHandle; owner: TransactionSigner; policy: InboxPolicy; allow?: readonly Address[] }) {
+      const h = await handle(a.account);
+      const r = await tx.send([setInboxPolicyIx(programId, a.owner, h.address, a.policy, a.allow ?? [])], { readCu: true });
+      return { signature: r.signature, computeUnits: r.computeUnits, txBytes: r.bytes };
     },
 
     async freeze(a: { freezeAuthority: TransactionSigner; account: Address; mintConfig: Address; freeze: boolean }) {

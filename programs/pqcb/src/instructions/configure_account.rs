@@ -56,6 +56,10 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
         bump,
         lane: 0,
         pending: [[0u8; 32]; PENDING_SLOTS],
+        decryptable_state: [0u8; DECRYPTABLE_STATE_LEN],
+        inbox_policy: inbox::OPEN,
+        allow_count: 0,
+        allowlist: [Pubkey::default(); ALLOWLIST_LEN],
     };
     save_acct(acct, &a)?;
     emit(event::VIEWING_KEY_REGISTERED, &[acct.key.as_ref(), owner.key.as_ref(), &keys]);

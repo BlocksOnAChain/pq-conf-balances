@@ -41,7 +41,7 @@ const base = SITE ?? `http://127.0.0.1:${port}`;
 const profile = path.join(repo, ".localenv/tmp/chrome-demo-profile");
 rmSync(profile, { recursive: true, force: true });
 mkdirSync(profile, { recursive: true });
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true, userDataDir: profile, args: ["--no-first-run", "--no-default-browser-check"], protocolTimeout: 1_800_000 }); // "Run all five" waits longer than the 180 s default
+const browser = await puppeteer.launch({ executablePath: chrome, headless: true, userDataDir: profile, args: ["--no-first-run", "--no-default-browser-check"], protocolTimeout: 1_800_000 }); // "Run all six" waits longer than the 180 s default
 const TIMED = !!process.env.PQCB_DEMO_TIMED;
 const STOP_AFTER = process.env.PQCB_DEMO_STOP_AFTER === undefined ? Infinity : Number(process.env.PQCB_DEMO_STOP_AFTER);
 const LOOPS = Number(process.env.PQCB_DEMO_REVISIT_LOOPS ?? 0);
@@ -57,7 +57,7 @@ const check = (name, ok, extra = "") => {
     failed = true;
   }
 };
-const ATTACKS = ["tamperedProof", "replay", "redirect", "drain", "tooFast"];
+const ATTACKS = ["tamperedProof", "replay", "redirect", "drain", "tooFast", "payloadSwap"];
 const LAST = 9;
 const TITLES = ["Demo setup", "Why post-quantum", "Account setup", "Private transfer", "Three views", "Apply, with a payment mid-upload", "Restore and disclose", "Attack lab", "Withdraw and recover", "Cost summary"];
 const ALL_BUT_0 = JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8, 9]);
@@ -370,7 +370,7 @@ try {
   // ---------------------------------------------------------------- 7 Attack lab
   await cont(7);
   const attackDisabled = () => Promise.all(ATTACKS.map((x) => disabled(`[data-testid=attack-${x}]`)));
-  check("attack lab: all five attacks and Run all five enabled once the step is open", (await attackDisabled()).every((d) => d === false) && (await disabled("[data-testid=attack-all]")) === false, JSON.stringify(await attackDisabled()));
+  check("attack lab: all six attacks and Run all six enabled once the step is open", (await attackDisabled()).every((d) => d === false) && (await disabled("[data-testid=attack-all]")) === false, JSON.stringify(await attackDisabled()));
   {
     const t0 = Date.now();
     await page.click("[data-testid=attack-all]");
@@ -379,10 +379,10 @@ try {
       const dis = (sel) => document.querySelector(sel)?.disabled ?? null;
       return { others: ids.map((x) => dis(`[data-testid=attack-${x}]`)), nav: dis("[data-testid=continue]") === true && dis("[data-testid=scene-6]") === true };
     }, ATTACKS);
-    check("Run all five: every attack button and the navigation disabled while it runs", lock.others.every((d) => d === true) && lock.nav, JSON.stringify(lock));
+    check("Run all six: every attack button and the navigation disabled while it runs", lock.others.every((d) => d === true) && lock.nav, JSON.stringify(lock));
     await page.waitForFunction(() => !document.querySelector("[data-testid=busy]"), { timeout: 1_500_000, polling: 250 });
     const err = await textOf("[data-testid=error]");
-    check("Run all five: no error", !err, err ?? `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    check("Run all six: no error", !err, err ?? `${((Date.now() - t0) / 1000).toFixed(1)} s`);
     if (err) throw new Error(err);
   }
   for (const a of ATTACKS) {
@@ -391,7 +391,7 @@ try {
     const link = await page.$$eval(`[data-testid=attack-result-${a}] a[href]`, (l) => l.map((x) => x.getAttribute("href")).find((h) => /\/tx\//.test(h ?? ""))).catch(() => null);
     if (link) console.log(`ATTACK TX ${a}: ${link}`);
   }
-  check("attack count 5 / 5", ((await textOf("[data-testid=attack-count]")) ?? "").replace(/\s+/g, "").startsWith("5/5"), await textOf("[data-testid=attack-count]"));
+  check("attack count 6 / 6", ((await textOf("[data-testid=attack-count]")) ?? "").replace(/\s+/g, "").startsWith("6/6"), await textOf("[data-testid=attack-count]"));
   // Run one attack again; while it runs, every other attack button and the navigation must be disabled.
   const attack = async (a, label = a) => {
     await page.waitForSelector(`[data-testid=attack-${a}]:not([disabled])`, { timeout: 60_000 });
@@ -419,7 +419,7 @@ try {
     check(`attack ${label} rejected on-chain`, r.includes("✓ Rejected") && r.includes("Failed transaction"), r.replace(/\s+/g, " "));
   };
   if (!TIMED) {
-    check("after all five: every attack can be run again", (await attackDisabled()).every((d) => d === false));
+    check("after all six: every attack can be run again", (await attackDisabled()).every((d) => d === false));
     await attackRejected("replay", "replay (2nd run)");
     await attackRejected("drain", "drain (2nd run)");
     if (!devnet) {

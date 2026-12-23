@@ -22,7 +22,7 @@
 import path from "node:path";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createKeyPairSignerFromBytes, type Address, type KeyPairSigner } from "@solana/kit";
-import { createAuditor, createPqcbClient, createTestMint, fundTokens, keypairWalletStandard, loadAccount, toHex, verifyDisclosure, type Disclosure, type PqcbClient } from "@pqcb/sdk";
+import { createAuditor, createPqcbClient, createTestMint, fundTokens, keypairWalletStandard, toHex, verifyDisclosure, type Disclosure, type PqcbClient } from "@pqcb/sdk";
 import { fileStore, loadNodeCore } from "@pqcb/sdk/node";
 import { airdrop, auditorSeed, currentCluster, explorerTx, newSecretHex, PROGRAM_ID, readState, REPO, rpcs, signerFromHex, txVersion, VERIFIER_ID } from "./env.js";
 
@@ -189,25 +189,16 @@ export async function ops(argv: string[]): Promise<number | null> {
     return r.ok ? 0 : 1;
   }
   if (cmd === "restore") {
-    // Rebuild a named account's wallet from its 24 words: keys and channels come from the seed.
-    // The balance opening (b, r) is not derivable from the seed; the one already in the wallet
-    // file is kept if it still matches the chain (otherwise the account can receive and disclose only).
+    // Rebuild a named account's wallet from its 24 words: keys and channels come from the seed,
+    // the balance opening (b, r) from the account's on-chain decryptable_state (D-079).
     const s = load();
     const a = acct(s, a1);
     const words = argv.slice(2).join(" ");
     if (words.split(/\s+/).length !== 24) throw new Error("usage: pqcb restore <name> <24 words>");
     const { client } = await clientFor(s);
-    const prev = await loadAccount(client.store, a.address as Address);
     const owner = await signerFromHex(a.ownerKey);
-    const opening = prev ? { b: prev.balance, r: prev.r } : undefined;
-    let r;
-    try {
-      r = await client.restoreAccount({ owner: owner.address, mint: s.underlyingMint as Address, seed: client.core.wordsToSeed(words), opening });
-    } catch (e) {
-      if (!opening || !String(e).includes("opening")) throw e;
-      r = await client.restoreAccount({ owner: owner.address, mint: s.underlyingMint as Address, seed: client.core.wordsToSeed(words) });
-    }
-    console.log(`${a1}: restored keys and ${r.channels} outgoing channel(s) from the seed; balance opening ${r.openingRestored ? "kept from the wallet" : "unknown (receive and disclose only)"}`);
+    const r = await client.restoreAccount({ owner: owner.address, mint: s.underlyingMint as Address, seed: client.core.wordsToSeed(words) });
+    console.log(`${a1}: restored keys and ${r.channels} outgoing channel(s) from the seed; balance ${r.account.balance} read from the on-chain decryptable_state`);
     return 0;
   }
   if (cmd === "disclose") {

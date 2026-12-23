@@ -384,9 +384,9 @@ export async function race(): Promise<boolean> {
 }
 
 /**
- * Stage 2b (D-045, D-046): Alice pays Bob (opens the channel), then her wallet is rebuilt in an
- * EMPTY store from her seed alone (plus the balance opening backup, which the seed cannot hold),
- * and she pays Bob again: no OpenChannel may be sent. Bob opens both notes. Alice discloses the
+ * Stage 2b (D-045, D-046), Stage 4 (D-079): Alice pays Bob (opens the channel), then her wallet is
+ * rebuilt in an EMPTY store from her seed alone (the balance opening comes from the account's
+ * on-chain decryptable_state), and she pays Bob again: no OpenChannel may be sent. Bob opens both notes. Alice discloses the
  * second transfer; the disclosure is verified here and written to .pqcb/disclosure-<cluster>.json
  * for `pqcb verify-disclosure` in a separate process.
  */
@@ -402,11 +402,12 @@ export async function restore(): Promise<boolean> {
     const t1 = await s.client.transfer({ from: alice.handle, owner: alice.owner, to: bob.handle.address, amount: 100_000n });
     log(`  Alice → Bob 100,000: ${t1.txCount} txs, of which ${t1.channelTxCount} open the channel (payload ${fmt(t1.channelPayloadBytes)} B)  ${explorerTx(t1.signature)}`);
 
-    // Wallet lost: keep only the 24 words and the balance opening backup (b, r).
+    // Wallet lost: keep only the 24 words. The opening (b, r) is read back from the chain (D-079).
     const words = s.core.seedToWords(alice.handle.seed);
-    const opening = { b: alice.handle.balance, r: alice.handle.r };
+    const expected = { b: alice.handle.balance, r: alice.handle.r };
     const fresh = createPqcbClient({ ...rpcs(), programId: s.client.programId, core: s.core, payer: s.payer, verifierProgram: s.client.verifierProgram, txVersion: txVersion(), store: memoryStore(), auditorPublicKey: s.core.viewPublicKey(s.auditorSeed) });
-    const rs = await fresh.restoreAccount({ owner: alice.owner.address, mint: s.mint, seed: s.core.wordsToSeed(words), opening });
+    const rs = await fresh.restoreAccount({ owner: alice.owner.address, mint: s.mint, seed: s.core.wordsToSeed(words) });
+    log(`  balance opening read from the on-chain decryptable_state: ${fmt(rs.account.balance)} (${rs.openingSource})`);
     const restoredNext = rs.account.state.out[bob.handle.address]?.next; // read now: the transfer below advances it
     log(`  restored Alice from the seed into an empty wallet: ${rs.channels} channel(s), next index to Bob ${restoredNext}`);
     const t2 = await fresh.transfer({ from: rs.account, owner: alice.owner, to: bob.handle.address, amount: 30_000n });
@@ -434,6 +435,7 @@ export async function restore(): Promise<boolean> {
     const ab = await fresh.getBalance({ account: rs.account });
     const checks: Record<string, boolean> = {
       first_transfer_opened_channel: t1.channelTxCount > 0,
+      opening_restored_from_chain: rs.openingSource === "chain" && rs.account.balance === expected.b && rs.account.r.every((x, i) => x === expected.r[i]),
       restored_one_channel: rs.channels === 1,
       restored_next_index_1: restoredNext === 1,
       second_transfer_no_channel: t2.channelTxCount === 0,
