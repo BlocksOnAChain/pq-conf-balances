@@ -816,3 +816,16 @@ links its transaction (F6, F7), amounts formatted (F9), session-key note (F10). 
 with path remapping (0 local paths; sha 5f0b0f53…, was edf8f962…). `scripts/privacy-scan.mjs` in
 `build:site` and `test:site`. Results: `.localenv/reports/4.FIX.md`.
 
+
+### Stage 4.C devnet (C1, C1b, C2, C3; D-081 to D-084 updates)
+
+C1: OpenChannel removed from the program (tag 3 → InvalidInstruction), SDK, CLI, Rust client and demo;
+SetInboxPolicy rejects trailing bytes and duplicate entries; the demo's Wipe clears the stored words.
+C1b: demo copy without repo paths, commit hashes, timestamps or provenance blocks. Tests: LiteSVM flow
+10/10, SDK 73/73, clippy -D warnings, web typecheck and lint. C2: new pqcb program
+`DZRv2dVheYaZRjbReTAouwVeJ54XqaDUqqpE6NbgV6qd` on devnet (dump sha256 = local build 519ad06e…; SBPF v3
+stack scan clean; privacy scan passed); verifier 2Uwa reused (dump sha256 7b704e02…). C3 on devnet:
+CLI e2e, one-click, reconcile pass; attacks 6/6 rejected; test:demo 212/0 (restart recovery included,
+one rerun after a test-side fix). First payment to a new recipient: 1 channel transaction and 1 wallet
+transaction (Stage 3c: 2 and 2). Results under `*_stage4` keys and `stage4."4.C"`; the site's
+top-level keys are unchanged.

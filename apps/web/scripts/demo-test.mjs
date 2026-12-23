@@ -17,6 +17,7 @@
 // Devnet site: PQCB_SITE_URL=https://<site> pnpm --filter @pqcb/web test:demo
 //   (Alice's demo wallet and the demo key are funded by the site's faucet: two payouts per run; at
 //   the end the leftover SOL is returned to the faucet and the run's cost is printed).
+// PQCB_SERVICE_URL=<url>    the service, when the site is served apart from it (local devnet round)
 // PQCB_SHOTS=<dir>          screenshot of each state at 1440 and 375 px
 // PQCB_DEMO_TIMED=1         the visitor's required path only (no extra checks, re-runs or revisits);
 //                           prints the measured wall time of the full run (instant clicks)
@@ -76,7 +77,10 @@ const rpcCall = async (method, params) => {
   if (j.error) throw new Error(`${method}: ${JSON.stringify(j.error)}`);
   return j.result;
 };
-const serviceConfig = async () => (await fetch(SITE ? `${SITE}/api/config` : "http://127.0.0.1:8787/config")).json();
+// The service's config: PQCB_SERVICE_URL/config when the site is served apart from its service (a local
+// devnet round), else the site's /api/config (Vercel), else the localnet service.
+const SERVICE = process.env.PQCB_SERVICE_URL?.replace(/\/$/, "");
+const serviceConfig = async () => (await fetch(SERVICE ? `${SERVICE}/config` : SITE ? `${SITE}/api/config` : "http://127.0.0.1:8787/config")).json();
 const lamportsOf = async (a) => (await rpcCall("getBalance", [a, { commitment: "confirmed" }])).value;
 /** Verify sessions and proof buffers whose refund address is `wallet` (what the SDK's findRecoverable lists). */
 const strandedFor = async (wallet) => {

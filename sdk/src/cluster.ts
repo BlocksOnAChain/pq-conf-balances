@@ -16,8 +16,8 @@ export const DEVNET_GENESIS_HASH = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG
 /** Genesis hash of mainnet-beta. Listed only so the refusal message can name it. */
 export const MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 
-/** The pqcb program deployed on devnet (Stage 3b; unchanged in 3c, D-077). */
-export const DEVNET_PROGRAM_ID = "AnrheJu29SN6zs6KotftgPnLtup1JZCB1xQA7utMjHwb" as Address;
+/** The pqcb program deployed on devnet (Stage 4: account layout v3, ctx v2, no OpenChannel; D-079..D-082). */
+export const DEVNET_PROGRAM_ID = "DZRv2dVheYaZRjbReTAouwVeJ54XqaDUqqpE6NbgV6qd" as Address;
 /**
  * The streaming Plonky3 verifier deployed on devnet (SBPF v3) for Stage 3c: per-kind parameters
  * (blowup 256, 14 queries, 128 bits conjectured), hand-written proof decoders, InitTail, and the

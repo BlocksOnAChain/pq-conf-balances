@@ -2591,3 +2591,8 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
     deployed verifier; its `.so` holds no local path (only the public `/Users/runner/work/platform-tools/`
     of the prebuilt SBF std).
   - `scripts/privacy-scan.mjs` runs in `build:site` and the docs `test:site`.
+- **Test fix (Stage 4.C3, 2026-12-23).** The reload check's `serviceConfig` read `${SITE}/api/config`,
+  which a local static site does not serve (the local service answers `/config`), so the first
+  devnet test:demo run stopped after 57 passing checks. demo-test now takes `PQCB_SERVICE_URL`
+  (service served apart from the site); Vercel keeps `/api/config`. Rerun once: 212/0.
+
