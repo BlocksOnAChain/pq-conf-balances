@@ -16,7 +16,6 @@ import {
   AccountRole,
   airdropFactory,
   createKeyPairSignerFromPrivateKeyBytes,
-  createSolanaRpc,
   createSolanaRpcSubscriptions,
   type Address,
   type KeyPairSigner,
@@ -26,6 +25,7 @@ import {
 import {
   AccountHandle,
   createPqcbClient,
+  createRateLimitedRpc,
   createTestMint,
   detectCluster,
   explorerUrl,
@@ -269,7 +269,8 @@ export class DemoSession {
   rpc() {
     const h = new URL(this.cfg.rpcUrl).hostname;
     if (BUILD_CLUSTER === "localnet" && !["127.0.0.1", "localhost"].includes(h)) throw new Error("This demo build is localnet only.");
-    return { rpc: createSolanaRpc(this.cfg.rpcUrl), rpcSubscriptions: createSolanaRpcSubscriptions(this.cfg.wsUrl) };
+    // No WebSocket on devnet: a refused connection failed the whole proof upload (D-088).
+    return { rpc: createRateLimitedRpc(this.cfg.rpcUrl), rpcSubscriptions: BUILD_CLUSTER === "localnet" ? createSolanaRpcSubscriptions(this.cfg.wsUrl) : undefined };
   }
 
   async fetchService(): Promise<ServiceConfig> {

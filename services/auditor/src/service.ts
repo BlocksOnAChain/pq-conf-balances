@@ -21,7 +21,6 @@ import {
   address,
   appendTransactionMessageInstructions,
   createKeyPairSignerFromBytes,
-  createSolanaRpc,
   createTransactionMessage,
   getAddressEncoder,
   getBase64EncodedWireTransaction,
@@ -35,6 +34,7 @@ import {
 } from "@solana/kit";
 import {
   createAuditor,
+  createRateLimitedRpc,
   detectCluster,
   fromHex,
   toB64,
@@ -109,7 +109,7 @@ function transferIx(from: KeyPairSigner, to: Address, lamports: bigint) {
 }
 
 export function createService(cfg: ServiceConfig, core: PqcbCore) {
-  const rpc = createSolanaRpc(cfg.rpcUrl);
+  const rpc = createRateLimitedRpc(cfg.rpcUrl);
   const seed = core.combineShares(fromHex(cfg.auditorShares[0]!), fromHex(cfg.auditorShares[1]!));
   let ready: Promise<{ faucet: KeyPairSigner | null }> | null = null;
   const auditor = createAuditor({ rpc, programId: cfg.programId, core, seed });
