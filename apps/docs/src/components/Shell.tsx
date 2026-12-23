@@ -16,7 +16,7 @@ function Mark() {
 
 /**
  * Header, sidebar and footer for every docs page. The header matches the landing page's (brand,
- * Docs / Demo / Design, current section); the sidebar marks the current page and its section.
+ * Docs / Demo / Research / Design, current section); the sidebar marks the current page and its section.
  */
 export function Shell({ slug, headings = [], children }: { slug: string; headings?: { id: string; text: string }[]; children: ReactNode }) {
   const current = slug.startsWith("design/") ? "design" : "docs";
@@ -69,6 +69,7 @@ export function Shell({ slug, headings = [], children }: { slug: string; heading
                 Docs
               </a>
               <a href="/demo">Demo</a>
+              <a href="/research">Research</a>
               <a href="/docs/design/implementation-design/" className={current === "design" ? "active" : undefined} aria-current={current === "design" ? "page" : undefined}>
                 Design
               </a>
@@ -93,6 +94,7 @@ export function Shell({ slug, headings = [], children }: { slug: string; heading
           <nav aria-label="Footer" className="foot-links">
             <a href="/docs/design/implementation-design/">Design doc</a>
             <a href="/docs/design/research-paper/">Research paper</a>
+            <a href="/research">Research</a>
             <a href="/demo">Demo</a>
             <a href="/">Home</a>
           </nav>

@@ -14,12 +14,13 @@
     "test": "node -e \"process.exit(0)\"",
     "test:browser": "node scripts/browser-test.mjs",
     "test:demo": "node scripts/demo-test.mjs",
-    "test:landing": "node scripts/landing-test.mjs",
+    "test:landing": "node scripts/landing-test.mjs && node ../../scripts/site-text-audit.mjs",
     "record:walkthrough": "node scripts/record-walkthrough.mjs"
   },
   "dependencies": {
     "@pqcb/sdk": "workspace:*",
     "@solana/kit": "8.6.0",
+    "marked": "18.4.1",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"

@@ -79,6 +79,9 @@ importers:
       '@solana/kit':
         specifier: 8.6.0
         version: 8.6.0(typescript@5.9.3)
+      marked:
+        specifier: 18.4.1
+        version: 18.4.1
       next:
         specifier: 16.5.1
         version: 16.5.1(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

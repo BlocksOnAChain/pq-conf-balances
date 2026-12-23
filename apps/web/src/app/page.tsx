@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Badge } from "@/components/Badge";
 import { FlowSteps } from "@/components/landing";
-import { SiteFooter, SiteHeader, DOCS, DESIGN_DOC, RESEARCH_PAPER, NAME } from "@/components/site";
+import { SiteFooter, SiteHeader, DOCS, DESIGN_DOC, NAME } from "@/components/site";
 import { ATTACKS } from "@pqcb/sdk";
-import { BASELINE, INS, META, TX_SIZE, fmt, numWord, projectTxCount } from "@/lib/results";
+import { BASELINE, INS, META, TX_SIZE, fmt, measuredOn, numWord, projectTxCount } from "@/lib/results";
+import { WHY } from "@/lib/why";
 import { BUILD_CLUSTER } from "@/lib/cluster";
 
 const kb = (b?: number) => (b ? `${fmt(b / 1000, 1)} KB` : "-");
@@ -45,48 +46,10 @@ const LAYERS = [
 ];
 
 
-const FAQ = [
-  { q: "Why not lattices?", a: "Published lattice confidential-transaction schemes are still larger than a Solana transaction per transfer and have no Solana verifier (see the research paper). This design uses ML-KEM only for encryption, hedged with X25519, so soundness never rests on lattices." },
-  { q: "Why not Groth16?", a: "Groth16 needs pairings, and pairings fall to Shor's algorithm; its usual curve, BN254, is also now treated as below target security. A STARK's soundness rests on hash functions." },
-  { q: "Why a wrapper, not a Token-2022 change?", a: "The design keeps today's account model and swaps only the cryptography. A separate program holds the underlying tokens in a vault, so it works with an existing mint without changing the Token-2022 program itself, and keeps the same five-step flow." },
-  { q: "Is this official?", a: "No. It is a proposal with a devnet demo. It is not audited, not endorsed by the Solana Foundation, and not official Solana documentation." },
-  { q: "Is Plonky3 used unmodified?", a: "No. The demo uses a modified Plonky3 with two demo-only changes to the proof format: one salt per Merkle leaf, and the zero-knowledge randomisation polynomial committed in the trace tree. They make proofs smaller and verification cheaper. No cryptographer has reviewed them, and upstream Plonky3 does not accept this format." },
-];
-
-const SNIPPET = `const pq = createPqcbClient({ rpc, rpcSubscriptions, programId, core, payer, verifierProgram });
-
-await pq.initializeMint({ underlyingMint, auditorPublicKey, rateLimitBps: 500 });
-const acct = await pq.configureAccount({ owner, mint });   // creates seed + keys
-await pq.deposit({ account: acct.account.address, owner, amount: 1_000_000n, source });
-
-const r = await pq.transfer({ from, owner, to: bob, amount: 250_000n,
-  onProgress: (stage, pct) => ui.update(stage, pct) });
-// r = { signature, signatures, proofBytes, txCount, computeUnits, proveMs }
-
-await pq.applyPending({ account: bob });
-await pq.withdraw({ account: from, owner, amount: 100_000n, destination });
-const bal = await pq.getBalance({ account: from });         // decrypted locally
-
-// auditor side
-const view = await auditor.decryptTransfers({ mint });
-const check = await auditor.reconcileSupply({ mint });     // { vault, rebuiltTotal, ok }`;
-
-const ArrowLink = ({ href, children, sub }: { href: string; children: React.ReactNode; sub?: string }) => (
-  <a href={href} className="group flex items-baseline justify-between gap-4 border-b border-white/[0.08] py-4 transition-colors hover:border-accent/50">
-    <span>
-      <span className="font-medium text-fg group-hover:text-accent">{children}</span>
-      {sub && <span className="mt-0.5 block text-sm text-muted">{sub}</span>}
-    </span>
-    <span aria-hidden className="text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent">
-      →
-    </span>
-  </a>
-);
-
 export default function Home() {
   const t = INS.transfer;
   const bTransfer = BASELINE?.transfer;
-  const notMeasured = <span className="font-sans text-xs text-warn">not measured: the spl-token CLI&apos;s confidential commands failed on localnet and devnet (demo step 10)</span>;
+  const notMeasured = <span className="font-sans text-xs text-warn">not measured</span>;
   return (
     <>
       <SiteHeader current="home" />
@@ -115,7 +78,7 @@ export default function Home() {
             </div>
             <p className="mt-8 max-w-2xl text-sm text-subtle">
               {BUILD_CLUSTER === "devnet"
-                ? "The demo sends transactions to Solana devnet from keys it generates in your browser: a demo wallet for Alice and a demo key for everyone else, both funded by the demo faucet with devnet SOL, which has no monetary value."
+                ? "The demo runs on Solana devnet with keys generated in your browser: a demo wallet for Alice and a demo key for everyone else, funded with devnet SOL."
                 : "This build of the demo runs on a local validator (localnet)."}
             </p>
           </div>
@@ -145,7 +108,7 @@ export default function Home() {
               ))}
             </ol>
           </div>
-          <p className="mt-10 text-xs text-subtle">Illustration. The demo&apos;s harvest-now, decrypt-later step is a labelled simulation.</p>
+          <p className="mt-10 text-xs text-subtle">Illustration.</p>
         </Section>
 
         {/* 3 What breaks: a table of rows, not cards */}
@@ -195,13 +158,8 @@ export default function Home() {
               ))}
             </div>
           </div>
-          <p className="mx-auto mt-4 max-w-6xl px-5 text-xs text-subtle">
-            From <span className="font-mono">bench/results.json</span> · generated {META.generatedAt} · commit <span className="font-mono">{META.commit}</span> · cluster {META.cluster}. Verification:
-            on-chain Plonky3 verifier, split across transactions.
-          </p>
-          <p className="mx-auto mt-2 max-w-6xl px-5 text-xs text-subtle" data-testid="modified-plonky3">
-            These numbers come from a modified Plonky3: two demo-only changes to the proof format (one salt per Merkle leaf, and the zero-knowledge
-            randomisation polynomial committed in the trace tree). No cryptographer has reviewed them.
+          <p className="mx-auto mt-4 max-w-6xl px-5 text-xs text-subtle" data-testid="provenance">
+            {measuredOn(t.cluster ?? META.cluster, META.generatedAt)} <span data-testid="modified-plonky3">Modified Plonky3 proof format.</span>
           </p>
         </Section>
 
@@ -210,9 +168,7 @@ export default function Home() {
           <div className="grid gap-12 lg:grid-cols-[1fr_1.6fr]">
             <div className="text-muted">
               <p className="leading-relaxed">Each layer limits the damage if a proof or verifier is wrong.</p>
-              <p className="mt-4 text-sm leading-relaxed">
-                The demo&apos;s attack lab sends {numWord(ATTACKS.length)} attack transactions; the program rejects each one. The demo runs one on-chain verifier, and its authority keys are classical keypairs.
-              </p>
+              <p className="mt-4 text-sm leading-relaxed">The demo&apos;s attack lab sends {numWord(ATTACKS.length)} attack transactions; the program rejects each one.</p>
               <Link href="/demo" className="mt-6 inline-block text-sm font-semibold text-accent hover:underline">
                 Open the attack lab in the demo →
               </Link>
@@ -282,59 +238,29 @@ export default function Home() {
             </table>
           </div>
           <p className="mt-5 max-w-3xl text-sm leading-relaxed text-muted">
-            <span className="font-semibold text-fg">Trade-off.</span> Today&apos;s design uses fewer bytes per transfer. {NAME} use larger proofs, and in return keep privacy and soundness once a CRQC exists.
+            <span className="font-semibold text-fg">Trade-off.</span> Token-2022 uses fewer bytes per transfer. {NAME} use larger proofs and keep privacy and soundness once a CRQC exists.
           </p>
         </Section>
 
-        {/* 8 For engineers: split code and links */}
-        <Section id="engineers" eyebrow="For engineers" title="A TypeScript SDK on @solana/kit">
-          <div className="grid gap-10 lg:grid-cols-[1.7fr_1fr]">
-            <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-surface">
-              <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3 text-xs text-subtle">
-                <span className="font-mono">@pqcb/sdk</span>
-                <span>TypeScript</span>
-              </div>
-              <pre className="overflow-x-auto p-5 font-mono text-[12.5px] leading-relaxed text-fg/90">
-                <code>{SNIPPET}</code>
-              </pre>
-            </div>
-            <div>
-              <ArrowLink href={`${DOCS}/`} sub="Guides, reference, costs">
-                Docs
-              </ArrowLink>
-              <ArrowLink href={`${DOCS}/reference/sdk/`} sub="Generated with TypeDoc">
-                SDK reference
-              </ArrowLink>
-              <ArrowLink href={DESIGN_DOC} sub="Accounts, circuits, encryption, security">
-                Implementation design
-              </ArrowLink>
-              <ArrowLink href={RESEARCH_PAPER} sub="Why other designs were rejected">
-                Research paper
-              </ArrowLink>
-              <p className="mt-6 text-sm leading-relaxed text-muted">
-                Repository: run <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[12px] text-fg">pnpm pqcb demo e2e</code> from the README quick start. Proving happens on
-                the client only.
-              </p>
-            </div>
-          </div>
-        </Section>
-
-
-        {/* 10 FAQ: accordion */}
-        <Section id="faq" eyebrow="FAQ" title="Questions engineers ask first">
-          <div className="border-t border-white/[0.08]">
-            {FAQ.map((f) => (
-              <details key={f.q} className="group border-b border-white/[0.08]">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-lg font-medium hover:text-accent">
-                  {f.q}
-                  <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-white/15 text-muted transition-transform group-open:rotate-45">
-                    +
+        {/* 8 Why it's built this way: cards linking to the research pages */}
+        <Section id="why" eyebrow="Research" title="Why it's built this way">
+          <ul className="grid gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2 lg:grid-cols-3">
+            {WHY.map((c) => (
+              <li key={c.href} className="bg-ink">
+                <a href={c.href} className="group flex h-full flex-col p-6 transition-colors hover:bg-white/[0.03]">
+                  <h3 className="font-semibold text-fg group-hover:text-accent">{c.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">{c.line}</p>
+                  <p className="mt-4 font-mono text-sm text-accent">{c.number}</p>
+                  <span className="mt-auto pt-5 text-sm font-medium text-fg/90 group-hover:text-accent">
+                    {c.link} <span aria-hidden>→</span>
                   </span>
-                </summary>
-                <p className="max-w-3xl pb-6 leading-relaxed text-muted">{f.a}</p>
-              </details>
+                </a>
+              </li>
             ))}
-          </div>
+          </ul>
+          <a href="/research" className="mt-6 inline-block text-sm font-semibold text-accent hover:underline">
+            All research →
+          </a>
         </Section>
       </main>
       <SiteFooter />

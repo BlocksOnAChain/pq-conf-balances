@@ -19,13 +19,14 @@ export function Mark({ className = "h-6 w-6" }: { className?: string }) {
   );
 }
 
-type Current = "home" | "docs" | "demo" | "design";
+type Current = "home" | "docs" | "demo" | "research" | "design";
 
-/** One header for landing, demo and (in markup/CSS) the docs site, so the three read as one site. */
+/** One header for landing, demo, research and (in markup/CSS) the docs site, so they read as one site. */
 export function SiteHeader({ current = "home" }: { current?: Current }) {
   const links: { k: Current; href: string; label: string; next?: boolean }[] = [
     { k: "docs", href: `${DOCS}/`, label: "Docs" },
     { k: "demo", href: "/demo", label: "Demo", next: true },
+    { k: "research", href: "/research", label: "Research" },
     { k: "design", href: DESIGN_DOC, label: "Design" },
   ];
   return (
@@ -78,6 +79,9 @@ export function SiteFooter() {
           <Link className="hover:text-fg" href="/demo">
             Demo
           </Link>
+          <a className="hover:text-fg" href="/research">
+            Research
+          </a>
           <a className="hover:text-fg" href={DESIGN_DOC}>
             Design doc
           </a>
