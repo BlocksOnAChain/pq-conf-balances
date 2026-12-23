@@ -829,3 +829,15 @@ CLI e2e, one-click, reconcile pass; attacks 6/6 rejected; test:demo 212/0 (resta
 one rerun after a test-side fix). First payment to a new recipient: 1 channel transaction and 1 wallet
 transaction (Stage 3c: 2 and 2). Results under `*_stage4` keys and `stage4."4.C"`; the site's
 top-level keys are unchanged.
+
+### Stage 4.C docs and final step (C4, C5; D-085 to D-087)
+
+C4 (branch stage4-docs, merged): `/research` section (12 pages) and landing strip, landing without the
+engineers and FAQ sections, docs without OpenChannel and with the inbox policy and six attacks,
+`docs/pqcb-stage4.md`, permanent site-text audit in docs `test:site` and web `test:landing` (D-085).
+C5: site data refresh, top-level devnet keys from `*_stage4` (D-087); Stage 4 devnet figures in docs,
+research, README and roadmap; badge and cryptographer-review placement per the user (D-086).
+Tests on the merged tree: web and docs typecheck (lint is the same `tsc --noEmit`), devnet `build:site`
+with privacy scan (1,094 files), docs `test:site` (33 pages, 49 links; audit 267 pages, 0 hits),
+`test:landing` 21/0 (Lighthouse 100 mobile and desktop). Not pushed; production keeps Anrhe…/2Uwa…
+until the Vercel env and the push.
