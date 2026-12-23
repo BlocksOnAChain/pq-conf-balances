@@ -9,8 +9,9 @@
 | Pair secrets | HKDF of the sender's seed, the pair and the recipient's viewing-key hash | pqcb crypto crate |
 | Ratchet | chain_{n+1} = SHA3-256("pqcb/ratchet" ‖ chain_n) | pqcb crypto crate |
 | Note payloads | AES-256-GCM, one key per message | pqcb crypto crate |
+| Balance opening on chain | AES-256-GCM under HKDF(seed, "pqcb/balance/v1" ‖ account), random 96-bit nonce | pqcb crypto crate |
 | Auditor ciphertext | Poseidon2 keystream under k_a, nonce = sender's C_old | in-circuit |
-| Seed backup | 24 BIP-39 words (encoding) and PBKDF2-SHA256 + AES-256-GCM at rest | pqcb crypto crate, SDK wallet |
+| Seed backup | 24 BIP-39 words (encoding); optional SDK helper `encryptSeed`: PBKDF2-SHA256 + AES-256-GCM at rest | pqcb crypto crate, SDK |
 | Threshold auditor | Shamir 2-of-3 over GF(2^8) | pqcb crypto crate |
 | Upload signing (one-click) | A fresh Ed25519 session key per apply, transfer or withdraw: WebCrypto, non-extractable, memory only, funded with the operation's exact budget; pays fees and rent only | SDK |
 
@@ -51,12 +52,25 @@ All HKDF calls are HKDF-SHA256 with salt "pqcb/v1". All chain_0 inputs are 32 by
 
 - **Channel payload.** 1 + 1,120 + 48 = 1,169 bytes: the version byte, the X-Wing ciphertext, then chain_0 under AES-256-GCM with its tag. The AAD binds it to (mint, from, to), so a payload copied to another pair, or changed in any bit, fails to decrypt.
 - **Sealed note.** 61 bytes: the version byte, the index n (u32, little-endian), then v ‖ r_o (40 bytes) under AES-256-GCM with its tag. n is in clear so the recipient knows how far to ratchet. The AAD authenticates the clear header and binds cm.
-- **Nonces.** AES-GCM uses an all-zero nonce. This is safe because every key encrypts one message: k_wrap comes from a fresh encapsulation, and k_n binds cm, which carries fresh randomness r_o. So two notes never share a key, even if a restored wallet reuses an index n.
+- **Nonces.** Channel payloads and sealed notes use AES-GCM with an all-zero nonce. This is safe because each of these keys encrypts one message: k_wrap comes from a fresh encapsulation, and k_n binds cm, which carries fresh randomness r_o. So two notes never share a key, even if a restored wallet reuses an index n.
 - **Format version.** Channel payloads, auditor payloads and sealed notes start with version byte 2. Readers reject any other value.
 
 **What the ratchet protects, and what it does not.** A holder that keeps only the newest chain key, and not the seed, cannot decrypt earlier notes from that key. The seed, however, re-derives every outgoing chain_0 and opens every incoming channel payload, so a leaked seed exposes every note on the account's channels. The SDK's wallet state stores the seed and each channel's chain_0, so stolen wallet state exposes every note too.
 
 **Disclosing one note.** Exporting k_n reveals exactly one note: k_n is an HKDF output of chain_n and cm, so it does not give chain_n or any other note key. See [Auditor keys](/docs/overview/auditor-keys/#disclose-one-transfer).
+
+## Balance opening on chain
+
+Every instruction that changes C also writes the new opening (b, r) to the account's `decryptable_state` (68 bytes), so the seed alone restores a spendable wallet.
+
+```
+k_bal = HKDF(seed, "pqcb/balance/v1" ‖ account)
+state = nonce [12] ‖ AES-256-GCM(k_bal, b ‖ r, aad = "pqcb/balance/v1" ‖ account ‖ C)
+```
+
+- **Nonce.** k_bal encrypts every update of the account, so the nonce is 96 random bits (the random construction of NIST SP 800-38D §8.2.2), not zero.
+- **Binding.** The aad binds the account and the commitment C, so a state copied from another account or from an older C fails to open. The SDK also checks that the decrypted (b, r) opens the on-chain C before using it.
+- **Integrity.** The 68 bytes are part of the proof's context, so they cannot be replaced after proving.
 
 ## Auditor channel
 

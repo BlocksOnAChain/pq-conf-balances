@@ -25,7 +25,7 @@ With a wallet, pass `oneClick: { wallet }` to `withdraw`: one approval, and a pe
 | 9 | token program | | | |
 | 10 | session refund address | ✓ | | Must equal the session's refund address; receives the session rent |
 
-Data: `c_old [32] | c_new [32] | amount u64`.
+Data: `c_old [32] | c_new [32] | amount u64 | decryptable_state [68]`. `decryptable_state` is the new balance opening, encrypted under the seed-derived key (see [Cryptography](/docs/concepts/cryptography/#balance-opening-on-chain)).
 
 ## Code
 
@@ -35,7 +35,7 @@ Data: `c_old [32] | c_new [32] | amount u64`.
 
 | On-chain | Private |
 | --- | --- |
-| Amount, destination, C_old, C_new, new W | Remaining balance, r, r', sk |
+| Amount, destination, C_old, C_new, new W, the encrypted balance opening (68 bytes) | Remaining balance, r, r', sk |
 
 ## Cost
 

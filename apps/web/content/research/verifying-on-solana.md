@@ -2,7 +2,7 @@
 
 
 > [!NOTE]
-> **Verdict.** Verification runs today as a **streaming verifier program** on Solana's SBF VM: 3.3–4.7M CU per proof, spread over the upload transactions, with no trusted party. A **native STARK-verify syscall** would cut that compute to one native call, but saves no transaction at 4 KB and does not exist yet. **PQ signatures (ML-DSA, Falcon)** cannot replace the proof: a signature cannot hide amounts or prove conservation. They belong to the authority layer, not the spend path.
+> **Verdict.** Verification runs today as a **streaming verifier program** on Solana's SBF VM: 3.3–4.8M CU per proof, spread over the upload transactions, with no trusted party. A **native STARK-verify syscall** would cut that compute to one native call, but saves no transaction at 4 KB and does not exist yet. **PQ signatures (ML-DSA, Falcon)** cannot replace the proof: a signature cannot hide amounts or prove conservation. They belong to the authority layer, not the spend path.
 
 ## What each option can do
 
@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | Proves balance conservation, range, note openings | Yes | Yes | **No** |
 | Trust | None beyond the program | None beyond validator clients | Needs a trusted signer that sees plaintext (attester model) |
-| Cost per operation | 3.3–4.7M CU over 10–13 txs | Native cost, unmeasured; earlier estimate 0.04–0.07M CU from native verify time × 30 CU/µs | 2,420 B signature + 1,312 B key (ML-DSA-44); 274,300–377,000 CU pure-SBF verify (reported) |
+| Cost per operation | 3.3–4.8M CU over 10–13 txs | Native cost, unmeasured; earlier estimate 0.04–0.07M CU from native verify time × 30 CU/µs | 2,420 B signature + 1,312 B key (ML-DSA-44); 274,300–377,000 CU pure-SBF verify (reported) |
 | Transactions | 12 / 12 / 10 (devnet) | Same at 4 KB (bytes bind) | Adds bytes to every signed transaction |
 | Availability | Devnet today | No SIMD | No syscall or precompile; [SIMD-0759](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0759-typed-transaction-signers.md) typed signers: Idea; Falcon [SIMD-0461](https://github.com/solana-foundation/solana-improvement-documents/pull/461): closed unmerged |
 

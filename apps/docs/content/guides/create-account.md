@@ -35,7 +35,7 @@ The SDK's `configureAccount` uploads the viewing public key into a buffer and th
 The seed derives the spend key, the viewing key, the auditor key and every outgoing channel root.
 
 - **Backup.** The seed is shown as 24 BIP-39 English words (an encoding of the 32 bytes, not a BIP-39 wallet phrase).
-- **Browser storage.** `encryptSeed(seed, passphrase)` encrypts it for storage (PBKDF2-SHA256, 600,000 iterations, then AES-256-GCM); `decryptSeed` reads it back.
+- **Browser storage (optional SDK helper).** `encryptSeed(seed, passphrase)` encrypts it for storage (PBKDF2-SHA256, 600,000 iterations, then AES-256-GCM); `decryptSeed` reads it back.
 - **Balance opening.** No separate backup: every instruction that changes C writes the opening (b, r) to the account's `decryptable_state`, encrypted under a key derived from the seed (see [Accounts](/docs/reference/accounts/)). `restoreAccount` reads it back from the seed alone.
 
 ## Restore from the seed

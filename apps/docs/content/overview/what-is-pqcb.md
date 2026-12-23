@@ -22,7 +22,7 @@ It keeps the account model and the five-step flow of Token-2022 Confidential Tra
 
 - It hides **amounts and balances**, not who sends to whom. Sender and recipient accounts are public, as in Token-2022.
 - It runs on Solana devnet and a local validator, not on mainnet. See [Status](/docs/security/status/).
-- Proofs are checked by an on-chain verifier program, split across transactions (Verification: on-chain Plonky3 verifier (split across transactions)). Each proof-bearing operation takes many transactions; with a wallet it is one approval, and a per-operation session key sends the rest. See [Known limitations](/docs/security/known-limitations/).
+- Proofs are checked by an on-chain verifier program, split across transactions. Each proof-bearing operation takes many transactions; with a wallet it is one approval, and a per-operation session key sends the rest. See [Known limitations](/docs/security/known-limitations/).
 
 ## See it run
 
@@ -39,7 +39,7 @@ It keeps the account model and the five-step flow of Token-2022 Confidential Tra
 9. **Withdraw and recover.** A one-click withdraw is stopped after 3 uploads and the page reloads; `findRecoverable` finds the stranded rent and `recoverAbandoned` returns it; then a real withdraw.
 10. **Cost summary.** Alice's wallet approvals per action, and the leftover SOL returned.
 
-Each of Alice's actions shows its wallet approvals. Measured on devnet with the production program IDs: 9 approvals in a full run (configure 1 and deposit 1, each a single transaction the owner signs once; 1 for each one-click operation and for the recovery), the abandoned withdraw's rent recovered with a net loss of 449,600 lamports, a full run of all steps in 6.56 minutes without reading time, and 13,356,675 lamports of devnet SOL for a full run. The demo's proofs use a modified Plonky3 (two demo-only format changes; see [Plonky3 changes](/docs/concepts/plonky3-changes/)).
+Each of Alice's actions shows its wallet approvals. Measured on Solana devnet: 9 approvals in a full run (configure 1 and deposit 1, each a single transaction the owner signs once; 1 for each one-click operation and for the recovery), the abandoned withdraw's rent recovered with a net loss of 449,600 lamports, a full run of all steps in 6.56 minutes without reading time, and 13,356,675 lamports of devnet SOL for a full run. The demo's proofs use a modified Plonky3 (two demo-only format changes; see [Plonky3 changes](/docs/concepts/plonky3-changes/)).
 
 ## Where to go next
 

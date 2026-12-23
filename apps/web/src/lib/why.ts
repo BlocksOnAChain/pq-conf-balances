@@ -2,7 +2,7 @@
  * Landing "Why it's built this way" cards. Every figure is read from bench/results.json here;
  * the card text links to the research page with the full evidence.
  */
-import { R, TX_SIZE, fmt } from "@/lib/results";
+import { DEVNET, R, TXS_12K_LITESVM, TX_SIZE, fmt } from "@/lib/results";
 
 type Kind = "transfer" | "apply" | "withdraw";
 const KINDS: Kind[] = ["transfer", "apply", "withdraw"];
@@ -13,7 +13,6 @@ const any = R as unknown as Record<string, any>; // eslint-disable-line @typescr
 const S3 = any.stage3c?.["3c.3"] as { kinds: Record<Kind, KindData>; browser_clean: { machine: string; kinds: Record<Kind, { prove_ms_median: number }> } } | undefined;
 const SEC = any.security?.circuits as Record<Kind, { conjectured_bits: number; proven_bits: number }> | undefined;
 const P128 = any.proven128_tier_offchain?.proof_bytes as Record<Kind, number> | undefined;
-const ONECLICK = any.oneclick_devnet_v1?.operations as { op: string; tx_count: number }[] | undefined;
 
 const kb = (b: number) => `${fmt(b / 1000, 0)} KB`;
 const mcu = (cu: number, d = 2) => `${fmt(cu / 1e6, d)}M CU`;
@@ -24,14 +23,15 @@ const range = (xs: number[], f: (n: number) => string) => {
 };
 
 function cards() {
-  if (!S3 || !SEC || !P128 || !ONECLICK) return [];
+  if (!S3 || !SEC || !P128) return [];
   const k = S3.kinds;
   const flows = KINDS.reduce((n, x) => n + k[x].flows_4k.flows, 0);
   const verified = KINDS.reduce((n, x) => n + k[x].flows_4k.verified, 0);
   const maxCu = Math.max(...KINDS.map((x) => k[x].flows_4k.max_cu_per_tx));
   const proofs = KINDS.flatMap((x) => [k[x].proof_bytes_20.min, k[x].proof_bytes_20.max]);
-  const transferTx = ONECLICK.find((o) => o.op === "transfer (existing recipient)")?.tx_count;
-  const transfer12k = k.transfer.flows_12k.txs_planned_init_tail[1];
+  // Same sources as the landing numbers band, so the two always agree.
+  const transferTx = DEVNET.transfer.tx_count;
+  const transfer12k = TXS_12K_LITESVM.transfer;
   const proveS = S3.browser_clean.kinds.transfer.prove_ms_median / 1000;
   const machine = S3.browser_clean.machine.split(",")[0];
   return [

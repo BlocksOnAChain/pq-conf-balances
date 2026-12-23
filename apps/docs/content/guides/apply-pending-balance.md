@@ -27,9 +27,9 @@ The proof shows: knowledge of sk with H(sk) = K; C_old = H(b, r); each note the 
 | 4 | verifier program | | | Must equal `MintConfig.verifier` |
 | 5 | session refund address | ✓ | | Must equal the session's refund address; receives the session rent |
 
-Data: `c_old [32] | c_new [32] | n u8 | deposit u64`. n is the number of stored notes to apply, from the front; deposit is the amount of `pending_deposits` to fold in. The program requires n ≤ `pending_count` and deposit ≤ `pending_deposits`.
+Data: `c_old [32] | c_new [32] | n u8 | deposit u64 | decryptable_state [68]`. `decryptable_state` is the new balance opening, encrypted under the seed-derived key (see [Cryptography](/docs/concepts/cryptography/#balance-opening-on-chain)). n is the number of stored notes to apply, from the front; deposit is the amount of `pending_deposits` to fold in. The program requires n ≤ `pending_count` and deposit ≤ `pending_deposits`.
 
-The proof is verified on-chain in the verify session first (Verification: on-chain Plonky3 verifier (split across transactions)); see [Proof system](/docs/concepts/proof-system/).
+The proof is verified on-chain in the verify session first; see [Proof system](/docs/concepts/proof-system/).
 
 ## Code
 
@@ -39,7 +39,7 @@ The proof is verified on-chain in the verify session first (Verification: on-cha
 
 | On-chain | Private |
 | --- | --- |
-| C_old, C_new, the applied cm values (already stored on the account), n, the deposit amount folded in | The balance, the note amounts and randomness, sk |
+| C_old, C_new, the applied cm values (already stored on the account), n, the deposit amount folded in, the encrypted balance opening (68 bytes) | The balance, the note amounts and randomness, sk |
 
 ## Cost
 

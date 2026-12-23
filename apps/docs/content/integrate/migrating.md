@@ -7,7 +7,8 @@ Post-Quantum Confidential Balances keep the Token-2022 Confidential Transfer flo
 | Token-2022 CT | Post-Quantum Confidential Balances |
 | --- | --- |
 | ElGamal keypair derived from a signature | Seed → spend key, X-Wing viewing key (ML-KEM-768 + X25519), per-epoch auditor key, per-recipient pair secrets |
-| `available_balance`, `decryptable_available_balance` | One commitment C = H(b, r); the wallet keeps (b, r) |
+| `available_balance` | One commitment C = H(b, r) |
+| `decryptable_available_balance` | `decryptable_state`: the opening (b, r) under AES-256-GCM with a key derived from the seed |
 | `pending_balance_lo/hi`, credit counter | Up to 8 pending note commitments stored in fixed slots on the account; an Apply consumes exactly the oldest entries its proof covers |
 | Proof context state accounts | Verify sessions of the verifier program (keypair accounts, uploaded in chunks) |
 | Zero-knowledge proof program (on-chain sigma/range proofs) | One STARK per instruction, verified on-chain by the streaming verifier program across several transactions |
@@ -22,8 +23,8 @@ Post-Quantum Confidential Balances keep the Token-2022 Confidential Transfer flo
 
 ## Steps for a wallet
 
-- Replace ElGamal key derivation with seed generation and backup, and back up the balance opening too ([Create an account](/docs/guides/create-account/)).
-- Replace local decryption of `decryptable_available_balance` with the stored opening and `getBalance` (which checks it against C).
+- Replace ElGamal key derivation with seed generation and backup; the seed alone restores the account ([Create an account](/docs/guides/create-account/#back-up-the-seed)).
+- Replace local decryption of `decryptable_available_balance` with `restoreAccount` (which decrypts the opening from `decryptable_state`) and `getBalance` (which checks the opening against C and reports `decryptableStateOk`).
 - Expect many more transactions per transfer (proof upload), approved once with `oneClick`; show the budget before approval (`onSession`) and progress (`onProgress`), and call `findRecoverable` at start-up to offer recovery of an abandoned operation's rent.
 
 ## What gets worse

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Button, Label } from "@/components/ui";
 import { Addr, Metrics, Micro, REF, RunStatus, Step } from "@/components/demo/kit";
 import type { Approvals, DemoSession } from "@/lib/demo/session";
-import { BASELINE, BASELINE_DEVNET, INS, INS_DEVNET_V1, META, TX_SIZE, fmt, projectTxCount } from "@/lib/results";
+import { BASELINE, BASELINE_DEVNET, DEVNET, INS, LOCALNET, META, TXS_12K_LITESVM, TX_OVERHEAD, TX_SIZE, fmt, projectNativeTxCount } from "@/lib/results";
 
 /** Month of the measurements, e.g. "December 2026" (from the results file's timestamp). */
 const MEASURED_MONTH = new Date(META.generatedAt).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -68,8 +68,8 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
     <Step
         basis={
           <>
-            Measured on Solana devnet and localnet, {MEASURED_MONTH}. Compute units are the largest single transaction of the on-chain verifier. Columns marked Projection are not
-            measured.
+            Measured on Solana devnet, {MEASURED_MONTH}. Compute units are the largest single transaction of the on-chain verifier. Counts at {fmt(TX_SIZE.simd0784)} bytes are
+            measured on LiteSVM. Columns marked Projection are not measured.
           </>
         }
         refs={[REF.docsCosts, REF.designInstructions]}
@@ -90,10 +90,10 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
         </div>
         <Metrics
           items={[
-            { label: "Proof", value: fmt(INS.transfer.proof_bytes), sub: "bytes" },
-            { label: "Txs, legacy", value: fmt(INS.transfer.tx_count), sub: `${fmt(TX_SIZE.legacy)}-byte transactions, localnet` },
-            { label: "Txs, v1", value: fmt(INS_DEVNET_V1?.transfer?.tx_count), sub: `${fmt(TX_SIZE.v1)}-byte transactions, devnet` },
-            { label: "Compute units", value: fmt(INS.transfer.verify_cu), sub: "largest verifier transaction" },
+            { label: "Proof", value: fmt(DEVNET.transfer.proof_bytes), sub: "bytes" },
+            { label: "Txs, v1", value: fmt(DEVNET.transfer.tx_count), sub: `${fmt(TX_SIZE.v1)}-byte transactions, devnet` },
+            { label: "Txs, 12 KB", value: fmt(TXS_12K_LITESVM.transfer), sub: `${fmt(TX_SIZE.simd0784)}-byte transactions, LiteSVM` },
+            { label: "Compute units", value: fmt(DEVNET.transfer.verify_cu), sub: "largest verifier transaction, devnet" },
           ]}
         />
       </div>
@@ -108,23 +108,23 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
               <tr className="border-b border-white/[0.08]">
                 <th className={th}>Instruction</th>
                 <th className={th}>Proof bytes</th>
-                <th className={th}>Txs, legacy (localnet)</th>
                 <th className={th}>Txs, v1 (devnet)</th>
-                <th className={th}>CU, final ix</th>
+                <th className={th}>Txs, 12 KB (LiteSVM)</th>
+                <th className={th}>CU, largest tx (devnet)</th>
                 <th className={th}>Prove, browser</th>
               </tr>
             </thead>
             <tbody className="whitespace-nowrap font-mono text-[13px]">
               {k.map((name) => {
-                const i = INS[name];
+                const d = DEVNET[name];
                 return (
                   <tr key={name} className="border-b border-white/[0.06] last:border-0">
                     <td className="px-3 py-2.5 font-sans font-medium">{name}</td>
-                    <td className="px-3">{fmt(i.proof_bytes)}</td>
-                    <td className="px-3">{fmt(i.tx_count)}</td>
-                    <td className="px-3">{fmt(INS_DEVNET_V1?.[name]?.tx_count)}</td>
-                    <td className="px-3">{fmt(i.verify_cu)}</td>
-                    <td className="px-3">{fmt(i.prove_ms_wasm)} ms</td>
+                    <td className="px-3">{fmt(d.proof_bytes)}</td>
+                    <td className="px-3">{fmt(d.tx_count)}</td>
+                    <td className="px-3">{fmt(TXS_12K_LITESVM[name])}</td>
+                    <td className="px-3">{fmt(d.verify_cu)}</td>
+                    <td className="px-3">{fmt(INS[name].prove_ms_wasm)} ms</td>
                   </tr>
                 );
               })}
@@ -216,36 +216,37 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
         meta={`3 instructions · 2 projected columns${s.txs.length ? ` · ${s.txs.length} recorded transactions` : ""}`}
         details={
           <>
-        <Micro>Wire bytes, native prove time and projections</Micro>
+        <Micro>Wire bytes, native prove time, local validator and projections</Micro>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[620px] text-left text-sm">
             <thead className="text-xs text-subtle">
               <tr className="border-b border-white/[0.08]">
                 <th className={th}>Instruction</th>
-                <th className={th}>Bytes on the wire (legacy)</th>
+                <th className={th}>Bytes on the wire (devnet)</th>
                 <th className={th}>Prove, native</th>
+                <th className={th}>Txs, legacy (local validator)</th>
                 <th className={th}>
                   <span className="flex flex-col items-start gap-1">
-                    Txs at 4 KB <Label kind="projection" />
+                    Native verifier, 4 KB <Label kind="projection" />
                   </span>
                 </th>
                 <th className={th}>
                   <span className="flex flex-col items-start gap-1">
-                    Txs at 12 KB <Label kind="projection" />
+                    Native verifier, 12 KB <Label kind="projection" />
                   </span>
                 </th>
               </tr>
             </thead>
             <tbody className="whitespace-nowrap font-mono text-[13px]">
               {k.map((name) => {
-                const i = INS[name];
                 return (
                   <tr key={name} className="border-b border-white/[0.06] last:border-0">
                     <td className="px-3 py-2.5 font-sans font-medium">{name}</td>
-                    <td className="px-3">{fmt(i.total_tx_bytes)}</td>
-                    <td className="px-3">{fmt(i.prove_ms_native)} ms</td>
-                    <td className="px-3 text-muted">{i.proof_bytes ? fmt(projectTxCount(i.proof_bytes, TX_SIZE.v1)) : "-"}</td>
-                    <td className="px-3 text-muted">{i.proof_bytes ? fmt(projectTxCount(i.proof_bytes, TX_SIZE.simd0784)) : "-"}</td>
+                    <td className="px-3">{fmt(DEVNET[name].total_tx_bytes)}</td>
+                    <td className="px-3">{fmt(INS[name].prove_ms_native)} ms</td>
+                    <td className="px-3">{fmt(LOCALNET[name]?.tx_count)}</td>
+                    <td className="px-3 text-muted">{fmt(projectNativeTxCount(name, TX_SIZE.v1))}</td>
+                    <td className="px-3 text-muted">{fmt(projectNativeTxCount(name, TX_SIZE.simd0784))}</td>
                   </tr>
                 );
               })}
@@ -253,8 +254,9 @@ export function CostSummary({ s, run, busy, err, requestRestart }: SceneProps) {
           </table>
         </div>
         <p className="text-xs leading-5 text-subtle">
-          Legacy columns: localnet, {fmt(TX_SIZE.legacy)}-byte transactions. Devnet column: {fmt(TX_SIZE.v1)}-byte (v1) transactions. Projections divide the measured proof bytes by the
-          payload of a {fmt(TX_SIZE.v1)}-byte or {fmt(TX_SIZE.simd0784)}-byte transaction (SIMD-0784, not active on Solana).
+          Devnet: {fmt(TX_SIZE.v1)}-byte (v1) transactions. Local validator: {fmt(TX_SIZE.legacy)}-byte legacy transactions. 12 KB: {fmt(TX_SIZE.simd0784)}-byte transactions
+          (SIMD-0784, not active on Solana), verifier upload measured on LiteSVM. Projections assume a native verifier, so only bytes limit the count: ⌈(proof + one-time bytes) ÷
+          (transaction size − {TX_OVERHEAD})⌉, with the one-time bytes taken from the devnet run.
         </p>
         <p className="text-xs leading-5 text-subtle" data-testid="modified-plonky3">
           Proofs use modified Plonky3.

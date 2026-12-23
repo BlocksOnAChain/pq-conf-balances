@@ -46,7 +46,7 @@ Layout v3, 700 bytes. Accounts of older layouts (`"pqcbACC2"`, `"pqcbACCT"`) bel
 | lane | u8 | Always 0 |
 | reserved | [u8; 15] | Zero bytes |
 | pending | [[u8; 32]; 8] | Pending note commitments in arrival order. Slot i (i < pending_count) holds the note with pending index applied_count + i; the other slots are zero |
-| decryptable_state | [u8; 68] | nonce [12] ‖ AES-256-GCM(b u64 ‖ r 8 × u32) ‖ tag [16], key HKDF-SHA256(seed, account), aad label ‖ account ‖ C. Written by every instruction that changes C and bound through ctx; all zero until the first Apply |
+| decryptable_state | [u8; 68] | nonce [12] ‖ AES-256-GCM(b u64 ‖ r 8 × u32) ‖ tag [16], key HKDF-SHA256 with salt "pqcb/v1" and info "pqcb/balance/v1" ‖ account, random nonce, aad label ‖ account ‖ C. Written by every instruction that changes C and bound through ctx; all zero until the first Apply |
 | inbox_policy | u8 | 0 Open · 1 AllowList · 2 Closed |
 | allow_count | u8 | Entries used in allowlist (≤ 4) |
 | allowlist | [Pubkey; 4] | Sender owner wallets admitted under AllowList |

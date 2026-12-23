@@ -22,7 +22,7 @@
 
 ## One transaction per action, today
 
-- **Bytes.** Proofs are 33,247–45,490 B; a v1 transaction is 4,096 B ([SIMD-0385](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0385-transaction-v1.md)). Even at 12,288 B the proof budget for one transaction is about 11.2 KB, a 3.0–4.1× gap ([Why an operation takes several transactions](./transaction-count.md)).
+- **Bytes.** Proofs are 33,247–45,490 B; a v1 transaction is 4,096 B ([SIMD-0385](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0385-transaction-v1.md)). Even at 12,288 B the proof budget for one transaction is about 11.1 KB (projection), a 3.0–4.1× gap ([Why an operation takes several transactions](./transaction-count.md)).
 - **Compute.** Verification costs 3.33–4.74M CU per proof; a transaction gets 1.4M. The query-independent units alone cost 1.48M CU for a transfer before any query is checked. A smaller proof shrinks the Merkle and FRI units, not these.
 - **12 KB is not live.** The 12,288-byte proposal ([PR #784](https://github.com/solana-foundation/solana-improvement-documents/pull/784)) was closed unmerged and continues as [Discussion #787](https://github.com/solana-foundation/solana-improvement-documents/discussions/787).
 
@@ -50,7 +50,7 @@ pqcb runs one circuit per operation with its own parameters: withdraw is 71 colu
 
 ## Proof-bearing deposit
 
-A deposit is one transaction today (5,650 CU, 486 B on devnet): the amount is public and stays pending until the next apply. A deposit carrying a proof would cost at least a withdraw-sized upload, 9–10 transactions at 4 KB (estimate from the withdraw flows). It only pays off if one transaction per action were possible.
+A deposit is one transaction today (5,970 CU, 486 B on devnet): the amount is public and stays pending until the next apply. A deposit carrying a proof would cost at least a withdraw-sized upload, 9–10 transactions at 4 KB (estimate from the withdraw flows). It only pays off if one transaction per action were possible.
 
 ## Counter-only note keys
 
