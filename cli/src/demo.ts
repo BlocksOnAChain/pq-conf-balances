@@ -475,7 +475,7 @@ export async function restore(): Promise<boolean> {
   });
 }
 
-/** Run the five attacks against a fresh pool. */
+/** Run the six attacks against a fresh pool. */
 export async function attacks(): Promise<boolean> {
   log(`pqcb demo attacks — ${PQCB_BADGE}`);
   return withSetup({ label: "attacks" }, attacksBody);
@@ -714,7 +714,8 @@ export async function oneclick(): Promise<boolean> {
 
     const checks: Record<string, boolean> = {
       one_wallet_request_each: ops.every((o) => o.mockRequests === 1 && o.r.oneClick!.walletRequests === 1),
-      first_transfer_opened_channel_in_same_request: (ops[1]!.channelTxCount ?? 0) > 0 && ops[1]!.mockTransactions === 2,
+      // D-081: the transfer opens the channel itself, so the wallet signs only the funding.
+      first_transfer_opened_channel_in_same_request: (ops[1]!.channelTxCount ?? 0) > 0 && ops[1]!.mockTransactions === 1,
       second_transfer_no_channel: ops[2]!.channelTxCount === 0 && ops[2]!.mockTransactions === 1,
       session_keys_swept_to_zero: ops.every((o) => o.r.oneClick!.finalSessionLamports === 0n),
       refund_plus_spend_equals_funding: ops.every((o) => o.r.oneClick!.refunded + o.r.oneClick!.rentReturned + o.r.oneClick!.spent === o.r.oneClick!.funded && o.r.oneClick!.funded === o.r.oneClick!.budget.total),

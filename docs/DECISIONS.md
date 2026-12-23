@@ -2476,3 +2476,28 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   InvalidInstruction; Closed rejects a transfer that has a valid Verified session; AllowList
   without the sender rejects it; AllowList with the sender admits it and consumes the same session.
   SDK: encoding, limits, event parsing.
+
+## D-081 — The first transfer opens the channel itself; no OpenChannel step (Stage 4.A4, 2026-12-23)
+
+- **Change.** Transfer takes two optional accounts: 7 a CHANNEL buffer (the 1,169-byte sealed
+  chain_0) and 8 its recorded refund address. With them, the buffer's bytes become the `channel`
+  field of ctx aux (D-078), the program logs `ChannelOpened(sender, recipient, payload)` before
+  `Transferred`, and closes the buffer to its refund address (`close_buffer`; another destination →
+  Unauthorized). Exactly one of the two accounts → NotEnoughAccountKeys.
+- **Why.** v1 opens the channel inside the first transfer, authorised by the proof. Before this,
+  `OpenChannel` was owner-signed (Ed25519), so a first payment needed the owner's wallet, an extra
+  transaction, and a classical signature that a quantum attacker on the owner key could forge to log
+  bogus channels (griefing, D-048 notes). Its signature also did not bind the buffer's bytes
+  (D-050 notes: the payer could overwrite the buffer before OpenChannel landed). Now the STARK (sk)
+  authorises the channel and binds its bytes: a swapped buffer fails with ProofInvalid.
+- **SDK.** `transfer` (keypair and one-click) uploads the payload and passes the buffer to the
+  Transfer; `owner` is no longer needed (ignored if given). One-click: the wallet signs only the
+  funding (1 transaction instead of 2) and any wallet can fund a first payment; the session key
+  uploads the buffer with the wallet as refund address, and the landed Transfer returns its rent.
+  `ensureChannel` and the `OpenChannel` instruction stay for compatibility (attack lab, race demo).
+- **Tests.** LiteSVM `stage4_channel_opened_inside_transfer`: buffer with other bytes → ProofInvalid;
+  proof bound to a channel but no buffer → ProofInvalid; missing refund account → error; wrong
+  refund → Unauthorized; a KEYS buffer → InvalidAccount; honest path logs ChannelOpened then
+  Transferred, closes the buffer, and the recipient's restore opens the note.
+- **Cost.** One transaction fewer for a first transfer (no OpenChannel); the final Transfer carries
+  two more account keys. Measured counts are in `bench/results.json` `stage4."4.A"`.

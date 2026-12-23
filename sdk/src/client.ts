@@ -655,11 +655,22 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     return { chain0: toHex(chain0), next: 0, payload: core.sealChannel(pk, chain0, addrBytes(h.state.mintConfig), addrBytes(h.address), addrBytes(to)) };
   }
 
+  /** channelPlan, caching a channel that is already usable on-chain (no payload) in the wallet. */
+  async function planChannel(h: AccountHandle, to: Address) {
+    const ch = await channelPlan(h, to);
+    if (!ch.payload && !h.state.out[to]) {
+      h.state.out[to] = { chain0: ch.chain0, next: ch.next };
+      await saveAccount(store, h);
+    }
+    return ch;
+  }
+
   /**
    * One-click (D-048): a fresh session key pays for every upload and verification transaction of
-   * one proof; the wallet signs once: the funding transfer of the exact budget, plus OpenChannel
-   * when `channel` is set (owner-signed, wallet pays its fee; its buffer is uploaded by the session
-   * key). Every account the session key creates records the wallet as its refund address (D-050):
+   * one proof; the wallet signs once: the funding transfer of the exact budget. When `channel` is
+   * set (first transfer to a recipient, D-081) the session key also uploads the sealed chain_0 to
+   * `channel.buffer`, which `mainIx` consumes: the transfer logs ChannelOpened and closes the
+   * buffer to the wallet. No owner signature, so any wallet can fund it. Every account the session key creates records the wallet as its refund address (D-050):
    * its rent goes straight back to the wallet when it is consumed or closed, and the wallet can
    * close it itself if the session key is lost (`recoverAbandoned`). At the end, success or
    * failure, the session key closes what it opened and sweeps its leftover to the wallet.
@@ -670,9 +681,8 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     proof: Uint8Array,
     pubs: Uint8Array,
     mainIx: (v: SessionArgs) => Instruction,
-    channel: { payload: Uint8Array; from: Address; to: Address } | null,
+    channel: { payload: Uint8Array; buffer: Awaited<ReturnType<typeof generateKeyPairSigner>> } | null,
     vopts: VerifyOpts,
-    onChannelOpened?: () => Promise<void>,
   ) {
     const wallet = o.wallet;
     o.signal?.throwIfAborted();
@@ -685,12 +695,12 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     let ch: { chunk: number; buffer: Awaited<ReturnType<typeof generateKeyPairSigner>>; rent: bigint; signatures: number } | null = null;
     if (channel) {
       const chunk = await uploadChunk();
-      const buffer = await generateKeyPairSigner();
+      const buffer = channel.buffer;
       const rent = BigInt(await rpc.getMinimumBalanceForRentExemption(BigInt(bufferSpace(channel.payload.length))).send());
       // create + init + the first chunk (session key + new buffer sign; on v1 the whole 1,169-byte
       // payload fits, D-062), then one write per remaining chunk (Sender.upload).
       const txs = Sender.uploadTxCount(channel.payload.length, await s.uploadHead(BUFFER_KIND.channel, channel.payload.length, buffer), chunk);
-      ch = { chunk, buffer, rent, signatures: txs + 1 };
+      ch = { chunk, buffer, rent, signatures: txs };
     }
     const rentFloor = BigInt(await rpc.getMinimumBalanceForRentExemption(0n).send());
     const sessionRent = BigInt(vp.lamports);
@@ -699,13 +709,12 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     let bh = await latest();
     const fundTx = (lamports: bigint) => walletTransaction(wallet.address, [transferSolIx(w, session.address, lamports)], bh);
     const lamportsPerSignature = await feeForMessage(rpc, fundTx(0n).messageBytes); // one signature: the wallet's
-    // D-050: OpenChannel sends the channel buffer's rent to the wallet (its refund address), not
-    // back to the session key, so the session key pays both rents: the sum. Both come back to the
-    // wallet when the accounts are consumed or closed.
+    // D-050: the transfer closes the channel buffer to the wallet (its refund address), not back to
+    // the session key, so the session key pays both rents: the sum. Both come back to the wallet
+    // when the accounts are consumed or closed.
     const peakRent = (ch ? ch.rent : 0n) + sessionRent;
     const budget = oneClickBudget({ lamportsPerSignature, plannedSignatures: vp.signatures + (ch?.signatures ?? 0), cleanupSignatures: 1 + (ch ? 1 : 0), peakRent, rentFloor });
     o.onSession?.({ sessionKey: session.address, budget });
-    const openTx = () => (ch && channel ? walletTransaction(wallet.address, [openChannelIx(programId, w, channel.from, channel.to, ch.buffer.address, wallet.address)], bh) : null);
     let walletRequests = 0;
     let walletTransactions = 0;
     const ask = async (wires: Uint8Array[]) => {
@@ -719,9 +728,9 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     const walletFee = async (sig: Signature) => BigInt((await tx.getTx(sig))?.meta?.fee ?? 0);
     const sessionBalance = (slot?: bigint) => balanceAt(rpc, session.address, slot);
 
-    // 1. One wallet request: funding (+ OpenChannel).
-    const first = () => [fundTx(budget.total).wire, ...(openTx() ? [openTx()!.wire] : [])];
-    let [fundSigned, openSigned] = await ask(first());
+    // 1. One wallet request: the funding.
+    const first = () => [fundTx(budget.total).wire];
+    let [fundSigned] = await ask(first());
     let fundingSignature: Signature;
     try {
       fundingSignature = await sendWireAndConfirm(rpc, fundSigned!, { describeError: describeErr });
@@ -729,7 +738,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       if (!(e instanceof BlockhashExpiredError)) throw e;
       // Nothing was spent (the funding never landed): ask again with a fresh blockhash. Counted.
       bh = await latest();
-      [fundSigned, openSigned] = await ask(first());
+      [fundSigned] = await ask(first());
       fundingSignature = await sendWireAndConfirm(rpc, fundSigned!, { describeError: describeErr });
     }
     let walletFees = await walletFee(fundingSignature);
@@ -737,10 +746,9 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
 
     let res: Awaited<ReturnType<typeof runVerify>> | null = null;
     let chOut = { signatures: [] as Signature[], txBytes: 0, payloadBytes: 0 };
-    let openChannelSignature: Signature | undefined;
     let sessionTxs = 0;
     let failure: unknown = null;
-    // Rent sent straight to the wallet by a landed Consume / Close / OpenChannel (D-050).
+    // Rent sent straight to the wallet by a landed Consume / Close / Transfer (D-050).
     let channelRentReturned = false;
     try {
       if (funded < budget.total) throw new Error(`pqcb: the session key received ${funded} lamports, less than the budget ${budget.total}`);
@@ -748,23 +756,12 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         o.signal?.throwIfAborted();
         const up = await s.upload(BUFFER_KIND.channel, channel.payload, ch.chunk, cfg.concurrency, undefined, ch.buffer);
         sessionTxs += up.signatures.length;
-        o.signal?.throwIfAborted();
-        try {
-          openChannelSignature = await sendWireAndConfirm(rpc, openSigned!, { describeError: describeErr, minContextSlot: up.lastSlot });
-        } catch (e) {
-          if (!(e instanceof BlockhashExpiredError)) throw e;
-          // The pre-signed OpenChannel outlived its blockhash (150 blocks): one more wallet request. Counted.
-          bh = await latest();
-          [openSigned] = await ask([openTx()!.wire]);
-          openChannelSignature = await sendWireAndConfirm(rpc, openSigned!, { describeError: describeErr, minContextSlot: up.lastSlot });
-        }
-        channelRentReturned = true;
-        walletFees += await walletFee(openChannelSignature);
-        chOut = { signatures: [...up.signatures, openChannelSignature], txBytes: up.txBytes + openSigned!.length, payloadBytes: channel.payload.length };
-        await onChannelOpened?.();
+        chOut = { signatures: up.signatures, txBytes: up.txBytes, payloadBytes: channel.payload.length };
       }
       res = await runVerify(vp, { ...vopts, signal: o.signal });
       sessionTxs += res.signatures.length;
+      // The landed transfer closed the channel buffer to the wallet (D-081).
+      if (ch) channelRentReturned = true;
     } catch (e) {
       failure = e;
       if (e instanceof UploadError && e.closed) channelRentReturned = true;
@@ -807,7 +804,6 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       sessionTransactions: sessionTxs,
       walletFees,
       fundingSignature,
-      ...(openChannelSignature ? { openChannelSignature } : {}),
       sweepSignature: swept.signature,
       finalSessionLamports: await sessionBalance(swept.signature ? await slotOf(rpc, swept.signature) : undefined).catch(() => -1n),
     };
@@ -820,9 +816,9 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
    * the payload and the bound account (D-078). sealBalance refuses an opening that does not
    * commit, so a wrong state is caught before anything is sent.
    */
-  function sealedCtx(h: AccountHandle, b: bigint, r: Uint32Array, kind: number, bound: Address, epoch: number, underlyingMint: Address, payload: Uint8Array) {
+  function sealedCtx(h: AccountHandle, b: bigint, r: Uint32Array, kind: number, bound: Address, epoch: number, underlyingMint: Address, payload: Uint8Array, channel: Uint8Array = new Uint8Array()) {
     const state = core.sealBalance(h.seed, addrBytes(h.address), core.commitBalance(b, r), b, r);
-    const ctx = core.ctxDigest(addrBytes(programId), addrBytes(underlyingMint), kind, addrBytes(bound), epoch, core.ctxAux(state, payload, new Uint8Array()));
+    const ctx = core.ctxDigest(addrBytes(programId), addrBytes(underlyingMint), kind, addrBytes(bound), epoch, core.ctxAux(state, payload, channel));
     return { state, ctx };
   }
 
@@ -832,33 +828,27 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     return { b: v, r };
   }
 
-  /** One-click transfer (D-048). OpenChannel, when needed, rides in the same wallet request as the funding. */
+  /** One-click transfer (D-048). A first transfer to `to` opens the channel itself (D-081). */
   async function transferOneClick(a: { from: Address | AccountHandle; to: Address; amount: bigint; onProgress?: Progress; oneClick: OneClickOptions; beforeSubmit?: () => Promise<void> }) {
     const h = await handle(a.from);
     a.onProgress?.("prepare", 0);
     const acct = await getAccount(h.address);
     if (!eq(core.commitBalance(h.balance, h.r), acct.c)) throw new Error("pqcb: local balance opening does not match on-chain C (stale wallet state)");
-    const ch = await channelPlan(h, a.to);
-    if (ch.payload && h.state.owner !== a.oneClick.wallet.address) throw new Error("pqcb: a first transfer to this recipient opens a channel, which the account owner signs: connect the owner's wallet");
-    if (!ch.payload && !h.state.out[a.to]) {
-      h.state.out[a.to] = { chain0: ch.chain0, next: ch.next };
-      await saveAccount(store, h);
-    }
+    const ch = await planChannel(h, a.to);
     a.onProgress?.("prove", 0);
-    const prep = await client.prepareTransfer({ from: h, to: a.to, amount: a.amount, channel: { chain0: ch.chain0, next: ch.next } });
+    const prep = await client.prepareTransfer({ from: h, to: a.to, amount: a.amount, channel: { chain0: ch.chain0, next: ch.next }, ...(ch.payload ? { channelPayload: ch.payload } : {}) });
+    const buffer = ch.payload ? await generateKeyPairSigner() : null;
+    const chan = buffer ? { channelBuffer: buffer.address, channelRefund: a.oneClick.wallet.address } : {};
     const r = await oneClickRun(
       a.oneClick,
       "transfer",
       prep.out.proof,
       prep.out.pubs,
-      (v) => transferIx(programId, { ...prep.args, ...v }),
-      ch.payload ? { payload: ch.payload, from: h.address, to: a.to } : null,
+      (v) => transferIx(programId, { ...prep.args, ...v, ...chan }),
+      ch.payload && buffer ? { payload: ch.payload, buffer } : null,
       { onProgress: a.onProgress, beforeSubmit: a.beforeSubmit },
-      async () => {
-        h.state.out[a.to] = { chain0: ch.chain0, next: 0 };
-        await saveAccount(store, h);
-      },
     );
+    if (ch.payload) h.state.out[a.to] = { chain0: ch.chain0, next: 0 };
     await client.commitTransfer(h, a.to, prep);
     const c = r.channel;
     return { ...r.res, signatures: [...c.signatures, ...r.res.signatures], txCount: r.res.txCount + c.signatures.length, txBytes: r.res.txBytes + c.txBytes, channelTxCount: c.signatures.length, channelTxBytes: c.txBytes, channelPayloadBytes: c.payloadBytes, proveMs: prep.proveMs, cm: prep.args.cm, oneClick: r.report };
@@ -1175,7 +1165,12 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     verifyDisclosure: (d: Disclosure) => verifyDisclosure({ rpc, core, programId, disclosure: d }),
 
     /** Build a transfer proof and instruction inputs without sending (used by the attack lab). */
-    async prepareTransfer(a: { from: Address | AccountHandle; to: Address; amount: bigint; channel?: { chain0: string; next: number } }) {
+    /**
+     * `channelPayload` (D-081): the sealed chain_0 of a channel this transfer opens itself (first
+     * transfer to `to`); the proof binds it through ctx, so the instruction must carry a CHANNEL
+     * buffer holding exactly these bytes.
+     */
+    async prepareTransfer(a: { from: Address | AccountHandle; to: Address; amount: bigint; channel?: { chain0: string; next: number }; channelPayload?: Uint8Array }) {
       const h = await handle(a.from);
       const m = await getMint(h.state.mintConfig);
       const ch = a.channel ?? h.state.out[a.to];
@@ -1189,7 +1184,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const n = ch.next;
       const cm = core.commitNote(a.amount, rO);
       const payload = core.sealNote(fromHex(ch.chain0), n, a.amount, rO, cm);
-      const { state: decryptableState, ctx } = sealedCtx(h, h.balance - a.amount, rNew, BUFFER_KIND.transfer, a.to, m.auditorEpoch, m.underlyingMint, payload);
+      const { state: decryptableState, ctx } = sealedCtx(h, h.balance - a.amount, rNew, BUFFER_KIND.transfer, a.to, m.auditorEpoch, m.underlyingMint, payload, a.channelPayload);
       const t0 = performance.now();
       const out = await prover.transfer({ sk: core.spendKey(h.seed), b: h.balance, r: h.r, v: a.amount, rNew, rO, ka, ctx });
       const proveMs = performance.now() - t0;
@@ -1203,24 +1198,41 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         rNew,
         amount: a.amount,
         args: { mintConfig: h.state.mintConfig, sender: h.address, recipient: a.to, cOld: p.slice(0, 32), cNew: p.slice(32, 64), cm, ctAud: p.slice(160, 208), decryptableState, payload },
+        channelPayload: a.channelPayload ?? null,
       };
     },
 
-    /** Confidential transfer: proves v ≤ b in-circuit, stores the note commitment in the recipient's next pending slot (D-042). */
+    /**
+     * Confidential transfer: proves v ≤ b in-circuit, stores the note commitment in the recipient's
+     * next pending slot (D-042). A first transfer to `to` also opens the channel (D-081): the sealed
+     * chain_0 is uploaded to a CHANNEL buffer and the transfer itself logs ChannelOpened (no owner
+     * signature, no separate OpenChannel). `owner` is no longer needed and is ignored.
+     */
     async transfer(a: { from: Address | AccountHandle; owner?: TransactionSigner; to: Address; amount: bigint; onProgress?: Progress; oneClick?: OneClickOptions; beforeSubmit?: () => Promise<void> }): Promise<WriteResult & { cm: Uint8Array; channelTxCount: number; channelTxBytes: number; channelPayloadBytes: number }> {
       if (a.oneClick) return transferOneClick({ ...a, oneClick: a.oneClick });
-      if (!a.owner) throw new Error("pqcb: transfer needs the account owner (or oneClick)");
       const h = await handle(a.from);
       a.onProgress?.("prepare", 0);
       const acct = await getAccount(h.address);
       if (!eq(core.commitBalance(h.balance, h.r), acct.c)) throw new Error("pqcb: local balance opening does not match on-chain C (stale wallet state)");
-      const ch = await client.ensureChannel(h, a.owner, a.to);
-      const chSigs = ch.signatures;
+      const ch = await planChannel(h, a.to);
       a.onProgress?.("prove", 0);
-      const prep = await client.prepareTransfer({ from: h, to: a.to, amount: a.amount });
-      const res = await verifyAndSubmit("transfer", prep.out.proof, prep.out.pubs, (v) => transferIx(programId, { ...prep.args, ...v }), { onProgress: a.onProgress });
+      const prep = await client.prepareTransfer({ from: h, to: a.to, amount: a.amount, channel: { chain0: ch.chain0, next: ch.next }, ...(ch.payload ? { channelPayload: ch.payload } : {}) });
+      let up: { buffer: Address; signatures: Signature[]; txBytes: number } | null = null;
+      let res: Awaited<ReturnType<typeof verifyAndSubmit>>;
+      try {
+        if (ch.payload) up = await tx.upload(BUFFER_KIND.channel, ch.payload, await uploadChunk(), cfg.concurrency);
+        const chan = up ? { channelBuffer: up.buffer, channelRefund: tx.refund } : {};
+        res = await verifyAndSubmit("transfer", prep.out.proof, prep.out.pubs, (v) => transferIx(programId, { ...prep.args, ...v, ...chan }), { onProgress: a.onProgress });
+      } catch (e) {
+        // The transfer did not land: close the channel buffer (rent back to its refund address).
+        if (up && (await fetchData(up.buffer).catch(() => null))) await tx.tryClose(up.buffer).catch(() => false);
+        throw e;
+      }
+      if (ch.payload) h.state.out[a.to] = { chain0: ch.chain0, next: 0 };
       await client.commitTransfer(h, a.to, prep);
-      return { ...res, signatures: [...chSigs, ...res.signatures], txCount: res.txCount + chSigs.length, txBytes: res.txBytes + ch.txBytes, channelTxCount: chSigs.length, channelTxBytes: ch.txBytes, channelPayloadBytes: ch.payloadBytes, proveMs: prep.proveMs, cm: prep.args.cm };
+      const chSigs = up?.signatures ?? [];
+      const chBytes = up?.txBytes ?? 0;
+      return { ...res, signatures: [...chSigs, ...res.signatures], txCount: res.txCount + chSigs.length, txBytes: res.txBytes + chBytes, channelTxCount: chSigs.length, channelTxBytes: chBytes, channelPayloadBytes: ch.payload?.length ?? 0, proveMs: prep.proveMs, cm: prep.args.cm };
     },
 
     async prepareWithdraw(a: { account: Address | AccountHandle; amount: bigint; destination: Address; zeroRandomness?: boolean }) {

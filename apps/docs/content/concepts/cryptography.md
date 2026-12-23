@@ -30,10 +30,10 @@ Viewing keys and channels use **X-Wing**, a hybrid KEM built from ML-KEM-768 and
 
 ## Channels and the ratchet
 
-Each sender→recipient pair has one channel, opened once with `OpenChannel`.
+Each sender→recipient pair has one channel, opened once by the first `Transfer` (D-081; the owner-signed `OpenChannel` instruction remains for compatibility).
 
 1. **Pair secret.** The sender derives the channel root chain_0 from its own seed. A wallet restored from the seed derives the same chain_0 again.
-2. **Delivery.** chain_0 reaches the recipient once, wrapped to the recipient's X-Wing viewing key. `OpenChannel` logs the wrapped value, the **channel payload** (1,169 bytes). The recipient opens it with its own seed.
+2. **Delivery.** chain_0 reaches the recipient once, wrapped to the recipient's X-Wing viewing key. `ChannelOpened` logs the wrapped value, the **channel payload** (1,169 bytes). The recipient opens it with its own seed.
 3. **Ratchet.** Each note n has its own key, which also depends on the note commitment cm.
 
 ```

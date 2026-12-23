@@ -543,14 +543,16 @@ fn prepare_transfer(env: &Env, from: &User, to: &User, v: u64, seed: u64) -> Tra
 /// Transfer data `c_old | c_new | cm | ct_aud | recipient | decryptable_state | len | payload`;
 /// the decryptable_state and the payload are bound through ctx (D-078).
 fn prepare_transfer_payload(env: &Env, from: &User, to: &User, v: u64, seed: u64, payload: &[u8]) -> TransferOut {
-    prepare_transfer_ctx(env, from, to, v, seed, payload, None)
+    prepare_transfer_ctx(env, from, to, v, seed, payload, &[], None)
 }
 
 /// As `prepare_transfer_payload`; `ctx_override` replaces the program's ctx (attack tests only).
-fn prepare_transfer_ctx(env: &Env, from: &User, to: &User, v: u64, seed: u64, payload: &[u8], ctx_override: Option<Digest>) -> TransferOut {
+/// `channel`: the channel payload the transfer opens itself (D-081), empty for none.
+#[allow(clippy::too_many_arguments)]
+fn prepare_transfer_ctx(env: &Env, from: &User, to: &User, v: u64, seed: u64, payload: &[u8], channel: &[u8], ctx_override: Option<Digest>) -> TransferOut {
     let w = TransferWitness { sk: from.sk, b: from.b, r: from.r, v, r_new: rand_elems(seed), r_o: rand_elems(seed + 1), k_a: from.ka };
     let ds = dstate(from, w.new_balance(), &w.r_new);
-    let ctx = ctx_override.unwrap_or_else(|| env.ctx(buffer_kind::TRANSFER, &to.acct, 1, &verifier::ctx_aux(&ds, payload, &[])));
+    let ctx = ctx_override.unwrap_or_else(|| env.ctx(buffer_kind::TRANSFER, &to.acct, 1, &verifier::ctx_aux(&ds, payload, channel)));
     let (t, p) = transfer::honest_trace(&transfer::machine(), &w, ctx);
     let proof = prove_kind(Kind::Transfer, &params_for(Kind::Transfer), t, &p, pqcb_circuits::config::os_seed());
     let pubv = w.public(ctx);
@@ -907,7 +909,7 @@ fn stage4_ctx_binding_decryptable_state_inbox() {
         let w = u32::from_le_bytes(v1[4 * i..4 * i + 4].try_into().unwrap()) % verifier::P;
         v1c[4 * i..4 * i + 4].copy_from_slice(&w.to_le_bytes());
     }
-    let old = prepare_transfer_ctx(&env, &alice, &bob, 1_000, 200, &payload, Some(bytes_to_digest(&v1c).unwrap()));
+    let old = prepare_transfer_ctx(&env, &alice, &bob, 1_000, 200, &payload, &[], Some(bytes_to_digest(&v1c).unwrap()));
     expect_err(submit_transfer(&mut env, &alice, bob.acct, &old.pr, Sess::Verify), PqcbError::ProofInvalid);
 
     // ---------- withdraw and apply: decryptable_state bound and written ----------
@@ -938,6 +940,62 @@ fn stage4_ctx_binding_decryptable_state_inbox() {
     // Report (merged by A5 into stage4."4.A").
     let report = serde_json::json!({ "cu_litesvm": env.cu, "confidential_account_len": ConfidentialAccount::LEN });
     println!("PQCB_STAGE4_REPORT {}", report);
+}
+
+/// Stage 4.A4 (D-081): the first transfer opens the channel itself. The CHANNEL buffer's bytes are
+/// bound through ctx, logged as ChannelOpened next to Transferred, and the buffer is closed; no
+/// owner signature is involved. A buffer with other bytes, a missing buffer, a wrong refund
+/// address or a buffer of another kind are rejected.
+#[test]
+fn stage4_channel_opened_inside_transfer() {
+    let mut env = Env::new();
+    env.init_mint(10_000);
+    let mut alice = env.new_user(1, 5_000_000);
+    let bob = env.new_user(2, 0);
+    deposit_and_apply(&mut env, &mut alice, 1_000_000, 11);
+    let channel: Vec<u8> = (0..1169u32).map(|i| (i * 7) as u8).collect();
+    let payload = [0x33u8; 61];
+    let t = prepare_transfer_ctx(&env, &alice, &bob, 100_000, 100, &payload, &channel, None);
+    let (sess, _) = env.verified(buffer_kind::TRANSFER, &t.pr.proof, &t.pr.pubs, &t.pr.proof);
+    let with = |env: &Env, buf: Address, dest: Address| {
+        let mut ix = transfer_ix(env, &alice, bob.acct, &t.pr, sess, env.verifier);
+        ix.accounts.push(AccountMeta::new(buf, false));
+        ix.accounts.push(AccountMeta::new(dest, false));
+        ix
+    };
+    let refund = env.refund_addr();
+    // Buffer holding other bytes -> ProofInvalid.
+    let mut other = channel.clone();
+    other[0] ^= 1;
+    let (bad_buf, _) = env.upload(buffer_kind::CHANNEL, &other);
+    let ix = with(&env, bad_buf, refund);
+    expect_err(env.send(&[ix], &[]), PqcbError::ProofInvalid);
+    // No buffer: the proof's ctx covers a channel the instruction does not carry -> ProofInvalid.
+    expect_err(submit_transfer(&mut env, &alice, bob.acct, &t.pr, Sess::Given(sess)), PqcbError::ProofInvalid);
+    // Buffer without its refund account -> NotEnoughAccountKeys (not a pqcb error code).
+    let (buf, _) = env.upload(buffer_kind::CHANNEL, &channel);
+    let mut ix = with(&env, buf, refund);
+    ix.accounts.pop();
+    assert!(env.send(&[ix], &[]).is_err());
+    // Wrong refund address -> Unauthorized; buffer of another kind -> InvalidAccount.
+    let ix = with(&env, buf, bob.acct);
+    expect_err(env.send(&[ix], &[]), PqcbError::Unauthorized);
+    let (keys_buf, _) = env.upload(buffer_kind::KEYS, &channel);
+    let ix = with(&env, keys_buf, refund);
+    expect_err(env.send(&[ix], &[]), PqcbError::InvalidAccount);
+    // Honest: one instruction consumes the session, logs ChannelOpened then Transferred, closes the buffer.
+    let ix = with(&env, buf, refund);
+    let logs = env.send_logs(&[ix], &[]);
+    let datas: Vec<&String> = logs.iter().filter(|l| l.starts_with("Program data: ")).collect();
+    let tag_of = |l: &str| l.split(' ').nth(3).map(|x| x.to_string());
+    assert_eq!(datas.len(), 2, "{logs:#?}");
+    assert_eq!(tag_of(datas[0]).as_deref(), Some("Ag=="), "ChannelOpened (event 2) first");
+    assert_eq!(tag_of(datas[1]).as_deref(), Some("BQ=="), "Transferred (event 5) second");
+    assert!(env.svm.get_account(&buf).is_none_or(|a| a.lamports == 0), "the channel buffer is closed");
+    assert_eq!(env.account(&bob).pending_count, 1);
+    alice.b = t.new_b;
+    alice.r = t.r_new;
+    assert_eq!(restore_opening(&env, &alice).unwrap(), (900_000, t.r_new));
 }
 
 /// Send a transfer `from -> to` with its own verified session and update the sender's wallet state.

@@ -44,8 +44,8 @@ export function Transfer({ s, run, busy, err }: SceneProps) {
         <>0 ≤ v ≤ b &lt; 2^64, so no amount can wrap around the field.</>,
         <>The auditor ciphertext encrypts the same v, under the key Alice committed to as A.</>,
         <>
-          The first payment to someone new also opens a private channel. <b className="font-semibold text-fg">It is still one approval</b>: the wallet signs the funding and the OpenChannel
-          transaction in the same request.
+          The first payment to someone new also opens a private channel. <b className="font-semibold text-fg">It is still one approval</b>: the transfer itself logs the channel, bound to the
+          proof, so the wallet signs only the funding.
         </>,
       ]}
       lead={

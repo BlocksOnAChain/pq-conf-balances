@@ -12,9 +12,9 @@ Instruction data is a 1-byte tag followed by little-endian fields. Account lists
 | 5 | ApproveAccount | - | authority (s) · mint_config · account (w) |
 | 6 | CloseAccount | - | owner (s) · account (w) · rent destination (w) |
 | 7 | Deposit | amount u64 | owner (s) · mint_config (w) · account (w) · source (w) · underlying mint · vault (w) · token program |
-| 8 | ApplyPendingBalance | c_old [32] · c_new [32] · n u8 · deposit u64 (the n note commitments are read from the account's pending slots) | mint_config · account (w) · verify session (w) · session authority (s,w) · verifier program · session refund address (w) |
-| 9 | Transfer | c_old [32] · c_new [32] · cm [32] · ct_aud [48] · recipient [32] · payload_len u16 · payload | mint_config · sender (w) · recipient (w) · verify session (w) · session authority (s,w) · verifier program · session refund address (w) |
-| 10 | Withdraw | c_old [32] · c_new [32] · amount u64 | mint_config (w) · account (w) · verify session (w) · session authority (s,w) · verifier program · vault (w) · vault authority · destination (w) · underlying mint · token program · session refund address (w) |
+| 8 | ApplyPendingBalance | c_old [32] · c_new [32] · n u8 · deposit u64 · decryptable_state [68] (the n note commitments are read from the account's pending slots) | mint_config · account (w) · verify session (w) · session authority (s,w) · verifier program · session refund address (w) |
+| 9 | Transfer | c_old [32] · c_new [32] · cm [32] · ct_aud [48] · recipient [32] · decryptable_state [68] · payload_len u16 · payload | mint_config · sender (w) · recipient (w) · verify session (w) · session authority (s,w) · verifier program · session refund address (w) · optional: channel buffer (w) · its refund address (w) (opens the sender → recipient channel, D-081) |
+| 10 | Withdraw | c_old [32] · c_new [32] · amount u64 · decryptable_state [68] | mint_config (w) · account (w) · verify session (w) · session authority (s,w) · verifier program · vault (w) · vault authority · destination (w) · underlying mint · token program · session refund address (w) |
 | 11 | EnableConfidentialCredits | - | owner (s) · account (w) |
 | 12 | DisableConfidentialCredits | - | owner (s) · account (w) |
 | 13 | InitProofBuffer | kind u8 · expected_len u32 · refund [32] | payer (s) · buffer (w) |
@@ -22,6 +22,9 @@ Instruction data is a 1-byte tag followed by little-endian fields. Account lists
 | 15 | CloseProofBuffer | - | payer or refund (s) · buffer (w) · refund (w) |
 | 16 | Freeze | - | freeze authority (s) · mint_config · account (w) |
 | 17 | Thaw | - | freeze authority (s) · mint_config · account (w) |
+| 18 | SetInboxPolicy | policy u8 (0 Open · 1 AllowList · 2 Closed) · count u8 · count × owner [32] (at most 4; 0 unless AllowList) | owner (s) · account (w) |
+
+Apply, Transfer and Withdraw bind every non-proof byte through the proof's ctx (D-078): `ctx = keccak("pqcb/ctx/v2" ‖ program ‖ mint ‖ kind ‖ bound ‖ epoch ‖ aux)` reduced to 8 BabyBear words, with `aux = keccak("pqcb/ctx-aux/v2" ‖ len ‖ decryptable_state ‖ len ‖ payload ‖ len ‖ channel)`. A swapped payload, state or channel buffer fails with ProofInvalid.
 
 ## PDAs
 

@@ -27,7 +27,7 @@ Balances are Poseidon2 hash commitments instead of ElGamal ciphertexts; every ch
   - Channels and the auditor channel use X-Wing (`draft-connolly-cfrg-xwing-kem-11`). A channel payload is a 1,169-byte wrap that starts with a format version byte, and every note key k_n is bound to the note commitment cm (D-044, D-045, D-047).
   - Sender→recipient pair secrets are derived from the seed, so a wallet restores its keys and channels from the seed, and its spendable balance from the seed plus a backup of the balance opening (D-045).
   - A single transfer can be disclosed by exporting its note key k_n; the key opens that note and no other. Events are attributed to the program that wrote them, so a forged event from another program is ignored (D-046).
-  - One-click: one wallet approval per apply, transfer or withdraw, including the `OpenChannel` of a first transfer to a new recipient. A per-operation session key with an exact budget signs the upload. If the page closes mid-operation, the wallet takes the rent back with `recoverAbandoned` or `pqcb recover` (D-048, D-050).
+  - One-click: one wallet approval per apply, transfer or withdraw, including a first transfer to a new recipient (the `Transfer` opens the channel, D-081). A per-operation session key with an exact budget signs the upload. If the page closes mid-operation, the wallet takes the rent back with `recoverAbandoned` or `pqcb recover` (D-048, D-050).
   - `/demo` runs all of it on devnet in ten steps (D-051 to D-055).
   - No key is ever derived from an Ed25519 signature.
 - **Main research conclusions** ([docs/research/](docs/research/README.md)): keep the architecture (hash commitments + client STARK + ML-KEM channels); no fully post-quantum, proof-verified transfer fits in one Solana transaction today or with any announced change, so the built route to lower cost is fewer transactions and one-click UX.
@@ -77,7 +77,7 @@ pnpm auditor              # auditor service on 127.0.0.1:8787 (keep it running)
 pnpm start                # http://127.0.0.1:3000  →  /demo  and  /docs
 ```
 
-Open <http://127.0.0.1:3000/demo> and go through the ten steps: set up Alice's wallet and a pool, configure her account and back up the seed under a passphrase, deposit and apply, send a one-click private transfer (each transaction links to an explorer), see what the recipient, the auditor and the supply check each see, apply while a payment lands mid-upload, restore from the backup and disclose one transfer, run the five attacks the program must reject, withdraw and recover the rent of an abandoned operation, and read the cost summary.
+Open <http://127.0.0.1:3000/demo> and go through the ten steps: set up Alice's wallet and a pool, configure her account and back up the seed under a passphrase, deposit and apply, send a one-click private transfer (each transaction links to an explorer), see what the recipient, the auditor and the supply check each see, apply while a payment lands mid-upload, restore from the backup and disclose one transfer, run the six attacks the program must reject, withdraw and recover the rent of an abandoned operation, and read the cost summary.
 
 Measured on a fresh `git clone` (`node scripts/fresh-clone-check.mjs`, Apple Silicon, pnpm store and cargo registry already downloaded): install 2.8 s, `build:program` 6.7 s, `-r build` 10.4 s, `build:site` 5.9 s. A machine with empty caches also has to download the Rust crates and npm packages first, so the first build takes longer.
 

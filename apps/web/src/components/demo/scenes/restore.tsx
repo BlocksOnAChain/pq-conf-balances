@@ -231,7 +231,7 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
                 Send Bob {fmt(Number(AGAIN_AMOUNT))} again, one-click <Label kind="onchain" />
               </span>
             }
-            description="The channel to Bob already exists on-chain, so the wallet signs only the funding: no OpenChannel."
+            description="The channel to Bob already exists on-chain, so no new channel payload is uploaded."
             control={
               <Button testid="send-again" disabled={!restored || !ready || !!busy} onClick={sendAgain}>
                 Prove and send

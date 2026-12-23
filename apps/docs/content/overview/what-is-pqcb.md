@@ -35,7 +35,7 @@ It keeps the account model and the five-step flow of Token-2022 Confidential Tra
 4. **Three views.** What the recipient, the auditor and the supply check each see.
 5. **Apply with a payment mid-upload.** Bob's Apply holds its last transaction until Alice's second payment lands, so the overlap always happens; the Apply credits only the note it was made for, and the next Apply credits the new one.
 6. **Restore and disclose.** Alice's local state is wiped and restored from the backup; she pays again with no channel transaction, and one transfer is disclosed and checked, with two forgeries refused.
-7. **Attack lab.** The five attacks the program rejects.
+7. **Attack lab.** The six attacks the program rejects.
 8. **Withdraw and recover.** A one-click withdraw is stopped after 3 uploads and the page reloads; `findRecoverable` finds the stranded rent and `recoverAbandoned` returns it; then a real withdraw.
 9. **Cost summary.** Alice's wallet approvals per action, and the leftover SOL returned.
 

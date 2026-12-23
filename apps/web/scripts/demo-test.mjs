@@ -286,7 +286,7 @@ try {
   if (!TIMED) check("step 4 locked before the transfer", (await disabled("[data-testid=scene-4]")) === true);
   await cont(3);
   await act("transfer");
-  await approvals("approvals-transfer", "transfer to a new recipient (one-click: funding + OpenChannel)", { requests: 1, transactions: 2 });
+  await approvals("approvals-transfer", "transfer to a new recipient (one-click: funding only, channel opened by the transfer, D-081)", { requests: 1, transactions: 1 });
   await oneClickCard("oneclick-transfer", "transfer");
   check("transfer not clickable once done", !(await exists("[data-testid=transfer]")) && (await exists("[data-testid=outcome-transfer]")));
   const chunkLinks = await page.$$eval("a[href*='explorer']", (a) => a.length);

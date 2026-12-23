@@ -128,11 +128,21 @@ export interface TransferIxArgs extends SessionArgs {
   decryptableState: Uint8Array;
   /** The recipient's sealed note, bound through ctx (D-078). */
   payload: Uint8Array;
+  /**
+   * D-081: a CHANNEL buffer holding the sealed chain_0 for a first transfer to this recipient,
+   * and the refund address it records. The transfer logs ChannelOpened and closes the buffer;
+   * the proof binds the buffer's bytes through ctx, so no owner signature is needed.
+   */
+  channelBuffer?: Address;
+  channelRefund?: Address;
 }
 
 export function transferIx(programId: Address, a: TransferIxArgs): Instruction {
   const data = concat(u8(TAG.Transfer), a.cOld, a.cNew, a.cm, a.ctAud, addrBytes(a.claimedRecipient ?? a.recipient), checkState(a.decryptableState), u16(a.payload.length), a.payload);
-  return ix(programId, data, [ro(a.mintConfig), w(a.sender), w(a.recipient), w(a.session), ws(a.authority), ro(a.verifier), w(refundOf(a))]);
+  const accounts = [ro(a.mintConfig), w(a.sender), w(a.recipient), w(a.session), ws(a.authority), ro(a.verifier), w(refundOf(a))];
+  if ((a.channelBuffer === undefined) !== (a.channelRefund === undefined)) throw new Error("pqcb: channelBuffer and channelRefund go together");
+  if (a.channelBuffer && a.channelRefund) accounts.push(w(a.channelBuffer), w(a.channelRefund));
+  return ix(programId, data, accounts);
 }
 
 export interface WithdrawIxArgs extends SessionArgs {

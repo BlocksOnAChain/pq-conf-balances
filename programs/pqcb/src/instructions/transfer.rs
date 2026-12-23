@@ -4,6 +4,11 @@
 //! accounts: 0 mint_config | 1 sender account (w) | 2 recipient account (w) | 3 verify session (w, owner = mint verifier)
 //!           | 4 session authority (s,w)
 //!           | 5 verifier program | 6 session refund address (w): receives the session rent (D-050)
+//!           | optional (D-081): 7 CHANNEL buffer (w) | 8 its refund address (w)
+//!
+//! With the optional buffer, the transfer opens the sender → recipient channel itself: the buffer's
+//! payload is bound through ctx as `channel`, logged as ChannelOpened before Transferred, and the
+//! buffer is closed to its refund address. The proof authorises it; no owner signature is needed.
 //!
 //! `c_old` and `recipient` are the values the proof was made for; they are checked against the
 //! accounts first so a replay reports StaleCommitment and a redirect reports WrongRecipient.
@@ -11,7 +16,7 @@
 //! is valid only for exactly these bytes, so they cannot be swapped after proving.
 //! The recipient's inbox policy is checked before the proof is examined (D-080).
 
-use solana_program::{account_info::AccountInfo, entrypoint::ProgramResult, pubkey::Pubkey};
+use solana_program::{account_info::AccountInfo, entrypoint::ProgramResult, program_error::ProgramError, pubkey::Pubkey};
 
 use crate::error::PqcbError;
 use crate::state::*;
@@ -37,6 +42,11 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     let authority = next(it)?;
     let verifier_prog = next(it)?;
     let refund = next(it)?;
+    let chan = match (it.next(), it.next()) {
+        (Some(buf), Some(buf_dest)) => Some((buf, buf_dest)),
+        (None, None) => None,
+        _ => return Err(ProgramError::NotEnoughAccountKeys),
+    };
     let m = load_mint(mint_cfg, program_id)?;
     let mut s = load_acct(sender, program_id, mint_cfg.key)?;
     let mut t = load_acct(recipient, program_id, mint_cfg.key)?;
@@ -70,7 +80,11 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     }
 
     // Public values in circuit order: C_old, C_new, K, cm, A, ct_aud, ctx.
-    let aux = ctx_aux(&dstate, payload, &[]);
+    let channel = match chan {
+        Some((buf, _)) => Some(read_buffer(buf, program_id, buffer_kind::CHANNEL)?),
+        None => None,
+    };
+    let aux = ctx_aux(&dstate, payload, channel.as_ref().map_or(&[][..], |(_, c)| c.as_slice()));
     let ctx = ctx_digest(program_id, &m.underlying_mint, buffer_kind::TRANSFER, recipient.key, m.auditor_epoch, &aux);
     let mut pubs = Vec::with_capacity(60 * 4);
     pubs.extend_from_slice(&s.c);
@@ -88,6 +102,10 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
     t.push_pending(cm)?;
     save_acct(sender, &s)?;
     save_acct(recipient, &t)?;
+    if let (Some((buf, buf_dest)), Some((buf_refund, ch))) = (chan, channel.as_ref()) {
+        emit(event::CHANNEL_OPENED, &[sender.key.as_ref(), recipient.key.as_ref(), ch]);
+        close_buffer(buf, buf_dest, buf_refund)?;
+    }
     emit(
         event::TRANSFERRED,
         &[sender.key.as_ref(), recipient.key.as_ref(), &c_old, &c_new, &cm, &pending_index.to_le_bytes(), &ct, payload],
