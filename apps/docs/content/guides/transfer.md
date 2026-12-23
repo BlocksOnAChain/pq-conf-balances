@@ -10,9 +10,9 @@ The **transfer proof** shows:
 - ct_aud encrypts (v, r_o) under k_a, and H(k_a) = A (the auditor sees the true amount);
 - the context digest binds program, mint, recipient and auditor epoch.
 
-The first transfer to a recipient also opens a **channel** (once per sender–recipient pair). The sender derives the channel root chain_0 from its seed and wraps it to the recipient's X-Wing viewing key; the SDK uploads this 1,169-byte channel payload to a buffer, and the `Transfer` logs it as `ChannelOpened` before `Transferred` (D-081). The proof binds the payload through ctx, so no owner signature is needed and the bytes cannot be swapped. If a usable channel is already on-chain, for example after a restore, no payload is uploaded. Each note is sealed with its own key from a SHA3 ratchet over that channel (see [Cryptography](/docs/concepts/cryptography/#channels-and-the-ratchet)).
+The first transfer to a recipient also opens a **channel** (once per sender–recipient pair). The sender derives the channel root chain_0 from its seed and wraps it to the recipient's X-Wing viewing key; the SDK uploads this 1,169-byte channel payload to a buffer, and the `Transfer` logs it as `ChannelOpened` before `Transferred` (D-082). The proof binds the payload through ctx, so no owner signature is needed and the bytes cannot be swapped. If a usable channel is already on-chain, for example after a restore, no payload is uploaded. Each note is sealed with its own key from a SHA3 ratchet over that channel (see [Cryptography](/docs/concepts/cryptography/#channels-and-the-ratchet)).
 
-**One approval.** With a wallet, pass `oneClick: { wallet }`. The SDK proves, plans the upload, and asks the wallet once. That one request signs a transfer of the operation's exact budget to a fresh session key generated on the device; a first transfer to a new recipient needs nothing more (1 approval, 1 transaction signed, D-081). The session key signs the channel-buffer and proof-chunk transactions and the final `Transfer`, and pays their fees and rent. The verify session's and the channel buffer's rent goes back to the wallet, their refund address, and the session key sends its leftover back and ends at 0. It holds no spending power: only a proof of knowledge of sk moves a balance (D-048, D-050).
+**One approval.** With a wallet, pass `oneClick: { wallet }`. The SDK proves, plans the upload, and asks the wallet once. That one request signs a transfer of the operation's exact budget to a fresh session key generated on the device; a first transfer to a new recipient needs nothing more (1 approval, 1 transaction signed, D-082). The session key signs the channel-buffer and proof-chunk transactions and the final `Transfer`, and pays their fees and rent. The verify session's and the channel buffer's rent goes back to the wallet, their refund address, and the session key sends its leftover back and ends at 0. It holds no spending power: only a proof of knowledge of sk moves a balance (D-048, D-050).
 
 ## Accounts
 
@@ -44,7 +44,7 @@ The proof is verified on-chain in a verify session before the transfer runs (see
 
 {{cost:transfer}}
 
-The first transfer to a new recipient also sends the channel-buffer upload transactions; the `Transfer` itself opens the channel (D-081).
+The first transfer to a new recipient also sends the channel-buffer upload transactions; the `Transfer` itself opens the channel (D-082).
 
 To show one transfer's amount to someone else, the sender or the recipient can export that note's key; see [Disclose one transfer](/docs/overview/auditor-keys/#disclose-one-transfer).
 

@@ -13195,7 +13195,7 @@
         },
         "transfer_channel_open_tx_count_after": 2,
         "transfer_channel_open_tx_count_before": 3,
-        "note": "transfer = first transfer to a new recipient, channel transactions included; after D-081 the channel is opened by the Transfer itself (no OpenChannel tx)"
+        "note": "transfer = first transfer to a new recipient, channel transactions included; after D-082 the channel is opened by the Transfer itself (no OpenChannel tx)"
       },
       "instructions_localnet": {
         "after": {
@@ -13340,7 +13340,7 @@
         }
       },
       "restore_localnet": {
-        "opening_source": "chain (decryptable_state, D-079): backup = seed only",
+        "opening_source": "chain (decryptable_state, D-080): backup = seed only",
         "first_transfer": {
           "signature": "2Xo2xv2ef54VhyWA5GLT8c2h5vJikva12QTcGMHSz6zkXbZ8pCsphdQwKqWfSu8sjasVcStMctbahNVqaorY7ndE",
           "tx_count": 47,

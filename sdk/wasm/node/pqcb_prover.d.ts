@@ -35,12 +35,12 @@ export function commitNote(v: bigint, r: Uint32Array | number[]): Uint8Array;
 
 /**
  * Same as the program's `verifier::ctx_aux`: keccak256("pqcb/ctx-aux/v2" ‖ len‖decryptable_state
- * ‖ len‖payload ‖ len‖channel), lengths u32 LE (D-078).
+ * ‖ len‖payload ‖ len‖channel), lengths u32 LE (D-079).
  */
 export function ctxAux(decryptable_state: Uint8Array | number[], payload: Uint8Array | number[], channel: Uint8Array | number[]): Uint8Array;
 
 /**
- * Same as the program's `verifier::ctx_digest` (label `pqcb/ctx/v2`, D-078). `aux` is
+ * Same as the program's `verifier::ctx_digest` (label `pqcb/ctx/v2`, D-079). `aux` is
  * `ctxAux(...)` of the instruction's other non-proof bytes.
  */
 export function ctxDigest(program: Uint8Array | number[], underlying_mint: Uint8Array | number[], kind: number, bound: Uint8Array | number[], epoch: number, aux: Uint8Array | number[]): Uint8Array;

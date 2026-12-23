@@ -1537,7 +1537,7 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 
 ## D-054 — Restore backup: passphrase-encrypted seed plus a seed-keyed opening (showcase, 2026-12-21)
 
-*Superseded by D-079 (Stage 4): the opening is stored on-chain encrypted under a seed-derived key; the demo backup is the seed only.*
+*Superseded by D-080 (Stage 4): the opening is stored on-chain encrypted under a seed-derived key; the demo backup is the seed only.*
 
 - `restoreAccount` needs the balance opening (b, r) when the balance is not zero, and r is never on
   chain. The demo keeps two blobs in local storage (`apps/web/src/lib/demo/backup.ts`): the seed under
@@ -2390,7 +2390,7 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   `prove_ms_wasm` from the clean medians; a README table fix in `bench/verifier-cu/patches`; a sweep
   run for `config` and the proof fields of `instructions`; the deployer as faucet in the round.
 
-## D-078 — ctx v2: every non-proof byte of a proof-bearing instruction is bound (Stage 4.A1, 2026-12-23)
+## D-079 — ctx v2: every non-proof byte of a proof-bearing instruction is bound (Stage 4.A1, 2026-12-23)
 
 - **Gap closed.** Up to Stage 3c, `ctx = keccak("pqcb/ctx/v1" ‖ program ‖ mint ‖ kind ‖ bound ‖
   epoch)` did not cover the recipient's sealed note: transfer logged `payload` without any check
@@ -2409,7 +2409,7 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Definition** (`programs/pqcb/src/verifier/mod.rs`, mirrored in `prover/src/lib.rs` for the WASM):
   `ctx = reduce_p(keccak("pqcb/ctx/v2" ‖ program ‖ mint ‖ kind ‖ bound ‖ epoch ‖ aux))`,
   `aux = keccak("pqcb/ctx-aux/v2" ‖ u32 len ‖ decryptable_state ‖ u32 len ‖ payload ‖ u32 len ‖ channel)`.
-  Transfer: aux over the sender's new decryptable_state (D-079) and the sealed note (channel empty
+  Transfer: aux over the sender's new decryptable_state (D-080) and the sealed note (channel empty
   until A4). Apply and withdraw: aux over the new decryptable_state. Every other data byte was
   already a public value (C_old, C_new, cm, ct_aud, amount / deposit limbs, the applied cm prefix)
   or bound as `bound` (recipient, withdraw destination, apply account). The new label means no
@@ -2429,12 +2429,12 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Account and format break.** New program ID required (agent C). SDK `DEVNET_PROGRAM_ID` unchanged
   until then.
 
-## D-079 — On-chain encrypted balance opening (`decryptable_state`); seed-only restore (Stage 4.A2, 2026-12-23)
+## D-080 — On-chain encrypted balance opening (`decryptable_state`); seed-only restore (Stage 4.A2, 2026-12-23)
 
 - **Field.** ConfidentialAccount layout v3 (`pqcbACC3`, 700 bytes, was 502) appends
   `decryptable_state [68]` = nonce [12] ‖ AES-256-GCM(b u64 ‖ r 8×u32) ‖ tag [16], written by every
   instruction that replaces C (apply, transfer for the sender, withdraw; deposit does not change C)
-  and bound through ctx (D-078). Configure writes zeros; the all-zero state opens only H(0, 0).
+  and bound through ctx (D-079). Configure writes zeros; the all-zero state opens only H(0, 0).
 - **Key.** `HKDF-SHA256(salt "pqcb/v1", IKM = seed, info = "pqcb/balance/v1" ‖ account)`, from the
   seed only, never from an Ed25519 signature (`crypto/src/lib.rs` `balance_key`). The key is reused
   across updates, so the nonce is random (96-bit random IV construction, NIST SP 800-38D §8.2.2).
@@ -2447,7 +2447,7 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 - **Effect.** `restoreAccount` needs only the seed (the `opening` argument remains for old
   backups). Known limitation 11 and D-054 are superseded: the demo backup is the passphrase-encrypted
   seed only; the restore scene, `pqcb demo restore` and `pqcb restore` read the opening from chain.
-- **Cost.** +68 bytes of instruction data per spend and +198 bytes of account (with D-080); rent and
+- **Cost.** +68 bytes of instruction data per spend and +198 bytes of account (with D-081); rent and
   CU figures are in `bench/results.json` `stage4."4.A"`.
 - **Tests.** crypto `balance_state_roundtrip_and_tamper` (every flipped byte, other account, other
   C, other seed); prover `balance_state_opens_only_its_commitment`; LiteSVM: the state written by
@@ -2455,7 +2455,7 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   state does not; SDK `restore-disclosure.test.mjs` seed-only restore and tampered / stale / missing
   state refused.
 
-## D-080 — Inbox policy Open / AllowList / Closed (Stage 4.A3, 2026-12-23)
+## D-081 — Inbox policy Open / AllowList / Closed (Stage 4.A3, 2026-12-23)
 
 - **Field.** ConfidentialAccount v3 appends `inbox_policy u8 | allow_count u8 | allowlist [4 × 32]`
   (owner wallets). Transfer calls `admits(sender.owner)` before the proof is examined: Closed →
@@ -2477,11 +2477,11 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   without the sender rejects it; AllowList with the sender admits it and consumes the same session.
   SDK: encoding, limits, event parsing.
 
-## D-081 — The first transfer opens the channel itself; no OpenChannel step (Stage 4.A4, 2026-12-23)
+## D-082 — The first transfer opens the channel itself; no OpenChannel step (Stage 4.A4, 2026-12-23)
 
 - **Change.** Transfer takes two optional accounts: 7 a CHANNEL buffer (the 1,169-byte sealed
   chain_0) and 8 its recorded refund address. With them, the buffer's bytes become the `channel`
-  field of ctx aux (D-078), the program logs `ChannelOpened(sender, recipient, payload)` before
+  field of ctx aux (D-079), the program logs `ChannelOpened(sender, recipient, payload)` before
   `Transferred`, and closes the buffer to its refund address (`close_buffer`; another destination →
   Unauthorized). Exactly one of the two accounts → NotEnoughAccountKeys.
 - **Why.** v1 opens the channel inside the first transfer, authorised by the proof. Before this,

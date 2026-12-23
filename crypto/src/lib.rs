@@ -303,7 +303,7 @@ pub fn open_note_with_key(kn: &[u8; 32], sealed: &[u8], cm: &[u8; 32]) -> Result
     Ok((v, r))
 }
 
-// ---------------------------------------------------------------- encrypted balance opening (D-079)
+// ---------------------------------------------------------------- encrypted balance opening (D-080)
 
 /// Stored in ConfidentialAccount.decryptable_state: nonce [12] ‖ AES-256-GCM(b u64 ‖ r 8×u32 ‖ tag).
 pub const BALANCE_PT_LEN: usize = 8 + 32;

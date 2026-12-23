@@ -24,9 +24,9 @@ pub enum PqcbError {
     Overflow = 17,
     /// Apply asked for more pending notes or deposits than the account holds (D-042).
     PendingMismatch = 18,
-    /// The recipient's inbox policy is Closed (D-080).
+    /// The recipient's inbox policy is Closed (D-081).
     InboxClosed = 19,
-    /// The recipient's inbox policy is AllowList and the sender's owner is not on it (D-080).
+    /// The recipient's inbox policy is AllowList and the sender's owner is not on it (D-081).
     SenderNotAllowed = 20,
 }
 

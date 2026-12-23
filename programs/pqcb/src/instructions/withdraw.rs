@@ -1,5 +1,5 @@
 //! Withdraw: replace C and release tokens from the vault.
-//! data: c_old [32] | c_new [32] | amount u64 | decryptable_state [68] (D-079, bound through ctx, D-078)
+//! data: c_old [32] | c_new [32] | amount u64 | decryptable_state [68] (D-080, bound through ctx, D-079)
 //! accounts: 0 mint_config (w) | 1 account (w) | 2 verify session (w, owner = mint verifier) | 3 session authority (s,w)
 //!           | 4 verifier program | 5 vault (w) | 6 vault authority PDA | 7 destination token (w)
 //!           | 8 underlying mint | 9 token program | 10 session refund address (w): receives the session rent (D-050)

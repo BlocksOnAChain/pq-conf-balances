@@ -37,7 +37,7 @@ export const TAG = {
   CloseProofBuffer: 15,
   Freeze: 16,
   Thaw: 17,
-  /** D-080. */
+  /** D-081. */
   SetInboxPolicy: 18,
 } as const;
 
@@ -53,7 +53,7 @@ export const EVENT = {
   Applied: 6,
   Withdrawn: 7,
   Frozen: 8,
-  /** D-080. */
+  /** D-081. */
   InboxPolicySet: 9,
 } as const;
 
@@ -93,16 +93,16 @@ export const BUF_REFUND_OFFSET = 49;
 export const MAX_PENDING = 8;
 /** Reserved zero bytes in a ConfidentialAccount (D-042). */
 export const ACCT_RESERVED = 15;
-/** ConfidentialAccount layout v3 discriminator (Stage 4: decryptable_state D-079, inbox policy D-080). */
+/** ConfidentialAccount layout v3 discriminator (Stage 4: decryptable_state D-080, inbox policy D-081). */
 export const ACCT_DISC = "pqcbACC3";
 /** ConfidentialAccount bytes (layout v3). */
 export const ACCT_LEN = 700;
-/** Encrypted balance opening: nonce 12 ‖ AES-256-GCM(b u64 ‖ r 8×u32) ‖ tag 16 (D-079). */
+/** Encrypted balance opening: nonce 12 ‖ AES-256-GCM(b u64 ‖ r 8×u32) ‖ tag 16 (D-080). */
 export const DECRYPTABLE_STATE_LEN = 68;
-/** Inbox policies (D-080). */
+/** Inbox policies (D-081). */
 export const INBOX_POLICY = { open: 0, allowList: 1, closed: 2 } as const;
 export type InboxPolicy = keyof typeof INBOX_POLICY;
-/** Allowlist entries per account (D-080). */
+/** Allowlist entries per account (D-081). */
 export const ALLOWLIST_LEN = 4;
 export const VIEW_PK_LEN = 1216;
 // Chunk sizes are no longer constants: Sender.room measures the most that fits the cluster's

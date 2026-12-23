@@ -1,4 +1,4 @@
-//! SetInboxPolicy (D-080): who may send notes to this account.
+//! SetInboxPolicy (D-081): who may send notes to this account.
 //! data: policy u8 (0 Open | 1 AllowList | 2 Closed) | count u8 | count × owner wallet [32]
 //! accounts: 0 owner (s) | 1 account (w)
 //!

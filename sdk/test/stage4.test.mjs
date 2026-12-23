@@ -1,4 +1,4 @@
-// Stage 4 (D-078, D-079, D-080): ctx v2 vectors shared with the program, the encrypted balance
+// Stage 4 (D-079, D-080, D-081): ctx v2 vectors shared with the program, the encrypted balance
 // opening (seal, open, tamper detection), the v3 account layout and the SetInboxPolicy encoding.
 import { test } from "node:test";
 import assert from "node:assert/strict";

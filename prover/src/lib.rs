@@ -237,7 +237,7 @@ pub fn keccak(data: &[u8]) -> Vec<u8> {
     Keccak256::digest(data).to_vec()
 }
 
-/// Same as the program's `verifier::ctx_digest` (label `pqcb/ctx/v2`, D-078). `aux` is
+/// Same as the program's `verifier::ctx_digest` (label `pqcb/ctx/v2`, D-079). `aux` is
 /// `ctxAux(...)` of the instruction's other non-proof bytes.
 #[wasm_bindgen(js_name = ctxDigest)]
 pub fn ctx_digest(program: &[u8], underlying_mint: &[u8], kind: u8, bound: &[u8], epoch: u32, aux: &[u8]) -> Result<Vec<u8>, JsError> {
@@ -260,7 +260,7 @@ pub fn ctx_digest(program: &[u8], underlying_mint: &[u8], kind: u8, bound: &[u8]
 }
 
 /// Same as the program's `verifier::ctx_aux`: keccak256("pqcb/ctx-aux/v2" ‖ len‖decryptable_state
-/// ‖ len‖payload ‖ len‖channel), lengths u32 LE (D-078).
+/// ‖ len‖payload ‖ len‖channel), lengths u32 LE (D-079).
 #[wasm_bindgen(js_name = ctxAux)]
 pub fn ctx_aux(decryptable_state: &[u8], payload: &[u8], channel: &[u8]) -> Vec<u8> {
     let mut h = Keccak256::new().chain_update(b"pqcb/ctx-aux/v2");
@@ -270,7 +270,7 @@ pub fn ctx_aux(decryptable_state: &[u8], payload: &[u8], channel: &[u8]) -> Vec<
     h.finalize().to_vec()
 }
 
-// ------------------------------------------------------------------ encrypted balance opening (D-079)
+// ------------------------------------------------------------------ encrypted balance opening (D-080)
 
 /// ConfidentialAccount.decryptable_state for the opening (b, r) of `c` (68 bytes): AES-256-GCM
 /// under HKDF(seed, "pqcb/balance/v1" ‖ account), random nonce, aad binds account and c.

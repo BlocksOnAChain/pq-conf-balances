@@ -474,7 +474,7 @@ export class DemoSession {
     return load<Backup>("backup");
   }
 
-  /** Step 2: encrypt Alice's seed with the passphrase (her balance opening lives on-chain, D-079). */
+  /** Step 2: encrypt Alice's seed with the passphrase (her balance opening lives on-chain, D-080). */
   async makeBackup(passphrase: string): Promise<void> {
     const a = await this.handle("Alice");
     if (!a) throw new Error("Configure Alice's account first.");

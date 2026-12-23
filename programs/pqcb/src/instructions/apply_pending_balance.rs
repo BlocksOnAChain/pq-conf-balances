@@ -1,5 +1,5 @@
 //! ApplyPendingBalance: fold the first `n` pending notes and `deposit` of the pending deposits into C.
-//! data: c_old [32] | c_new [32] | n u8 | deposit u64 | decryptable_state [68] (D-079, bound through ctx, D-078)
+//! data: c_old [32] | c_new [32] | n u8 | deposit u64 | decryptable_state [68] (D-080, bound through ctx, D-079)
 //! accounts: 0 mint_config | 1 account (w) | 2 verify session (w, owner = mint verifier) | 3 session authority (s,w) | 4 verifier program
 //!           | 5 session refund address (w): receives the session rent (D-050)
 //!

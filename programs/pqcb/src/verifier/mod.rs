@@ -29,7 +29,7 @@ use crate::error::PqcbError;
 /// BabyBear modulus.
 pub const P: u32 = 0x7800_0001;
 
-/// Domain label of `ctx` (Stage 4, D-078). v1 (`pqcb/ctx/v1`) hashed (program, mint, kind, bound,
+/// Domain label of `ctx` (Stage 4, D-079). v1 (`pqcb/ctx/v1`) hashed (program, mint, kind, bound,
 /// epoch) only; v2 adds `aux`, the digest of every non-proof byte the instruction stores or logs
 /// that is not already a public value, so a proof made for v1 can never satisfy a v2 statement.
 pub const CTX_LABEL: &[u8] = b"pqcb/ctx/v2";
@@ -39,7 +39,7 @@ pub const CTX_AUX_LABEL: &[u8] = b"pqcb/ctx-aux/v2";
 /// Binding digest of (program, mint, kind, bound account, epoch, aux) as 8 canonical field
 /// elements packed into 32 bytes (each 4-byte LE word reduced mod p). `ctx` is a public value of
 /// every circuit that no constraint reads: the verifier absorbs it into the Fiat-Shamir transcript
-/// with the other public values, so any change to it invalidates the proof (D-078).
+/// with the other public values, so any change to it invalidates the proof (D-079).
 pub fn ctx_digest(program_id: &Pubkey, underlying_mint: &Pubkey, kind: u8, bound: &Pubkey, epoch: u32, aux: &[u8; 32]) -> [u8; 32] {
     let h = keccak::hashv(&[CTX_LABEL, program_id.as_ref(), underlying_mint.as_ref(), &[kind], bound.as_ref(), &epoch.to_le_bytes(), aux]).to_bytes();
     let mut out = [0u8; 32];
@@ -53,7 +53,7 @@ pub fn ctx_digest(program_id: &Pubkey, underlying_mint: &Pubkey, kind: u8, bound
 /// keccak256(CTX_AUX_LABEL ‖ len‖decryptable_state ‖ len‖payload ‖ len‖channel), each length a
 /// u32 LE, so the three fields cannot be shifted into each other. Apply and withdraw pass empty
 /// `payload` and `channel`; transfer passes the recipient's sealed note as `payload` and, when it
-/// opens the channel itself, the channel payload as `channel` (D-078).
+/// opens the channel itself, the channel payload as `channel` (D-079).
 pub fn ctx_aux(decryptable_state: &[u8], payload: &[u8], channel: &[u8]) -> [u8; 32] {
     let l = |b: &[u8]| (b.len() as u32).to_le_bytes();
     let (l0, l1, l2) = (l(decryptable_state), l(payload), l(channel));
@@ -152,7 +152,7 @@ mod tests {
     }
 
     /// Pinned vectors, also asserted by the SDK against the WASM core (sdk/test/stage4.test.mjs):
-    /// the program and the client must compute the same ctx (D-078).
+    /// the program and the client must compute the same ctx (D-079).
     #[test]
     fn ctx_v2_vectors() {
         let aux = ctx_aux(&[5u8; 68], &[6u8; 61], &[]);

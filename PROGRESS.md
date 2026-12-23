@@ -772,22 +772,22 @@ and its risks: `apps/docs/content/concepts/plonky3-changes.md`. Measurements:
   rejected (`attacks_devnet_v1`). The deployer funded the deploy and played the faucet's role; the
   faucet was not touched.
 
-## Stage 4.A: bind every byte, on-chain opening, inbox policy, channel in transfer (2026-12-23, D-078 to D-081)
+## Stage 4.A: bind every byte, on-chain opening, inbox policy, channel in transfer (2026-12-23, D-079 to D-082)
 
 Branch `stage4`, local only (no deploy; new program id comes with the devnet round). No circuit,
 AIR, prover-parameter or verifier change: ctx is a public value absorbed into the transcript
-(D-078 evidence).
+(D-079 evidence).
 
-- **A1 ctx v2 (D-078).** ctx binds the decryptable_state, the recipient payload and the channel
+- **A1 ctx v2 (D-079).** ctx binds the decryptable_state, the recipient payload and the channel
   bytes through `aux`; new label `pqcb/ctx/v2` rejects v1-label proofs. Swapped payload or state →
   ProofInvalid (LiteSVM); sixth attack `payloadSwap` in the SDK, CLI and demo.
-- **A2 decryptable_state (D-079).** 68-byte AES-256-GCM opening per account (seed-derived HKDF key,
+- **A2 decryptable_state (D-080).** 68-byte AES-256-GCM opening per account (seed-derived HKDF key,
   never Ed25519), written by Apply, Transfer and Withdraw; restore needs the seed only. Tampered,
   copied or stale state is refused.
-- **A3 inbox policy (D-080).** Open / AllowList (4) / Closed, `SetInboxPolicy` (tag 18, owner
+- **A3 inbox policy (D-081).** Open / AllowList (4) / Closed, `SetInboxPolicy` (tag 18, owner
   Ed25519: classical-auth limitation). Closed and not-allowed transfers fail before the session is
   consumed.
-- **A4 channel in transfer (D-081).** Optional CHANNEL buffer on Transfer; the proof binds it;
+- **A4 channel in transfer (D-082).** Optional CHANNEL buffer on Transfer; the proof binds it;
   OpenChannel no longer sent by `transfer`. One-click first payment: 1 wallet transaction (was 2),
   channel transactions 2 (was 3).
 - **Measured** (`stage4."4.A"`): ConfidentialAccount 700 B (was 502). LiteSVM CU: Transfer 12,984

@@ -54,7 +54,7 @@ async function runLab(amount: bigint, measureAll: boolean): Promise<LabResult> {
   const rNew = await c<Uint32Array>("randomElems");
   const rO = await c<Uint32Array>("randomElems");
   const sk = await c<Uint32Array>("spendKey", alice);
-  // Stage 4 (D-078, D-079): seal Bob's note and Alice's new decryptable_state first; ctx binds both.
+  // Stage 4 (D-079, D-080): seal Bob's note and Alice's new decryptable_state first; ctx binds both.
   const cmPre = await c<Uint8Array>("commitNote", amount, rO);
   const sealedPre = await c<Uint8Array>("sealNote", chain0, 0, amount, rO, cmPre);
   const cNew = await c<Uint8Array>("commitBalance", b - amount, rNew);

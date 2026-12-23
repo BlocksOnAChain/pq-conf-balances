@@ -75,11 +75,11 @@ struct User {
     // Local wallet state: current opening of C.
     b: u64,
     r: Rand,
-    /// Wallet seed: keys the account's decryptable_state (D-079).
+    /// Wallet seed: keys the account's decryptable_state (D-080).
     seed: [u8; 32],
 }
 
-/// The decryptable_state a wallet writes for the opening (b, r) of `u`'s new commitment (D-079).
+/// The decryptable_state a wallet writes for the opening (b, r) of `u`'s new commitment (D-080).
 fn dstate(u: &User, b: u64, r: &Rand) -> [u8; 68] {
     let c = elems_to_bytes(&commit_balance(b, r));
     let r32 = r.map(|x| p3_field::PrimeField64::as_canonical_u64(&x) as u32);
@@ -486,7 +486,7 @@ fn prepare_apply(env: &Env, u: &User, notes: &[(Digest, Option<Note>)], r_new: R
 }
 
 /// Apply proof over `notes` (in this order) and `deposit`; data `c_old | c_new | n | deposit |
-/// decryptable_state` (D-042, D-079).
+/// decryptable_state` (D-042, D-080).
 fn prepare_apply_dep(env: &Env, u: &User, notes: &[(Digest, Option<Note>)], r_new: Rand, deposit: u64) -> (Prepared, u64) {
     let w = ApplyWitness { sk: u.sk, b: u.b, r: u.r, r_new, notes: notes.to_vec(), deposit };
     let ds = dstate(u, w.new_balance(), &r_new);
@@ -541,13 +541,13 @@ fn prepare_transfer(env: &Env, from: &User, to: &User, v: u64, seed: u64) -> Tra
 }
 
 /// Transfer data `c_old | c_new | cm | ct_aud | recipient | decryptable_state | len | payload`;
-/// the decryptable_state and the payload are bound through ctx (D-078).
+/// the decryptable_state and the payload are bound through ctx (D-079).
 fn prepare_transfer_payload(env: &Env, from: &User, to: &User, v: u64, seed: u64, payload: &[u8]) -> TransferOut {
     prepare_transfer_ctx(env, from, to, v, seed, payload, &[], None)
 }
 
 /// As `prepare_transfer_payload`; `ctx_override` replaces the program's ctx (attack tests only).
-/// `channel`: the channel payload the transfer opens itself (D-081), empty for none.
+/// `channel`: the channel payload the transfer opens itself (D-082), empty for none.
 #[allow(clippy::too_many_arguments)]
 fn prepare_transfer_ctx(env: &Env, from: &User, to: &User, v: u64, seed: u64, payload: &[u8], channel: &[u8], ctx_override: Option<Digest>) -> TransferOut {
     let w = TransferWitness { sk: from.sk, b: from.b, r: from.r, v, r_new: rand_elems(seed), r_o: rand_elems(seed + 1), k_a: from.ka };
@@ -797,7 +797,7 @@ fn full_flow_and_attack_lab() {
 }
 
 /// Opening of `u`'s on-chain commitment read from its decryptable_state with the seed alone
-/// (what `restoreAccount` does, D-079). Err if it does not decrypt or does not open C.
+/// (what `restoreAccount` does, D-080). Err if it does not decrypt or does not open C.
 fn restore_opening(env: &Env, u: &User) -> Result<(u64, Rand), String> {
     let acc = env.account(u);
     let key = pqcb_crypto::balance_key(&u.seed, &u.acct.to_bytes());
@@ -819,7 +819,7 @@ fn set_inbox(env: &mut Env, signer: &Keypair, acct: Address, policy: u8, allow: 
     env.send(&[ix], &[&k])
 }
 
-/// Stage 4 (D-078, D-079, D-080). Every non-proof byte of a proof-bearing instruction is bound
+/// Stage 4 (D-079, D-080, D-081). Every non-proof byte of a proof-bearing instruction is bound
 /// through ctx: a payload or decryptable_state swapped after proving is rejected, and a proof
 /// made under the v1 ctx label cannot be consumed. The decryptable_state written by apply,
 /// transfer and withdraw restores the opening from the seed alone; a tampered one is detected.
@@ -942,7 +942,7 @@ fn stage4_ctx_binding_decryptable_state_inbox() {
     println!("PQCB_STAGE4_REPORT {}", report);
 }
 
-/// Stage 4.A4 (D-081): the first transfer opens the channel itself. The CHANNEL buffer's bytes are
+/// Stage 4.A4 (D-082): the first transfer opens the channel itself. The CHANNEL buffer's bytes are
 /// bound through ctx, logged as ChannelOpened next to Transferred, and the buffer is closed; no
 /// owner signature is involved. A buffer with other bytes, a missing buffer, a wrong refund
 /// address or a buffer of another kind are rejected.

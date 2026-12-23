@@ -2,7 +2,7 @@
  * Local wallet state for one confidential account: the seed (all keys derive from it), the
  * current balance opening (b, r), and channel chain keys. Kept client-side only. Everything here is
  * a cache of the seed and the chain: `restoreAccount` rebuilds the channels from the seed and the
- * logs (D-045) and the opening from the account's on-chain decryptable_state (D-079).
+ * logs (D-045) and the opening from the account's on-chain decryptable_state (D-080).
  */
 import type { Address } from "@solana/kit";
 import { fromHex, toHex } from "./bytes.js";

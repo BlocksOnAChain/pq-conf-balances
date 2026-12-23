@@ -71,7 +71,7 @@ export function RestoreDisclose({ s, run, busy, err }: SceneProps) {
       const b = s.backup();
       if (!b) throw new Error("No backup in this browser (step 2).");
       const { seed } = await openBackup(b, pass);
-      // Seed only: the balance opening comes from the account's on-chain decryptable_state (D-079).
+      // Seed only: the balance opening comes from the account's on-chain decryptable_state (D-080).
       const r = await s.client!.restoreAccount({ owner: s.walletAddress!, mint: s.mint!, seed });
       s.setOutcome("restore", { account: r.account.address, channels: r.channels, openingRestored: r.openingRestored, balance: r.account.balance.toString() } satisfies RestoreOutcome);
       s.mark("restore");

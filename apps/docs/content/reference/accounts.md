@@ -27,7 +27,7 @@ Layouts are in `programs/pqcb/src/state.rs`; the SDK decoders are `decodeMintCon
 
 ## ConfidentialAccount (`"pqcbACC3"`)
 
-Layout v3 (Stage 4, D-079, D-080), 700 bytes. Accounts of older layouts (`"pqcbACC2"`, `"pqcbACCT"`) belong to older program ids and fail to load.
+Layout v3 (Stage 4, D-080, D-081), 700 bytes. Accounts of older layouts (`"pqcbACC2"`, `"pqcbACCT"`) belong to older program ids and fail to load.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -46,8 +46,8 @@ Layout v3 (Stage 4, D-079, D-080), 700 bytes. Accounts of older layouts (`"pqcbA
 | lane | u8 | Always 0 |
 | reserved | [u8; 15] | Zero bytes |
 | pending | [[u8; 32]; 8] | Pending note commitments in arrival order. Slot i (i < pending_count) holds the note with pending index applied_count + i; the other slots are zero |
-| decryptable_state | [u8; 68] | nonce [12] ‖ AES-256-GCM(b u64 ‖ r 8 × u32) ‖ tag [16], key HKDF-SHA256(seed, account), aad label ‖ account ‖ C. Written by every instruction that changes C and bound through ctx; all zero until the first Apply (D-079) |
-| inbox_policy | u8 | 0 Open · 1 AllowList · 2 Closed (D-080) |
+| decryptable_state | [u8; 68] | nonce [12] ‖ AES-256-GCM(b u64 ‖ r 8 × u32) ‖ tag [16], key HKDF-SHA256(seed, account), aad label ‖ account ‖ C. Written by every instruction that changes C and bound through ctx; all zero until the first Apply (D-080) |
+| inbox_policy | u8 | 0 Open · 1 AllowList · 2 Closed (D-081) |
 | allow_count | u8 | Entries used in allowlist (≤ 4) |
 | allowlist | [Pubkey; 4] | Sender owner wallets admitted under AllowList |
 

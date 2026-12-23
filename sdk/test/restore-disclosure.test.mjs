@@ -24,7 +24,7 @@ function accountData({ mint, owner, c, k, vkh, epoch = 1, pending = [], applied 
   new DataView(u32.buffer).setUint32(0, epoch, true);
   const slots = new Uint8Array(8 * 32);
   pending.forEach((cm, i) => slots.set(cm, 32 * i));
-  // Layout v3 (Stage 4): decryptable_state (D-079), inbox policy Open with an empty allowlist (D-080).
+  // Layout v3 (Stage 4): decryptable_state (D-080), inbox policy Open with an empty allowlist (D-081).
   return concat(te.encode("pqcbACC3"), addrBytes(mint), addrBytes(owner), c, k, vkh, new Uint8Array(32), u32, le64(pending.length), le64(applied), le64(0), Uint8Array.of(0, 255, 0), new Uint8Array(15), slots, state, Uint8Array.of(0, 0), new Uint8Array(128));
 }
 
@@ -95,7 +95,7 @@ test("restore from the seed alone re-derives the channel; the next transfer open
   await assert.rejects(c.restoreAccount({ owner: w.alice.owner, mint: w.underlying, seed: w.alice.seed, opening: { b: w.alice.b + 1n, r: w.alice.r } }), /opening does not match/);
 });
 
-test("seed-only restore reads the balance opening from the on-chain decryptable_state (D-079)", async () => {
+test("seed-only restore reads the balance opening from the on-chain decryptable_state (D-080)", async () => {
   const w = await world();
   const r = await w.client().restoreAccount({ owner: w.alice.owner, mint: w.underlying, seed: w.alice.seed });
   assert.equal(r.openingSource, "chain");

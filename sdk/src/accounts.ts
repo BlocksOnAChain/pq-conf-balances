@@ -47,11 +47,11 @@ export interface ConfidentialAccount {
   lane: number;
   /** Stored pending note commitments in arrival order; entry i has pending index appliedCount + i (D-042). */
   pending: Uint8Array[];
-  /** Encrypted opening (b, r) of `c`, written with every change of `c`; all zeros before the first (D-079). */
+  /** Encrypted opening (b, r) of `c`, written with every change of `c`; all zeros before the first (D-080). */
   decryptableState: Uint8Array;
-  /** Who may send notes to this account (D-080). */
+  /** Who may send notes to this account (D-081). */
   inboxPolicy: InboxPolicy;
-  /** Owner wallets admitted under the AllowList policy (D-080). */
+  /** Owner wallets admitted under the AllowList policy (D-081). */
   allowlist: Address[];
 }
 

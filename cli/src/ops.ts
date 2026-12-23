@@ -190,7 +190,7 @@ export async function ops(argv: string[]): Promise<number | null> {
   }
   if (cmd === "restore") {
     // Rebuild a named account's wallet from its 24 words: keys and channels come from the seed,
-    // the balance opening (b, r) from the account's on-chain decryptable_state (D-079).
+    // the balance opening (b, r) from the account's on-chain decryptable_state (D-080).
     const s = load();
     const a = acct(s, a1);
     const words = argv.slice(2).join(" ");

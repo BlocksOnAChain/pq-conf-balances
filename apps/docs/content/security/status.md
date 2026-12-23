@@ -12,7 +12,7 @@
 | Apply with fixed pending slots | Built into the program: an Apply consumes exactly the oldest pending entries its proof was made for |
 | Encryption: X-Wing channels (1,169-byte payloads with a version byte), cm-bound note keys, ratchet, auditor channel | Built; the RustCrypto `x-wing` 0.1.1 crate is used as released, with no third-party audit |
 | Pair secrets derived from the seed, restore, single-transfer disclosure | Built in the SDK and the CLI |
-| One-click: one wallet approval per apply, transfer or withdraw (including a first transfer to a new recipient, whose channel the `Transfer` opens, D-081), per-operation session key with an exact budget, recovery of abandoned rent | Built in the SDK and the CLI; the program and verifier record the wallet as refund address (D-048, D-050) |
+| One-click: one wallet approval per apply, transfer or withdraw (including a first transfer to a new recipient, whose channel the `Transfer` opens, D-082), per-operation session key with an exact budget, recovery of abandoned rent | Built in the SDK and the CLI; the program and verifier record the wallet as refund address (D-048, D-050) |
 | Event attribution | Built: `parseEvents(logs, programId)` keeps only lines written by the pqcb program |
 | Live walkthrough | `/demo` runs the whole flow on devnet in ten steps, signed by a wallet generated in the browser |
 | Supply check | Built |

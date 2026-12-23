@@ -108,7 +108,7 @@ const refundOf = (v: SessionArgs) => v.refund ?? v.authority.address;
 
 /**
  * Apply the oldest `n` stored pending notes and `deposit` of the pending deposits (D-042).
- * `decryptableState`: the account's new encrypted opening (D-079), bound through ctx (D-078).
+ * `decryptableState`: the account's new encrypted opening (D-080), bound through ctx (D-079).
  */
 export function applyPendingBalanceIx(programId: Address, mintConfig: Address, account: Address, v: SessionArgs, cOld: Uint8Array, cNew: Uint8Array, n: number, deposit: bigint, decryptableState: Uint8Array): Instruction {
   return ix(programId, concat(u8(TAG.ApplyPendingBalance), cOld, cNew, u8(n), u64(deposit), checkState(decryptableState)), [ro(mintConfig), w(account), w(v.session), ws(v.authority), ro(v.verifier), w(refundOf(v))]);
@@ -124,12 +124,12 @@ export interface TransferIxArgs extends SessionArgs {
   cNew: Uint8Array;
   cm: Uint8Array;
   ctAud: Uint8Array; // 48 bytes
-  /** The sender's new encrypted opening (D-079), bound through ctx (D-078). */
+  /** The sender's new encrypted opening (D-080), bound through ctx (D-079). */
   decryptableState: Uint8Array;
-  /** The recipient's sealed note, bound through ctx (D-078). */
+  /** The recipient's sealed note, bound through ctx (D-079). */
   payload: Uint8Array;
   /**
-   * D-081: a CHANNEL buffer holding the sealed chain_0 for a first transfer to this recipient,
+   * D-082: a CHANNEL buffer holding the sealed chain_0 for a first transfer to this recipient,
    * and the refund address it records. The transfer logs ChannelOpened and closes the buffer;
    * the proof binds the buffer's bytes through ctx, so no owner signature is needed.
    */
@@ -156,7 +156,7 @@ export interface WithdrawIxArgs extends SessionArgs {
   cOld: Uint8Array;
   cNew: Uint8Array;
   amount: bigint;
-  /** The account's new encrypted opening (D-079), bound through ctx (D-078). */
+  /** The account's new encrypted opening (D-080), bound through ctx (D-079). */
   decryptableState: Uint8Array;
 }
 
@@ -177,7 +177,7 @@ export function withdrawIx(programId: Address, a: WithdrawIxArgs): Instruction {
 }
 
 /**
- * SetInboxPolicy (D-080): `allow` = owner wallets admitted under "allowList" (at most
+ * SetInboxPolicy (D-081): `allow` = owner wallets admitted under "allowList" (at most
  * ALLOWLIST_LEN; empty for "open" and "closed"). Authorised by the owner's Ed25519 signature.
  */
 export function setInboxPolicyIx(programId: Address, owner: TransactionSigner, account: Address, policy: InboxPolicy, allow: readonly Address[] = []): Instruction {

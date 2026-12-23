@@ -220,7 +220,7 @@ pub mod ix {
         )
     }
 
-    /// SetInboxPolicy (D-080): `policy` = `inbox::OPEN | ALLOW_LIST | CLOSED`; `allow` = owner
+    /// SetInboxPolicy (D-081): `policy` = `inbox::OPEN | ALLOW_LIST | CLOSED`; `allow` = owner
     /// wallets admitted under ALLOW_LIST (at most `ALLOWLIST_LEN`, empty otherwise). Owner signs.
     pub fn set_inbox_policy(program: &Pubkey, owner: &Pubkey, account: &Pubkey, policy: u8, allow: &[Pubkey]) -> Instruction {
         let mut d = vec![tag::SET_INBOX_POLICY, policy, allow.len() as u8];
@@ -356,7 +356,7 @@ pub mod prove {
         r.map(|x| x.as_canonical_u64() as u32)
     }
 
-    /// The account's new `decryptable_state` (D-079): the opening (b, r) of C_new sealed under the
+    /// The account's new `decryptable_state` (D-080): the opening (b, r) of C_new sealed under the
     /// seed-derived key of `account`.
     pub fn decryptable_state(seed: &[u8; 32], account: &Pubkey, next: &Opening) -> [u8; 68] {
         let c = elems_to_bytes(&commit_balance(next.b, &next.r));
@@ -364,7 +364,7 @@ pub mod prove {
     }
 
     /// Read the opening of an account's commitment `c` from its on-chain `decryptable_state`
-    /// (seed-only restore, D-079). Fails if the state does not decrypt or does not open `c`.
+    /// (seed-only restore, D-080). Fails if the state does not decrypt or does not open `c`.
     pub fn open_decryptable_state(seed: &[u8; 32], account: &Pubkey, c: &[u8; 32], state: &[u8]) -> Result<Opening, String> {
         if state.iter().all(|&x| x == 0) {
             return if *c == pqcb_circuits::common::ZERO_COMMITMENT_BYTES { Ok(zero_opening()) } else { Err("no decryptable state".into()) };
@@ -380,7 +380,7 @@ pub mod prove {
     /// Transfer `v` from the sender (`seed`, its `account`, spend key `sk`, opening `from`, auditor
     /// key `k_a`) to `recipient`. The recipient's note is sealed under the channel root `chain0`
     /// at index `n` BEFORE proving, and the proof binds it and the sender's new decryptable_state
-    /// through ctx (D-078).
+    /// through ctx (D-079).
     #[allow(clippy::too_many_arguments)]
     pub fn prepare_transfer(program: &Pubkey, underlying: &Pubkey, seed: &[u8; 32], account: &Pubkey, recipient: &Pubkey, auditor_epoch: u32, sk: Rand, k_a: Rand, from: Opening, v: u64, chain0: &[u8; 32], n: u32) -> (Prepared, Opening, Note) {
         let w = TransferWitness { sk, b: from.b, r: from.r, v, r_new: rand_elems(), r_o: rand_elems(), k_a };

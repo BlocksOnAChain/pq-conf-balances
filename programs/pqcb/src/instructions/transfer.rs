@@ -1,10 +1,10 @@
 //! Transfer: replace the sender's C, store cm in the recipient's next pending slot (D-042), log payloads.
 //! data: c_old [32] | c_new [32] | cm [32] | ct_aud [48] | recipient [32]
-//!       | decryptable_state [68] (sender's new encrypted opening, D-079) | payload_len u16 | payload
+//!       | decryptable_state [68] (sender's new encrypted opening, D-080) | payload_len u16 | payload
 //! accounts: 0 mint_config | 1 sender account (w) | 2 recipient account (w) | 3 verify session (w, owner = mint verifier)
 //!           | 4 session authority (s,w)
 //!           | 5 verifier program | 6 session refund address (w): receives the session rent (D-050)
-//!           | optional (D-081): 7 CHANNEL buffer (w) | 8 its refund address (w)
+//!           | optional (D-082): 7 CHANNEL buffer (w) | 8 its refund address (w)
 //!
 //! With the optional buffer, the transfer opens the sender → recipient channel itself: the buffer's
 //! payload is bound through ctx as `channel`, logged as ChannelOpened before Transferred, and the
@@ -12,9 +12,9 @@
 //!
 //! `c_old` and `recipient` are the values the proof was made for; they are checked against the
 //! accounts first so a replay reports StaleCommitment and a redirect reports WrongRecipient.
-//! Every other non-proof byte (decryptable_state, payload) is bound through ctx (D-078): the proof
+//! Every other non-proof byte (decryptable_state, payload) is bound through ctx (D-079): the proof
 //! is valid only for exactly these bytes, so they cannot be swapped after proving.
-//! The recipient's inbox policy is checked before the proof is examined (D-080).
+//! The recipient's inbox policy is checked before the proof is examined (D-081).
 
 use solana_program::{account_info::AccountInfo, entrypoint::ProgramResult, program_error::ProgramError, pubkey::Pubkey};
 

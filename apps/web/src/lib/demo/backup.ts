@@ -4,7 +4,7 @@
  * passphrase (SDK `encryptSeed`: PBKDF2-SHA256 600,000 iterations, then AES-256-GCM), kept in this
  * browser's storage as a wallet would keep it in its own encrypted backup. The 24 words never change.
  * The balance opening (b, r) needs no backup since Stage 4: every balance change writes it to the
- * account on-chain, encrypted under a key derived from the seed (decryptable_state, D-079), and
+ * account on-chain, encrypted under a key derived from the seed (decryptable_state, D-080), and
  * `restoreAccount` reads it back from the seed alone. No key comes from an Ed25519 signature.
  */
 import { decryptSeed, encryptSeed } from "@pqcb/sdk";

@@ -668,7 +668,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
   /**
    * One-click (D-048): a fresh session key pays for every upload and verification transaction of
    * one proof; the wallet signs once: the funding transfer of the exact budget. When `channel` is
-   * set (first transfer to a recipient, D-081) the session key also uploads the sealed chain_0 to
+   * set (first transfer to a recipient, D-082) the session key also uploads the sealed chain_0 to
    * `channel.buffer`, which `mainIx` consumes: the transfer logs ChannelOpened and closes the
    * buffer to the wallet. No owner signature, so any wallet can fund it. Every account the session key creates records the wallet as its refund address (D-050):
    * its rent goes straight back to the wallet when it is consumed or closed, and the wallet can
@@ -760,7 +760,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       }
       res = await runVerify(vp, { ...vopts, signal: o.signal });
       sessionTxs += res.signatures.length;
-      // The landed transfer closed the channel buffer to the wallet (D-081).
+      // The landed transfer closed the channel buffer to the wallet (D-082).
       if (ch) channelRentReturned = true;
     } catch (e) {
       failure = e;
@@ -812,8 +812,8 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
   }
 
   /**
-   * The account's new decryptable_state for the opening (b, r) (D-079) and the ctx that binds it,
-   * the payload and the bound account (D-078). sealBalance refuses an opening that does not
+   * The account's new decryptable_state for the opening (b, r) (D-080) and the ctx that binds it,
+   * the payload and the bound account (D-079). sealBalance refuses an opening that does not
    * commit, so a wrong state is caught before anything is sent.
    */
   function sealedCtx(h: AccountHandle, b: bigint, r: Uint32Array, kind: number, bound: Address, epoch: number, underlyingMint: Address, payload: Uint8Array, channel: Uint8Array = new Uint8Array()) {
@@ -822,13 +822,13 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     return { state, ctx };
   }
 
-  /** Opening of the on-chain C from the account's decryptable_state (throws if tampered, foreign or stale; D-079). */
+  /** Opening of the on-chain C from the account's decryptable_state (throws if tampered, foreign or stale; D-080). */
   function openOnChain(seed: Uint8Array, account: Address, acct: ConfidentialAccount): { b: bigint; r: Uint32Array } {
     const { v, r } = decodeAmountAndRand(core.openBalance(seed, addrBytes(account), acct.c, acct.decryptableState));
     return { b: v, r };
   }
 
-  /** One-click transfer (D-048). A first transfer to `to` opens the channel itself (D-081). */
+  /** One-click transfer (D-048). A first transfer to `to` opens the channel itself (D-082). */
   async function transferOneClick(a: { from: Address | AccountHandle; to: Address; amount: bigint; onProgress?: Progress; oneClick: OneClickOptions; beforeSubmit?: () => Promise<void> }) {
     const h = await handle(a.from);
     a.onProgress?.("prepare", 0);
@@ -1041,7 +1041,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       notes.forEach((n, i) => n.opening && rs.set(n.opening.r, 8 * i));
       const known = Uint8Array.from(notes.map((n) => (n.opening ? 1 : 0)));
       const credited = notes.reduce((s, n) => s + (n.opening?.v ?? 0n), 0n) + pendingDeposits;
-      // The new decryptable_state is sealed first and bound through ctx (D-078, D-079).
+      // The new decryptable_state is sealed first and bound through ctx (D-079, D-080).
       const { state: decryptableState, ctx } = sealedCtx(h, h.balance + credited, rNew, BUFFER_KIND.apply, h.address, 0, m.underlyingMint, new Uint8Array());
       a.onProgress?.("prove", 0);
       const t0 = performance.now();
@@ -1092,7 +1092,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     /**
      * Rebuild an account's wallet state from its seed alone: checks the seed against the on-chain K
      * and viewing-key hash, reads the balance opening (b, r) from the account's decryptable_state
-     * (D-079: decrypted with the seed-derived key and checked to open the on-chain C, so a
+     * (D-080: decrypted with the seed-derived key and checked to open the on-chain C, so a
      * tampered or stale state is refused), then re-derives every outgoing channel root and its next
      * index from the logs (incoming roots reopen lazily from the logged payloads). An `opening`
      * passed explicitly (an older backup) is used instead, after the same check against C.
@@ -1166,7 +1166,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
 
     /** Build a transfer proof and instruction inputs without sending (used by the attack lab). */
     /**
-     * `channelPayload` (D-081): the sealed chain_0 of a channel this transfer opens itself (first
+     * `channelPayload` (D-082): the sealed chain_0 of a channel this transfer opens itself (first
      * transfer to `to`); the proof binds it through ctx, so the instruction must carry a CHANNEL
      * buffer holding exactly these bytes.
      */
@@ -1180,7 +1180,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
       const rO = core.randomElems();
       const ka = core.auditorKey(h.seed, addrBytes(h.state.mintConfig), m.auditorEpoch);
       // Seal the recipient's note and the sender's new decryptable_state BEFORE proving: the proof
-      // binds both through ctx, so neither can be swapped afterwards (D-078, D-079).
+      // binds both through ctx, so neither can be swapped afterwards (D-079, D-080).
       const n = ch.next;
       const cm = core.commitNote(a.amount, rO);
       const payload = core.sealNote(fromHex(ch.chain0), n, a.amount, rO, cm);
@@ -1204,7 +1204,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
 
     /**
      * Confidential transfer: proves v ≤ b in-circuit, stores the note commitment in the recipient's
-     * next pending slot (D-042). A first transfer to `to` also opens the channel (D-081): the sealed
+     * next pending slot (D-042). A first transfer to `to` also opens the channel (D-082): the sealed
      * chain_0 is uploaded to a CHANNEL buffer and the transfer itself logs ChannelOpened (no owner
      * signature, no separate OpenChannel). `owner` is no longer needed and is ignored.
      */
@@ -1300,7 +1300,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
         pendingDeposits: acct.pendingDeposits,
         pendingNotes: Number(acct.pendingCount),
         inSync: eq(core.commitBalance(h.balance, h.r), acct.c),
-        /** The on-chain decryptable_state opens C under this wallet's seed (D-079). */
+        /** The on-chain decryptable_state opens C under this wallet's seed (D-080). */
         decryptableStateOk: (() => {
           try {
             openOnChain(h.seed, h.address, acct);
@@ -1315,7 +1315,7 @@ export function createPqcbClient(cfg: PqcbClientConfig) {
     },
 
     /**
-     * Set who may send notes to `account` (D-080): "open", "allowList" (at most ALLOWLIST_LEN owner
+     * Set who may send notes to `account` (D-081): "open", "allowList" (at most ALLOWLIST_LEN owner
      * wallets) or "closed". One owner-signed transaction (Ed25519, like ConfigureAccount).
      */
     async setInboxPolicy(a: { account: Address | AccountHandle; owner: TransactionSigner; policy: InboxPolicy; allow?: readonly Address[] }) {

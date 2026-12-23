@@ -384,7 +384,7 @@ export async function race(): Promise<boolean> {
 }
 
 /**
- * Stage 2b (D-045, D-046), Stage 4 (D-079): Alice pays Bob (opens the channel), then her wallet is
+ * Stage 2b (D-045, D-046), Stage 4 (D-080): Alice pays Bob (opens the channel), then her wallet is
  * rebuilt in an EMPTY store from her seed alone (the balance opening comes from the account's
  * on-chain decryptable_state), and she pays Bob again: no OpenChannel may be sent. Bob opens both notes. Alice discloses the
  * second transfer; the disclosure is verified here and written to .pqcb/disclosure-<cluster>.json
@@ -402,7 +402,7 @@ export async function restore(): Promise<boolean> {
     const t1 = await s.client.transfer({ from: alice.handle, owner: alice.owner, to: bob.handle.address, amount: 100_000n });
     log(`  Alice → Bob 100,000: ${t1.txCount} txs, of which ${t1.channelTxCount} open the channel (payload ${fmt(t1.channelPayloadBytes)} B)  ${explorerTx(t1.signature)}`);
 
-    // Wallet lost: keep only the 24 words. The opening (b, r) is read back from the chain (D-079).
+    // Wallet lost: keep only the 24 words. The opening (b, r) is read back from the chain (D-080).
     const words = s.core.seedToWords(alice.handle.seed);
     const expected = { b: alice.handle.balance, r: alice.handle.r };
     const fresh = createPqcbClient({ ...rpcs(), programId: s.client.programId, core: s.core, payer: s.payer, verifierProgram: s.client.verifierProgram, txVersion: txVersion(), store: memoryStore(), auditorPublicKey: s.core.viewPublicKey(s.auditorSeed) });
@@ -716,7 +716,7 @@ export async function oneclick(): Promise<boolean> {
 
     const checks: Record<string, boolean> = {
       one_wallet_request_each: ops.every((o) => o.mockRequests === 1 && o.r.oneClick!.walletRequests === 1),
-      // D-081: the transfer opens the channel itself, so the wallet signs only the funding.
+      // D-082: the transfer opens the channel itself, so the wallet signs only the funding.
       first_transfer_opened_channel_in_same_request: (ops[1]!.channelTxCount ?? 0) > 0 && ops[1]!.mockTransactions === 1,
       second_transfer_no_channel: ops[2]!.channelTxCount === 0 && ops[2]!.mockTransactions === 1,
       session_keys_swept_to_zero: ops.every((o) => o.r.oneClick!.finalSessionLamports === 0n),

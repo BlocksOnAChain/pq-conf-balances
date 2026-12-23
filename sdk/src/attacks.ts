@@ -9,7 +9,7 @@
  *   drain           -> CapExceeded       (withdraw more than deposits − withdrawals)
  *   too fast        -> RateLimited       (withdraw more than this window's share)
  *   payload swap    -> ProofInvalid      (valid proof, recipient's sealed note replaced after
- *                                         proving: the note is bound through ctx, D-078)
+ *                                         proving: the note is bound through ctx, D-079)
  */
 import type { Address, Signature } from "@solana/kit";
 import type { PqcbClient } from "./client.js";

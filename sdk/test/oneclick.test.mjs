@@ -54,7 +54,7 @@ test("budget is never short: folded, unfolded with 8 extra cranks, first transfe
       // Unfolded: Init, chunks, planned cranks (2), then 8 more cranks than planned (margin), then the ix.
       const unfolded = [[2, rentSess], ...Array(chunks).fill([1, 0n]), ...Array(2).fill([1, 0n]), ...Array(8).fill([1, 0n]), [1, 0n]];
       cases.push({ name: `unfolded ${chunks}+8`, planned: 2 + chunks + 2 + 1, rents: [rentSess], txs: unfolded });
-      // First transfer (D-081): channel buffer (create 2 sigs + 1 write), then folded; the transfer closes the buffer (rent to the wallet).
+      // First transfer (D-082): channel buffer (create 2 sigs + 1 write), then folded; the transfer closes the buffer (rent to the wallet).
       const bufRent = 9_000_000n;
       cases.push({ name: `channel ${chunks}`, planned: 3 + chunks + 1, rents: [rentSess, bufRent], txs: [[2, bufRent], [1, 0n], ...folded] });
       // Failure: Init + half the chunks, one landed failed tx, cleanup close (rent to the wallet).
