@@ -75,7 +75,7 @@ The estimated columns are ceil(measured proof bytes / 3,800); verification work 
 - On v3, syscalls are static (SIMD-0178): solana-sbpf `program.rs` has `static_syscalls()` true for v3 and later.
 - solana-program reaches syscalls through `solana_define_syscall::define_syscall!`. On static-syscall targets, that macro calls a function pointer equal to the murmur3 hash of the name (`solana-define-syscall-5.4.0/src/lib.rs:7–27`). The bare symbol did not resolve that way and recursed instead.
 
-**Fix.** Declare it with the same macro (`patches/p3-keccak/src/lib.rs`, commit `d4a029c`).
+**Fix.** Declare it with the same macro (`patches/p3-keccak/src/lib.rs`, commit `b3fe3f8`).
 
 **Result on v3** (LiteSVM 0.18.4, mainnet feature list, `exp-results/sweep-opt3-v3.json`):
 
@@ -189,7 +189,7 @@ Proven security stays below the 128-bit conjectured figure: D-011 notes the Baby
 
 ### 3.3 Verifier compute (matters for the final step and for headroom)
 
-**Measured so far** (commit `c748fb3`, plus the v3 fix): four changes that give identical results.
+**Measured so far** (commit `17f5a57`, plus the v3 fix): four changes that give identical results.
 1. Leaf hashing writes 4 bytes at a time.
 2. Plonky3's transcript Keccak goes through the syscall.
 3. The dense interpolation skips zero entries.
@@ -280,7 +280,7 @@ With these, the fixed part would be about 1.2M (withdraw), about 1.6M (transfer)
 
 ## 7. Earlier findings (still valid)
 
-These come from the first pass (commit `c748fb3`).
+These come from the first pass (commit `17f5a57`).
 
 - **Flat profile.** Plonky3 0.8.0's transcript-pattern code hashes rendered text with pure-Rust Keccak (`p3-challenger-0.8.0/src/fs/pattern/sequence.rs:113–124`). Byte-by-byte leaf serialization was our own glue.
 - **Apply's dense periodic-column interpolation** (`p3-commit-0.8.0/src/domain.rs:402–441`) cost 3.9M of 11.6M.

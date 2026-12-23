@@ -415,7 +415,7 @@
     "source": "apps/web/scripts/browser-prove-bench.mjs (/lab page, Web Worker, single thread, headless Chrome, fresh page per run); raw runs in bench/stage1/browser-prove-*.json. RSS = whole Chrome process tree, sampled every 50 ms; delta = peak - idle, a proxy for prover memory. Same machine, same session.",
     "stage0": {
       "browser": "Chrome/148.0.7778.168",
-      "commit": "963a17d",
+      "commit": "e33cb91",
       "measured_at": "2026-12-18T19:04:54.061Z",
       "prove_ms_median": {
         "apply": 947,
@@ -442,7 +442,7 @@
     },
     "stage1": {
       "browser": "Chrome/148.0.7778.168",
-      "commit": "e2ddce7",
+      "commit": "8c3675e",
       "measured_at": "2026-12-18T19:04:32.374Z",
       "prove_ms_median": {
         "apply": 2613,
@@ -469,7 +469,7 @@
     }
   },
   "cluster": "localnet + devnet (each section names its cluster)",
-  "commit": "dff127e",
+  "commit": "61f26e5",
   "config": {
     "batch_pow_bits": 8,
     "blowup": 256,
@@ -653,7 +653,7 @@
     "programdata": "CGZ4re38vZSArmW8BByiDBtjfYP64TsWd4JCgX3R7vDJ",
     "slot": 535499527,
     "upgrade_authority": "AKfSF7SEDDHPiwJdp4MfWMV5tis8qp84TAnXRJ1Qdipw",
-    "verifier_reused": "3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp (circuit and verifier sources unchanged since 5c4de81)"
+    "verifier_reused": "3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp (circuit and verifier sources unchanged since 4719c71)"
   },
   "e2e_devnet": {
     "cluster": "devnet",
@@ -1922,7 +1922,7 @@
   },
   "onchain_verifier_cu": {
     "ceil_total_over_1_4m_note": "ceil(total CU / 1,400,000): a lower bound on transactions if verification could be split perfectly; p3 verify is one call, so a split needs a resumable verifier (not built)",
-    "commit": "a4feb48",
+    "commit": "eab3ab3",
     "config": "keccak256-b32-g20-a8-c0-f3",
     "generated_at": "2026-12-17T12:01:24Z",
     "heap_frame_bytes": 262144,
@@ -2738,13 +2738,13 @@
     "note": "Conjectured rests on the random-words conjecture for Reed-Solomon proximity gaps; proven uses only published results. Collision resistance input is 128 (Keccak-256), so 128 is a floor with no claimed margin.",
     "num_queries": 14,
     "random_codewords": 5,
-    "source": "circuits/tests/security.rs configured_params_reach_128_bits_conjectured (Plonky3 0.8.0 p3-uni-stark ConjecturedSecurity / ProvenSecurity), run 2026-12-22 on stage3b at fe5ec4c; runs in CI"
+    "source": "circuits/tests/security.rs configured_params_reach_128_bits_conjectured (Plonky3 0.8.0 p3-uni-stark ConjecturedSecurity / ProvenSecurity), run 2026-12-22 on stage3b at eb5da95; runs in CI"
   },
-  "stage0_note": "Keys ending in _stage0 are the Stage 0 build (commit 963a17d: degree-4 field, blowup 32, 22 queries, final polynomial 8; verifier H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd, pqcb Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu on devnet), kept for comparison when Stage 1 regenerated the unsuffixed keys (D-038..D-041). Plonky3 0.8.0 calculator: 98-101 bits conjectured, 74 proven.",
+  "stage0_note": "Keys ending in _stage0 are the Stage 0 build (commit e33cb91: degree-4 field, blowup 32, 22 queries, final polynomial 8; verifier H5wkw5B6dpnNzi3QcGYePTQLoytSibFxyvuCSwtoD8nd, pqcb Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu on devnet), kept for comparison when Stage 1 regenerated the unsuffixed keys (D-038..D-041). Plonky3 0.8.0 calculator: 98-101 bits conjectured, 74 proven.",
   "stage1_devnet_note": "Keys ending in _stage1 are the Stage 1 devnet runs (pqcb Ekhb5oe7gJgX7oR4a9FKp15jj7G8uzEvPM8BAom1hhtu, account layout v1 with the pending hash chain, verifier 3EMLeTcqdQNs66XhKLuyFBU5bEUHZwFjfncpop5CS1Fp). The unsuffixed keys are Stage 2a (pqcb ASzhSQu8Uj2y4jNh8Y1CWWxP4SCeE7U6mYN42QgyAtjv, layout v2 with stored pending slots, D-042, same verifier).",
   "streaming_verifier": {
     "binary_bytes_v3": 703800,
-    "commit_measured": "87cd192",
+    "commit_measured": "e39089d",
     "cu_margin": 153153,
     "example_planned_max_grid": {
       "grid": {
@@ -7982,7 +7982,7 @@
     "3b.1": {
       "what": "Stage 3b.1 P3: degree-4 Poseidon2 constraints with 16 S-box auxiliary columns (D-067). Local only (LiteSVM), not deployed.",
       "branch": "stage3b",
-      "base_commit": "276e427",
+      "base_commit": "5af1929",
       "label": "M",
       "air": {
         "max_constraint_degree": 4,
@@ -8259,7 +8259,7 @@
     "3b.2": {
       "what": "Stage 3b.2: P4 (blowup 256, 14 queries, all kinds), Q3 (final polynomial log 6, withdraw only, per-kind parameters), salt 5 field elements, vk label v2 (params, queries, salt, random codewords, challenge degree, AIR revision) (D-068). Local only (LiteSVM), not deployed.",
       "branch": "stage3b",
-      "base_commit": "fc86c1c",
+      "base_commit": "5705a80",
       "label": "M",
       "salt_elems": 5,
       "air_revision": 2,
@@ -8556,8 +8556,8 @@
         "label": "M",
         "rule": "3b.2 adds at most 2,000 ms per kind vs 3b.1 (median)",
         "builds": {
-          "main_276e427": {
-            "commit": "276e427",
+          "main_5af1929": {
+            "commit": "5af1929",
             "wasm_sha256": "ae2f6aa4394b837d7e6ea9bc3885890e5369891e7d0ce5d7683384b3b2e785ee",
             "wasm_bytes": 2684157,
             "browser": "Chrome/148.0.7778.168",
@@ -8615,8 +8615,8 @@
               "crossOriginIsolated": false
             }
           },
-          "3b.1_fc86c1c": {
-            "commit": "fc86c1c",
+          "3b.1_5705a80": {
+            "commit": "5705a80",
             "wasm_sha256": "d32ace7d79524c0d3d5d94f9b93b87d3432ab413d912895e5fcad12ab0d13f6f",
             "wasm_bytes": 2763501,
             "browser": "Chrome/148.0.7778.168",
@@ -8756,15 +8756,15 @@
     "3b.3": {
       "what": "Stage 3b.3: C2 hand-written decoders for the proof sections (rows, input proofs, siblings, commit-phase proofs), the Head section and the TOut carry-over; C1 AIR built once per WriteStep (D-069). Proof format unchanged. Local only (LiteSVM), not deployed.",
       "branch": "stage3b",
-      "base_commit": "0a54b9e",
+      "base_commit": "fd2d080",
       "commits": {
-        "c2": "f9f97ee",
-        "c1": "929906e"
+        "c2": "6922fae",
+        "c1": "4e48026"
       },
       "label": "M",
       "sources": {
-        "units": "bench/stage3b/3b.3/units-*.json: C2 build (f9f97ee; C1 has no effect with one unit per tx), SBPF v3 .so, LiteSVM, devnet feature set, one unit per tx, CU cap 10M for measurement only; `pqcb-stream-harness units 5` per kind, the same 5 proofs per kind as 3b.2 (fixed seed; proof bytes identical)",
-        "flows": "`SV_RANDOM=3 pqcb-stream-harness flow 5` per kind on the final build (929906e): real limits (1.4M CU, 256 KiB heap, 4,096-byte v1 txs), 8 chunk orders per proof, txs and CU of the planned-max-grid order; the C2-only totals come from the same run on f9f97ee",
+        "units": "bench/stage3b/3b.3/units-*.json: C2 build (6922fae; C1 has no effect with one unit per tx), SBPF v3 .so, LiteSVM, devnet feature set, one unit per tx, CU cap 10M for measurement only; `pqcb-stream-harness units 5` per kind, the same 5 proofs per kind as 3b.2 (fixed seed; proof bytes identical)",
+        "flows": "`SV_RANDOM=3 pqcb-stream-harness flow 5` per kind on the final build (4e48026): real limits (1.4M CU, 256 KiB heap, 4,096-byte v1 txs), 8 chunk orders per proof, txs and CU of the planned-max-grid order; the C2-only totals come from the same run on 6922fae",
         "flows_12k": "`SV_RANDOM=0 SV_TX_MAX=12288 pqcb-stream-harness flow 5` per kind (5 orders per proof, planned-max-grid reported); 12 KB txs need SIMD-0784 (open), projection only",
         "c2_parse": "bench/verifier-cu/streaming/tests/c2_parse.rs, 2 real proofs per kind"
       },
@@ -9175,10 +9175,10 @@
     "3b.4": {
       "what": "Stage 3b.4: Machine::eval split into heap-backed section functions (SBF stack frame, D-070); InitTail: a tail chunk that lands in Init's transaction next to the existing short chunk (D-071)",
       "branch": "stage3b",
-      "base_commit": "490e4ef",
+      "base_commit": "39dd565",
       "commits": {
-        "stack": "ba85c86",
-        "init_tail": "33772e5"
+        "stack": "653b0b6",
+        "init_tail": "66bcd07"
       },
       "label": "M",
       "sources": {
@@ -10074,7 +10074,7 @@
     "3b.5": {
       "what": "Stage 3b.5 integration: COSTS final refit and flows with the refit bounds (LiteSVM)",
       "branch": "stage3b",
-      "base_commit": "bc07e17",
+      "base_commit": "d33571b",
       "label": "M",
       "sources": {
         "units": "pqcb-stream-harness units 20 per kind at SV_QPF 6, 4, 8, 16 (CU cap 10M, measurement only), devnet verifier build (SBPF v3) sha256 fc9e8ba15693620caf27c424722bc00212c0cc20ef1445d6567fdc1045728c7a (= 3b.4 gated .so); logs bench/stage3b/3b.5/units-q{qpf}-{kind}.json",
@@ -10843,7 +10843,7 @@
         "builds": {
           "head_build": {
             "commit": "4744726",
-            "wasm_note": "built from the 4744726 source (scripts/build-wasm.sh command, wasm-bindgen 0.2.130, web target), not checked in: the checked-in sdk/wasm/web predates D-070 (circuits/src/machine.rs eval split, ba85c86)",
+            "wasm_note": "built from the 4744726 source (scripts/build-wasm.sh command, wasm-bindgen 0.2.130, web target), not checked in: the checked-in sdk/wasm/web predates D-070 (circuits/src/machine.rs eval split, 653b0b6)",
             "wasm_sha256": "320afdbd4cb24b0d9b4fdc9f0e2a384d006929391d9cf6829c66a4cfe4fafe4e",
             "wasm_bytes": 2771906,
             "browser": "Chrome/148.0.7778.168",
@@ -11553,10 +11553,10 @@
   },
   "stage3c": {
     "3c.1": {
-      "what": "Stage 3c.1: Plonky3 change P1 alone (one salt per hashed Merkle leaf, p3-merkle-tree patch, D-075), devnet demo only; on top of Stage 3b (main 8ccd947)",
+      "what": "Stage 3c.1: Plonky3 change P1 alone (one salt per hashed Merkle leaf, p3-merkle-tree patch, D-075), devnet demo only; on top of Stage 3b (main 8584e3d)",
       "label": "M",
       "branch": "stage3c",
-      "base_commit": "8ccd9473a65a64070df03ad9795d43fbbd8c11c2",
+      "base_commit": "8584e3daa7ef774dc404d1c63ec7b6efd70076b6",
       "vk_labels": {
         "transfer": "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay1",
         "apply": "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay1",
@@ -11857,7 +11857,7 @@
       "what": "Stage 3c.2: Plonky3 change P2 on top of P1 (randomisation polynomial R committed in the trace Merkle tree, bound in the first transcript step; p3-commit + p3-fri + p3-uni-stark patches, D-076), devnet demo only",
       "label": "M",
       "branch": "stage3c",
-      "base_commit": "8a4340b",
+      "base_commit": "6276824",
       "vk_labels": {
         "transfer": "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay2",
         "apply": "keccak256-b256-g20-a8-c0-f5-p8.8.8-q14-t128-s5-z5-e5-air2-lay2",
@@ -12235,7 +12235,7 @@
       "what": "Stage 3c.3: integration of P1 + P2 (devnet demo only, D-075/D-076): final COSTS refit, flows, clean browser medians; devnet round results in devnet_deploy_stage3c and the *_stage3c keys",
       "label": "M",
       "branch": "stage3c",
-      "base_commit": "dd66428",
+      "base_commit": "ba20d41",
       "sources": {
         "units": "pqcb-stream-harness units 20 per kind at SV_QPF 6, 4, 8, 16 (CU cap 10M, measurement only) on the 3c.2 devnet verifier build sha256 2deb7ed84d995924d8ade05381b1440246f741f4cc95801cdeb49bbbc721b8d6 (rebuilt byte-identical); logs bench/stage3c/3c.3/units-q{qpf}-{kind}.json",
         "refit_rule": "as stage3b.\"3b.5\": bound = max over all 80 unit runs per kind (20 proofs x 4 qpf) + 6 %, rounded up to 5,000; F units: bound per query count n, f_per_query = (bound(n max) - bound(n min)) / (n max - n min) rounded up to 5,000, f_base = smallest multiple of 5,000 covering every n; unused trailing entries repeat a used bound",
@@ -13074,7 +13074,7 @@
     "4.A": {
       "generated_at": "2026-12-23T12:11:31.800Z",
       "source": "Stage 4.A local suite (.localenv/stage4a/f1): LiteSVM (programs/pqcb/tests/flow.rs) and pqcb demo e2e/oneclick/restore on solana-test-validator (Agave 3.1.14, legacy 1,232-byte txs). Local program build only; not deployed. 'before' = the committed Stage 3c localnet entries.",
-      "commit_base": "e6a7b30",
+      "commit_base": "c18581e",
       "confidential_account": {
         "len_bytes": 700,
         "len_bytes_before": 502,

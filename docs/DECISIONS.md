@@ -414,7 +414,7 @@ program, SDK, CLI, service, transaction or test meaning changed; every metric st
 
 ## D-027 — Landing Lighthouse check: median of three mobile runs
 
-- **Why.** The GitHub Actions `site` job failed on 978586e: Lighthouse mobile performance 76 (TBT
+- **Why.** The GitHub Actions `site` job failed on 5383b44: Lighthouse mobile performance 76 (TBT
   1,150 ms) on the Ubuntu runner, while the same commit scored 100 (TBT 10 ms) locally. The landing
   page's JavaScript was unchanged by D-026 (8 scripts, 180,041 vs 180,713 bytes gzip before and after),
   so the drop comes from the runner's CPU under Lighthouse's simulated mobile throttling.
@@ -635,7 +635,7 @@ writes one log line first, e.g. `Program log: Error: CapExceeded (5)`.
 
 Measurement only. `programs/pqcb`, the circuits, the prover, the SDK and the proof format are
 unchanged. Verification stays on the D-013 attestation fallback, now backed by a measurement.
-Numbers: bench/results.json `onchain_verifier_cu` (commit a4feb48), written by
+Numbers: bench/results.json `onchain_verifier_cu` (commit eab3ab3), written by
 `bench/verifier-cu/run.sh`.
 
 - **Method.** `bench/verifier-cu` is a separate Cargo workspace. Its SBF program runs Plonky3
@@ -997,7 +997,7 @@ count. D-011 stays as history; this entry replaces its security claim.
   1.33M + 23k stays under 1.4M. Largest folded transaction seen: 1,247,267 CU (devnet withdraw).
 - **CLI** prints the detected size (`client.maxTxBytes()`), not a constant.
 - **Demo test race (not an app bug).** "step 2 CRQC" failed once in step 3. On unmodified
-  963a17d, `test:demo` passed 168 / 0 including that check, so it is flaky: the click could land
+  e33cb91, `test:demo` passed 168 / 0 including that check, so it is flaky: the click could land
   while the D-030 smooth `scrollIntoView` was still moving the page. `apps/web/scripts/demo-test.mjs`
   now waits until the scroll position has been still for 10 frames before clicking. Two more
   read-right-after-click races showed up in Stage 1 runs and are fixed the same way: the attack
@@ -1112,7 +1112,7 @@ count. D-011 stays as history; this entry replaces its security claim.
 - **Ahead of the code.** These docs were written before the Stage 2 code landed on main. Mechanism
   details that were not final (account layout, field names, discriminator, error names, SDK function
   names) are written generically. Every measured number still comes from `bench/results.json`, whose
-  `commit` field is `e2ddce7` (the Stage 1 code commit); Stage 2 changes with no measurement state no number.
+  `commit` field is `8c3675e` (the Stage 1 code commit); Stage 2 changes with no measurement state no number.
 - **Disclaimers removed.** By user decision, the "Proposal · devnet demo · not audited" banners,
   the "not official / not endorsed" text and similar disclaimers were removed from the docs, the
   research reports' headers and the docs site. This **conflicts with CLAUDE.md** ("Label every page
@@ -1135,7 +1135,7 @@ count. D-011 stays as history; this entry replaces its security claim.
   (`core.randomElems()` in `sdk/src/client.ts`) and is never logged. The docs now say the wallet
   must keep (b, r) next to the seed.
 - **Note (2026-12-21).** Parts of this entry are superseded since `docs-stage2` was merged onto the
-  built Stage 2 (merge `2970a82`, branch `docs-stage2-final`):
+  built Stage 2 (merge `fd7ecc7`, branch `docs-stage2-final`):
   - "Lanes, smaller proofs and aggregation are described as future work only": lanes are removed
     from the docs and from `docs/ROADMAP.md`, except the account struct's `lane` field (always 0),
     which the accounts reference lists because it is in `programs/pqcb/src/state.rs`; smaller proofs (Stage 3) are not decided and appear
@@ -1188,7 +1188,7 @@ Numbering: D-043 is used on the unmerged `docs-stage2` branch, so Stage 2b start
 - **Deviation from SPEC:** the "Client crypto" rows for viewing keys and channels (SPEC is not
   edited; this entry records it).
 - **Note (2026-12-21).** The numbering line ("D-043 is used on the unmerged `docs-stage2` branch")
-  is out of date: `docs-stage2` is merged (`2970a82`) and D-043 is on main. The "Not audited"
+  is out of date: `docs-stage2` is merged (`fd7ecc7`) and D-043 is on main. The "Not audited"
   bullet still holds as a fact; how it is worded in the docs follows D-043 (stated on the status
   and known-limitations pages and in the README's known-limitations list).
 
@@ -2391,7 +2391,7 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
 
 ## D-078 — Local path removed from the baseline error text (hotfix, 2026-12-23)
 - **Why.** `bench/results.json` `baseline_token2022_ct.transfer.error` held the raw error of the
-  failed `spl-token` CLI command (commit 979ec67), which included absolute local keypair paths. The
+  failed `spl-token` CLI command (commit 32f1249), which included absolute local keypair paths. The
   web app imports `results.json` (`apps/web/src/lib/results.ts`), so the string reached the
   production JS bundle, and the cost step rendered its first 120 characters.
 - **What.** That one value is now `"not measured: spl-token CLI command failed"`; the key and shape
@@ -2635,7 +2635,7 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   `instructions_devnet_v1`, `oneclick_devnet_v1`, `attacks_devnet_v1`) are copies of the
   `*_stage4` keys from the Stage 4 devnet round (pqcb `DZRv2dVheYaZRjbReTAouwVeJ54XqaDUqqpE6NbgV6qd`,
   verifier `2UwaFCm4uoBGmrQNUGj2tPDKpZvkmCqEDGk6Fc14fnw9`, unchanged). `generated_at` is the end of
-  that round, `commit` the build that was deployed (dff127e). No `*_pre4` keys; the `*_stage3c`
+  that round, `commit` the build that was deployed (61f26e5). No `*_pre4` keys; the `*_stage3c`
   keys keep the previous values.
 - **Not refreshed.** The localnet keys (`instructions`, `e2e_localnet`, `oneclick_localnet`,
   `restore_localnet`, `onchain`) keep the Stage 3c values: Stage 4 changed no circuit, and agent A's

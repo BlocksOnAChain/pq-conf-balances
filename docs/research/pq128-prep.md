@@ -4,7 +4,7 @@ Preparation only: localnet and LiteSVM, no devnet
 transaction.
 
 **Status.** This work was done on an experimental branch based on the Stage 0 code (commit
-`3be589d`, before the devnet switch). That branch is **not merged**. Stage 1 of the
+`1cfdbec`, before the devnet switch). That branch is **not merged**. Stage 1 of the
 [ROADMAP](../ROADMAP.md) is porting the code to main and regenerating every number into
 `bench/results.json`; until then the numbers below are research measurements, not the deployed
 system's. The deployed parameters are the "old" column: about 98–101 bits conjectured and 74 bits
@@ -43,7 +43,7 @@ proven.
 
 ## Item 1: on-chain verifier at the new settings
 
-### What changed (diff 3be589d..d8a69d9, excluding results and logs)
+### What changed (diff 1cfdbec..d8a69d9, excluding results and logs)
 
 | File | Change |
 |---|---|
@@ -63,7 +63,7 @@ the proof format (`programs/` is not in the diff). `flow.rs` passes against the 
 
 ### Per-unit CU and heap (LiteSVM, SBPF v3, devnet feature set, each unit alone, max over 5 proofs) [M]
 
-Old = 3be589d `exp-results/streaming-units*.json`. New = same harness on this branch
+Old = 1cfdbec `exp-results/streaming-units*.json`. New = same harness on this branch
 (`units-{0,1,2}.log`).
 
 | Unit | transfer old → new | apply old → new | withdraw old → new |
@@ -108,7 +108,7 @@ Every flow verified, every transaction OK (the harness asserts this).
 `pnpm pqcb demo e2e` with `PQCB_TX_VERSION=1` (`bench/pq128-prep/logs/e2e-v1.log`, written into
 `results.json` `e2e_localnet_v1` / `instructions_localnet_v1`):
 
-| Step | before (3be589d) | new | Folded | Max CU / tx (new) | pqcb ix CU | Proof B | Prove (CLI, WASM in Node) |
+| Step | before (1cfdbec) | new | Folded | Max CU / tx (new) | pqcb ix CU | Proof B | Prove (CLI, WASM in Node) |
 |---|---|---|---|---|---|---|---|
 | apply (deposit) | 21 | **18** | own tx, 0 cranks | 1,177,384 | 10,739 | 64,884 | 2,870 ms |
 | transfer (excl. 3 channel-open txs) | 19 | **18** | yes | 1,202,221 | 10,767 | 64,884 | 1,541 ms |
@@ -136,7 +136,7 @@ localnet e2e, `test:demo` / `test:site`, CLI forge, docs examples, clippy.
 
 Headless Chrome/148.0.7778.168, `/lab` page, Web Worker, 5 fresh pages per config
 (`apps/web/scripts/pq128-browser-prove.mjs`, JSON in `bench/pq128-prep/browser-prove-{old,new}.json`).
-Old = circuits `config.rs` and `params.rs` checked out from 3be589d, WASM and web rebuilt. Same
+Old = circuits `config.rs` and `params.rs` checked out from 1cfdbec, WASM and web rebuilt. Same
 machine, same run [M].
 
 | Op | old median (runs) | new median (runs) | new / old |
