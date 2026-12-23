@@ -2264,10 +2264,14 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   log_rows 9 / 10 / 8), so every requirement holds with margin ≥ 5×. **The budget is unchanged
   from layout 1.** Sharing the tree changes neither which rows are disclosed nor how often:
   FRI opens every input batch at the same reduced query index, so before P2 the R tree and the
-  trace tree were already opened at the same 14 rows. Now one leaf discloses both rows. R is
-  still opened once, at zeta (5 base-field values); R's random-codeword columns stay hidden as
-  before (`opened_values_rand`). The per-matrix checks run unchanged, now with two matrices in
-  round 0. **Unverified [U]:** whether disclosing both rows under one leaf (one salt instead of
+  trace tree were already opened at the same 14 rows. Now one leaf discloses both rows. What is
+  disclosed about R is the same as upstream and as layout 1 (3c.2 review S1 corrected this
+  sentence): at zeta, R's D = 5 values (`opened_values.random`) and its `num_random_codewords`
+  random-codeword values, which `HidingFriPcs::open` splits off the caller's view but stores in
+  the proof (`opened_values_rand`, hiding_pcs.rs:677-701); and at each of the 14 query rows, R's
+  full row (D + `num_random_codewords` values) in the opened trace+R leaf. The budget above
+  counts exactly these disclosures, so it still holds (48 / 38 / 38 against N 512 / 1,024 / 256).
+  The per-matrix checks run unchanged, now with two matrices in round 0. **Unverified [U]:** whether disclosing both rows under one leaf (one salt instead of
   two) changes the statistical hiding bound beyond P1's one-salt-per-leaf argument (D-075). The
   settling check is a cryptographer review. P2 does not change the R distribution, which stays
   "statistically ZK" as upstream notes (prover.rs comment above the R commitment).
@@ -2287,6 +2291,16 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
     feature `pqcb-negative-tests`, enabled only as a dev-dependency of the streaming crate,
     never in the SBF program or the WASM.
   - 3 new transcript unit tests (`p2_*`).
+  - Added in Stage 3c.3 (3c.2 review N1): `streaming/tests/p2_r_batch.rs`. A verifier that
+    drops R's columns from the FRI batch combination while the prover keeps them already fails
+    the honest controls (its reduced openings no longer match the prover's first FRI layer). The
+    remaining gap was the same omission in code shared by prover and verifier. The test closes
+    it with a test-only prover skew in the `p3-fri` patch (`PQCB_NEG_SKEW_ROUND0_MATRIX1`, same
+    `pqcb-negative-tests` feature, dev-dependency only): R's first claimed value at zeta is
+    bumped before it is bound, so the transcript, the Merkle openings and the decoders stay
+    consistent and only R's batch term is wrong. Both verifiers reject it for all three kinds,
+    the streaming one at the FRI final-polynomial check (code 52, `FINAL_POLY_MISMATCH`), and the
+    unskewed controls verify. Not mutation-tested (no verifier was modified to drop R's terms).
   - `p1_layout` still passes: one salt per height group in each batch, including the combined
     trace+R batch (2 matrices, one height, one salt).
   - Upstream p3-uni-stark and p3-fri test suites pass on the patched crates, including the ZK

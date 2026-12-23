@@ -36,6 +36,8 @@ resolver = "2"
 
 [features]
 parallel = ["p3-maybe-rayon/parallel"]
+# pqcb (Stage 3c.3, D-076): test-only prover skew, dev-dependency of the streaming crate only.
+pqcb-negative-tests = []
 
 [lib]
 name = "p3_fri"

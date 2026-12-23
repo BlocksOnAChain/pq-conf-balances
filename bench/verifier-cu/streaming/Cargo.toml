@@ -49,3 +49,6 @@ p3-commit = { version = "=0.8.0", default-features = false }
 # Stage 3c.2 (D-076): test-only prover variants for tests/p2_transcript.rs (other R layouts and
 # transcript orders). Dev-dependency only, so never in the SBF program.
 p3-uni-stark = { version = "=0.8.0", default-features = false, features = ["pqcb-negative-tests"] }
+# Stage 3c.3 (D-076, 3c.2 review N1): test-only prover skew of R's claim at zeta for
+# tests/p2_r_batch.rs. Dev-dependency only, so never in the SBF program.
+p3-fri = { version = "=0.8.0", default-features = false, features = ["pqcb-negative-tests"] }
