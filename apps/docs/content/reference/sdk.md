@@ -2,7 +2,7 @@
 
 `@pqcb/sdk` is a TypeScript client on `@solana/kit`. It builds and sends every instruction, proves through a pluggable `Prover` (the WASM core in a Web Worker in browsers, in-thread in Node), keeps wallet state in a `Store`, and decrypts notes and auditor data.
 
-**[Generated API reference (TypeDoc)](/docs/sdk-api/index.html)**: every exported function, type and constant.
+**[Generated API reference (TypeDoc)](/docs/sdk-api/)**: every exported function, type and constant.
 
 ## Entry points
 
