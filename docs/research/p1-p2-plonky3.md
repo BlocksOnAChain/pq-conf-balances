@@ -14,7 +14,7 @@
 
 **P1: one salt per leaf (Plonky3).** `MerkleTreeHidingMmcs` salts **every matrix** ([hiding_mmcs.rs#L133-L146](https://github.com/Plonky3/Plonky3/blob/v0.8.0/merkle-tree/src/hiding_mmcs.rs#L133-L146)). Same-height rows are then hashed into one leaf ([merkle_tree.rs#L636-L659](https://github.com/Plonky3/Plonky3/blob/v0.8.0/merkle-tree/src/merkle_tree.rs#L636-L659)), so each of our quotient leaves holds 16 salts, all opened per query. P1 keeps one salt per hashed leaf (per height group): −4.1 KB [E].
 
-**P2: R in the trace tree (Plonky3).** In ZK mode R gets its own Merkle tree after the quotient ([prover.rs#L352-L371](https://github.com/Plonky3/Plonky3/blob/v0.8.0/uni-stark/src/prover.rs#L352-L371)), with its own transcript step ([transcript.rs#L256-L263](https://github.com/Plonky3/Plonky3/blob/v0.8.0/uni-stark/src/transcript.rs#L256-L263)). That costs an extra path per query, about 5.9 KB of digests [M]. P2 commits R with the trace, changing prover, verifier and transcript order: −6.1 to −7.4 KB [E]. Plonky3 chose the separate tree "for simplicity" ([#643](https://github.com/Plonky3/Plonky3/pull/643)).
+**P2: R in the trace tree (Plonky3).** In ZK mode R gets its own Merkle tree after the quotient ([prover.rs#L352-L371](https://github.com/Plonky3/Plonky3/blob/v0.8.0/uni-stark/src/prover.rs#L352-L371)), with its own transcript step ([transcript.rs#L256-L263](https://github.com/Plonky3/Plonky3/blob/v0.8.0/uni-stark/src/transcript.rs#L256-L263)). That costs an extra path per query, about 5.9 KB of digests [M]. P2 commits R with the trace, changing prover, verifier and transcript order: −6.1 to −7.4 KB [E]. [#643](https://github.com/Plonky3/Plonky3/pull/643) gives no reason for the separate tree; its "for simplicity" refers to doubling the trace, doubling the quotient chunks and committing D base-field random polynomials instead of one extension-field R.
 
 **P3: degree-≤4 Poseidon2 constraints (our code).** The x⁷ S-box (`circuits/src/poseidon2.rs:6-8`) gives degree-7 constraints and 16 quotient chunks. Auxiliary columns `y = (s + rc)³` bring every constraint to degree ≤ 4 and the quotient to 8 chunks. That saves −6.6 KB (−4.4 KB with P1) net of the extra columns, and lowers compute in the largest verifier units [E] (`tx-reduction.md`, P3 row). Same statement; the proof format changes, so it needs a new verifier program ID.
 
@@ -29,11 +29,13 @@ All [E] from the measured breakdown (`tx-reduction.md` §3, R4; `tx-size-12kb.md
 
 ## Is one salt per leaf enough? (evidence)
 
-**Formal result.** Chiesa and Yogev, *Building Cryptographic Proofs from Hash Functions* (v1.2, [PDF](https://raw.githubusercontent.com/hash-based-snargs-book/hash-based-snargs-book/main/snargs-book.pdf)), Ch. 18, build the hiding Merkle tree with **one salt per leaf**, over an arbitrary leaf alphabet Σ. Lemmas 18.6.1 and 18.6.3 bound the advantage of a t-query attacker:
+**Formal result.** Chiesa and Yogev, *Building Cryptographic Proofs from Hash Functions* (v1.2, [PDF](https://raw.githubusercontent.com/hash-based-snargs-book/hash-based-snargs-book/main/snargs-book.pdf)), Ch. 18, build the hiding Merkle tree with **one salt per leaf**, over an arbitrary leaf alphabet Σ. Lemma 18.6.1 bounds the advantage of a t-query attacker against the root:
 
 > error ≤ ℓ·t / 2^s + ℓ·t / 2^(2σ)   (ℓ leaves, s-bit salt, σ-bit digest)
 
-It depends on salt length and leaf count, not leaf size. It builds on [BCS16](https://eprint.iacr.org/2016/116), which Plonky3's salt docs cite ([hiding_mmcs.rs#L23-L28](https://github.com/Plonky3/Plonky3/blob/v0.8.0/merkle-tree/src/hiding_mmcs.rs#L23-L28)).
+Lemma 18.6.3 (root plus q opened leaves) gives q·ℓ·t / 2^s + q·ℓ·t / 2^(2σ); with q = 14 queries that is about 3.8 bits more.
+
+Both depend on salt length and leaf count, not leaf size. They build on [BCS16](https://eprint.iacr.org/2016/116), which Plonky3's salt docs cite ([hiding_mmcs.rs#L23-L28](https://github.com/Plonky3/Plonky3/blob/v0.8.0/merkle-tree/src/hiding_mmcs.rs#L23-L28)).
 
 **Implementations.**
 - **libiop:** one leaf holds every oracle on a domain, with one 2λ-bit salt ([merkle_tree.hpp#L63-L75](https://github.com/scipr-lab/libiop/blob/a2ed2ec2f3e85f29b6035951553b02cb737c817a/libiop/bcs/merkle_tree.hpp#L63-L75), [merkle_tree.tcc#L25](https://github.com/scipr-lab/libiop/blob/a2ed2ec2f3e85f29b6035951553b02cb737c817a/libiop/bcs/merkle_tree.tcc#L25)).
@@ -82,7 +84,7 @@ All rows except the first are [E].
 
 ## Risks and downsides
 
-- **P1:** an unsalted height group leaks data while proofs still verify. Upstream treats hiding as fragile ([#2438](https://github.com/Plonky3/Plonky3/pull/2438); open leak bug [#2590](https://github.com/Plonky3/Plonky3/issues/2590)).
+- **P1:** an unsalted height group leaks data while proofs still verify. Upstream treats hiding as fragile ([#2438](https://github.com/Plonky3/Plonky3/pull/2438)). The open issue [#2590](https://github.com/Plonky3/Plonky3/issues/2590) is about unmasked per-AIR LogUp terminals in `p3-batch-stark`, which pqcb does not use; it states "The trace, quotient and FRI masking are otherwise sound".
 - **P2:** R enters the transcript before the constraint challenge; soundness of that is [U]. The hiding opening budget needs re-deriving ([hiding_pcs.rs#L152-L176](https://github.com/Plonky3/Plonky3/blob/v0.8.0/fri/src/hiding_pcs.rs#L152-L176)).
 - **Both:** cryptographer sign-off and audit scope; fast-moving upstream code ([#2090](https://github.com/Plonky3/Plonky3/pull/2090), [#2580](https://github.com/Plonky3/Plonky3/pull/2580), [#2598](https://github.com/Plonky3/Plonky3/pull/2598), 0.9.0-rc.2); Plonky3-recursion expects R as its own commitment ([stark_layout.rs#L14](https://github.com/Plonky3/Plonky3-recursion/blob/3a69ba61f713c8400b14eb3d8f0e52caa13512c7/recursion/src/input_contract/stark_layout.rs#L14)) and one salt per matrix ([PR #484](https://github.com/Plonky3/Plonky3-recursion/pull/484)). Unlike pqcb's five patches (proofs identical, 5,286 cases, 0 mismatches), they change the proof format.
 

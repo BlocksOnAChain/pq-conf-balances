@@ -2169,9 +2169,13 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   and `docs/research/p1-p2-plonky3.md`, not re-fetched in this step): the textbook hiding Merkle
   tree uses one salt per leaf over an arbitrary leaf alphabet, with an advantage bound that depends
   on salt length and leaf count, not leaf size (Chiesa & Yogev, *Building Cryptographic Proofs from
-  Hash Functions*, Ch. 18, Lemmas 18.6.1 and 18.6.3); Miden VM PR #4296 salts each private leaf once
+  Hash Functions*, Ch. 18: Lemma 18.6.1 bounds root hiding by ℓ·t/2ˢ + ℓ·t/2^(2σ); Lemma 18.6.3,
+  root plus openings of q leaves, by q·ℓ·t/2ˢ + q·ℓ·t/2^(2σ), with q = 14 queries here, a factor of
+  14, about 3.8 bits); Miden VM PR #4296 salts each private leaf once
   ("four fresh salt elements to each private leaf"). Upstream treats hiding as fragile (Plonky3 PR
-  #2438; open leak issue #2590), which is why this argument, not a test, is the gate. That Lemma
+  #2438; issue #2590, open, reports that p3-batch-stark sends per-AIR LogUp terminals unmasked,
+  which pqcb does not use, and states "The trace, quotient and FRI masking are otherwise sound"),
+  and a missing salt still verifies, which is why this argument, not a test, is the gate. That Lemma
   18.6.3 applies with Σ = one height group's rows under Plonky3's construction is unreviewed [U:
   cryptographer].
 - **Measured** (`bench/results.json` `stage3c."3c.1"`, LiteSVM, SBPF v3, 20 proofs per kind):
@@ -2191,8 +2195,11 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   ours, from the code.
 - **Change.** Upstream Plonky3 0.8.0 (ZK mode) commits R in its own Merkle tree after the quotient
   (uni-stark prover.rs#L352-L371) and absorbs that commitment in its own transcript step after the
-  quotient commitment (transcript.rs#L256-L263). Plonky3 chose the separate tree "for simplicity"
-  (Plonky3 PR #643). It costs a second authentication path and salt per query. P2 puts R into the
+  quotient commitment (transcript.rs#L256-L263). Plonky3 PR #643 ("Zk treatment", merged
+  2025-04-24) gives no reason for the separate tree; its "for simplicity" refers to doubling the
+  trace, doubling the quotient chunks and committing `SC::Challenge::D` base-field random
+  polynomials instead of one extension-field R. The separate tree costs a second authentication
+  path and salt per query. P2 puts R into the
   trace's tree as a second matrix of the same height, so one path and one P1 salt per query open
   both. Prior art for a mask committed with other polynomials: Miden VM commits its DEEP mask
   "alongside the chunks" (PR #4296, crates/stark/vm/README.md#L230-L262, cited from
@@ -2367,6 +2374,15 @@ Client-only: `programs/pqcb/src` and the verifier are unchanged, so program
   site say that the demo uses a modified Plonky3, demo-only and not reviewed by a cryptographer. The
   docs site has a new page, Plonky3 changes, for all seven patches. The docs-site test bans some
   label strings (D-043), so its pages use other wording.
+- **Model assumptions shared with upstream, not introduced by P1/P2.** One Keccak-256 instance serves
+  every Merkle tree and the Fiat–Shamir transcript (`circuits/src/config.rs:46-52`), where Chiesa–Yogev
+  model separate random oracles (Construction 25.1.1); the transcript absorbs no Fiat–Shamir salt
+  (the book's ZK theorem, Thm 26.2.1, uses one); salts come from `StdRng` (ChaCha12) with related
+  seeds for the MMCS and the PCS (`config.rs:63-64`). A later theoretical pass found no weakening
+  against upstream for the three open questions (Lemma 18.6.3 with one height group per leaf; the
+  Fiat–Shamir bound with R before `alpha`; hiding of the shared trace + R leaf), by short arguments
+  of its own against the book (`.localenv/reports/3c-crypto-questions.md`); these are not reviewed
+  by a cryptographer.
 - **Off-plan items in 3c.3.** The test-only hook in the p3-fri patch; the WASM rebuild; lowered
   COSTS bounds; the CLI e2e run in the devnet round (so the top-level e2e keys are fresh);
   `prove_ms_wasm` from the clean medians; a README table fix in `bench/verifier-cu/patches`; a sweep
