@@ -1,4 +1,4 @@
-   Compiling pqcb-sv-refcheck v0.1.0 (/Users/gagizurzin/local_folder/pqcb-kit/.localenv/worktrees/streaming-verifier/bench/verifier-cu/refcheck)
+   Compiling pqcb-sv-refcheck v0.1.0 (/build/bench/verifier-cu/refcheck)
     Finished `release` profile [optimized] target(s) in 11.88s
      Running `target/release/pqcb-sv-refcheck /private/tmp/claude-501/s/894207691657/scratchpad/corpus.bin`
 refcheck (unpatched crates.io p3): cases=4824 accepted=40 mismatches=0

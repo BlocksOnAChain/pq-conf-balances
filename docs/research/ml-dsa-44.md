@@ -1,6 +1,6 @@
 # ML-DSA-44 and pqcb: where a PQ signature fits
 
-*2026-12-22 · [C] code or official spec · [E] estimate, method given · [U] unverified, settling check named · pqcb code paths at commit `6fdae9f`*
+*2026-12-22 · [C] code or official spec · [E] estimate, method given · [U] unverified, settling check named · pqcb code paths at commit `f13a69c`*
 
 **Context.** pqcb is a post-quantum confidential balance token on Solana (devnet).
 - Balances are hash commitments, and payloads are encrypted with X-Wing (ML-KEM-768 + X25519).

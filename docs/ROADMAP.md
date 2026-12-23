@@ -7,7 +7,7 @@ against it before merging one. The research behind each item is in [`docs/resear
 
 - **Stage 0 is done.** Every transfer, apply and withdraw proof is verified on-chain by our
   streaming Plonky3 verifier program, and the off-chain attestor is gone. The live site at
-  <https://pqcb-demo.vercel.app> runs this build on devnet (D-035, D-037).
+  <https://pq-conf-balances.vercel.app> runs this build on devnet (D-035, D-037).
 - **Stage 1 is done.** The proof parameters now reach 128 bits *conjectured* (75 *proven*) in
   Plonky3 0.8.0's own soundness calculator, checked in CI; earlier parameters rated about 98–101
   conjectured and 74 proven. Fewer transactions, lower verifier compute and a size-agnostic SDK
@@ -35,7 +35,7 @@ against it before merging one. The research behind each item is in [`docs/resear
   opens the channel and the `OpenChannel` instruction is removed; six attack-lab cases. On devnet a first payment takes 13 transactions (1 of them a channel
   transaction, signed in 1 wallet transaction) and a withdraw 10 (`oneclick_devnet_v1`); new pqcb
   program `DZRv2dVheYaZRjbReTAouwVeJ54XqaDUqqpE6NbgV6qd`, verifier unchanged. Summary in
-  [`pqcb-stage4.md`](pqcb-stage4.md).
+  [`system-and-costs.md`](system-and-costs.md).
 - Everything runs on devnet or localnet.
 
 ## The goal
@@ -307,5 +307,4 @@ In [`docs/research/`](research/README.md):
 - [`stark-in-snark-and-migration.md`](research/stark-in-snark-and-migration.md) (SNARK wrap and
   migration from Token-2022; source of the before-mainnet list)
 
-Stage 0 build record: `docs/DECISIONS.md` D-033 to D-037 and the "On-chain verification" sections
-of [`PROGRESS.md`](../PROGRESS.md).
+Stage 0 build record: `docs/DECISIONS.md` D-033 to D-037.

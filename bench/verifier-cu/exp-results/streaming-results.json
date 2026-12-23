@@ -1,6 +1,6 @@
 {
   "generated_at": "2026-12-17T13:41:23+00:00",
-  "commit_measured": "87cd192",
+  "commit_measured": "e39089d",
   "what": "Streaming on-chain verifier for the withdraw STARK (exp/streaming-verifier, D-034). Full p3_uni_stark::verify checks, split into units run by the proof-upload transactions. SBPF v3 (platform-tools v1.54), LiteSVM 0.18.4 with the devnet feature snapshot, v1 transactions (1.4M CU, 256 KiB heap in the message config). Not audited.",
   "params": "D-011 DEFAULT_PARAMS (Keccak-256 via syscall, blowup 32, 20 grinding bits, arity 8, final poly 8, 22 queries)",
   "go": true,

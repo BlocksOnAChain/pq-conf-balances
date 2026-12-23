@@ -14,7 +14,7 @@ Rules that always hold: nothing elliptic-curve in the trust path, no trusted set
 
 ## Where it stands
 
-- **Done: proofs are verified on-chain.** Transfer, apply and withdraw proofs are checked by the streaming Plonky3 verifier program, split across the proof-upload transactions. The off-chain attestor of the first build is removed, and the live site (pqcb-demo.vercel.app) runs this build on Solana devnet.
+- **Done: proofs are verified on-chain.** Transfer, apply and withdraw proofs are checked by the streaming Plonky3 verifier program, split across the proof-upload transactions. The off-chain attestor of the first build is removed, and the live site (pq-conf-balances.vercel.app) runs this build on Solana devnet.
 - **Done: honest, leaner proofs.** The proof parameters reach 128 bits conjectured and 75 bits proven in Plonky3's own soundness calculator, and a CI test fails the build below 128 conjectured. The SDK reads the transaction size from the cluster (see [Proof system](/docs/concepts/proof-system/)).
 - **Done: user experience and robustness.**
   - **Apply survives incoming payments.** The account stores pending note commitments in 8 fixed slots. An Apply proof covers the oldest notes it was made for, so transfers and deposits that land while it uploads stay pending for the next Apply instead of breaking it. No entry is applied twice, skipped or reordered (see [Apply pending balance](/docs/guides/apply-pending-balance/)).

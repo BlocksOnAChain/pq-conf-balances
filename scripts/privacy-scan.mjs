@@ -39,7 +39,7 @@ const RULES = [
   { name: "macOS home path", re: /\/Users\/(?!runner\/work\/platform-tools\/)(?!Shared\/)[A-Za-z0-9._-]+\//g },
   { name: "Linux home path", re: /\/home\/(?!runner\/work\/platform-tools\/)[a-z_][A-Za-z0-9._-]*\//g },
   { name: "Windows home path", re: /[A-Za-z]:\\{1,2}Users\\{1,2}[^\\"'\s]+/g },
-  { name: "repo-local directory", re: /local_folder|\.localenv\/(?:cargo|rustup|home|worktrees|cache|devnet|tmp)\b/g },
+  { name: "repo-local directory", re: /\.localenv\/(?:cargo|rustup|home|worktrees|cache|devnet|tmp)\b/g },
   ...(user && user.length >= 4 && !GENERIC_USERS.has(user.toLowerCase()) ? [{ name: "local username", re: new RegExp(`\\b${esc(user)}\\b`, "gi") }] : []),
   // Secrets: a 64-byte JSON keypair array (solana-keygen format), GitHub tokens, API-key shapes, bearer tokens.
   { name: "64-byte keypair array", secret: true, re: /\[\s*(?:\d{1,3}\s*,\s*){63}\d{1,3}\s*\]/g },

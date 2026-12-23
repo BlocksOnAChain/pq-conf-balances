@@ -5,7 +5,6 @@ out/
 dist/
 *.tsbuildinfo
 .localenv/
-overnight.log
 test-ledger/
 .pnpm-store/
 prover/pkg/
